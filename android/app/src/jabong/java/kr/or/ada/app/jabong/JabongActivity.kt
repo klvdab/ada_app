@@ -290,6 +290,15 @@ class JabongActivity : AppCompatActivity() {
 
     /** 말로 표시 — 마이크 허락 */
     // 261019 이사장님 승인 「1」 — 쓰임마다 마이크가 왜 필요한지 맞게 알림
+    /** 2.43.0 카메라로 걸은 거리 재기 — 카메라 허락을 여쭘 */
+    private var kameraDwi: ((Boolean) -> Unit)? = null
+    fun kameraHeorak(wae: String, f: (Boolean) -> Unit) {
+        if (heorakItda(Manifest.permission.CAMERA)) { f(true); return }
+        kameraDwi = f
+        Sori.mal("${wae} 카메라 허락이 필요합니다. 허용을 눌러 주십시오.")
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 11)
+    }
+
     fun maikHeorak(wae: String = "말로 표시하려면", f: (Boolean) -> Unit) {
         if (heorakItda(Manifest.permission.RECORD_AUDIO)) { f(true); return }
         maikDwi = f
@@ -327,6 +336,7 @@ class JabongActivity : AppCompatActivity() {
         Girok.namgi("jb_heorak", gyeolgwa)
         if (requestCode == 10) { val f = tonghwaDwi; tonghwaDwi = null; f?.invoke(); return }
         if (requestCode == 9) { val f = maikDwi; maikDwi = null; f?.invoke(heorakItda(Manifest.permission.RECORD_AUDIO)); return }
+        if (requestCode == 11) { val f = kameraDwi; kameraDwi = null; f?.invoke(heorakItda(Manifest.permission.CAMERA)); return }
         if (requestCode == 8) {
             // 2.41.0 음향신호기를 손으로 울리려다 여쭌 허락
             val f = sinhogiDwi; sinhogiDwi = null
@@ -1079,38 +1089,96 @@ class GrinGilHwamyeon(private val id: String) : JbHwamyeon("그린 길") {
     }
 }
 
-// MARK: 내 보폭 재기
+// MARK: 내 보폭 재기 — 2.43.0 (261129-A40, 이사장님 지시) 보통·빠르게·아주 천천히 세 번, 이유 설명, 키로 어림(JbBopok)
 
 class BopokHwamyeon : JbHwamyeon("내 보폭 재기") {
-    private var bopokSijak = -1
+    private var beon = 0                       // 지금 재는 차례 — 0 보통, 1 빠르게, 2 아주 천천히
+    private var sijakSu = -1
+    private var sijakMs = 0L
+    private var geori = "10"
+    private var kamera = false                 // 2.43.0 거리를 카메라(구글 AR)로 잼 — 이 폰이 되면만 보임
+    private val han = ArrayList<JSONObject>()
     private var gap = ""
+    private var ki = ""
+    private fun georiGap(): Double = geori.trim().toDoubleOrNull() ?: 0.0
     override fun chaeugi(t: JabongActivity) {
-        t.geul("두 가지 가운데 고르십시오. 10미터 걸어 재기는 줄자나 바닥 표시로 10미터를 미리 재 둔 곳에서 합니다.")
-        if (bopokSijak < 0) {
-            t.danchu("10미터 걸어 재기 — 출발점에 서서 누르기") {
-                if (!MomSensor.dollyeo) MomSensor.kyeogi(t)
-                bopokSijak = MomSensor.georeumSu
-                Sori.mal("평소 걸음으로 10미터를 걸으시고, 도착하시면 다 걸었습니다를 눌러 주십시오.")
+        t.geul(JbBopok.jigeumMal(t))
+        if (sijakSu < 0) {
+            // 2.43.0 (자봉 3단계) 미리 재 둔 곳이 없어도 카메라로 걸은 거리를 잼 — 구글 AR 이 되는 폰에서만 보임
+            if (beon == 0 && JbKameraGeori.doenda(t)) t.danchu(if (kamera) "거리 재는 법 — 카메라로, 누르면 미리 재 둔 곳으로" else "거리 재는 법 — 미리 재 둔 곳, 누르면 카메라로") {
+                kamera = !kamera
+                Sori.mal(if (kamera) "카메라로 걸은 거리를 잽니다. 폰을 가슴 앞에 세워 들고 카메라가 앞을 보게 해 주십시오. 밝은 곳에서 10미터 넘게 곧게 걸어 주십시오." else "미리 재 둔 거리로 잽니다.")
                 t.dasiGeurigi()
             }
+            if (!kamera) t.ipryeok("잴 거리를 미터로 — 줄자나 바닥 표시로 미리 재 둔 거리, 처음값 10", geori, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { geori = it }
+            t.danchu("${beon + 1}번째 — ${JbBopok.BBAREUGI[beon]} 걸음으로 걷기 시작, 출발점에 서서 누르기") {
+                val m = georiGap()
+                if (!kamera && (m < 5 || m > 100)) { Sori.mal("잴 거리를 5미터에서 100미터 사이로 넣어 주십시오. 10미터가 좋습니다."); return@danchu }
+                val georeumSijak = {
+                    if (!MomSensor.dollyeo) MomSensor.kyeogi(t)
+                    sijakSu = MomSensor.georeumSu
+                    sijakMs = System.currentTimeMillis()
+                    Sori.mal(if (kamera) "${JbBopok.BBAREUGI[beon]} 걸음으로 10미터 넘게 곧게 걸으시고, 멈추신 자리에서 다 걸었습니다를 눌러 주십시오."
+                             else "${m.roundToInt()}미터를 ${JbBopok.BBAREUGI[beon]} 걸음으로 곧게 걸으시고, 도착점에 닿으시면 다 걸었습니다를 눌러 주십시오.")
+                    t.dasiGeurigi()
+                }
+                if (!kamera) { georeumSijak(); return@danchu }
+                t.kameraHeorak("카메라로 거리를 재려면") { ok ->
+                    if (!ok) { Sori.mal("카메라 허락이 없어 미리 재 둔 곳으로 잽니다."); kamera = false; t.dasiGeurigi(); return@kameraHeorak }
+                    if (!JbKameraGeori.junbi(t)) { Sori.mal("구글 플레이 AR 서비스가 있어야 카메라로 잴 수 있습니다. 설치를 마치신 뒤 다시 눌러 주십시오."); return@kameraHeorak }
+                    JbKameraGeori.sijak(t) { oryu -> if (oryu != null) { Sori.mal(oryu); kamera = false; t.dasiGeurigi() } else georeumSijak() }
+                }
+            }
+            if (beon > 0) t.danchu("처음부터 다시 재기 — 보통 걸음부터") { beon = 0; han.clear(); Sori.mal("처음부터 다시 잽니다. 1번째, 보통 걸음입니다."); t.dasiGeurigi() }
         } else {
-            t.danchu("10미터 다 걸었습니다") {
-                val n = MomSensor.georeumSu - bopokSijak
+            t.danchu("다 걸었습니다 — ${beon + 1}번째, ${JbBopok.BBAREUGI[beon]} 걸음") {
+                val n = MomSensor.georeumSu - sijakSu
+                val cho = (System.currentTimeMillis() - sijakMs) / 1000.0
+                sijakSu = -1
                 if (Geurigi.sangtae == Geurigi.Sangtae.SWIM) MomSensor.kkeugi()
-                bopokSijak = -1
-                if (n < 8 || n > 30) { Sori.mal("${n}걸음으로 셌습니다. 10미터 걸음으로 보기 어렵습니다. 다시 재 주십시오."); t.dasiGeurigi(); return@danchu }
-                Seoljeong.bopok = 10.0 / n
-                Girok.namgi("jb_bopok", mapOf("georeum" to n, "bopok" to Seoljeong.bopok))
-                Sori.mal("${n}걸음이었습니다. 보폭을 ${(Seoljeong.bopok * 100).roundToInt()}센티미터로 담았습니다.")
+                var m = georiGap()
+                if (kamera) {
+                    val kg = JbKameraGeori.kkeut()
+                    if (kg == null || !kg.second) { Sori.mal("카메라가 자리를 자주 놓쳐 거리를 믿을 수 없습니다. 밝은 곳에서 폰을 가슴 앞에 세워 들고 다시 걸어 주십시오."); t.dasiGeurigi(); return@danchu }
+                    if (kg.first < 5) { Sori.mal("걸은 거리가 ${String.format("%.1f", kg.first)}미터로 짧습니다. 10미터 넘게 곧게 걸어 주십시오."); t.dasiGeurigi(); return@danchu }
+                    m = kg.first
+                }
+                val b = if (n > 0) m / n else 0.0
+                if (n < 5 || b < 0.25 || b > 1.2) { Sori.mal("${n}걸음으로 셌습니다. ${m.roundToInt()}미터 걸음으로 보기 어렵습니다. 출발점으로 돌아가 같은 빠르기로 다시 걸어 주십시오."); t.dasiGeurigi(); return@danchu }
+                JbBopok.bbareugiHwagin(beon, cho, han.firstOrNull()?.optDouble("cho"))?.let { Sori.mal(it); t.dasiGeurigi(); return@danchu }
+                han.add(JSONObject().put("n", n).put("cho", (cho * 10).roundToInt() / 10.0).put("bopok", b).put("geori", (m * 100).roundToInt() / 100.0))
+                Girok.namgi("jb_bopok3", mapOf("beon" to beon, "georeum" to n, "cho" to cho, "bopok" to b, "geori" to m))
+                if (beon < 2) {
+                    beon += 1
+                    Sori.mal("${n}걸음, ${cho.roundToInt()}초였습니다. 보폭 ${JbBopok.cm(b)}센티미터입니다. " + JbBopok.daeumMal(beon))
+                } else {
+                    val s = JbBopok.mukgi(m, han, if (kamera) "kamera" else "jaengot")
+                    JbBopok.damgi(t, han[0].optDouble("bopok"), "jaem3", s)
+                    Girok.namgi("jb_bopok", mapOf("georeum" to han[0].optInt("n"), "bopok" to Seoljeong.bopok, "geunwon" to "jaem3"))
+                    beon = 0; han.clear()
+                    Sori.mal(JbBopok.majimMal(s))
+                }
                 t.dasiGeurigi()
             }
-            t.danchu("그만두기") { bopokSijak = -1; if (Geurigi.sangtae == Geurigi.Sangtae.SWIM) MomSensor.kkeugi(); t.dasiGeurigi() }
+            t.danchu("그만두기") { sijakSu = -1; JbKameraGeori.kkeutnaegi(); if (Geurigi.sangtae == Geurigi.Sangtae.SWIM) MomSensor.kkeugi(); t.dasiGeurigi() }
         }
-        t.ipryeok("보폭을 센티미터로 넣기(예: 65)", gap, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { gap = it }
+        t.geul(JbBopok.WAE)
+        t.ipryeok("키를 센티미터로 — 걸어 잴 곳이 없을 때만(예: 165)", ki, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { ki = it }
+        t.danchu("키로 보폭 어림하기") {
+            val v = ki.trim().toDoubleOrNull()
+            if (v == null || v < 100 || v > 220) { Sori.mal("키를 100에서 220 사이의 센티미터로 넣어 주십시오."); return@danchu }
+            val b = JbBopok.kiEorim(v)
+            JbBopok.damgi(t, b, "ki")
+            Girok.namgi("jb_bopok", mapOf("ki" to v, "bopok" to b, "geunwon" to "ki"))
+            ki = ""
+            Sori.mal("키 ${v.roundToInt()}센티미터로 보폭을 ${JbBopok.cm(b)}센티미터로 어림했습니다. 어림이라 정확하지 않습니다. 걸어 잴 곳이 생기면 꼭 세 번 재 주십시오.")
+            t.dasiGeurigi()
+        }
+        t.ipryeok("보폭을 센티미터로 넣기 — 아시는 값이 있을 때(예: 65)", gap, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { gap = it }
         t.danchu("넣은 값으로 담기") {
             val v = gap.trim().toDoubleOrNull()
             if (v == null || v < 30 || v > 110) { Sori.mal("30에서 110 사이의 센티미터로 넣어 주십시오."); return@danchu }
-            Seoljeong.bopok = v / 100.0
+            JbBopok.damgi(t, v / 100.0, "ipryeok")
             gap = ""
             Sori.mal("보폭을 ${v.roundToInt()}센티미터로 담았습니다.")
             t.dasiGeurigi()
@@ -1426,7 +1494,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "긴급통화 받기 — 알림 칸의 자봉" to "안드로이드에서는 긴급통화를 받는 동안 알림 칸에 자봉 — 긴급통화를 받고 있습니다가 떠 있습니다. 이것이 5초마다 나스에 길손님의 부름이 왔는지 살핍니다. 알림 칸의 자봉을 지우거나 배터리 아끼기가 자봉을 재우면 늦게 울리거나 울리지 않을 수 있으니, 함께하겠습니다 때 여쭙는 배터리 창에서 허용을 눌러 주십시오. 다시 여시려면 긴급통화 받기 화면의 더 보기 안에 배터리 아끼기에서 자봉 빼기가 있습니다. 폰을 껐다 켜셔도 저절로 다시 기다립니다. 2.32.0부터는 15분마다 자봉이 스스로 기다림을 살펴 꺼져 있으면 다시 켜고, 최근 앱 목록에서 자봉을 밀어 닫으셔도 기다림은 이어 갑니다. 받기를 켜 두셨는데 배터리 사용 제한에 걸려 있으면 앱을 열 때 하루 한 번 허용 창을 띄워 드립니다. 갤럭시에서는 설정, 애플리케이션, 자봉, 배터리에서 「제한 없음」을 고르셔도 됩니다.",
             "통화 화면" to "받으시면 탭 위에 통화 화면이 덮입니다. 맨 위에 지금 형편, 그 아래 길손님의 목적지, 길손님 카메라 화면, 맨 아래에 통화 마치기 단추가 있습니다. 이어지면 톡백으로 한 번 알려 드리고, 통화 중에는 자봉 말소리를 내지 않습니다. 이어폰이 없으면 스피커로 들립니다. 폰의 뒤로 동작을 하셔도 통화를 마칩니다. 15초 넘게 도와주시면 마칠 때 고맙다는 말씀을 드립니다.",
             "지금 상태 듣기" to "그리기 탭에서 누르시면 자봉 번호, 긴급통화를 받는지, 보폭, 위성이 잘 잡혔는지를 말씀드립니다.",
-            "내 보폭 재기" to "그리기 탭에서 엽니다. 10미터를 미리 재 둔 곳에서 10미터 걸어 재기를 누르고 평소 걸음으로 걸은 뒤 다 걸었습니다를 누르시면 보폭을 셈해 폰이 기억합니다. 아시는 보폭을 센티미터로 넣으셔도 됩니다. 한 번 재면 다시 재지 않아도 되고, 원하실 때 다시 잴 수 있습니다.",
+            "내 보폭 재기 — 세 번" to "그리기 탭에서 엽니다. 줄자나 바닥 표시로 10미터를 미리 재 둔 곳에서 합니다. 같은 거리를 보통, 빠르게, 아주 천천히 세 번 걷습니다. 출발점에 서서 걷기 시작을 누르고, 곧게 걸어 도착점에 닿으시면 다 걸었습니다를 누르십시오. 차례마다 걸음 수, 걸린 초, 보폭을 말씀드리고 다음 빠르기를 알려 드립니다. 빠르게가 보통보다 빠르지 않거나, 아주 천천히가 보통보다 느리지 않으면 그 차례를 다시 걷게 합니다. 세 번을 마치면 점지도는 보통 걸음 보폭으로 셈하고, 세 값은 그리신 길과 함께 협회로 보내져 길손님 걸음 빠르기에 맞춰 거리를 고치는 데 쓰입니다. 세 번 재는 까닭은 길손님이 혼자 걸으실 때 봉사자님보다 천천히 걷는 일이 많고, 천천히 걸으면 한 걸음이 짧아지기 때문입니다. 미리 재 둔 곳이 없으면 카메라로 잴 수도 있습니다. 카메라로 걸은 거리를 잴 수 있는 폰에서는 첫 차례 전에 거리 재는 법 단추가 보입니다. 카메라로를 고르시면 폰을 가슴 앞에 세워 들고 카메라가 앞을 보게 한 채, 밝은 곳에서 10미터 넘게 곧게 걸으십시오. 폰이 걸은 거리를 재어 보폭을 셈합니다. 카메라 화면은 띄우지 않고 사진도 남기지 않습니다. 걸어 잴 곳이 없을 때만 키를 넣어 보폭을 어림할 수 있습니다. 어림은 정확하지 않으니 나중에 꼭 세 번 재 주십시오. 아시는 보폭을 센티미터로 넣으셔도 됩니다.",
             "새로고침" to "알림·설정 탭에서 누르시면 등록 정보와 그려 주신 길 수를 나스에서 다시 받습니다.",
             "업데이트 — 새 판 받기" to "자봉 앱은 켤 때와 하루 두 번쯤 협회 서버에 새 판이 나왔는지 스스로 물어봅니다. 새 판이 있으면 폰 알림으로 자봉 새 판이 나왔습니다, 두드리면 업데이트합니다라고 알려 드리고, 그리기 탭 맨 위에도 같은 말과 단추를 한 줄로 띄웁니다. 알림이나 그 줄을 두드리시면 자봉 앱이 새 판을 스스로 받아 설치 화면을 엽니다. 설치를 한 번 눌러 주시면 됩니다. 처음 한 번은 이 출처 허용을 켜는 화면이 열리니 켜신 뒤 폰의 뒤로 동작으로 돌아오시면 이어서 업데이트합니다. 한 번 스스로 업데이트한 뒤로는 폰에 따라 설치를 누르지 않아도 깔립니다. 새 판으로 바뀌면 바뀌었다고 알림을 드립니다. 알림·설정 탭의 새로고침 바로 아래 업데이트 단추로 언제든 새 판이 있는지 살피실 수 있습니다. 그리던 길, 그린 길, 등록 정보, 보폭은 그대로 남습니다. 점지도를 그리는 중이면 다 그리고 올리신 뒤에 업데이트하시기를 권합니다.",
             "구글 시험 참가(테스터 되기)" to "자봉 앱은 지금 구글 플레이 정식 출시 전 시험 중입니다. 구글은 시험 참가 화면에서 테스터 되기를 누른 분만 시험 참가자로 세어, 열두 분 넘게 14일을 채워야 정식 출시를 허락합니다. 협회 홈페이지의 앱 파일로 자봉 앱을 까신 분은 테스터 되기를 거치지 않아 셈에 들지 않습니다. 그래서 홈페이지 파일로 깔린 자봉 앱을 켜시면 자봉 앱이 한 번 시험 참가에 동의하시는지 여쭙습니다. 네를 누르시면 구글의 시험 참가 화면이 열리니, 거기서 테스터 되기를 한 번 눌러 주십시오. 앱은 이미 깔려 있어 다시 깔지 않으셔도 됩니다. 폰의 플레이 스토어가 신청하신 구글 메일로 로그인되어 있어야 테스터 되기가 보입니다. 나중에를 누르시면 사흘 뒤에 한 번 더 여쭙고, 그 뒤로는 묻지 않습니다. 점지도를 그리는 중에는 묻지 않습니다. 구글 플레이에서 자봉 앱을 까신 분은 이미 테스터이시라 묻지 않습니다.",
@@ -1440,7 +1508,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "출발지와 도착지 이름" to "출발지와 도착지는 위성이 잡은 주소가 저절로 들어갑니다. 직접 넣고 싶으시면 걷기 시작 아래의 출발지 이름 칸에 적고 걷기 시작을 누르십시오. 그리는 중에는 다른 표시와 도구 펼치기 안에서, 다 그린 뒤에는 그린 길 화면의 출발지·도착지 이름 고치기에서 적으실 수 있습니다. 직접 넣으신 이름이 있으면 위성 주소로 덮어쓰지 않습니다. GS25 마로니에점 문 앞처럼 문 앞 자리까지 적어 주시면 길손님이 찾아가시기 좋습니다.",
             // 261019 이사장님 승인 「1」 — 실제로 없는 「진동」 말을 뺌
             "안내 말소리 끄기" to "그리는 중 다른 표시와 도구 펼치기 안의 안내 말소리를 끄시면 앱이 하는 안내 말소리가 멈추고, 같은 안내가 화면 글자로만 나옵니다. 톡백을 쓰시면 톡백이 그 안내를 읽습니다. 지금 상태 듣기도 화면 글자로 보여 드립니다. 설정의 말소리와 같은 스위치입니다. 처음 설치하시면 안내 말소리는 꺼져 있습니다. 소리로 들으시려면 설정의 말소리나 그리는 중 펼치기 안의 안내 말소리를 켜 주십시오.",
-            "표시 남기기" to "그리는 중 화면 겉에 자주 쓰는 아홉 가지(꺾임, 굽은 길 시작, 굽은 길 끝, 올라가는 계단 시작, 내려가는 계단 시작, 계단 끝, 횡단보도 건너기 시작과 끝, 문)가 크게 있고, 다른 표시와 도구 펼치기 안에 나머지 표시들과 잠깐 멈춤, 계단 칸수 고치기가 있습니다. 계단과 횡단보도는 시작을 찍으면 끝도 꼭 찍으셔야 하며, 그 사이 칸수와 걸음을 셈해 알려 드립니다. 에스컬레이터, 지하철, 버스는 탈 때와 내릴 때를 찍으시면 그 사이는 걸음으로 재지 않습니다. 문은 딱 찍고 두 걸음 앞에서 한 번 더 찍으셔야 확실한 문이 됩니다.",
+            "표시 남기기" to "그리는 중 화면 겉에 큰 단추 열여덟 가지(꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 되돌아가는 곳, 올라가는 계단 시작, 내려가는 계단 시작, 계단 끝, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳)가 두 칸씩 크게 있고, 다른 표시와 도구 펼치기 안에 나머지 표시들과 잠깐 멈춤, 계단 칸수 고치기가 있습니다. 계단과 횡단보도는 시작을 찍으면 끝도 꼭 찍으셔야 하며, 그 사이 칸수와 걸음을 셈해 알려 드립니다. 에스컬레이터, 지하철, 버스는 탈 때와 내릴 때를 찍으시면 그 사이는 걸음으로 재지 않습니다. 문은 딱 찍고 두 걸음 앞에서 한 번 더 찍으셔야 확실한 문이 됩니다.",
             // 2.34.0 (261025-A30, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음, 아이폰 2.34.0과 같음)
             "점자블록 — 가까운 길로 그리고 있는지 없는지만" to "점자블록은 이어졌다 끊어졌다 하는 곳이 많습니다. 그래서 점지도는 점자블록을 따라 돌아가는 길이 아니라 가깝고 안전한 길로 그려 주십시오. 그리고 그 길 위에서 점자블록이 있는지 없는지만 남겨 주십시오. 점자블록이 시작되는 곳에서 점자블록 있음을, 끊어지는 곳에서 점자블록 끊김을, 끊겼다가 다시 나오는 곳에서 점자블록 다시 이어짐을 누르십시오. 말로 표시에서 점자블록 있음, 점자블록 끊김, 점자블록 다시 이어짐이라고 말씀하셔도 됩니다. 길손님께는 그 자리 앞에서 미리, 닿으시면 한 번 더 알려 드립니다. 끊기는 곳이 길손님이 가장 헷갈리시는 곳이니, 목소리 토막에 끊긴 뒤 무엇을 따라가면 되는지, 예를 들어 9시 방향 화단 턱을 따라가시면 됩니다처럼 한마디 남겨 주시면 더 좋습니다. 가까운 길이라도 차가 다니는 길이거나 위험한 곳이 있으면 안전한 길을 먼저 고르시고 조심할 곳을 남겨 주십시오.",
             "꺾임과 굽은 길" to "길이 꺾이는 곳에서는 꺾임 단추 하나만 누르시고 그대로 돌아서 걸으시면 됩니다. 몇 시 방향인지는 고르지 않으셔도 됩니다. 폰의 회전 센서가 몸이 돈 만큼 재서, 다 도신 뒤 2시 방향으로 꺾임처럼 남기고 한 번 알려 드립니다. 위성은 쓰지 않으므로 건물 옆에서도 맞습니다. 25도보다 적게 도셨으면 꺾임이 아니므로 남기지 않습니다. 방향이 틀렸으면 곧바로 말로 표시를 누르고 몇 시 방향인지 말씀하시면, 새로 남기지 않고 방금 것을 고칩니다. 공원 산책로나 건물을 끼고 도는 길처럼 몇 걸음에 걸쳐 둥글게 돌아가는 곳은 굽은 길이 시작되는 곳에서 굽은 길 시작을, 다 돌아 곧장 가게 되는 곳에서 굽은 길 끝을 누르십시오. 그 사이 걸음과 돈 방향을 폰이 재서 15걸음 동안 3시 방향으로 천천히 굽은 길처럼 남기고, 길손님께는 굽은 길 앞에서 미리 알려 드립니다. 목소리 토막을 켜 두셨으면 딩동 소리 뒤에 꺾는 곳에서 손이나 지팡이로 알 수 있는 것, 예를 들어 벽이 끝나는 모서리처럼 한마디 남겨 주십시오. 길손님이 걸으실 때 그 목소리를 들려 드립니다. 꺾임과 굽은 길은 폰이 저절로 남기기도 합니다. 걷다가 몸이 35도 넘게 돌고 다시 곧게 걸으시면, 12걸음 안에 다 돈 것은 꺾임으로, 더 길게 천천히 돈 것은 굽은 길로 폰이 알아채 남기고 짧게 진동합니다. 틀렸으면 30초 안에 화면 맨 위의 방금 저절로 남긴 표시 빼기를 누르십시오. 손으로 꺾임이나 굽은 길을 누르신 자리에서는 저절로 남기지 않습니다. 다른 표시와 도구 펼치기 안의 꺾임·굽은 길 저절로 남기기로 끄고 켤 수 있으며, 처음에는 켜져 있습니다. 올린 점지도는 협회가 A급, B급, C급으로 매깁니다. A급은 점검에서 고칠 곳이 없고 출발과 도착 이름이 있으며 걸음 거리와 위성 거리가 거의 맞는 길입니다. B급은 고칠 곳이 3곳 이하인 길, C급은 걸음이 빈 구간이 있거나 고칠 곳이 많은 길입니다. B급과 C급은 보완 목록에 올라 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있고, 보완해서 기준을 넘으면 등급이 저절로 오릅니다.",

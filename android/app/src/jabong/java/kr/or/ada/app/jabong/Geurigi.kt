@@ -386,6 +386,9 @@ object Geurigi {
             put("bopok", Seoljeong.bopok); put("bopokMode", Seoljeong.bopokMode)   // 2.15.0 (점검) 아이폰처럼 혼자(honja)·동반자(dongban) — 예전엔 늘 "jaem" 으로 박혀 있었음
             put("beonho", JabongNae.beonho); put("georeum", 0); put("olim", false); put("meomchum", false)
             put("gigi", MomSensor.gigiJeongbo(c))
+            // 2.43.0 보폭을 어떻게 얻었나(세 번 잼·키 어림·직접 넣음)와 세 번 잰 기록 — 협회가 길손님 빠르기에 맞춰 거리를 고칠 때 씀
+            put("bopokGeunwon", JbBopok.geunwon(c)); JbBopok.sebeon(c)?.let { put("bopok3", it) }
+            put("neungryeok", JbNeungryeok.salpigi(c))   // 2.43.0 폰 기능 조용히 남김(화면에는 말하지 않음)
         }
         stGijun = Wichi.georeumSu
         openPair = null; nakOpen = null; rideMode = ""; mureum = null
@@ -1152,6 +1155,11 @@ object Geurigi {
         b.put("bopokMode", g.optString("bopokMode", Seoljeong.bopokMode).let { if (it == "jaem") Seoljeong.bopokMode else it })   // 2.15.0 옛 길의 "jaem" 도 바로잡아 보냄
         b.put("pts", g.optJSONArray("pts") ?: JSONArray()); b.put("marks", g.optJSONArray("marks") ?: JSONArray())
         b.put("gs", g.optJSONArray("gs") ?: JSONArray()); b.put("sori", sori)
+        // 2.43.0 보폭 세 번 기록·보폭 근원, 2.42.0 말하며 걷기의 말 기록 — 협회 원본에 함께 남김
+        g.optString("bopokGeunwon", "").takeIf { it.isNotEmpty() }?.let { b.put("bopokGeunwon", it) }
+        g.optJSONObject("bopok3")?.let { b.put("bopok3", it) }
+        g.optJSONObject("neungryeok")?.let { b.put("neungryeok", it) }
+        g.optJSONArray("malgirok")?.takeIf { it.length() > 0 }?.let { b.put("malgirok", it) }
         b.put("app", "android-jabong-" + JabongPan.pan)
         // 2.21.0 AI 밑그림과 견준 것 — 협회 점검에 참고로만(점지도에는 싣지 않음)
         g.optJSONObject("mit")?.let { m ->
