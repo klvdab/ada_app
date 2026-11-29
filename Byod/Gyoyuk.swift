@@ -146,7 +146,7 @@ struct GyoyukView: View {
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; SeoljeongDoragagi.jigeum = ""; ByodGirok.shared.namgi("gyoyuk_datgi", ["hwamyeon": jemok]) }
         .alert(jemok + "에서 나가기", isPresented: $mutgi) {
-            Button("나가기", role: .destructive) { dwiro() }
+            Button("나가기", role: .destructive) { GyoyukPan.kkeutNaegi { dwiro() } }   // 1.19.1 방송·녹화를 제대로 끝낸 뒤 나감
             Button("머무르기", role: .cancel) { }
         } message: {
             Text("방송이나 녹화 중이면 멈춥니다. 나가시겠습니까?")
@@ -158,6 +158,31 @@ struct GyoyukPan: UIViewRepresentable {
     static let JUSO = "https://lvd.ada.or.kr/bfblive/gyoyuk.html"
     static let LIVE = "https://lvd.ada.or.kr/bfblive/bang2.html"
     static let TV = "https://lvd.ada.or.kr/lvds/lvds_live.html"   // 1.5.0 TV해설방송 하기
+    /// 1.19.1 (261128 새방클, 이사장님 지시 「빠진 기능 보완」) 지금 열린 녹화·방송 화면 — 나갈 때 방송을 제대로 끝내려고
+    static weak var jigeumWeb: WKWebView?
+    /// 1.19.1 나가기 — 화면의 「끝내기」를 눌러 남은 조각을 다 보내고 방을 닫은 뒤 나감(11-28 볼권리 8차에서 화면만 닫혀 방이 10분 동안 열려 있던 일). 방송·녹화 중이 아니면 바로 나감
+    /// 화면이 「남은 조각을 다 보내고 방을 닫았다」(__lvdKkeutDoem 1)고 알릴 때까지 0.5초마다 보고 나감 — 늦어도 8초면 나감(인터넷이 약해 조각이 밀린 녹화도 끝까지 담기게)
+    static func kkeutNaegi(_ kkeut: @escaping () -> Void) {
+        guard let w = jigeumWeb else { kkeut(); return }
+        w.evaluateJavaScript("window.__lvdNagagi ? window.__lvdNagagi() : 0") { r, _ in
+            let n = (r as? NSNumber)?.intValue ?? 0
+            if n != 1 { kkeut(); return }
+            ByodGirok.shared.namgi("gyoyuk_kkeutnaegi", [:])
+            let sijak = Date()
+            func bogi() {
+                w.evaluateJavaScript("window.__lvdKkeutDoem === 1 ? 1 : (window.__lvdKkeutDoem === 0 ? 0 : 2)") { r2, _ in
+                    let d = (r2 as? NSNumber)?.intValue ?? 2
+                    let jinan = Date().timeIntervalSince(sijak)
+                    if d == 1 || jinan >= 8 || (d == 2 && jinan >= 2.5) {   // 2: 화면이 옛 판(알림 없음) — 예전처럼 2.5초
+                        if d != 1 { ByodGirok.shared.namgi("gyoyuk_kkeutnaegi_gidarimkkeut", ["cho": String(Int(jinan))]) }
+                        kkeut(); return
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { bogi() }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { bogi() }
+        }
+    }
     var juso = GyoyukPan.JUSO
     final class Dowumi: NSObject, WKUIDelegate {
         // 카메라·마이크를 화면에 넘겨 줌(아이폰이 앱에 처음 한 번 허락을 물음)
@@ -179,6 +204,7 @@ struct GyoyukPan: UIViewRepresentable {
         c.userContentController.add(SeoljeongYeolgi.shared, name: "lvdSeoljeong")   // 1.17.1 화면의 「설정 열기」 단추
         c.userContentController.addUserScript(WKUserScript(source: GyoyukGirok.JS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: c)
+        GyoyukPan.jigeumWeb = w   // 1.19.1
         w.uiDelegate = context.coordinator
         w.navigationDelegate = GyoyukGirok.shared
         w.isOpaque = false
