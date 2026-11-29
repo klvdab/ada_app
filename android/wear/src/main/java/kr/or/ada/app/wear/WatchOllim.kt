@@ -108,7 +108,7 @@ object WatchOllim {
                 u.disconnect()
             } catch (e: Exception) {}
             if (!ok) {
-                main.post { jinhaengJung = false; mal("새 판을 받지 못했습니다. 폰과 이어져 있는지 확인하시고 다시 눌러 주십시오.") }
+                main.post { jinhaengJung = false; mal("새 판을 받지 못했습니다. 폰과 연결되어 있는지 확인하시고 다시 눌러 주십시오.") }
                 return@Thread
             }
             try {

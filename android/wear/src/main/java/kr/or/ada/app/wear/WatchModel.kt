@@ -48,7 +48,7 @@ object WatchModel {
     const val P_DAP = "/gilnun/dap"
     const val P_TTEOLLIM = "/gilnun/tteollim"
     private const val WURL = "https://lvd.ada.or.kr/jeom/watch.php"
-    const val MOT_MAL = "폰의 길눈과 이어져 있지 않습니다. 폰에서 길눈을 열어 주십시오."
+    const val MOT_MAL = "폰의 길눈과 연결되어 있지 않습니다. 폰에서 길눈을 열어 주십시오."
 
     private val main = Handler(Looper.getMainLooper())
     private val il = Executors.newSingleThreadExecutor()
@@ -276,7 +276,7 @@ object WatchModel {
         val c = ctx ?: return
         val mot = "위치를 잡지 못했습니다. 하늘이 보이는 곳에서 다시 눌러 주십시오."
         if (c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            speak("폰의 길눈과 이어져 있지 않고, 워치에 위치 허락이 없어 자리를 알 수 없습니다.", "failure"); return
+            speak("폰의 길눈과 연결되어 있지 않고, 워치에 위치 허락이 없어 자리를 알 수 없습니다.", "failure"); return
         }
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: run { speak(mot, "failure"); return }
         val pv = when {
