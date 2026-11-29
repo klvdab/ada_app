@@ -283,6 +283,13 @@ object Geurigi {
         if (z.isEmpty()) return
         val p = jari ?: jigeumJari()
         if (z.length <= 6 && (z.startsWith("아니") || z.startsWith("취소") || z.startsWith("지워") || z.startsWith("잘못"))) {
+            // 2.44.0 폰이 30초 안에 저절로 찾은 꺾임·계단 끝이 말로 남긴 것보다 나중이면 그것을 뺌
+            val maMalo = (0 until marks.length()).mapNotNull { marks.optJSONObject(it) }.filter { it.optBoolean("malo") }.maxOfOrNull { it.optInt("t") } ?: -1
+            if (jadongMa > 0L && System.currentTimeMillis() - jadongMa < 30000 && (maMalo < 0 || chobun - maMalo > (System.currentTimeMillis() - jadongMa) / 1000)) {
+                Eum.naegi(EumJong.TTAENG); Jindong.hagi("long")
+                jadongBbaegi()
+                return
+            }
             for (i in marks.length() - 1 downTo 0) {
                 val m = marks.optJSONObject(i) ?: continue
                 if (m.optBoolean("malo") && chobun - m.optInt("t") <= 30) {
@@ -562,12 +569,16 @@ object Geurigi {
         val g = gil ?: return
         meomchugi()
         if (sangtae == Sangtae.GEOREUM) { pts.put(jigeumJari()); g.put("georeum", georeum) }
+        // 2.44.0 짝 표시 없애기 — 끝을 남기지 않은 계단·횡단보도는 다 걸은 자리에 끝을 저절로 남김
+        var jjakMal = ""
+        openPair?.let { o -> if (PAIR[o.optString("name")]?.ride != true && pts.length() > 0) { val e = PAIR[o.optString("name")]?.end ?: "끝"; jjakDatgi(pts.getJSONObject(pts.length() - 1), "kkeut"); jjakMal = " ${o.optString("name")}의 끝을 다 걸으신 자리로 저절로 남겼습니다. 올리기 전 점검에서 살펴보겠습니다." } }
         MomSensor.kkeugi()
         JabongService.kkeugi(ctx)
         g.put("kkeut", System.currentTimeMillis() / 1000.0 - 978307200.0)
         g.put("meomchum", false)
         g.put("pts", pts); g.put("marks", marks); g.put("gs", gs); g.put("malgirok", malgirok)
         sangtae = Sangtae.SWIM
+        jgHist.clear()
         mureum = null
         val gr = g.optInt("georeum", 0)
         val geori = (gr * g.optDouble("bopok", Seoljeong.bopok)).toInt()
@@ -578,6 +589,7 @@ object Geurigi {
             val cha = abs(n2 - gr).toDouble() / gr
             mal += if (cha <= 0.1) " 몸 센서로 센 걸음도 ${n2}걸음으로 잘 맞습니다." else " 몸 센서로 센 걸음은 ${n2}걸음이라 차이가 큽니다. 올리기 전 점검에서 살펴보겠습니다."
         }
+        mal += jjakMal
         openPair?.let { o -> mal += " ${o.optString("name")}의 짝인 ${PAIR[o.optString("name")]?.end ?: "끝"} 표시가 없습니다. 올리기 전 점검에서 다시 여쭙겠습니다." }
         if (nakOpen != null) mal += " 낙상 주의 시작 뒤에 낙상 주의 끝 표시가 없습니다. 길눈은 그 표시부터 열 걸음을 낙상 주의 구간으로 봅니다."   // 2.20.0
         nakOpen = null
@@ -591,7 +603,7 @@ object Geurigi {
         try { jigeumPail()?.delete() } catch (e: Exception) {}
         Girok.namgi("jb_geurigi_kkeut", mapOf("id" to g.optString("id"), "georeum" to gr, "georeum2" to n2, "pyosi" to marks.length(), "jari" to pts.length()))
         gil = null
-        alrigi(mal)
+        alrigi(mal + " " + gilIlgiMal(g))   // 2.44.0 다 걸은 뒤 남긴 표시를 차례로 읽어 드림
         mitGyeonjugi(g.optString("id"))   // 2.21.0
         // 도착한 자리 주소를 저절로 적음
         // 261019 이사장님 승인 「1」 — 도착지 이름을 넣으셨으면 그 이름을 알리고 주소는 적지도 말하지도 않음
@@ -645,6 +657,8 @@ object Geurigi {
         mureum?.let { if (System.currentTimeMillis() - it.ttae > 20000) { mureum = null; bakkwim?.invoke() } }
         // 2.11.0 계단 여쭙기 없앰, 꺾임 여쭙기는 켰을 때만
         kkeokJaegiBoda(p)   // 2.34.0 꺾임을 누른 뒤 몸이 돈 각도 재기
+        gyedanBoda()        // 2.44.0 계단이 끝나면 높이로 알아보고 끝을 저절로
+        jariJeomgeom(p)     // 2.44.0 걷는 자리에서 바로 살핌(걸음이 세어지는지)
         // 2.35.0 꺾임·굽은 길 저절로 남기기(처음값 켬). 끄면 예전처럼 꺾임 여쭙기를 켰을 때만 여쭘
         if (rideMode.isEmpty() && kkeokJaegi == null && gubeunOpen == null) {
             if (ctx?.let { kkeokJadong(it) } != false) jadongBoda()
@@ -740,6 +754,23 @@ object Geurigi {
         Tomak.dakgi()                 // 2.10.0 앞 표시의 토막을 듣는 중이면 닫음
         tomakDaegi = name to st       // 안내 말이 끝나면 짧게 귀를 엶(alrigi 가 이어 받음)
         if (JbMalgeotgi.kyeojim) tomakDaegi = null   // 2.42.0 말하며 걷기 중에는 마이크를 토막 녹음에 넘기지 않음
+
+        // 2.44.0 (자봉 4단계) 짝 표시 없애기 — 계단·횡단보도 끝을 잊고 다른 표시를 남기면 그 자리에 끝을 저절로 남김
+        openPair?.let { o -> if (name != PAIR[o.optString("name")]?.end) jjakDatgi(p, "daeum") }
+        // 2.44.0 꺾임 먼저 찾기 — 폰이 방금(20초 안) 저절로 찾은 꺾임이 있으면, 꺾임을 누르거나 말하신 것은 그 꺾임이 맞다는 확인으로 받음
+        if ((name == "꺾임" || name.endsWith("방향으로 꺾임")) && jadongMa > 0L && System.currentTimeMillis() - jadongMa < 20000 && jadongMaSt.size == 1) {
+            val i = (0 until marks.length()).firstOrNull { k -> marks.optJSONObject(k)?.let { x -> x.optBoolean("jadong") && x.optInt("st") == jadongMaSt[0] } == true }
+            if (i != null) {
+                val x = marks.getJSONObject(i)
+                val ap = x.optString("name")
+                if (name != "꺾임") x.put("name", name)
+                x.put("hwagin", true); if (malo) x.put("malo", true)
+                jadongMa = 0L; jadongMaSt = emptyList(); tomakDaegi = null; jeojang()
+                Girok.namgi("jb_jadong_hwagin", mapOf("ap" to ap, "name" to x.optString("name")))
+                alrigi(if (name == "꺾임" || name == ap) "폰이 찾은 ${ap}이 맞다고 담았습니다." else "폰이 찾은 꺾임을 ${name}으로 고쳤습니다.")
+                return
+            }
+        }
 
         // 2.34.0 (261025-A30, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음) 꺾임은 단추 하나 —
         //   누르는 순간 자리만 찍고, 몇 시 방향인지는 몸이 다 돈 뒤 폰의 회전 센서(없으면 나침반)로 재서 정함. 위성은 쓰지 않음
@@ -841,7 +872,11 @@ object Geurigi {
             m.put("kind", jj.kind); if (jj.up.isNotEmpty()) m.put("up", jj.up)
             if (jj.ride) { m.put("ride", true); rideMode = jj.kind }
             marks.put(m); jeojang()
-            alrigi(name + "을 남겼습니다. " + if (jj.ride) "내리실 때 ${jj.end}을 눌러 주십시오. 타고 가시는 동안은 걸음으로 재지 않습니다." else "끝나는 곳에서 ${jj.end}을 눌러 주십시오.")
+            alrigi(name + "을 남겼습니다. " + when {
+                jj.ride -> "내리실 때 ${jj.end}을 눌러 주십시오. 타고 가시는 동안은 걸음으로 재지 않습니다."
+                jj.kind == "계단" -> "계단이 끝나 평지를 걸으시면 폰이 높이로 알아보고 계단 끝을 저절로 남깁니다. 끝에서 계단 끝이라고 하셔도 됩니다."   // 2.44.0
+                else -> "건너편 인도에 올라서시면 ${jj.end}을 눌러 주십시오. 잊으셔도 다음 표시를 남길 때 저절로 끝을 남깁니다."   // 2.44.0
+            })
             return
         }
         val o = openPair
@@ -1342,8 +1377,104 @@ object Geurigi {
         jeojang()
         Jindong.hagi(if (total > 0) "right" else "left")
         Girok.namgi("jb_jadong", mapOf("gak" to total.roundToInt(), "si" to s, "georeum" to georeumSu, "jong" to if (georeumSu <= 12) "kkeok" else "gubeun"))
-        alrigi("$mal 틀렸으면 방금 저절로 남긴 표시 빼기를 누르십시오.")
+        // 2.44.0 꺾임 먼저 찾기 — 말하며 걷기 중이면 말 대신 그 단추에 불·소리·진동(제 말소리가 받아쓰기에 섞이지 않게)
+        if (JbMalgeotgi.kyeojim) {
+            JbMalgeotgi.bulKyeogi(if (georeumSu <= 12) bulDanchu("${s}시 방향으로 꺾임") else "굽은 길 시작")
+            Eum.naegi(EumJong.HWAKSIN)
+            jjalge = true
+            try { alrigi("$mal 맞으면 꺾임이라고 하시고, 틀렸으면 아니야라고 하십시오.") } finally { jjalge = false }
+        } else alrigi("$mal 맞으면 꺾임을 누르시고, 틀렸으면 방금 저절로 남긴 표시 빼기를 누르십시오.")
         bakkwim?.invoke()
+    }
+
+    // MARK: 2.44.0 (261129-A41, 이사장님 승인 자봉 4단계) 짝 표시 없애기·걷는 자리 점검·다 걸은 뒤 읽기
+
+    /** 열린 계단·횡단보도 짝을 p 자리에서 닫음(저절로) — 사이 걸음과 거리를 시작 표시에 적고, 끝 표시에 jadong 을 붙임 */
+    private fun jjakDatgi(p: JSONObject, iyu: String) {
+        val o = openPair ?: return
+        val jj = PAIR[o.optString("name")] ?: return
+        if (jj.ride) return
+        val m = JSONObject()
+        m.put("t", p.optInt("t")); m.put("st", maxOf(p.optInt("st"), o.optInt("st"))); m.put("name", jj.end)
+        for (k in listOf("h", "lat", "lon", "acc", "hy", "st2", "dg", "ralt")) if (p.has(k)) m.put(k, p.get(k))
+        val n = m.optInt("st") - o.optInt("st")
+        val d = geori(o, m)
+        marks.optJSONObject(o.optInt("idx"))?.apply { put("cnt", n); put("dist", d) }
+        m.put("pairOf", o.optString("name")); m.put("kind", jj.kind); m.put("jadong", true); m.put("jadongIyu", iyu)
+        openPair = null
+        pyosiNeoki(m)
+        jeojang()
+        Girok.namgi("jb_jjak_jadong", mapOf("name" to jj.end, "iyu" to iyu, "cnt" to n))
+    }
+
+    /** 계단 안에서 높이(기압)가 1미터 넘게 바뀐 뒤, 4초 동안 3걸음 넘게 걸었는데 높이가 그대로면 계단이 끝난 것 */
+    private fun gyedanBoda() {
+        val o = openPair ?: return
+        if (PAIR[o.optString("name")]?.kind != "계단") return
+        val n = pts.length()
+        val pi = o.optInt("pi", n)
+        if (n < 6 || n - pi < 6) return
+        fun nopi(i: Int): Double? = pts.optJSONObject(i)?.let { if (it.has("ralt")) it.getDouble("ralt") else null }
+        val a0 = nopi(pi) ?: return
+        val now = nopi(n - 1) ?: return
+        val ap4 = nopi(n - 5) ?: return
+        val gr = (pts.optJSONObject(n - 1)?.optInt("st") ?: 0) - (pts.optJSONObject(n - 5)?.optInt("st") ?: 0)
+        if (abs(now - a0) >= 1.0 && abs(now - ap4) < 0.15 && gr >= 3) {
+            jjakDatgi(pts.getJSONObject(n - 5), "nopi")
+            Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+            if (JbMalgeotgi.kyeojim) {
+                JbMalgeotgi.bulKyeogi("계단 끝")
+                jjalge = true
+                try { alrigi("계단 끝을 저절로 남겼습니다.") } finally { jjalge = false }
+            } else alrigi("계단이 끝난 것을 높이로 알아보고 계단 끝을 저절로 남겼습니다.")
+        }
+    }
+
+    /** 걷는 자리 점검 — 30초 동안 몸 센서는 걸음을 세는데 폰 걸음 센서가 거의 세지 못하거나, 둘이 크게 다르면 바로 알림(90초에 한 번까지) */
+    private val jgHist = ArrayDeque<Triple<Long, Int, Int>>()
+    private var jgMa = 0L
+    private fun jariJeomgeom(p: JSONObject) {
+        if (rideMode.isNotEmpty() || !p.has("st2")) { jgHist.clear(); return }
+        val now = System.currentTimeMillis()
+        val st = p.optInt("st"); val st2 = p.optInt("st2")
+        jgHist.addLast(Triple(now, st, st2))
+        while (jgHist.isNotEmpty() && now - jgHist.first().first > 30000) jgHist.removeFirst()
+        if (now - jgMa < 90000 || jgHist.size < 20) return
+        val a = jgHist.first()
+        val d1 = st - a.second; val d2 = st2 - a.third
+        val mal = when {
+            d2 >= 20 && d1 <= 2 -> "걸음이 세어지지 않고 있습니다. 폰을 가슴 앞에 바로 들고 걸어 주십시오."
+            d1 >= 20 && d2 >= 10 && abs(d1 - d2).toDouble() / d1 > 0.35 -> "걸음이 고르게 세어지지 않습니다. 폰을 가슴 앞에 바로 들고 일정하게 걸어 주십시오."
+            else -> return
+        }
+        jgMa = now
+        Girok.namgi("jb_jari_jeomgeom", mapOf("d1" to d1, "d2" to d2))
+        alrigi(mal)
+    }
+
+    /** 방금 마친 길 */
+    fun majimakGil(): JSONObject? = majimakId?.let { gilChatgi(it) }
+
+    /** 다 걸은 뒤 읽기 — 남긴 표시를 걸음 차례로, 앞 표시에서 몇 걸음 가서 무엇인지 */
+    fun gilIlgiMal(g: JSONObject?): String {
+        val ms = g?.optJSONArray("marks") ?: return "읽어 드릴 길이 없습니다."
+        val list = (0 until ms.length()).mapNotNull { ms.optJSONObject(it) }.sortedBy { it.optInt("st") }
+        if (list.isEmpty()) return "남기신 표시가 없습니다."
+        val sb = StringBuilder("남기신 표시를 차례로 읽어 드립니다.")
+        var ap = 0
+        list.forEachIndexed { i, m ->
+            val st = m.optInt("st"); val gap = st - ap; ap = maxOf(ap, st)
+            sb.append(" ${i + 1}, ").append(if (gap <= 0) "같은 자리에서 " else "${gap}걸음 가서 ").append(m.optString("name"))
+            val kd = m.optString("kind")
+            if (m.has("cnt") && kd == "계단") sb.append(", ${m.optInt("cnt")}칸")
+            else if (m.has("cnt") && (kd == "횡단보도" || kd == "굽은 길" || kd == "낙상 주의") && !m.has("pairOf")) sb.append(", ${m.optInt("cnt")}걸음")
+            if (m.optBoolean("jadong")) sb.append(if (m.optBoolean("hwagin")) ", 폰이 찾고 확인하심" else ", 폰이 찾음")
+            sb.append(".")
+        }
+        val gr = g.optInt("georeum", 0)
+        if (gr > ap) sb.append(" 마지막 표시에서 ${gr - ap}걸음 가서 도착.")
+        sb.append(" 틀린 곳이 있으면 이 길을 지우고 다시 그려 주십시오.")
+        return sb.toString()
     }
 
     /** 2.35.0 표시를 걸음 차례에 맞는 자리에 끼워 넣고, 뒤에 열려 있는 짝들의 번호를 하나씩 밂 */
