@@ -42,6 +42,7 @@ class BogiHwamyeon : Activity() {
     private var tonghwa = false      // 통화 때문에 멈춤
     private var teulgo = false       // 틀고 있는가(준비 중 포함)
     private var dasiSu = 0           // 끊겨서 저절로 다시 붙은 수
+    private var gidariJung = false   // 2.14.0 보내는 쪽이 잠시 멈춰 기다리는 중
     private var boyeojunMal = ""
 
     private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -121,7 +122,7 @@ class BogiHwamyeon : Activity() {
         bv = VideoView(this).apply { contentDescription = "현장영상해설 방송 영상" }
         teul.addView(bv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         mom.addView(teul, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        dasiDanchu = danchu("영상 다시 이어 보기") { dasiSu = 0; teulgi() }
+        dasiDanchu = danchu("영상 다시 이어 보기") { dasiSu = 0; gidariJung = false; teulgi() }
         dasiDanchu.visibility = View.GONE
         mom.addView(dasiDanchu, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         mom.addView(danchu("뒤로") { dwiro() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -142,21 +143,14 @@ class BogiHwamyeon : Activity() {
             try { Girok.namgi("bogi", mapOf("mal" to "영상 오류", "sid" to sid, "what" to what, "extra" to extra)) } catch (_: Exception) { }
             teulgo = false
             if (tonghwa) return@setOnErrorListener true
-            if (dasiSu < 3) {   // 잠깐 끊긴 것이면 저절로 다시 붙음(세 번까지)
-                dasiSu++
-                allim("영상이 끊겨 다시 잇고 있습니다.")
-                hd.postDelayed({ if (!tonghwa && !isFinishing) teulgi() }, 3000)
-            } else {
-                allim("영상을 잇지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
-                dasiDanchu.visibility = View.VISIBLE
-            }
+            // 2.14.0 (261128 새방클) 다시 잇기 전에 방송이 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 조각을 되풀이해 틀던 일
+            bangSalpigi { st -> dwiil(st) }
             true
         }
         bv.setOnCompletionListener {
-            // 생방송 목록이 끝났다고 알려 옴 — 방송이 끝났거나 보내는 쪽이 멈춤
+            // 생방송 목록이 끝났다고 알려 옴 — 방송이 끝났거나 보내는 쪽이 멈춤. 2.14.0 중계에 물어 끝났으면 첫 화면으로, 아니면 다시 이음
             teulgo = false
-            allim("영상 방송이 끝났습니다. 뒤로 가시면 첫 화면으로 돌아갑니다.")
-            dasiDanchu.visibility = View.VISIBLE
+            if (!tonghwa) bangSalpigi { st -> dwiil(st) }
         }
 
         Deut.bogiJung = true   // 듣기 일꾼은 소리를 쉼
@@ -165,6 +159,72 @@ class BogiHwamyeon : Activity() {
         if (!tonghwaJung()) teulgi() else { tonghwa = true; allim("전화 중이라 통화가 끝나면 영상을 틀어 드립니다.") }
         hd.postDelayed(salpim, 1000)
         hd.postDelayed({ wiDwiro.requestFocus() }, 250)
+    }
+
+    /** 2.14.0 잠깐 끊긴 것이면 저절로 다시 붙음(세 번까지), 그래도 안 되면 다시 이어 보기 단추 */
+    private fun dasiJalmot() {
+        if (dasiSu < 3) {
+            dasiSu++
+            allim("영상이 끊겨 다시 잇고 있습니다.")
+            hd.postDelayed({ if (!tonghwa && !isFinishing) teulgi() }, 3000)
+        } else {
+            allim("영상을 잇지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
+            dasiDanchu.visibility = View.VISIBLE
+        }
+    }
+
+    /** 2.14.0 중계 대답에 따라 — 0 방이 닫힘(첫 화면으로), 2 보내는 쪽이 잠시 멈춤(기다림), 1 살아 있음(다시 이음) */
+    private fun dwiil(st: Int) {
+        when (st) {
+            0 -> bangKkeunnam()
+            2 -> gidarigi()
+            else -> dasiJalmot()
+        }
+    }
+
+    /** 2.14.0 방이 닫힘 — 알리고 3초 뒤 첫 화면으로 */
+    private fun bangKkeunnam() {
+        gidariJung = false
+        dasiDanchu.visibility = View.GONE
+        allim("이 방송은 끝났습니다. 첫 화면으로 돌아갑니다.")
+        try { Girok.namgi("bogi", mapOf("mal" to "방송 끝나 영상 닫음", "sid" to sid)) } catch (_: Exception) { }
+        hd.postDelayed({ if (!isFinishing) dwiro() }, 3000)
+    }
+
+    /** 2.14.0 보완 — 방은 열려 있는데 45초 넘게 조각이 안 옴(보내는 쪽 「일시정지」·인터넷 끊김). 닫지 않고 15초마다 물어, 다시 나오면 이어 틀고 방이 닫히면 첫 화면으로 */
+    private fun gidarigi() {
+        if (!gidariJung) {
+            gidariJung = true
+            dasiDanchu.visibility = View.GONE
+            allim("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 이어 드립니다.")
+            try { Girok.namgi("bogi", mapOf("mal" to "보내는 쪽 멈춰 기다림", "sid" to sid)) } catch (_: Exception) { }
+        }
+        hd.postDelayed({
+            if (gidariJung && !tonghwa && !isFinishing) bangSalpigi { st ->
+                if (!gidariJung || tonghwa) return@bangSalpigi
+                when (st) {
+                    0 -> bangKkeunnam()
+                    1 -> { gidariJung = false; dasiSu = 0; allim("방송이 다시 나옵니다. 영상을 잇습니다."); teulgi() }
+                    else -> gidarigi()
+                }
+            }
+        }, 15000)
+    }
+
+    /** 2.14.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 잇기) */
+    private fun bangSalpigi(f: (Int) -> Unit) {
+        Thread {
+            var st = 1
+            try {
+                val c = java.net.URL(Deut.JUNGYE + "/sangtae?sid=" + Uri.encode(sid)).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 6000; c.useCaches = false
+                val j = org.json.JSONObject(c.inputStream.bufferedReader().readText())
+                if (j.optBoolean("ok", false)) {
+                    st = if (!j.optBoolean("on", false)) 0 else if (j.optDouble("maji", 0.0) < 45) 1 else 2
+                }
+            } catch (_: Exception) { }
+            hd.post { if (!isFinishing) f(st) }
+        }.start()
     }
 
     /** 지금 나가는 자리부터 틂 — 생방송이라 처음부터 목록을 다시 받음 */
