@@ -10,6 +10,7 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" /><!-- 2.42.0 말하며 걷기: 화면이 꺼져도 듣기 -->
     <!-- 261002-J1 긴급통화 받기 — 기다리는 알림 칸의 자봉(안드로이드 14 이상은 쓰임새를 밝혀야 함) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -62,7 +63,7 @@
         <service
             android:name="kr.or.ada.app.jabong.JabongService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location|microphone" />
 
         <service
             android:name="kr.or.ada.app.jabong.JabongDaegiService"
