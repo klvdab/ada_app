@@ -398,7 +398,7 @@ class SueopActivity : Activity() {
                 if (beonho != b || !sallim) return@post
                 val jj = j
                 if (jj == null) { motBatgi(); return@post }
-                if (kkeunkim) { kkeunkim = false; kkeunkimBoigi(); allim("다시 이어졌습니다.") }
+                if (kkeunkim) { kkeunkim = false; kkeunkimBoigi(); allim("다시 연결되었습니다.") }
                 mot = 0
                 if (!jj.optBoolean("ok", false)) {
                     if (cheotBogi || jj.optString("why") == "bang") {
@@ -433,7 +433,7 @@ class SueopActivity : Activity() {
         if (mot == 5 && !kkeunkim) {
             kkeunkim = true
             kkeunkimBoigi()
-            allim("수업 화면과 잠시 끊겼습니다. 저절로 다시 잇습니다.")
+            allim("수업 화면과 잠시 끊겼습니다. 저절로 다시 연결합니다.")
             Girok.namgi("sueop_kkeunkim", mapOf("bang" to beonho))
         }
     }
@@ -541,7 +541,7 @@ class SueopActivity : Activity() {
         box.addView(gl, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         meoriBox = box
         mom.addView(box)
-        kkeunkimJul = geul("수업 화면과 잠시 끊겼습니다. 저절로 다시 잇습니다.", 19f, true, Saek.norang).apply { visibility = View.GONE }
+        kkeunkimJul = geul("수업 화면과 잠시 끊겼습니다. 저절로 다시 연결합니다.", 19f, true, Saek.norang).apply { visibility = View.GONE }
         mom.addView(kkeunkimJul)
         allimJul = geul("", 21f, true, Saek.norang)
         mom.addView(allimJul)
