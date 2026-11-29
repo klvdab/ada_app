@@ -197,12 +197,36 @@ class GyoyukActivity : Activity() {
         }
     }
 
+    /** 1.17.1 (261128 새방클, 이사장님 지시 「빠진 기능 보완」) 나가기 — 화면의 「끝내기」를 눌러 남은 조각을 다 보내고 방을 닫은 뒤 나감. 방송·녹화 중이 아니면 바로 나감.
+     *  화면이 「다 보냈다」(__lvdKkeutDoem 1)고 알릴 때까지 0.5초마다 보고, 늦어도 8초면 나감 */
+    private fun kkeutNaegi() {
+        try {
+            web.evaluateJavascript("window.__lvdNagagi ? window.__lvdNagagi() : 0") { r ->
+                if ((r ?: "").trim() != "1") { finish(); return@evaluateJavascript }
+                try { Girok.namgi("gyoyuk_kkeutnaegi", mapOf()) } catch (_: Exception) { }
+                val sijak = System.currentTimeMillis()
+                fun bogi() {
+                    if (isFinishing) return
+                    web.evaluateJavascript("window.__lvdKkeutDoem === 1 ? 1 : (window.__lvdKkeutDoem === 0 ? 0 : 2)") { r2 ->
+                        val d = (r2 ?: "").trim().toIntOrNull() ?: 2
+                        val jinan = System.currentTimeMillis() - sijak
+                        if (d == 1 || jinan >= 8000 || (d == 2 && jinan >= 2500)) {   // 2: 화면이 옛 판(알림 없음) — 예전처럼 2.5초
+                            if (d != 1) try { Girok.namgi("gyoyuk_kkeutnaegi_gidarimkkeut", mapOf("cho" to (jinan / 1000).toString())) } catch (_: Exception) { }
+                            if (!isFinishing) finish()
+                        } else web.postDelayed({ bogi() }, 500)
+                    }
+                }
+                web.postDelayed({ bogi() }, 500)
+            }
+        } catch (_: Exception) { finish() }
+    }
+
     /** 녹화가 실수로 끊기지 않게 한 번 더 물음 */
     private fun nagagi() {
         AlertDialog.Builder(this)
             .setTitle(jemok + "에서 나가기")
             .setMessage("방송이나 녹화 중이면 멈춥니다. 나가시겠습니까?")
-            .setPositiveButton("나가기") { _, _ -> finish() }
+            .setPositiveButton("나가기") { _, _ -> kkeutNaegi() }   // 1.17.1 방송·녹화를 제대로 끝낸 뒤 나감
             .setNegativeButton("머무르기", null)
             .show()
     }
