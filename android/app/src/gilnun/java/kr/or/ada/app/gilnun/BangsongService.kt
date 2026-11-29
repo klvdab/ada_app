@@ -46,7 +46,11 @@ class BangsongService : MediaSessionService() {
      *  미디어3 알림과 같은 번호(1001)·같은 칸을 써서, 방송이 시작되면 미디어3 알림이 이 자리를 그대로 이어받음 */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.getBooleanExtra("allam", false) == true) {
-            try { apseoGi() } catch (e: Exception) { Girok.namgi("bangsong_oryu", mapOf("dan" to "allam_ap", "e" to (e.message ?: "").take(80))) }
+            try { apseoGi() } catch (e: Exception) {
+                Girok.namgi("bangsong_oryu", mapOf("dan" to "allam_ap", "e" to (e.message ?: "").take(80)))
+                stopSelf()   // 2.110.0 앞으로 올라오지 못하면 꺼짐 대신 조용히 물러남
+                return START_NOT_STICKY
+            }
         }
         return super.onStartCommand(intent, flags, startId)
     }

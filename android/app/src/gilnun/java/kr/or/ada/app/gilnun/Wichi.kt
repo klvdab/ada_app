@@ -398,6 +398,13 @@ class WichiService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 2.110.0 (261129-A100, 이사장님 지시 2026-11-29 「지금 당장 고쳐야지」) 안드로이드 15부터는 폰을 켤 때·시스템이 뒤에서 다시 살릴 때
+        //   위치 포그라운드 서비스를 켜지 못하게 막아 앱이 꺼짐(구글 플레이 확인 필요 문제) — 길눈 화면이 부른 때(apeseo)만 켬. 아이폰과 같게: 길눈을 연 뒤에만 시작
+        if (intent?.getBooleanExtra("apeseo", false) != true) {
+            Girok.namgi("wichi_service", mapOf("ok" to false, "an_ap" to true))
+            stopSelf()
+            return START_NOT_STICKY
+        }
         Seoljeong.sijak(this)   // 앱 없이 다시 살아난 때를 위해(보폭·설정)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -441,7 +448,7 @@ class WichiService : Service() {
         Wichi.sijak(this)
         main.removeCallbacks(kkaeoSalpim)
         main.postDelayed(kkaeoSalpim, 3000)
-        return START_STICKY
+        return START_NOT_STICKY   // 2.110.0 뒤에서 저절로 다시 살리지 않음(안드로이드 14부터 뒤에서는 위치를 못 받고 15부터는 꺼짐)
     }
 
     // 2.25.0 (전체 점검) 화면이 꺼져도 계산이 멈추지 않게 — 길 안내·점지도 걷기·되짚기·말로 그린 길 동안만 폰을 깨워 둠(땅속·실내는 위성이 없어 폰이 잠들면 역 알림·걸음 셈이 멈췄음)
@@ -483,8 +490,10 @@ class WichiService : Service() {
         @Volatile var maikJabeum = false
         fun kyeogi(c: Context) {
             if (!Wichi.heorakItda) return
+            // 2.110.0 길눈 화면(Activity)이 앞에서 부를 때만 — 알람·폰 켜기 같은 뒤쪽 길에서는 켜지 않음
+            if (c !is android.app.Activity) { Girok.namgi("wichi_service", mapOf("ok" to false, "kyeogi" to "an_ap")); return }
             try {
-                val i = Intent(c, WichiService::class.java)
+                val i = Intent(c, WichiService::class.java).putExtra("apeseo", true)
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
             } catch (e: Exception) {
                 Girok.namgi("wichi_service", mapOf("ok" to false, "kyeogi" to (e.message ?: "")))
