@@ -18,6 +18,8 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     var jogakBatgi: ((Data) -> Void)?
     /// 영상을 이어 갈 수 없을 때 한 번 — 까닭 말
     var silpae: ((String) -> Void)?
+    /// 1.19.2 (261129 새방클, 이사장님 승인 「1」) 영상 화질 — 조각이 밀리면 InteonetBonaegi 가 낮춰 새 방으로 다시 엶(소리만으로 바꾸지 않음)
+    var bitRate = 700_000
 
     private let q = DispatchQueue(label: "byod.inteonet.yeongsang")
     private var ss: AVCaptureSession?
@@ -136,7 +138,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             AVVideoWidthKey: 640, AVVideoHeightKey: 360,
             AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 700_000,
+                AVVideoAverageBitRateKey: bitRate,   // 1.19.2
                 AVVideoMaxKeyFrameIntervalDurationKey: 2,
                 AVVideoExpectedSourceFrameRateKey: 24,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264MainAutoLevel

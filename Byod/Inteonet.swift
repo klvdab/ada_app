@@ -78,6 +78,7 @@ final class InteonetBonaegi {
             self.yeongsangWonham = true
             self.yeongsang = self.yeongsangWonham && InteonetYeongsang.heorak
             self.jogak = Data()
+            InteonetYeongsang.shared.bitRate = 700_000   // 1.19.2 방송을 시작할 때마다 보통 화질부터
             InteonetYeongsang.shared.jogakBatgi = { [weak self] d in self?.q.async { self?.jogakDeohagi(d) } }
             InteonetYeongsang.shared.silpae = { [weak self] mal in self?.q.async { self?.soriManeuro(mal) } }
             if self.yeongsangWonham && AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
@@ -265,7 +266,21 @@ final class InteonetBonaegi {
     private func jogakDeohagi(_ d: Data) {
         guard dolgo, yeongsang, yeollim else { return }
         jogak.append(d)
-        if jogak.count > 8_000_000 { soriManeuro("인터넷이 느려 영상 조각이 밀렸습니다.") }   // 밀리면 소리만으로
+        if jogak.count > 8_000_000 { hwajilNatchugi() }   // 1.19.2 밀리면 소리만으로 바꾸지 않고 화질을 낮춰 계속
+    }
+
+    /// 1.19.2 (261129 새방클, 이사장님 승인 「1」 — 방송은 늘 영상과 소리, 인터넷 탓 하지 않기) 영상 조각이 밀리면
+    /// 지금 방을 닫고 한 단계 낮은 화질(70만 → 35만 → 20만)로 새 방을 엶. 가장 낮은 화질로도 밀릴 때만 소리로 바꾸고 까닭을 알림
+    private func hwajilNatchugi() {
+        guard dolgo, yeongsang else { return }
+        let ji = InteonetYeongsang.shared.bitRate
+        guard ji > 200_000 else { soriManeuro("영상을 가장 낮은 화질로도 보내지 못해"); return }
+        InteonetYeongsang.shared.kkeugi()
+        if yeollim { let s = sid, t = tok; yocheong("GET", "/datgi?sid=\(s)&tok=\(t)", nil) { _, _ in } }
+        InteonetYeongsang.shared.bitRate = ji > 350_000 ? 350_000 : 200_000
+        yeollim = false; jogak = Data(); bonaenCho = 0; yeolgiTtae = .distantPast
+        ByodGirok.shared.namgi("inteonet_hwajil", ["bps": String(InteonetYeongsang.shared.bitRate)])
+        allim("인터넷 방송: 영상이 밀려 화질을 한 단계 낮추어 계속 보냅니다. 영상과 해설 소리는 그대로 나갑니다.")
     }
 
     /// 영상을 이어 갈 수 없을 때 — 영상 방을 닫고 소리만 보내는 방으로
