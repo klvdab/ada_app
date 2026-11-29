@@ -361,7 +361,7 @@ struct CheotView: View {
         }
         .accessibilityAction(.escape) {
             if deo { deo = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { bangChojeom = true } }
-            else { allyeo("첫 화면입니다. 홈으로 나가도 방송은 이어집니다.") }
+            else { allyeo("첫 화면입니다. 홈으로 나가도 방송은 계속됩니다.") }
         }
         .onAppear {
             HaengsaOlligi.shared.allim = { t in if Malsori.shared.kyeojim { Malsori.shared.mal(t) } else { allyeo(t) } }   // 1.3.0
@@ -433,7 +433,7 @@ struct CheotView: View {
             }
         } else {
             if bang.kyeojim { YeongsangNokhwa.shared.kkeugi() }
-            malhagi(bang.kyeojim ? "무대 영상 녹화를 멈추었습니다. BYOD 방송은 그대로 이어집니다." : "무대 영상 녹화를 껐습니다.")
+            malhagi(bang.kyeojim ? "무대 영상 녹화를 멈추었습니다. BYOD 방송은 그대로 계속됩니다." : "무대 영상 녹화를 껐습니다.")
         }
     }
 
@@ -459,7 +459,7 @@ struct CheotView: View {
         if let m = hyeonjangMotham() { allyeo(m); malhagi(m); return }
         guard let u = URL(string: "http://127.0.0.1:\(Bang.PORT)/pd?k=\(HyeonjangGil.shared.pdKey)") else { return }
         let ap = Jaryo.pail("pd.html") == nil ? "이 아이폰에 피디 화면 파일이 아직 없어 받는 법만 보입니다. 인터넷이 되는 곳에서 더 보기의 새로고침을 누르십시오. " : ""
-        let t = ap + "사파리에서 피디 화면을 엽니다. 피디 번호 \(HyeonjangGil.shared.pdKey). 방송은 그대로 이어집니다. 무대 카메라와 관계자 무전은 아이폰 방송 서버에서는 열리지 않습니다."
+        let t = ap + "사파리에서 피디 화면을 엽니다. 피디 번호 \(HyeonjangGil.shared.pdKey). 방송은 그대로 계속됩니다. 무대 카메라와 관계자 무전은 아이폰 방송 서버에서는 열리지 않습니다."
         malhagi(t)
         UIApplication.shared.open(u)
     }
@@ -707,7 +707,7 @@ struct CheotView: View {
                 let t: String
                 if let j = j {
                     t = "BYOD 방송 서버가 답합니다. \(j["pan"] as? String ?? "")판, 듣는 분 \(j["n"] as? Int ?? 0)명. " +
-                        ((j["mp3"] as? Bool ?? false) ? "화면을 잠가도 이어지는 소리를 쓸 수 있습니다." : "늦음이 가장 적은 소리만 씁니다.")
+                        ((j["mp3"] as? Bool ?? false) ? "화면을 잠가도 계속 들리는 소리를 쓸 수 있습니다." : "늦음이 가장 적은 소리만 씁니다.")
                 } else {
                     t = "BYOD 방송 서버가 답하지 않습니다. 이 아이폰이 와이파이 \(Flint.SSID) 에 붙었는지 보십시오. 새 공유기는 더 보기의 플린트 2 준비하기로 먼저 준비합니다."
                 }
@@ -920,7 +920,7 @@ struct PdQrView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Danchu(geul: "뒤로") { dwiro() }.accessibilityFocused($wiChojeom)
                 Geul("노트북에서 피디 화면 열기", gulgeum: true)
-                Geul("1. 노트북을 방송 공유기(\(Flint.gongyugiIreum))에 무선(와이파이)이나 유선(랜선)으로 붙입니다. 무선이면 그동안 노트북에서 인터넷이 되지 않고, 유선이면 노트북 와이파이로 인터넷을 그대로 씁니다. 랜선은 공유기 뒷면의 따로 떨어진 인터넷 구멍을 피해 나란히 붙은 구멍에 꽂습니다.\n2. 노트북 카메라 앱으로 이 큐알을 비추거나, 크롬 주소 칸에 아래 주소를 칩니다.\n3. 피디 화면이 열리면 참석과 추첨에서 명단을 넣고, 행사장 대형 화면 열기를 눌러 그 창을 빔 쪽으로 옮깁니다.\n방송은 이 아이폰이 맡으므로 노트북이 꺼져도 방송은 이어집니다.")
+                Geul("1. 노트북을 방송 공유기(\(Flint.gongyugiIreum))에 무선(와이파이)이나 유선(랜선)으로 붙입니다. 무선이면 그동안 노트북에서 인터넷이 되지 않고, 유선이면 노트북 와이파이로 인터넷을 그대로 씁니다. 랜선은 공유기 뒷면의 따로 떨어진 인터넷 구멍을 피해 나란히 붙은 구멍에 꽂습니다.\n2. 노트북 카메라 앱으로 이 큐알을 비추거나, 크롬 주소 칸에 아래 주소를 칩니다.\n3. 피디 화면이 열리면 참석과 추첨에서 명단을 넣고, 행사장 대형 화면 열기를 눌러 그 창을 빔 쪽으로 옮깁니다.\n방송은 이 아이폰이 맡으므로 노트북이 꺼져도 방송은 계속됩니다.")
                 if let q = qr {
                     Image(uiImage: q).resizable().interpolation(.none).scaledToFit()
                         .frame(maxWidth: .infinity)

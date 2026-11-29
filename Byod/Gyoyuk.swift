@@ -1,4 +1,4 @@
-// 1.6.0 (261019-BI8) 녹화 지킴이(NokhwaJikim) — 녹화가 멈추면 3초에 한 번 알림, 화면 쪽은 녹화 다시 잇기
+// 1.6.0 (261019-BI8) 녹화 지킴이(NokhwaJikim) — 녹화가 멈추면 3초에 한 번 알림, 화면 쪽은 녹화 다시 연결하기
 // LVD 송출 아이폰 — 라이브 현장영상해설 방송·현장영상해설교육 녹화 화면 (1.4.0판, 빌드 261016-BI6, 방클, 이사장님 지시 「지금 앱으로 완성」 2026-10-16)
 // 배프 교육 녹화 화면(https://lvd.ada.or.kr/bfblive/gyoyuk.html)을 앱 안에서 엽니다. 녹화·중계·나스 담기는 그 화면이 그대로 합니다.
 // 앱이 하는 일: 카메라·마이크 허락을 화면에 넘겨 줌, 이 화면에 있는 동안 화면이 꺼지지 않게 붙잡음,
@@ -139,7 +139,7 @@ struct GyoyukView: View {
                 if k.contains("마이크") {
                     heorakGeul = "이 폰에서 LVD 송출의 " + k.joined(separator: "와 ") + " 허락이 꺼져 있어 소리를 받을 수 없습니다. 설정 열기를 누르고 " + k.joined(separator: "와 ") + "를 켜 주십시오." + SeoljeongDoragagi.DORAOGI
                 } else {
-                    heorakGeul = "이 폰에서 LVD 송출의 카메라 허락이 꺼져 있어 영상은 담기지 않고 소리만 녹음됩니다. 영상도 담으시려면 설정 열기를 누르고 카메라를 켜 주십시오." + SeoljeongDoragagi.DORAOGI
+                    heorakGeul = "이 폰에서 LVD 송출의 카메라 허락이 꺼져 있어 지금은 소리만 녹음되고 있습니다. 영상도 담으시려면 설정 열기를 누르고 카메라를 켜 주십시오." + SeoljeongDoragagi.DORAOGI
                 }
                 heorakBoim = true
             }

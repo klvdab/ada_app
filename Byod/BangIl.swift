@@ -153,7 +153,7 @@ final class BangIl {
             if tteoreojim {
                 tteoreojim = false
                 if b.jalmot.hasPrefix("공유기에서 떨어졌습니다") { b.jalmot = "" }
-                allyeo("공유기에 다시 붙었습니다. 방송이 이어집니다.")
+                allyeo("공유기에 다시 붙었습니다. 방송이 계속됩니다.")
                 ByodGirok.shared.namgi("gongyugi_dasi", ["juso": sae])
             }
             if sae != b.juso { b.juso = sae }

@@ -127,7 +127,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     private var inetEumak: AVAudioPlayer?
     private var inetEumakData: Data?
     private var inetEumakBatneun = false
-    // 2.12.1 송출 1.17.0 은 화면이 꺼지면(영상 → 소리) 방을 닫고 새 방을 엶 — 같은 현장영상해설사·같은 제목의 새 방이 15초 안에 나오면 「이어집니다」로 곧바로 붙음
+    // 2.12.1 송출 1.17.0 은 화면이 꺼지면(영상 → 소리) 방을 닫고 새 방을 엶 — 같은 현장영상해설사·같은 제목의 새 방이 15초 안에 나오면 「계속됩니다」로 곧바로 붙음
     private var teunWho = ""
     private var kkeunBang: (who: String, jemok: String, ttae: Date)?
     private static let INET_EUMAK = "https://lvd.ada.or.kr/bfblive/hyeonjang/daegi.mp3"
@@ -435,7 +435,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         }
     }
 
-    /// 2.2.0 행사장이 아닐 때 — 인터넷 방송을 살핌(듣는 중이면 그 방송이 이어지는지, 아니면 지금 나가는 것 찾기)
+    /// 2.2.0 행사장이 아닐 때 — 인터넷 방송을 살핌(듣는 중이면 그 방송이 연결되는지, 아니면 지금 나가는 것 찾기)
     private func inteonetSalpigi() {
         if case .hyeonjang = gil {   // 현장 방송을 듣다가 행사장을 벗어남
             task?.cancel(); task = nil
@@ -451,7 +451,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
                 if let j = j, j["on"] as? Bool == false || Deut.majiCho(j) > 30 {
                     s.avpKkeugi(); s.gil = .eopseum; s.bogiBang = nil
                     s.salpinTtae = .distantPast   // 2.12.1 10초를 기다리지 않고 곧바로 다음 방송을 찾음(송출이 영상·소리를 바꿔 방을 새로 열 때 빈틈을 줄임)
-                    s.kkeunBang = (s.teunWho, s.jemok, Date())   // 2.12.1 같은 방송이 새 방으로 이어지는지 먼저 봄(끝났다는 말은 아닐 때만)
+                    s.kkeunBang = (s.teunWho, s.jemok, Date())   // 2.12.1 같은 방송이 새 방으로 연결되는지 먼저 봄(끝났다는 말은 아닐 때만)
                     s.bakkum("방송을 다시 찾고 있습니다.", malhal: false)
                     return
                 }
@@ -484,7 +484,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
             Deut.soriBang = Set(rows.filter { $0["sori"] as? Bool ?? false }.compactMap { $0["sid"] as? String })   // 2.13.0
             let l = rows.map { InteonetBang(id: $0["sid"] as? String ?? "", jemok: $0["title"] as? String ?? "", who: $0["who"] as? String ?? "", cho: $0["cho"] as? Int ?? 0,
                                             yeongsang: ($0["hls"] as? Bool ?? false)) }.filter { !$0.id.isEmpty }   // 2.14.1 영상 묶음(hls)이 실제로 있을 때만 영상 방송으로 — 없으면 소리부터 틀고, 준비되면 저절로 영상 화면(11-27 이어서 방송에서 영상 화면이 비고 소리도 안 나던 일)
-            // 2.12.1 듣던 방송이 새 방으로 이어졌으면(같은 현장영상해설사·같은 제목) 곧바로 붙음. 15초 기다려도 없으면 그제야 끝났다고 알림
+            // 2.12.1 듣던 방송이 새 방으로 연결되었으면(같은 현장영상해설사·같은 제목) 곧바로 붙음. 15초 기다려도 없으면 그제야 끝났다고 알림
             var ap = ""
             if let k = s.kkeunBang {
                 if let b = l.first(where: { $0.who == k.who && $0.jemok == k.jemok }) {
@@ -585,7 +585,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         if !bogiJung { avpTeulgi(b.id) }
         let jm: String = b.jemok.isEmpty ? "" : "\(b.jemok) "
         let w: String = b.who.isEmpty ? "" : " 현장영상해설사 \(b.who)."
-        let m = ieoMal ? "같은 현장영상해설이 이어집니다." : apMal + "인터넷으로 \(jm)현장영상해설을 들려 드립니다.\(w)"   // 2.12.1
+        let m = ieoMal ? "같은 현장영상해설이 계속 들립니다." : apMal + "인터넷으로 \(jm)현장영상해설을 들려 드립니다.\(w)"   // 2.12.1
         bakkum(m, malhal: true)
         jamgeumHwamyeon()
     }
@@ -624,7 +624,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     /// 2.12.2 (261116, 이사장님 11-16 0시 45분 시험: 10~15초마다 소리가 잠깐씩 끊김) — 앞으로 당기기를 고침
     ///   2.12.1 은 6초 넘게 늦으면 곧바로 「앞으로 감기」를 했는데, 중계는 감기를 받지 않아 재생기가 그때마다 새로 붙어 소리가 끊겼음
     ///   (보내는 쪽이 조각을 묶어 보내 소리가 몰려 들어오면 늦은 것처럼 보여 10초마다 되풀이됨)
-    ///   이제는 감지 않고, 15초 넘게 늦은 것이 20초(두 번) 이어질 때만 한 번 새로 붙어 지금 나가는 곳부터 들음. 새로 붙은 뒤 2분은 다시 하지 않음
+    ///   이제는 감지 않고, 15초 넘게 늦은 것이 20초(두 번) 계속될 때만 한 번 새로 붙어 지금 나가는 곳부터 들음. 새로 붙은 뒤 2분은 다시 하지 않음
     private var neujeumSu = 0
     private var danggin = Date.distantPast
     private func avpDanggigi() {
@@ -706,7 +706,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         if eopseumTtae == nil { eopseumTtae = now }
         if !beoseona, let t = eopseumTtae, now.timeIntervalSince(t) > 8 {
             beoseona = true
-            bakkum("BYOD 방송에서 벗어났습니다. 다시 들어오시면 저절로 이어서 들려 드립니다. 그사이 인터넷 방송이 있으면 그것을 들려 드립니다.", malhal: true)
+            bakkum("BYOD 방송에서 벗어났습니다. 다시 들어오시면 저절로 계속 들려 드립니다. 그사이 인터넷 방송이 있으면 그것을 들려 드립니다.", malhal: true)
         }
     }
 

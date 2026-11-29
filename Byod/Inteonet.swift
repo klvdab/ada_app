@@ -274,7 +274,7 @@ final class InteonetBonaegi {
         InteonetYeongsang.shared.kkeugi()
         if yeollim { let s = sid, t = tok; yocheong("GET", "/datgi?sid=\(s)&tok=\(t)", nil) { _, _ in } }
         yeongsang = false; yeollim = false; jogak = Data(); moum = Data(); bonaenCho = 0; yeolgiTtae = .distantPast
-        allim("인터넷 방송: " + mal + " 지금은 소리만 보냅니다. 화면을 켜 두시면 다시 영상으로 보냅니다.")
+        allim("인터넷 방송: " + mal + " 지금은 소리만 나가고 있습니다. 화면을 켜 두시면 다시 영상으로 보냅니다.")
         kameraDollyeojugi()   // 1.17.2
     }
 

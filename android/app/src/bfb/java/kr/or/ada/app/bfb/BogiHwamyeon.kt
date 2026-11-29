@@ -3,7 +3,7 @@
 // 안드로이드 기본 VideoView 로 틉니다. 늦게 들어오셔도 영상이 나옵니다(새 라이브러리 없음).
 // - 맨 위와 맨 아래에 「뒤로」, 뒤로 가기도 앱 첫 화면으로 — 앱 밖으로 나가지 않습니다.
 // - 영상을 보는 동안에는 듣기 일꾼(DeutService)이 소리를 쉬어 소리가 겹치지 않습니다(Deut.bogiJung).
-//   나오면 같은 방송을 소리로 이어 들려 드립니다.
+//   나오면 같은 방송을 소리로 계속 들려 드립니다.
 // - 전화가 울리거나 통화 중이면 영상을 멈추고, 통화가 끝나면 지금 나가는 자리부터 다시 틉니다.
 package kr.or.ada.app.bfb
 
@@ -122,7 +122,7 @@ class BogiHwamyeon : Activity() {
         bv = VideoView(this).apply { contentDescription = "현장영상해설 방송 영상" }
         teul.addView(bv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         mom.addView(teul, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        dasiDanchu = danchu("영상 다시 이어 보기") { dasiSu = 0; gidariJung = false; teulgi() }
+        dasiDanchu = danchu("영상 다시 연결하기") { dasiSu = 0; gidariJung = false; teulgi() }
         dasiDanchu.visibility = View.GONE
         mom.addView(dasiDanchu, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         mom.addView(danchu("뒤로") { dwiro() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -143,7 +143,7 @@ class BogiHwamyeon : Activity() {
             try { Girok.namgi("bogi", mapOf("mal" to "영상 오류", "sid" to sid, "what" to what, "extra" to extra)) } catch (_: Exception) { }
             teulgo = false
             if (tonghwa) return@setOnErrorListener true
-            // 2.14.0 (261128 새방클) 다시 잇기 전에 방송이 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 조각을 되풀이해 틀던 일
+            // 2.14.0 (261128 새방클) 다시 연결하기 전에 방송이 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 조각을 되풀이해 틀던 일
             bangSalpigi { st -> dwiil(st) }
             true
         }
@@ -161,14 +161,14 @@ class BogiHwamyeon : Activity() {
         hd.postDelayed({ wiDwiro.requestFocus() }, 250)
     }
 
-    /** 2.14.0 잠깐 끊긴 것이면 저절로 다시 붙음(세 번까지), 그래도 안 되면 다시 이어 보기 단추 */
+    /** 2.14.0 잠깐 끊긴 것이면 저절로 다시 붙음(세 번까지), 그래도 안 되면 다시 연결하기 단추 */
     private fun dasiJalmot() {
         if (dasiSu < 3) {
             dasiSu++
             allim("영상이 끊겨 다시 연결하고 있습니다.")
             hd.postDelayed({ if (!tonghwa && !isFinishing) teulgi() }, 3000)
         } else {
-            allim("영상을 연결하지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
+            allim("영상을 세 번 다시 열어 보았지만 열리지 않았습니다. 아래 영상 다시 연결하기를 누르시거나, 뒤로 가서 소리로 들으십시오.")
             dasiDanchu.visibility = View.VISIBLE
         }
     }
@@ -196,7 +196,7 @@ class BogiHwamyeon : Activity() {
         if (!gidariJung) {
             gidariJung = true
             dasiDanchu.visibility = View.GONE
-            allim("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 이어 드립니다.")
+            allim("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 연결해 드립니다.")
             try { Girok.namgi("bogi", mapOf("mal" to "보내는 쪽 멈춰 기다림", "sid" to sid)) } catch (_: Exception) { }
         }
         hd.postDelayed({
@@ -211,7 +211,7 @@ class BogiHwamyeon : Activity() {
         }, 15000)
     }
 
-    /** 2.14.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 잇기) */
+    /** 2.14.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 연결하기) */
     private fun bangSalpigi(f: (Int) -> Unit) {
         Thread {
             var st = 1
@@ -236,7 +236,7 @@ class BogiHwamyeon : Activity() {
             teulgo = true
         } catch (_: Exception) {
             teulgo = false
-            allim("영상을 틀지 못했습니다. 아래 영상 다시 이어 보기를 눌러 주십시오.")
+            allim("영상을 틀지 못했습니다. 아래 영상 다시 연결하기를 눌러 주십시오.")
             dasiDanchu.visibility = View.VISIBLE
         }
     }

@@ -1,6 +1,6 @@
 // LVD 방송 아이폰(듣는 앱) — 인터넷 생방송·지난 방송 다시 듣기·TV해설방송·TV·라디오 화면 (2.3.0판, 빌드 261019-LI4, 방클, 이사장님 결정 2026-10-19)
 // 2.3.0: ① 다시 듣기의 내려받기(소리 mp3·받아쓰기 글)를 앱 안에서 받아 「파일」 앱 등에 저장 — 와이파이가 아니면 「데이터로 ○○메가를 받습니다. 받을까요?」를 먼저 물음
-//        ② 화면을 잠가도 다시 듣기가 이어짐(뒤에서 소리), 전화가 오면 멈춤(아이폰이 소리를 끊어 줌)
+//        ② 화면을 잠가도 다시 듣기가 연결됨(뒤에서 소리), 전화가 오면 멈춤(아이폰이 소리를 끊어 줌)
 //        ③ 누리집이 앱을 알아보도록 「LVDBangsong」 표지를 붙임 — 앱에서는 영상 내려받기 대신 「영상은 컴퓨터의 웹에서 받으실 수 있습니다」
 // 2.1.0: 누리집 쪽 뒤로 단추(대문으로 가는 것)를 감추어 앱의 뒤로만 남김.
 // LVD 방송 누리집 화면을 앱 안에서 엽니다. 맨 위와 맨 아래에 「뒤로」, 두 손가락 문지르기로도 돌아옵니다.
@@ -40,7 +40,7 @@ struct WebPan: UIViewRepresentable {
     func makeCoordinator() -> Batgi { Batgi() }
     func makeUIView(context: Context) -> WKWebView {
         _ = MangSalpim.shared
-        // 화면을 잠가도 다시 듣기가 이어지게(뒤에서 소리). 전화가 오면 아이폰이 소리를 끊어 멈춤
+        // 화면을 잠가도 다시 듣기가 계속되게(뒤에서 소리). 전화가 오면 아이폰이 소리를 끊어 멈춤
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [])
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true

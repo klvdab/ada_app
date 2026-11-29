@@ -239,7 +239,7 @@ object Ollim {
         if (jinhaengJung) { mal("새 판을 받는 중입니다. 잠시만 기다려 주십시오."); return }
         if (!seolchiHeorak(a)) {
             heorakGidarim = true
-            mal("처음 한 번만 허락이 필요합니다. 이어서 열리는 화면에서 이 출처 허용을 켜신 뒤, 폰의 뒤로 동작으로 돌아오시면 업데이트를 이어 합니다.")
+            mal("처음 한 번만 허락이 필요합니다. 다음에 열리는 화면에서 이 출처 허용을 켜신 뒤, 폰의 뒤로 동작으로 돌아오시면 업데이트를 계속합니다.")
             main.postDelayed({
                 try {
                     a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName)))

@@ -3,7 +3,7 @@
 // 아이폰 12처럼 라이트닝 단자인 폰은 애플 「라이트닝-USB 3 카메라 어댑터」(충전 구멍 달린 것)에 사운드카드를 꽂습니다.
 // 방송 중에 꽂거나 빼면 저절로 다시 고릅니다. 소리를 다듬지 않는 측정 방식으로 받아(안드로이드판의 원음과 같은 뜻)
 // 1초에 16000번, 0.1초(1600개)씩 모아 뮤로 줄여 넘깁니다 — 안드로이드판·노트북판과 같은 방식.
-// 화면을 잠가도 소리 받기가 이어지도록 앱 설정에 「뒤에서 소리」(audio)를 켜 두었습니다.
+// 화면을 잠가도 소리 받기가 계속되도록 앱 설정에 「뒤에서 소리」(audio)를 켜 두었습니다.
 import Foundation
 import AVFoundation
 
@@ -166,7 +166,7 @@ final class Sori {
         guard let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let t = AVAudioSession.InterruptionType(rawValue: v) else { return }
         if t == .began {
-            Bang.shared.juge { b in b.jalmot = "통화 중입니다. 듣는 분께 잠시 기다려 달라는 안내를 보내고 있습니다. 통화가 끝나면 저절로 이어 보냅니다." }
+            Bang.shared.juge { b in b.jalmot = "통화 중입니다. 듣는 분께 잠시 기다려 달라는 안내를 보내고 있습니다. 통화가 끝나면 저절로 다시 보냅니다." }
             gidarimSijak()   // 1.3.1 (261015-BI5) 듣는 분께 「잠시 기다려 주십시오」
         } else {
             gidarimMeomchum()

@@ -4,7 +4,7 @@
 //      카메라가 방송의 소리 설정(AVAudioSession)을 건드리지 않게 automaticallyConfiguresApplicationAudioSession = false.
 //   2. 720p, 1분 조각(v0001.mov …)으로 행사 폴더(아이피타임 방식은 이 아이폰 행사 녹음과 같은 폴더)에 씁니다.
 //      조각마다 시작·끝 때(1970년부터 밀리초)를 yeongsang.json 에 남깁니다(전기가 끊겨도 앞 조각은 남음).
-//   3. 화면이 잠기거나 앱이 뒤로 가면 아이폰이 카메라를 막으므로 깨끗이 멈추고, 화면이 돌아오면 새 조각으로 다시 잇습니다.
+//   3. 화면이 잠기거나 앱이 뒤로 가면 아이폰이 카메라를 막으므로 깨끗이 멈추고, 화면이 돌아오면 새 조각으로 다시 연결합니다.
 //   4. 카메라가 안 되어도 방송은 절대 멈추지 않습니다. 문제는 한 번만 알립니다.
 //   5. 올리기(YeongsangOlligi)는 소리 다음에, 따로 한 줄기에서 — 소리 올리기를 붙잡지 않습니다.
 import Foundation
@@ -55,7 +55,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
     private var mainKyeojim = false      // 화면 줄기: kyeogi 를 부른 뒤 kkeugi 전까지
     private var dakneunJung = false      // 멈춘 뒤 닫는 중(그사이 다시 켜면 기다렸다 엶)
     private var dwie = false             // sq: 앱이 뒤로 가 있음(화면 꺼짐) — 이때는 카메라를 다시 열지 않음
-    private var hwamyeonMeomchum = false // sq: 화면이 꺼져 멈춘 적이 있음(돌아오면 「다시 이었습니다」 한 번)
+    private var hwamyeonMeomchum = false // sq: 화면이 꺼져 멈춘 적이 있음(돌아오면 「다시 연결했습니다」 한 번)
     private var neomgim = false          // 1.17.2 sq: 인터넷 영상에 카메라를 넘겨 둠 — 이 동안은 다시 열지 않음
 
     // 화면이 보는 값 — 잠금으로 지킴
@@ -130,7 +130,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         YeongsangNokhwa.heorakMutgi { [weak self] ok in
             guard let self = self, self.mainKyeojim else { return }
             if !ok {
-                self.malNeogi("카메라 허락이 없어 녹화하지 못합니다. 아이폰 설정, LVD 송출, 카메라를 켜 주십시오. BYOD 방송은 그대로 이어집니다.", allil: true)
+                self.malNeogi("카메라 허락이 없어 녹화하지 못합니다. 아이폰 설정, LVD 송출, 카메라를 켜 주십시오. BYOD 방송은 그대로 계속됩니다.", allil: true)
                 UIApplication.shared.isIdleTimerDisabled = false
                 return
             }
@@ -209,7 +209,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         guard let cam = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let inp = try? AVCaptureDeviceInput(device: cam), ss.canAddInput(inp) else {
             ss.commitConfiguration()
-            malNeogi("뒤 카메라를 열지 못했습니다. BYOD 방송은 그대로 이어집니다.", allil: true)
+            malNeogi("뒤 카메라를 열지 못했습니다. BYOD 방송은 그대로 계속됩니다.", allil: true)
             return false
         }
         ss.addInput(inp)
@@ -217,7 +217,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         out.maxRecordedDuration = CMTime(seconds: 60, preferredTimescale: 600)   // 1분 조각
         guard ss.canAddOutput(out) else {
             ss.commitConfiguration()
-            malNeogi("영상 녹화 장치를 붙이지 못했습니다. BYOD 방송은 그대로 이어집니다.", allil: true)
+            malNeogi("영상 녹화 장치를 붙이지 못했습니다. BYOD 방송은 그대로 계속됩니다.", allil: true)
             return false
         }
         ss.addOutput(out)
@@ -311,7 +311,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
             self.kkeunkimNeogi("kamera_doraom")
             self.malNeogi("", allil: false)
             self.dasiHaebogi()
-            if self.output?.isRecording ?? false || self.yeoneunJung { DispatchQueue.main.async { allyeo("무대 영상 녹화를 다시 이었습니다.") } }
+            if self.output?.isRecording ?? false || self.yeoneunJung { DispatchQueue.main.async { allyeo("무대 영상 녹화를 다시 연결했습니다.") } }
         }
     }
 
@@ -324,7 +324,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
                 hwamyeonMeomchum = false
                 kkeunkimNeogi("dasi")
                 malNeogi("", allil: false)
-                DispatchQueue.main.async { allyeo("무대 영상 녹화를 다시 이었습니다.") }
+                DispatchQueue.main.async { allyeo("무대 영상 녹화를 다시 연결했습니다.") }
             }
         }
     }
@@ -407,7 +407,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
             if doem { self.saeJogak(); return }   // 1분이 차서 끝났으면 곧바로 다음 조각
             // 잘못 끝남 — 화면이 꺼져 막힌 것이 아니면 문제로 한 번 알리고, 5초 뒤 다시 해 봄(쉼 없이 되풀이하지 않게)
             if let ss = self.session, ss.isRunning, !ss.isInterrupted {
-                self.malNeogi("녹화 조각을 쓰지 못했습니다. 저장 공간을 확인하십시오. BYOD 방송은 그대로 이어집니다.", allil: true)
+                self.malNeogi("녹화 조각을 쓰지 못했습니다. 저장 공간을 확인하십시오. BYOD 방송은 그대로 계속됩니다.", allil: true)
             }
             self.sq.asyncAfter(deadline: .now() + 5) { self.dasiHaebogi() }
         }

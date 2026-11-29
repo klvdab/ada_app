@@ -32,7 +32,7 @@ object Flint {
     const val JUSO = "http://$IP/"
 
     @Volatile var seobeoPan = ""          // 공유기 안 방송 서버 판
-    @Volatile var mp3 = false             // 화면을 잠가도 이어지는 소리 길이 있는가
+    @Volatile var mp3 = false             // 화면을 잠가도 계속 들리는 소리 길이 있는가
     @Volatile var ttuigi = ""             // 듣기 화면 저절로 뜨기 방식
     @Volatile var dapTtae = 0L            // 공유기가 마지막으로 답한 때
     @Volatile var neomHal = false         // 1.16.1 넘겨받기를 고름

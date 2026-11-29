@@ -314,7 +314,7 @@ object Haengsa {
                 yeongsangSilpaeAllim = false
                 mal((e?.jemok ?: y.optString("jemok").ifEmpty { "행사" }) + " 무대 영상을 LVD 방송 다시 듣기에 올렸습니다. 소리는 나스에서 붙입니다.")
             } catch (_: Exception) {
-                if (!yeongsangSilpaeAllim) { yeongsangSilpaeAllim = true; mal("무대 영상을 아직 다 올리지 못했습니다. 인터넷이 되면 저절로 이어 올립니다.") }   // 한 번만 알림
+                if (!yeongsangSilpaeAllim) { yeongsangSilpaeAllim = true; mal("무대 영상을 아직 다 올리지 못했습니다. 인터넷이 되면 저절로 계속 올립니다.") }   // 한 번만 알림
                 break
             }
         }

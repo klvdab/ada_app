@@ -295,7 +295,7 @@ class DeutService : Service() {
                 if (beoseonaTtae == 0L) beoseonaTtae = now
                 if (!beoseonaAllim && !cheotYeongyeol && now - beoseonaTtae > 8000) {
                     beoseonaAllim = true
-                    Deut.bakkum("BYOD 방송에서 벗어났습니다. 다시 들어오시면 저절로 이어서 들려 드립니다. 그사이 인터넷 방송이 있으면 그것을 들려 드립니다.", true)
+                    Deut.bakkum("BYOD 방송에서 벗어났습니다. 다시 들어오시면 저절로 계속 들려 드립니다. 그사이 인터넷 방송이 있으면 그것을 들려 드립니다.", true)
                 }
                 // 2.2.0 행사장이 아니면 인터넷 방송
                 inetBium = false; kkeunGidari = false
@@ -483,7 +483,7 @@ class DeutService : Service() {
 
     // 2.5.1 (261025-L8, 새방클, 이사장님 승인 2026-10-25) 인터넷 없는 와이파이 붙잡아 두기 — LVD 송출 1.8.1과 같은 방법.
     //   안드로이드는 인터넷이 안 되는 와이파이를 끊고 모바일 데이터로 옮겨 가는데, 이 앱이 「인터넷 없어도 되는 와이파이」를 청해 들고 있으면
-    //   그 와이파이를 끊지 않음. 듣기를 멈추면 놓음. 듣는 분이 모바일 데이터를 끄지 않아도 행사장 방송이 이어지게
+    //   그 와이파이를 끊지 않음. 듣기를 멈추면 놓음. 듣는 분이 모바일 데이터를 끄지 않아도 행사장 방송이 계속되게
     private var wifiCb: android.net.ConnectivityManager.NetworkCallback? = null
     private fun wifiJabgi() {
         if (wifiCb != null) return
@@ -514,7 +514,7 @@ class DeutService : Service() {
 
     // ───── 2.11.1 (261115-L16, 이사장님 승인 「1」) 인터넷으로 들을 때도 지금 나가는 방송이 없으면 대기 음악 ─────
     @Volatile private var inetBium = false
-    // 2.11.1 송출 1.17.0 은 화면이 꺼지면(영상 → 소리) 방을 닫고 새 방을 엶 — 같은 현장영상해설사·같은 제목의 새 방이 15초 안에 나오면 「이어집니다」로 곧바로 붙음
+    // 2.11.1 송출 1.17.0 은 화면이 꺼지면(영상 → 소리) 방을 닫고 새 방을 엶 — 같은 현장영상해설사·같은 제목의 새 방이 15초 안에 나오면 「계속됩니다」로 곧바로 붙음
     private var teunWho = ""
     private var kkeunWho: String? = null
     private var kkeunJemok = ""
@@ -599,11 +599,11 @@ class DeutService : Service() {
             if (o.optString("sid").isEmpty()) continue
             l.add(Deut.InteonetBang(o.optString("sid"), o.optString("title"), o.optString("who"), o.optInt("cho"), o.optBoolean("hls", false)))   // 2.13.1 영상 묶음(hls)이 실제로 있을 때만 영상 방송으로 — 없으면 소리부터, 준비되면 저절로 영상 화면
         }
-        // 2.11.1 듣던 방송이 새 방으로 이어졌으면(같은 현장영상해설사·같은 제목) 곧바로 붙음. 15초 기다려도 없으면 그제야 끝났다고 알림
+        // 2.11.1 듣던 방송이 새 방으로 연결되었으면(같은 현장영상해설사·같은 제목) 곧바로 붙음. 15초 기다려도 없으면 그제야 끝났다고 알림
         var ap = ""
         kkeunWho?.let { kw ->
             val b = l.firstOrNull { it.who == kw && it.jemok == kkeunJemok }
-            if (b != null) { kkeunWho = null; Deut.gorgi = emptyList(); Deut.jemok = b.jemok; bogiDugi(b); teunWho = b.who; Deut.bakkum("같은 현장영상해설이 이어집니다.", true); return b.sid }
+            if (b != null) { kkeunWho = null; Deut.gorgi = emptyList(); Deut.jemok = b.jemok; bogiDugi(b); teunWho = b.who; Deut.bakkum("같은 현장영상해설이 계속 들립니다.", true); return b.sid }
             if (System.currentTimeMillis() - kkeunTtae < 15_000L) { kkeunGidari = true; return null }
             kkeunWho = null; ap = "그 현장영상해설 방송이 끝났습니다. "
         }
@@ -631,7 +631,7 @@ class DeutService : Service() {
         if (sae?.sid != Deut.bogiBang?.sid) { Deut.bogiBang = sae; Deut.allyeo() }
     }
 
-    // 2.11.2 (261116, 새방클) 인터넷 방송이 짧게 끊겼다 이어지기를 거듭해 늦어지면, 같은 방송에 다시 붙어 지금 나가는 데로 당김(아이폰 2.12.2와 같은 뜻)
+    // 2.11.2 (261116, 새방클) 인터넷 방송이 짧게 끊겼다 연결되기를 거듭해 늦어지면, 같은 방송에 다시 붙어 지금 나가는 데로 당김(아이폰 2.12.2와 같은 뜻)
     private var danggin = 0L
     private var danggimSid = ""
     private fun inteonetMal(b: Deut.InteonetBang, ap: String = "") {
@@ -683,7 +683,7 @@ class DeutService : Service() {
                         if (flintKeu()) { Deut.flintBium = false; Deut.keuEopseumTtae = 0L; Deut.bakkum("행사장 방송이 시작되어 현장 방송으로 바꿉니다.", true); break }
                     } else if (Deut.flintBium) { Deut.flintBium = false; Deut.keuEopseumTtae = 0L }   // 플을 벗어남 — 보통 인터넷 방송 듣기로
                     val j = jungyeMutgi("/sangtae?sid=$sid")
-                    if (j != null && !j.optBoolean("on", true)) {   // 2.11.1 같은 방송이 새 방으로 이어지는지 먼저 봄(끝났다는 말은 아닐 때만)
+                    if (j != null && !j.optBoolean("on", true)) {   // 2.11.1 같은 방송이 새 방으로 연결되는지 먼저 봄(끝났다는 말은 아닐 때만)
                         kkeunWho = teunWho; kkeunJemok = Deut.jemok; kkeunTtae = System.currentTimeMillis()
                         Deut.bakkum("방송을 다시 찾고 있습니다.", false); break
                     }

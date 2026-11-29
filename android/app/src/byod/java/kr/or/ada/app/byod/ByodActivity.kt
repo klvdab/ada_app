@@ -414,7 +414,7 @@ class ByodActivity : Activity() {
             text = "1. 노트북을 방송 공유기(" + Flint.gongyugiIreum(this@ByodActivity) + ")에 무선(와이파이)이나 유선(랜선)으로 붙입니다. 무선이면 그동안 노트북에서 인터넷이 되지 않고, 유선이면 노트북 와이파이로 인터넷을 그대로 씁니다. 랜선은 공유기 뒷면의 따로 떨어진 인터넷 구멍을 피해 나란히 붙은 구멍에 꽂습니다.\n" +
                 "2. 노트북 카메라 앱으로 이 큐알을 비추거나, 크롬 주소 칸에 아래 주소를 칩니다.\n" +
                 "3. 피디 화면이 열리면 참석과 추첨에서 명단을 넣고, 행사장 대형 화면 열기를 눌러 그 창을 빔 쪽으로 옮깁니다.\n" +
-                "방송은 이 기기가 맡으므로 노트북이 꺼져도 방송은 이어집니다.\n주소: " + j
+                "방송은 이 기기가 맡으므로 노트북이 꺼져도 방송은 계속됩니다.\n주소: " + j
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTextIsSelectable(true)
         })
@@ -906,7 +906,7 @@ class ByodActivity : Activity() {
         val t = if (!k) {
             "BYOD 방송이 꺼져 있습니다." + " 공유기: " + Flint.gongyugiIreum(this) + "." + (if (jm.isNotEmpty()) " " + jm else "")
         } else {
-            (if (Bang.tonghwaJung) "통화 중입니다. 듣는 분께 잠시 기다려 달라는 안내를 보내고 있습니다. 통화가 끝나면 저절로 이어 보냅니다. " else "") +
+            (if (Bang.tonghwaJung) "통화 중입니다. 듣는 분께 잠시 기다려 달라는 안내를 보내고 있습니다. 통화가 끝나면 저절로 다시 보냅니다. " else "") +
             (if (!Bang.keu) "피디 화면에서 현장영상해설을 멈추어 두어 듣는 분께 대기 음악이 나갑니다. " else "") +   // 1.9.0 (261024-B17)
             "BYOD 방송 중입니다. 듣는 분 " + Bang.deutnunSu + "명. 소리 받는 곳: " + so + "." +
                 (if (Flint.flintInga(this)) (if (Flint.bonaenda) " 공유기로 보내고 있습니다." else "") else "") + (if (jm.isNotEmpty()) " " + jm else "")
@@ -1167,7 +1167,7 @@ class ByodActivity : Activity() {
             doumalYeollim -> { deutgiMeomchum(); cheotHwamyeon() }
             ::deoAn.isInitialized && deoAn.visibility == View.VISIBLE -> { deoBogi(false); gyeorugi(deoDanchu) }
             else -> {
-                bangDanchu.announceForAccessibility("첫 화면입니다. 앱을 닫아도 방송은 이어집니다.")
+                bangDanchu.announceForAccessibility("첫 화면입니다. 앱을 닫아도 방송은 계속됩니다.")
             }
         }
     }

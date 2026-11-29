@@ -8,7 +8,7 @@
 //   새로 넣은 것(9월 28일 「지금 하기로」): 여러 갈래 해설(gal, /gallae_ireum), 구역별·공유기별 인원(/chulseok guyeok, /status mang),
 //   만족도 묻기(/manjok_sijak, /manjok, /manjok_mok). 소리 나누어 조절은 듣는 화면(deut.html) 안에서만 하므로 서버 일이 없습니다.
 // 상황(Sang)은 잠금(jam) 하나 안에서만 만지고, 파일 쓰기는 한 줄(fq)에서 차례로 합니다.
-// 1분마다 행사 폴더(이 아이폰 행사 녹음과 같은 폴더)에 상황·결과보고를 저장하고, 앱이 꺼졌다 다시 켜지면 오늘 저장한 상황을 이어 받습니다.
+// 1분마다 행사 폴더(이 아이폰 행사 녹음과 같은 폴더)에 상황·결과보고를 저장하고, 앱이 꺼졌다 다시 켜지면 오늘 저장한 상황을 그대로 받습니다.
 import Foundation
 
 /// 받은 요청 하나(Seobeo 가 읽어 넘김)
@@ -246,7 +246,7 @@ final class HyeonjangGil {
 
     // MARK: 켜고 끄기
 
-    /// 방송 서버를 열 때(Seobeo.sijak) — 날이 바뀌었으면 새로, 메모리가 비었으면 오늘 저장한 상황을 이어 받고, 1분마다 저장
+    /// 방송 서버를 열 때(Seobeo.sijak) — 날이 바뀌었으면 새로, 메모리가 비었으면 오늘 저장한 상황을 그대로 받고, 1분마다 저장
     func sijak() {
         let nal = hjNal.string(from: Date())
         jam.lock()
@@ -1464,7 +1464,7 @@ final class HyeonjangGil {
             default: break
             }
         }
-        jadongIeo = "앞서 저장된 상황을 이어 받았습니다(입장 번호 \(su)개)"
+        jadongIeo = "앞서 저장된 상황을 그대로 받았습니다(입장 번호 \(su)개)"
         jadongMal = jadongIeo
         jam.unlock()
     }

@@ -64,7 +64,7 @@ class FlintJunbiActivity : Activity() {
             else try {
                 val j = org.json.JSONObject(t)
                 mal("BYOD 방송 서버가 답합니다. " + j.optString("pan") + "판, 듣는 분 " + j.optInt("n") + "명, " +
-                    (if (j.optBoolean("mp3")) "화면을 잠가도 이어지는 소리를 쓸 수 있습니다." else "늦음이 가장 적은 소리만 씁니다."))
+                    (if (j.optBoolean("mp3")) "화면을 잠가도 계속 들리는 소리를 쓸 수 있습니다." else "늦음이 가장 적은 소리만 씁니다."))
             } catch (_: Exception) { mal("공유기가 답했지만 내용을 읽지 못했습니다.") }
         }.start()
     }

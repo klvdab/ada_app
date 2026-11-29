@@ -2,7 +2,7 @@
 // 지금 나가는 인터넷 방송에 영상이 실려 있으면, 중계가 만들어 두는 HLS(조각 영상 목록, /hls/<sid>/index.m3u8)를
 // AVKit 의 VideoPlayer 로 틉니다. 늦게 들어오셔도 지금 나가는 자리부터 영상과 소리가 나옵니다.
 // - 맨 위와 맨 아래에 「뒤로」, 두 손가락 문지르기로도 첫 화면으로 돌아옵니다.
-// - 보는 동안은 소리 듣기(Deut 의 mp3)를 쉬어 겹치지 않게 하고, 나오면 같은 방송을 이어 들려 드립니다.
+// - 보는 동안은 소리 듣기(Deut 의 mp3)를 쉬어 겹치지 않게 하고, 나오면 같은 방송을 계속 들려 드립니다.
 // - 전화 따위로 소리가 끊기면(AVAudioSession 끊김) 영상을 멈추고, 끝나면 지금 자리부터 다시 틉니다.
 import SwiftUI
 import AVKit
@@ -13,7 +13,7 @@ import UIKit
 final class BogiTeulgae: ObservableObject {
     let player = AVPlayer()
     @Published private(set) var mal = ""
-    @Published private(set) var dasiBoim = false   // 「영상 다시 이어 보기」를 보일까
+    @Published private(set) var dasiBoim = false   // 「영상 다시 연결하기」를 보일까
     private var sid = ""
     private var dasiSu = 0
     private var kkeunkim = false
@@ -73,11 +73,11 @@ final class BogiTeulgae: ObservableObject {
         if mal.isEmpty { allyeo("영상을 불러오고 있습니다.") }
     }
 
-    /// 끊김 — 세 번까지 저절로 다시 잇고, 그래도 안 되면 다시 이어 보기 단추
+    /// 끊김 — 세 번까지 저절로 다시 연결하고, 그래도 안 되면 다시 연결하기 단추
     private func jalmot() {
         BfbGirok.shared.namgi("bogi", ["mal": "영상 끊김", "sid": sid])
         if kkeunkim { return }
-        // 2.15.0 (261128 새방클) 다시 잇기 전에 방송이 아직 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 영상 조각을 35~40초마다 되풀이해 틀던 일(11-28 볼권리 8차)
+        // 2.15.0 (261128 새방클) 다시 연결하기 전에 방송이 아직 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 영상 조각을 35~40초마다 되풀이해 틀던 일(11-28 볼권리 8차)
         // 2.15.0 보완: 방이 닫혔을 때만 첫 화면으로. 방은 열려 있는데 조각이 45초 넘게 안 오면(보내는 쪽 「일시정지」·인터넷 끊김) 닫지 않고 기다렸다가 다시 나오면 저절로 이음
         bangSalpigi { [weak self] st in
             guard let s = self, !s.sid.isEmpty, !s.kkeunkim else { return }
@@ -107,7 +107,7 @@ final class BogiTeulgae: ObservableObject {
         if !gidariJung {
             gidariJung = true
             dasiBoim = false
-            allyeo("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 이어 드립니다.")
+            allyeo("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 연결해 드립니다.")
             BfbGirok.shared.namgi("bogi", ["mal": "보내는 쪽 멈춰 기다림", "sid": sid])
         }
         let jigeum = sid
@@ -124,7 +124,7 @@ final class BogiTeulgae: ObservableObject {
         }
     }
 
-    /// 2.15.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 잇기)
+    /// 2.15.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 연결하기)
     private func bangSalpigi(_ kkeut: @escaping (Int) -> Void) {
         guard let u = URL(string: Deut.JUNGYE + "/sangtae?sid=" + (sid.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? sid)) else { kkeut(1); return }
         var r = URLRequest(url: u); r.timeoutInterval = 6; r.cachePolicy = .reloadIgnoringLocalCacheData
@@ -149,7 +149,7 @@ final class BogiTeulgae: ObservableObject {
             }
         } else {
             dasiBoim = true
-            allyeo("영상을 연결하지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
+            allyeo("영상을 세 번 다시 열어 보았지만 열리지 않았습니다. 아래 영상 다시 연결하기를 누르시거나, 뒤로 가서 소리로 들으십시오.")
         }
     }
 
@@ -200,7 +200,7 @@ struct BogiHwamyeon: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
                 .accessibilityLabel("현장영상해설 방송 영상")
-            if teul.dasiBoim { Danchu("영상 다시 이어 보기") { teul.dasiNureum() } }
+            if teul.dasiBoim { Danchu("영상 다시 연결하기") { teul.dasiNureum() } }
             Danchu("뒤로") { naoda() }
         }
         .padding(12)
