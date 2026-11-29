@@ -524,6 +524,36 @@ class JabongActivity : AppCompatActivity() {
         if (cheotJul == null) cheotJul = v
     }
 
+    /** 2.42.0 (261129-A39, 이사장님 지시) 걷는 화면 큰 단추판 — 두 칸씩, 나이 드신 분도 찾아 누르시게 크게. 말로 알아들은 단추는 노랗게 불이 들어옴 */
+    fun keunDanchuPan(names: List<String>, bul: String?, f: (String) -> Unit) {
+        var i = 0
+        while (i < names.size) {
+            val jul = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in 0 until 2) {
+                val n = names.getOrNull(i + k)
+                val b = Button(this)
+                if (n != null) {
+                    val kyeojin = n == bul
+                    b.text = n; b.isAllCaps = false; b.gravity = Gravity.CENTER
+                    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f); b.setTypeface(b.typeface, Typeface.BOLD)
+                    b.setTextColor(if (kyeojin) NAM else Color.WHITE)
+                    b.background = GradientDrawable().apply {
+                        setColor(if (kyeojin) Color.rgb(255, 204, 0) else NAM); cornerRadius = dp(14).toFloat()
+                        if (kyeojin) setStroke(dp(4), Color.rgb(200, 30, 30))
+                    }
+                    b.minHeight = dp(96); b.setPadding(dp(8), dp(10), dp(8), dp(10))
+                    if (kyeojin) b.contentDescription = "$n, 알아들음"
+                    b.setOnClickListener { nureunGeul = n; f(n) }
+                } else b.visibility = View.INVISIBLE
+                val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                lp.marginStart = if (k == 1) dp(8) else 0
+                jul.addView(b, lp)
+            }
+            deohagi(jul)
+            i += 2
+        }
+    }
+
     private fun jemokView(t: String) = TextView(this).apply {
         text = t; setTextColor(Color.BLACK); setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); setTypeface(typeface, Typeface.BOLD)
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -884,7 +914,8 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2) t.danchu("걷기 시작 — 출발 자리 주소는 저절로 적습니다") {
             // 2.10.0 표시마다 짧게 말 남기기가 켜져 있으면 마이크 허락을 먼저 여쭘(허락이 없어도 그리기는 됨)
             val cb = chulbal; chulbal = ""
-            if (Tomak.kyeojim(t)) t.maikHeorak("표시마다 짧게 말을 남기려면") { Geurigi.sijak(cb) } else Geurigi.sijak(cb)   // 261019 이사장님 승인 「1」 — 목소리 토막 까닭
+            if (JbMalgeotgi.sseunda(t)) t.maikHeorak("걸으며 말로 표시하려면") { Geurigi.sijak(cb) }   // 2.42.0 말하며 걷기(허락이 없어도 단추로 그림)
+            else if (Tomak.kyeojim(t)) t.maikHeorak("표시마다 짧게 말을 남기려면") { Geurigi.sijak(cb) } else Geurigi.sijak(cb)   // 261019 이사장님 승인 「1」 — 목소리 토막 까닭
         }
         else t.danchu("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다") { t.yeolgi(BopokHwamyeon()) }
         if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2) t.ipryeok("출발지 이름 — 넣지 않으면 위성 주소", chulbal, InputType.TYPE_CLASS_TEXT) { chulbal = it }   // 2.11.0
@@ -905,7 +936,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
                 if (gilJjok > 0) t.danchu("이전 보기") { gilJjok -= 1; t.dasiGeurigi() }
             }
         }
-        t.geul("꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 말로 찍은 표시는 폰이 되물어 네라고 하셔야 남습니다.")
+        t.geul("걷기를 시작하면 마이크가 켜집니다. 걸으시면서 단추에 적힌 말로 말씀하시면 그 자리에 표시가 남고, 화면의 같은 단추에 불이 들어옵니다. 말 대신 단추를 누르셔도 됩니다. 꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 말로 찍은 표시는 폰이 되물어 네라고 하셔야 남습니다.")
         bk.geurigi(t)
     }
 
@@ -913,7 +944,9 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         JbJido.bogi(t) { Geurigi.jidoJigeum() }   // 2.21.0 걷는 화면 위쪽 절반에 지도 — 톡백에는 가림
         // 2.35.0 저절로 남긴 뒤 30초 동안 — 틀렸으면 바로 뺌
         if (Geurigi.jadongMa > 0L && System.currentTimeMillis() - Geurigi.jadongMa < 30_000) t.danchu("방금 저절로 남긴 표시 빼기") { Geurigi.jadongBbaegi() }
-        for (n in Geurigi.JAJU) t.danchu(n) { Geurigi.pyosi(n) }
+        // 2.42.0 화면 가득 큰 단추 — 단추 글자가 곧 말로 할 말. 말하며 걷기로 알아들은 단추에 불이 들어옴
+        if (JbMalgeotgi.kyeojim) t.geul("마이크가 켜져 있습니다. 단추에 적힌 말로 말씀하시면 그 단추에 불이 들어오고 표시가 남습니다. 틀렸으면 아니야라고 하십시오.")
+        t.keunDanchuPan(Geurigi.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }
         t.danchu(if (Geurigi.malDeutneun) "말로 표시 — 듣는 중" else "말로 표시 — 누르고 계단 시작처럼 말씀하십시오") {
             t.maikHeorak { ok -> if (ok) Geurigi.malloPyosi() else Sori.mal("말로 표시하려면 마이크와 음성 인식 허락이 필요합니다.") }
         }
@@ -922,9 +955,17 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         bk.geurigi(t)   // 2.9.0
         t.pyeolchigi("다른 표시와 도구", pyeolchim) { pyeolchim = !pyeolchim }
         if (pyeolchim) {
-            for (n in Geurigi.MARKS.filter { it !in Geurigi.JAJU }) t.danchu(n) { Geurigi.pyosi(n) }
+            for (n in Geurigi.MARKS.filter { it !in Geurigi.KEUN_DANCHU }) t.danchu(n) { Geurigi.pyosi(n) }
             t.danchu("지금 상태 듣기") { Geurigi.sangtaeAllim() }
             t.danchu("잠깐 멈춤") { Geurigi.jamkkan() }
+            // 2.42.0 말하며 걷기 켜고 끄기(처음 켬)
+            t.danchu("말하며 걷기 — " + if (JbMalgeotgi.sseunda(t)) "켜짐, 누르면 끔" else "꺼짐, 누르면 켬") {
+                val v = !JbMalgeotgi.sseunda(t)
+                JbMalgeotgi.sseugi(t, v)
+                if (v) t.maikHeorak("걸으며 말로 표시하려면") { ok -> if (ok) JbMalgeotgi.sijak(t) } else JbMalgeotgi.datgi()
+                Sori.mal(if (v) "말하며 걷기를 켰습니다." else "말하며 걷기를 껐습니다. 단추로 표시해 주십시오.")
+                t.dasiGeurigi()
+            }
             // 2.11.0 안내 말소리 끄기 — 끄면 톡백이 화면 글자를 읽음(설정의 말소리와 같은 스위치)
             t.danchu("안내 말소리 — " + if (Seoljeong.malKyeojim) "켜짐, 누르면 끔" else "꺼짐, 누르면 켬") {
                 Seoljeong.malKyeojim = !Seoljeong.malKyeojim
@@ -1403,6 +1444,8 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             // 2.34.0 (261025-A30, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음, 아이폰 2.34.0과 같음)
             "점자블록 — 가까운 길로 그리고 있는지 없는지만" to "점자블록은 이어졌다 끊어졌다 하는 곳이 많습니다. 그래서 점지도는 점자블록을 따라 돌아가는 길이 아니라 가깝고 안전한 길로 그려 주십시오. 그리고 그 길 위에서 점자블록이 있는지 없는지만 남겨 주십시오. 점자블록이 시작되는 곳에서 점자블록 있음을, 끊어지는 곳에서 점자블록 끊김을, 끊겼다가 다시 나오는 곳에서 점자블록 다시 이어짐을 누르십시오. 말로 표시에서 점자블록 있음, 점자블록 끊김, 점자블록 다시 이어짐이라고 말씀하셔도 됩니다. 길손님께는 그 자리 앞에서 미리, 닿으시면 한 번 더 알려 드립니다. 끊기는 곳이 길손님이 가장 헷갈리시는 곳이니, 목소리 토막에 끊긴 뒤 무엇을 따라가면 되는지, 예를 들어 9시 방향 화단 턱을 따라가시면 됩니다처럼 한마디 남겨 주시면 더 좋습니다. 가까운 길이라도 차가 다니는 길이거나 위험한 곳이 있으면 안전한 길을 먼저 고르시고 조심할 곳을 남겨 주십시오.",
             "꺾임과 굽은 길" to "길이 꺾이는 곳에서는 꺾임 단추 하나만 누르시고 그대로 돌아서 걸으시면 됩니다. 몇 시 방향인지는 고르지 않으셔도 됩니다. 폰의 회전 센서가 몸이 돈 만큼 재서, 다 도신 뒤 2시 방향으로 꺾임처럼 남기고 한 번 알려 드립니다. 위성은 쓰지 않으므로 건물 옆에서도 맞습니다. 25도보다 적게 도셨으면 꺾임이 아니므로 남기지 않습니다. 방향이 틀렸으면 곧바로 말로 표시를 누르고 몇 시 방향인지 말씀하시면, 새로 남기지 않고 방금 것을 고칩니다. 공원 산책로나 건물을 끼고 도는 길처럼 몇 걸음에 걸쳐 둥글게 돌아가는 곳은 굽은 길이 시작되는 곳에서 굽은 길 시작을, 다 돌아 곧장 가게 되는 곳에서 굽은 길 끝을 누르십시오. 그 사이 걸음과 돈 방향을 폰이 재서 15걸음 동안 3시 방향으로 천천히 굽은 길처럼 남기고, 길손님께는 굽은 길 앞에서 미리 알려 드립니다. 목소리 토막을 켜 두셨으면 딩동 소리 뒤에 꺾는 곳에서 손이나 지팡이로 알 수 있는 것, 예를 들어 벽이 끝나는 모서리처럼 한마디 남겨 주십시오. 길손님이 걸으실 때 그 목소리를 들려 드립니다. 꺾임과 굽은 길은 폰이 저절로 남기기도 합니다. 걷다가 몸이 35도 넘게 돌고 다시 곧게 걸으시면, 12걸음 안에 다 돈 것은 꺾임으로, 더 길게 천천히 돈 것은 굽은 길로 폰이 알아채 남기고 짧게 진동합니다. 틀렸으면 30초 안에 화면 맨 위의 방금 저절로 남긴 표시 빼기를 누르십시오. 손으로 꺾임이나 굽은 길을 누르신 자리에서는 저절로 남기지 않습니다. 다른 표시와 도구 펼치기 안의 꺾임·굽은 길 저절로 남기기로 끄고 켤 수 있으며, 처음에는 켜져 있습니다. 올린 점지도는 협회가 A급, B급, C급으로 매깁니다. A급은 점검에서 고칠 곳이 없고 출발과 도착 이름이 있으며 걸음 거리와 위성 거리가 거의 맞는 길입니다. B급은 고칠 곳이 3곳 이하인 길, C급은 걸음이 빈 구간이 있거나 고칠 곳이 많은 길입니다. B급과 C급은 보완 목록에 올라 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있고, 보완해서 기준을 넘으면 등급이 저절로 오릅니다.",
+            "말하며 걷기 — 걸으며 말로 표시" to "걷기 시작을 누르면 다 걸었습니다를 누를 때까지 마이크가 켜져 있습니다. 걸으시면서 단추에 적힌 말, 예를 들어 3시 방향으로 꺾임, 올라가는 계단 시작, 계단 끝, 횡단보도 건너기 시작, 문처럼 말씀하시면 말을 시작한 그 걸음 자리에 표시가 남습니다. 알아들으면 화면의 같은 이름 단추에 3초 동안 노랗게 불이 들어오고 짧은 소리와 진동이 한 번 납니다. 자봉은 이때 말로 대답하지 않습니다. 틀렸으면 30초 안에 아니야 또는 취소라고 하시면 방금 말로 남긴 표시를 뺍니다. 단추에 없는 말, 예를 들어 바닥이 미끄러워요는 표시로 만들지 않고 그 자리의 말 기록으로 남겨 협회가 길 안내에 쓸 말을 고릅니다. 자봉이 안내 말을 하는 동안 들어온 말은 받지 않습니다. 말 대신 큰 단추를 누르셔도 똑같이 남습니다. 끄시려면 걷는 화면의 다른 표시와 도구에서 말하며 걷기를 누르십시오. 처음 쓰실 때 마이크 허락을 여쭙니다.",
+            "큰 단추 — 걷는 화면" to "걷는 화면에는 꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 되돌아가는 곳, 올라가는 계단 시작, 내려가는 계단 시작, 계단 끝, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳 단추가 두 칸씩 크게 놓여 있습니다. 단추 글자가 곧 말로 하실 말입니다. 그 밖의 표시는 다른 표시와 도구를 펼치면 있습니다.",
             "말로 표시" to "손이 바쁘실 때 말로 표시 단추를 누르고 계단 시작, 3시 방향, 횡단보도 끝, 문처럼 말씀하시면 단추를 누른 그 자리에 표시를 남깁니다. 꺾임, 모퉁이, 굽은 길, 굽은 길 끝도 알아듣습니다. 좌회전, 우회전, 건널목, 승강기 같은 말도 알아듣습니다. 단추에 없는 것은 벤치, 공사 가림막처럼 말씀하신 그대로 표시로 남깁니다. 받아쓰기가 틀릴 수 있으니 벤치, 이대로 남길까요 하고 되물어, 네라고 하셔야 남습니다. 딩동 소리 뒤에 말씀하십시오. 처음 쓰실 때 마이크 허락을 여쭙니다. 받아쓰기는 폰의 구글 음성 인식을 씁니다.",
             // 261019 이사장님 승인 「1」 — 보완 부탁 목록을 다섯 건씩(더 보기)
             "보완 부탁" to "올린 길은 협회 점검에서 고칠 곳이 나와도 모두 받아 점지도 창고에 넣고, 보완 필요 표를 붙여 보완 목록에도 올립니다. 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있습니다. 「조금만 더 보완해 주세요. 시각장애인이 기다립니다」로 보완을 부탁드립니다. 그리기 탭에 보완 부탁 몇 건이 한 줄로 뜨고, 알림·설정 탭 맨 위에 길마다 단계와 기한이 나옵니다. 다섯 건씩 보여 드리며, 더 있으면 아래의 더 보기를 누르시면 됩니다. 길을 누르시면 고칠 곳을 몇 걸음째인지와 빛깔(빨강은 따라 걸을 수 없게 하는 것, 주황은 방향 빠짐, 노랑은 목소리 토막 손볼 것)로 보여 드리고, 빨강은 깜박입니다. 고칠 곳 말로 듣기를 누르시면 차례로 읽어 드립니다. 3일째에는 앱을 여실 때 한 번 다시 알려 드리고, 7일이 지나도 보완이 없으면 협회 보완팀이 맡습니다. 그린 분의 이름은 그대로 남습니다. 같은 출발지와 도착지로 다시 걸어 점검을 통과하면 저절로 보완 완료가 됩니다. 보완 부탁 한 건 화면 맨 위의 보완하기를 누르시면 출발지와 도착지가 그 길과 같게 들어간 채 그리기 탭으로 옮겨 가고, 점지도 그리기 단추에 보완 길이라고 나옵니다. 걷기 시작을 누르시면 그 이름으로 그려지고, 올려서 협회 점검을 통과하면 보완 완료가 됩니다. 그리기 화면의 보완 그만두기를 누르시면 보통 그리기로 돌아갑니다. 보완 부탁 목록 줄마다 협회가 매긴 등급이 A급, B급, C급으로 붙고, 한 건 화면 맨 위에 지금 몇 급인지와 보완하면 어떻게 되는지 알려 드립니다.",
