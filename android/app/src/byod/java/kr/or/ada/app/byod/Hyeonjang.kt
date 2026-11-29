@@ -35,7 +35,7 @@ object Hyeonjang {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         // 1. 방송
         l.add(if (Bang.kyeojim) Jul(true, "방송: 켜져 있습니다. 듣는 분 " + Bang.deutnunSu + "명.")
-              else Jul(false, "방송: 꺼져 있습니다. 첫 화면의 BYOD 방송 시작을 누르십시오. 방송을 켜야 소리 크기도 잴 수 있습니다."))
+              else Jul(false, "방송: 꺼져 있습니다. 첫 화면의 현장 방송 시작을 누르십시오. 방송을 켜야 소리 크기도 잴 수 있습니다."))
         // 1.5.0 함께 나가는 인터넷 방송
         l.add(when {
             !Inteonet.hamkke(ctx) -> Jul(true, "인터넷 방송: 꺼 두셨습니다. BYOD 방송만 나갑니다.")
@@ -87,7 +87,7 @@ object Hyeonjang {
                 else Jul(false, "행사 녹음: 아직 녹음이 쌓이지 않습니다. 해설 소리가 들어오는지 확인하십시오."))
             // 1.9.0 (261024-B17) 현장 기능 — 피디·해설 화면 파일, 피디 번호, 자물쇠 문(무대 카메라·관계자 무전에 필요)
             val pdF = Jaryo.pail(ctx, "pd.html") != null && Jaryo.pail(ctx, "bang.html") != null
-            l.add(if (pdF) Jul(true, "피디 화면과 해설 화면: 담아 두었습니다." + (if (Bang.kyeojim && Bang.pdKey.isNotEmpty()) " 피디 번호 " + Bang.pdKey + ". 첫 화면의 피디 화면 열기로 엽니다." else ""))
+            l.add(if (pdF) Jul(true, "피디 화면과 해설 화면: 담아 두었습니다." + (if (Bang.kyeojim && Bang.pdKey.isNotEmpty()) " 피디 번호 " + Bang.pdKey + ". 방송 중에 첫 화면의 피디 화면 단추로 엽니다." else ""))
                   else Jul(false, "피디 화면과 해설 화면: 아직 받지 못했습니다. 인터넷이 되는 곳에서 더 보기의 새로고침을 누르십시오."))
             if (Bang.kyeojim) {
                 val tm = HyeonjangSeobeo.tlsMal()

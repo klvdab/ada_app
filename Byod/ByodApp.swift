@@ -1,12 +1,12 @@
 // BYOD 방송 아이폰 — 시작과 화면 (1.1.5판, 빌드 261010-BI1, 방송클, 이사장님 승인 2026-10-10 「아이폰용도 진행」)
 // 안드로이드 BYOD 방송 1.1.5판(ByodActivity)과 같은 화면입니다.
-// 첫 화면: 협회 로고 머리, 「BYOD 방송 시작」 큰 단추 하나, 그 바로 아래 「현장 점검」, 새 판이 있을 때만 업데이트 한 줄.
+// 첫 화면: 협회 로고 머리, 「현장 방송 시작」 큰 단추 하나, 그 바로 아래 「현장 점검」, 새 판이 있을 때만 업데이트 한 줄.
 // 그 아래 상태 글은 바뀔 때만 한 번 알립니다(듣는 분 수는 10초에 한 번까지). 나머지는 「더 보기」 안에 둡니다.
 // 도움말·접속 도구 화면은 맨 위와 맨 아래에 뒤로 단추를 두고, 보이스오버 두 손가락 문지르기로도 돌아옵니다.
 // 1.2.0 (261014-BI3, 이사장님 승인 「1」, 방송클) 플린트 2 방식이 기본 — 더 보기에 방송 방식 바꾸기와 공유기 방송 서버 확인하기
 // 1.3.0 (261014-BI4, 이사장님 승인 「1」, 방송클) 행사 이름·현장영상해설사 칸, 방송을 멈추면 녹음과 결과보고를 받아 배프에 올림, 더 보기에 지난 행사 기록
 // 1.5.0 (261018-BI7, 이사장님 승인 「1」, 방클) LVD 방송 정리 — 첫 화면 차례: 행사 이름·현장영상해설사 이름·전화번호 칸, 현장 방송 시작(인터넷 방송도 함께), 상태 두 줄,
-//   현장 점검, 인터넷 방송만 하기, TV해설방송 하기, 현장영상해설교육 녹화, 새 판, 더 보기(함께 나가는 인터넷 방송 켜고 끄기 더함)
+//   현장 점검, 인터넷 방송 시작, TV해설방송 하기, 현장영상해설교육 녹화, 새 판, 더 보기(함께 나가는 인터넷 방송 켜고 끄기 더함)
 // 1.9.0 (261024-BI11, 새방송클, 대조표 송출 21·22·23번) 노트북판 현장 기능 — 현장 점검 아래 「피디 화면 열기」(사파리로 이 아이폰의 피디 화면)와
 //   「관계자 붙이기 큐알 보기」(크게), 더 보기에 피디 번호 한 줄, 피디 화면의 긴급 안내도 첫 화면 한 줄로 바뀔 때만 한 번 알림
 import SwiftUI
@@ -235,6 +235,7 @@ struct CheotView: View {
     @State private var damgim = Jaryo.damgimMal
     @State private var jeomgeomGeul = ""
     @State private var jeomgeomBoim = false
+    @State private var pdGoreumBoim = false   // 1.20.0
     @State private var gigiGeul = ""
     @State private var gigiBoim = false
     @State private var gongyugiGeul = ""      // 1.9.0 공유기 확인 창
@@ -250,7 +251,7 @@ struct CheotView: View {
 
     private var bangDanchuGeul: String {
         if meomchumMal { return "한 번 더 누르면 방송을 멈춥니다" }
-        return bang.kyeojim ? "BYOD 방송 멈추기" : "BYOD 방송 시작"
+        return bang.kyeojim ? "현장 방송 멈추기" : "현장 방송 시작"   // 1.20.0 이름(BYOD 방송)
     }
 
     var body: some View {
@@ -258,24 +259,23 @@ struct CheotView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HyeophoeMeori(ireum: "LVD 송출")
                 // 1.3.0 행사 이름과 현장영상해설사(녹음 이름·다시듣기 제목·결과보고에 쓰임, 한 번 넣으면 기억), 1.5.0 두 방식 모두·전화번호(인터넷 방송)
-                Kan(ireum: "행사 이름 (비워 두면 날짜와 시각)", gap: $haengsaJemok)
-                Kan(ireum: "현장영상해설사 이름", gap: $haeseolsa)
-                // 261106 번호는 한 번 넣으면 칸을 닫고 「등록됨」과 「번호 바꾸기」만 — 열린 숫자 자판에 손이 닿아 번호 끝에 숫자가 붙던 일 막기(이사장님 승인 「1」)
+                // 1.20.0 (261129 새방클, 이사장님 승인 「1」 고르고 누를 것 줄이기) 방송 전 첫 화면은 「무엇을 하실지」만 — 해설사 한 줄, 행사 이름, 큰 단추 셋, 더 보기.
+                // 방송 중에만 쓰는 것(송출·현장 점검·피디 화면·관계자 큐알)은 현장 방송을 시작한 뒤에만 보임. 없앤 기능은 없음(무대 영상 녹화·이름 번호 바꾸기는 더 보기로)
                 if phoneJamgeum && haeseolsaPhone.filter({ $0.isNumber }).count >= 10 {
-                    Geul("현장영상해설사 전화번호: 등록됨. 끝 네 자리 " + String(haeseolsaPhone.filter({ $0.isNumber }).suffix(4)).map { String($0) }.joined(separator: " "))
-                    Danchu(geul: "번호 바꾸기") { phoneJamgeum = false; malhagi("전화번호 칸을 열었습니다. 번호를 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.") }
+                    if haeseolsa.trimmingCharacters(in: .whitespaces).isEmpty { Kan(ireum: "현장영상해설사 이름", gap: $haeseolsa) }
+                    Geul((haeseolsa.trimmingCharacters(in: .whitespaces).isEmpty ? "" : haeseolsa + " 해설사님, ") + "전화번호 끝 " + String(haeseolsaPhone.filter({ $0.isNumber }).suffix(4)).map { String($0) }.joined(separator: " "))
                 } else {
+                    Kan(ireum: "현장영상해설사 이름", gap: $haeseolsa)
                     Kan(ireum: "현장영상해설사 전화번호 (인터넷 방송에 꼭 필요합니다)", gap: $haeseolsaPhone, pan: .phonePad)
                     Danchu(geul: "번호 다 넣었습니다") { beonhoDatgi() }
                 }
-                // 1.9.0 (261024-BI11) 공유기는 방송을 시작할 때 앱이 스스로 알아냄 — 고르기 단추는 더 보기로(직접 고를 때만)
+                if yeongsangOn { Geul("무대 영상 녹화 켜짐") }
+                Kan(ireum: "행사 이름 (비워 두면 날짜와 시각)", gap: $haengsaJemok)
                 Danchu(geul: bangDanchuGeul, keun: true, norang: true) { bangNureum() }
                     .accessibilityFocused($bangChojeom)
                 if bang.kyeojim && !hyeonPonOn {   // 1.14.0 (261104-BI18) 송출 시작
                     Danchu(geul: songchulOn ? "송출 멈춤" : "송출 시작", keun: true, norang: true) { songchulNureum() }
                 }
-                // 1.9.0 (261024-BI11) 무대 영상 녹화 — 켜 두면 BYOD 방송을 시작할 때 뒤 카메라로 무대를 함께 녹화
-                Danchu(geul: yeongsangOn ? "무대 영상 녹화: 켜짐. 누르면 끕니다" : "무대 영상 녹화: 꺼짐. 누르면 켭니다") { yeongsangBakkugi() }
                 if let p = bogiPan, bang.kyeojim {   // 1.15.0 무대 영상 녹화 중에는 찍히는 화면이 보임
                     let sero = bogiBanghyang == .portrait || bogiBanghyang == .portraitUpsideDown
                     MudaeBogi(pan: p, banghyang: bogiBanghyang)
@@ -289,14 +289,14 @@ struct CheotView: View {
                 else if !bang.kyeojim && hamkkeOn && haeseolsaPhone.filter({ $0.isNumber }).count < 9 {   // 1.9.0 방송 전에도 분명히(대조표 송출 3번)
                     Geul("인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.", saek: Saek.norang)
                 }
-                Danchu(geul: "현장 점검") { hyeonjangJeomgeom() }
-                // 1.9.0 (261024-BI11) 노트북판 현장 기능 — 피디 화면과 관계자 붙이기(아이피타임 방식, 방송 중에)
-                Danchu(geul: "피디 화면 열기") { pdHwamyeonYeolgi() }
-                Danchu(geul: "노트북에서 피디 화면 열기 큐알") { pdQrBogi() }   // 1.11.0 (261028-BI15) 대형 화면을 띄울 노트북이 같은 공유기에서 피디 화면을 엶
-                Danchu(geul: "관계자 붙이기 큐알 보기") { gwanQrBogi() }
-                Danchu(geul: "인터넷 방송만 하기 (공유기 없이)") { gagi(.live) }   // 1.4.0 한 폰 한 화면에서, 1.5.0 이름
+                if bang.kyeojim {   // 1.20.0 방송 중에만
+                    Danchu(geul: "현장 점검") { hyeonjangJeomgeom() }
+                    Danchu(geul: "피디 화면") { pdGoreumBoim = true }   // 1.20.0 이 폰에서 열기·노트북 큐알을 하나로
+                    Danchu(geul: "관계자 붙이기 큐알 보기") { gwanQrBogi() }
+                }
+                Danchu(geul: "인터넷 방송 시작", keun: true) { gagi(.live) }   // 1.20.0 (공유기 없이)
                 // 261109 「TV해설방송 하기」는 앱스토어 지침(방송사 허락)으로 아이폰 앱에서 뺌. 누리집과 안드로이드에는 그대로
-                Danchu(geul: "현장영상해설교육 녹화") { gagi(.gyoyuk) }   // 1.4.0 (261016-BI6) 교육 녹화를 앱 안에서
+                Danchu(geul: "교육 녹화 시작", keun: true) { gagi(.gyoyuk) }   // 1.20.0
                 if let p = ollim.saePan {
                     Danchu(geul: "LVD 송출 새 판 \(p)이 나왔습니다. 두드리면 \(ByodOllim.gos)에서 업데이트합니다") { ollim.yeolgi() }
                 }
@@ -315,6 +315,9 @@ struct CheotView: View {
                     if deo { peulDanchuGochigi(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { deoChojeom = true } }
                 }
                 if deo {
+                    Danchu(geul: yeongsangOn ? "무대 영상 녹화: 켜짐. 누르면 끕니다" : "무대 영상 녹화: 꺼짐. 누르면 켭니다") { yeongsangBakkugi() }   // 1.20.0 첫 화면에서 옮김
+                    Danchu(geul: "이름과 전화번호 바꾸기") { phoneJamgeum = false; malhagi("이름과 전화번호 칸을 열었습니다. 첫 화면 위에서 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.") }   // 1.20.0
+                    if !bang.kyeojim { Danchu(geul: "현장 점검 (방송 전에 미리 살피기)") { hyeonjangJeomgeom() } }   // 1.20.0
                     Danchu(geul: "접속 도구: 엔에프시 태그와 큐알코드") { gagi(.jeopsok) }
                     Danchu(geul: "지난 행사 기록 (녹음과 결과보고)") { gagi(.haengsa) }   // 1.3.0
                     Danchu(geul: "플린트 2 준비하기 (공유기 처음 한 번)") { gagi(.flintJunbi) }   // 1.16.0
@@ -332,7 +335,7 @@ struct CheotView: View {
                     Danchu(geul: hyeonPonOn ? "이 아이폰은 무대 현장음 폰: 켜짐. 누르면 끕니다" : "이 아이폰은 무대 현장음 폰: 꺼짐. 누르면 켭니다") {   // 1.14.0
                         if bang.kyeojim { malhagi("방송을 멈춘 뒤 눌러 주십시오."); return }
                         hyeonPonOn.toggle(); Flint.hyeonPon = hyeonPonOn
-                        malhagi(hyeonPonOn ? "무대 현장음 폰으로 정했습니다. BYOD 방송 시작을 누르면 현장음을 공유기로 보냅니다." : "해설 폰으로 돌아왔습니다.")
+                        malhagi(hyeonPonOn ? "무대 현장음 폰으로 정했습니다. 현장 방송 시작을 누르면 현장음을 공유기로 보냅니다." : "해설 폰으로 돌아왔습니다.")
                     }
                     Danchu(geul: ["현장음 크기: 보통. 누르면 작게", "현장음 크기: 작게. 누르면 크게", "현장음 크기: 크게. 누르면 끕니다", "현장음 크기: 끔. 누르면 보통"][hyeonGi]) { hyeonGiBakkugi() }
                     Danchu(geul: kiugiOn ? "플 소리 키우기: 켜짐. 누르면 끕니다" : "플 소리 키우기: 꺼짐. 누르면 켭니다") { kiugiBakkugi() }
@@ -385,6 +388,11 @@ struct CheotView: View {
             let bb = YeongsangNokhwa.shared.bogiBanghyang
             if bb != bogiBanghyang { bogiBanghyang = bb }
             if Self.tikSu % 60 == 30 && !bang.kyeojim && YeongsangOlligi.nameum { YeongsangOlligi.shared.sijak() }
+        }
+        .confirmationDialog("피디 화면", isPresented: $pdGoreumBoim, titleVisibility: .visible) {   // 1.20.0
+            Button("이 폰에서 피디 화면 열기") { pdHwamyeonYeolgi() }
+            Button("노트북에서 열 큐알 보기") { pdQrBogi() }
+            Button("닫기", role: .cancel) { }
         }
         .alert("현장 점검", isPresented: $jeomgeomBoim) {
             Button("닫기", role: .cancel) { }
@@ -440,8 +448,8 @@ struct CheotView: View {
     // 1.9.0 (261024-BI11) 피디 화면 — 아이피타임 방식에서 이 아이폰이 방송 서버일 때, 사파리로 http://127.0.0.1:8080/pd?k=피디 번호
     /// 피디 화면을 열 수 있는가 — 안 되면 까닭 한 줄
     private func hyeonjangMotham() -> String? {
-        if Flint.flintInga { return "관계자 붙이기는 피디 화면 안에 있습니다. 피디 화면 열기를 누르십시오." }
-        if !bang.kyeojim || !Seobeo.shared.dolgo { return "피디 화면과 관계자 붙이기는 BYOD 방송을 시작한 뒤에 쓸 수 있습니다. 먼저 BYOD 방송 시작을 누르십시오." }
+        if Flint.flintInga { return "관계자 붙이기는 피디 화면 안에 있습니다. 피디 화면 단추를 누르십시오." }
+        if !bang.kyeojim || !Seobeo.shared.dolgo { return "피디 화면과 관계자 붙이기는 BYOD 방송을 시작한 뒤에 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오." }
         return nil
     }
 
@@ -466,7 +474,7 @@ struct CheotView: View {
 
     /// 1.11.0 노트북에서 피디 화면 열기 큐알 — 플린트 2 방식도 됨(공유기에 피디 번호를 물음)
     private func pdQrBogi() {
-        if !bang.kyeojim || (!Flint.flintInga && !Seobeo.shared.dolgo) { let m = "노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 BYOD 방송 시작을 누르십시오."; allyeo(m); malhagi(m); return }
+        if !bang.kyeojim || (!Flint.flintInga && !Seobeo.shared.dolgo) { let m = "노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."; allyeo(m); malhagi(m); return }
         gagi(.pdQr)
     }
 
@@ -723,7 +731,7 @@ struct CheotView: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         if n >= 10 {
             phoneJamgeum = true
-            malhagi("전화번호를 등록했습니다. 바꾸실 때는 번호 바꾸기 단추를 누르십시오.")
+            malhagi("전화번호를 등록했습니다. 바꾸실 때는 더 보기의 이름과 전화번호 바꾸기 단추를 누르십시오.")
         } else {
             malhagi("전화번호가 \(n)자리입니다. 휴대전화 번호를 모두 넣어 주십시오.")
         }

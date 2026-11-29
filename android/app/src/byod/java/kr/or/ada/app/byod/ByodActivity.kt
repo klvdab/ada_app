@@ -1,5 +1,5 @@
 // BYOD 방송 — 첫 화면 (1.0.0판, 빌드 261003-B1, 이사장님 승인 2026-10-03)
-// 첫 화면(1.5.0 차례): 행사 이름·현장영상해설사 이름·전화번호, "현장 방송 시작"(인터넷 방송도 함께), 상태 줄·인터넷 줄, 현장 점검, 인터넷 방송만 하기, TV해설방송 하기, 교육 녹화, 더 보기. 그 아래 상태 글은 바뀔 때만 한 번 알립니다(듣는 분 수는 10초에 한 번까지).
+// 첫 화면(1.5.0 차례): 행사 이름·현장영상해설사 이름·전화번호, "현장 방송 시작"(인터넷 방송도 함께), 상태 줄·인터넷 줄, 현장 점검, 인터넷 방송 시작, TV해설방송 하기, 교육 녹화, 더 보기. 그 아래 상태 글은 바뀔 때만 한 번 알립니다(듣는 분 수는 10초에 한 번까지).
 // 나머지(새로고침·프로그램 말소리·도움말·판 정보)는 "더 보기" 안에 둡니다.
 // 1.2.0 (261014-B9, 이사장님 승인 「1」, 방송클) 플린트 2 방식이 기본 — 더 보기에 플린트 2 준비하기와 방송 방식 바꾸기
 // 1.3.0 (261014-B10, 이사장님 승인 「1」, 방송클) 행사 이름·현장영상해설사 칸, 방송을 멈추면 녹음과 결과보고를 받아 배프에 올림, 더 보기에 지난 행사 기록
@@ -240,16 +240,16 @@ class ByodActivity : Activity() {
         mom.removeAllViews()
         mom.addView(HyeophoeLogo.meori(this, "LVD 송출"))   // 1.9.0 (261024-B17) 협회 로고(대조표 송출 17번)
         // 1.3.0 행사 이름과 현장영상해설사(녹음 이름·다시듣기 제목·결과보고에 쓰임, 한 번 넣으면 기억), 1.5.0 두 방식 모두·전화번호(인터넷 방송)
-        mom.addView(kanMandeul("행사 이름 (비워 두면 날짜와 시각)", "haengsa_jemok"))
-        mom.addView(kanMandeul("현장영상해설사 이름", "haeseolsa"))
-        // 261106 번호는 한 번 넣으면 칸을 닫고 「등록됨」과 「번호 바꾸기」만 — 열린 숫자 자판에 손이 닿아 번호 끝에 숫자가 붙던 일 막기(이사장님 승인 「1」)
+        // 1.18.0 (261129 새방클, 이사장님 승인 「1」 고르고 누를 것 줄이기) 방송 전 첫 화면은 해설사 한 줄·행사 이름·큰 단추·더 보기만.
+        // 방송 중에만 쓰는 것(송출·현장 점검·피디 화면·관계자 큐알)은 현장 방송을 시작한 뒤에만 보임. 없앤 기능은 없음(무대 영상 녹화·이름 번호 바꾸기는 더 보기로)
         val pn = (pref.getString("haeseolsa_phone", "") ?: "").count { it.isDigit() }
         if (pn == 10 || pn == 11) pref.edit().putBoolean("haeseolsa_phone_jamgeum", true).apply()
         mom.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; phoneTeul = this; phoneKanChaeum() })
-        // 1.9.0 (261024-B17) 공유기는 방송을 시작할 때 앱이 스스로 알아냄 — 고르기 단추는 더 보기로(직접 고를 때만)
-        bangDanchu = danchu("BYOD 방송 시작", keun = true, norang = true) { bangDanchuNullim() }
-        yeongsangDanchu = danchu(yeongsangMal()) { yeongsangBakkugi() }   // 1.9.0 (261024-B17) 무대 영상 녹화 — 방송 시작 바로 위
-        mom.addView(yeongsangDanchu)
+        mudaeJul = geul("무대 영상 녹화 켜짐").apply { visibility = if (MudaeNokhwa.kyeojim(this@ByodActivity)) View.VISIBLE else View.GONE }
+        mom.addView(mudaeJul)
+        mom.addView(kanMandeul("행사 이름 (비워 두면 날짜와 시각)", "haengsa_jemok"))
+        bangDanchu = danchu("현장 방송 시작", keun = true, norang = true) { bangDanchuNullim() }
+        yeongsangDanchu = danchu(yeongsangMal()) { yeongsangBakkugi() }   // 1.18.0 더 보기로 옮김(아래 deoAn)
         mom.addView(bangDanchu)
         songchulDanchu = danchu("송출 시작", keun = true, norang = true) { songchulNullim() }   // 1.14.0
         songchulDanchu.visibility = View.GONE
@@ -278,13 +278,15 @@ class ByodActivity : Activity() {
         mom.addView(yeongsangGeul)
         boyeojunYeongsang = "\u0000"
 
-        mom.addView(danchu("현장 점검") { hyeonjangJeomgeom() })   // 1.1.5 (261009-B7) 방송 전 살필 것을 단추 하나로
-        mom.addView(danchu("피디 화면 열기") { pdYeolgi() })   // 1.9.0 (261024-B17) 노트북판 피디 화면을 이 기기 브라우저로
-        mom.addView(danchu("노트북에서 피디 화면 열기 큐알") { pdQrBogi() })   // 1.11.0 (261028-B21) 대형 화면을 띄울 노트북이 같은 공유기에서 피디 화면을 엶
-        mom.addView(danchu("관계자 붙이기 큐알 보기") { gwanQrBogi() })   // 1.9.0 진행요원·현장영상해설사·무대 카메라가 찍고 붙음
-        mom.addView(danchu("인터넷 방송만 하기 (공유기 없이)") { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.LIVE).putExtra("jemok", "인터넷 방송")) })   // 1.4.0 (261016-B12) 한 폰 한 화면에서, 1.5.0 이름
-        mom.addView(danchu("TV해설방송 하기") { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.TV).putExtra("jemok", "TV해설방송")) })   // 1.5.0
-        mom.addView(danchu("현장영상해설교육 녹화") { startActivity(Intent(this, GyoyukActivity::class.java)) })   // 1.4.0 (261016-B12) 교육 녹화를 앱 안에서
+        // 1.18.0 방송 중에만 — 현장 점검·피디 화면(이 기기에서 열기와 노트북 큐알을 하나로)·관계자 큐알
+        bangJungTeul = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (Bang.kyeojim) View.VISIBLE else View.GONE }
+        bangJungTeul.addView(danchu("현장 점검") { hyeonjangJeomgeom() })
+        bangJungTeul.addView(danchu("피디 화면") { pdGoreugi() })
+        bangJungTeul.addView(danchu("관계자 붙이기 큐알 보기") { gwanQrBogi() })   // 1.9.0 진행요원·현장영상해설사·무대 카메라가 찍고 붙음
+        mom.addView(bangJungTeul)
+        mom.addView(danchu("인터넷 방송 시작", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.LIVE).putExtra("jemok", "인터넷 방송")) })   // 1.4.0 (261016-B12) 한 폰 한 화면에서, 1.5.0 이름
+        mom.addView(danchu("TV해설방송 하기", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.TV).putExtra("jemok", "TV해설방송")) })   // 1.5.0
+        mom.addView(danchu("교육 녹화 시작", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java)) })   // 1.4.0 (261016-B12) 교육 녹화를 앱 안에서
         Ollim.julMal(this)?.let { m -> mom.addView(danchu(m) { Ollim.olligi(this) }) }   // 1.1.2 새 판이 있을 때만 — 안내와 단추를 한 자리에
 
         jusoJemok = geul("듣기 주소", 18f)
@@ -305,6 +307,15 @@ class ByodActivity : Activity() {
         mom.addView(deoDanchu)
 
         deoAn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        deoAn.addView(yeongsangDanchu)   // 1.18.0 첫 화면에서 옮김
+        deoAn.addView(danchu("이름과 전화번호 바꾸기") {   // 1.18.0
+            pref.edit().putBoolean("haeseolsa_phone_jamgeum", false).apply()
+            phoneKanChaeum()
+            malhagi("이름과 전화번호 칸을 열었습니다. 첫 화면 위에서 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.")
+        })
+        jeonJeomgeomDanchu = danchu("현장 점검 (방송 전에 미리 살피기)") { hyeonjangJeomgeom() }   // 1.18.0
+        jeonJeomgeomDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
+        deoAn.addView(jeonJeomgeomDanchu)
         deoAn.addView(danchu("접속 도구: 엔에프시 태그와 큐알코드") { startActivity(Intent(this, JeopsokActivity::class.java)) })   // 1.1.0 (261006-B2)
         deoAn.addView(danchu("지난 행사 기록 (녹음과 결과보고)") { haengsaHwamyeon() })   // 1.3.0
         deoAn.addView(danchu("플린트 2 준비하기 (공유기 처음 한 번)") { startActivity(Intent(this, FlintJunbiActivity::class.java)) })   // 1.2.0
@@ -383,7 +394,7 @@ class ByodActivity : Activity() {
 
     /** 1.11.0 (261028-B21, 새방클, 이사장님 승인 2026-10-28) 노트북에서 피디 화면 열기 큐알 — 아이피타임 방식은 이 기기 주소, 플린트 2는 공유기 주소(피디 번호를 공유기에 물음) */
     private fun pdQrBogi() {
-        if (!Bang.kyeojim) { allimMal("노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 BYOD 방송 시작을 누르십시오."); return }
+        if (!Bang.kyeojim) { allimMal("노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."); return }
         if (!Flint.flintInga(this)) {
             if (Bang.pdKey.isEmpty()) { allimMal("피디 번호가 아직 정해지지 않았습니다. 잠시 뒤 다시 누르십시오."); return }
             pdQrChang(HyeonjangSeobeo.pdQrJuso(), Bang.pdKey); return
@@ -424,7 +435,7 @@ class ByodActivity : Activity() {
     }
 
     private fun gwanQrBogi() {
-        if (Flint.flintInga(this)) { allimMal("관계자 붙이기는 피디 화면 안에 있습니다. 피디 화면 열기를 누르십시오."); return }   // 1.16.0
+        if (Flint.flintInga(this)) { allimMal("관계자 붙이기는 피디 화면 안에 있습니다. 피디 화면 단추를 누르십시오."); return }   // 1.16.0
         val j = HyeonjangSeobeo.gwanQrJuso()
         val bm = try { hjQrGeurim(j, 800) } catch (_: Exception) { null }
         if (bm == null) { allimMal("큐알을 만들지 못했습니다. 주소는 " + j + " 입니다."); return }
@@ -539,6 +550,7 @@ class ByodActivity : Activity() {
         val on = !MudaeNokhwa.kyeojim(this)
         MudaeNokhwa.kyeojimDugi(this, on)
         yeongsangDanchu.text = yeongsangMal()
+        if (::mudaeJul.isInitialized) mudaeJul.visibility = if (on) View.VISIBLE else View.GONE   // 1.18.0 첫 화면 해설사 줄 아래 한 줄
         val t = if (on) "무대 영상 녹화를 켰습니다. BYOD 방송을 시작하면 이 기기 뒤 카메라로 무대를 함께 녹화합니다. 뒤 카메라가 무대를 향하게 세우고 충전기를 꽂아 두십시오." +
                 (if (Bang.kyeojim) " 지금 방송부터 녹화합니다." else "")
             else "무대 영상 녹화를 껐습니다. 소리만 녹음합니다." + (if (Bang.kyeojim) " 하던 녹화는 여기까지 담아 두었다가 올립니다." else "")
@@ -810,7 +822,7 @@ class ByodActivity : Activity() {
         if (Bang.kyeojim) { malhagi("방송을 멈춘 뒤 눌러 주십시오."); return }
         Flint.hyeonPonDugi(this, !Flint.hyeonPon(this))
         b.text = hyeonPonMal()
-        malhagi(if (Flint.hyeonPon(this)) "무대 현장음 폰으로 정했습니다. BYOD 방송 시작을 누르면 현장음을 공유기로 보냅니다." else "해설 폰으로 돌아왔습니다.")
+        malhagi(if (Flint.hyeonPon(this)) "무대 현장음 폰으로 정했습니다. 현장 방송 시작을 누르면 현장음을 공유기로 보냅니다." else "해설 폰으로 돌아왔습니다.")
     }
 
     private val HYEON_MAL = arrayOf("현장음 크기: 보통. 누르면 작게", "현장음 크기: 작게. 누르면 크게", "현장음 크기: 크게. 누르면 끕니다", "현장음 크기: 끔. 누르면 보통")
@@ -833,7 +845,16 @@ class ByodActivity : Activity() {
 
     private fun bangDanchuGeul() {
         songchulGeul()   // 1.14.0
-        bangDanchu.text = if (Bang.kyeojim) "BYOD 방송 멈추기" else "BYOD 방송 시작"
+        bangDanchu.text = if (Bang.kyeojim) "현장 방송 멈추기" else "현장 방송 시작"   // 1.18.0 이름(BYOD 방송)
+        if (::bangJungTeul.isInitialized) bangJungTeul.visibility = if (Bang.kyeojim) View.VISIBLE else View.GONE   // 1.18.0
+        if (::jeonJeomgeomDanchu.isInitialized) jeonJeomgeomDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
+    }
+
+    /** 1.18.0 피디 화면 — 이 기기에서 열기와 노트북 큐알 가운데 고름 */
+    private fun pdGoreugi() {
+        android.app.AlertDialog.Builder(this).setTitle("피디 화면")
+            .setItems(arrayOf("이 기기에서 피디 화면 열기", "노트북에서 열 큐알 보기")) { _, i -> if (i == 0) pdYeolgi() else pdQrBogi() }
+            .setNegativeButton("닫기", null).show()
     }
 
     private fun heorakDoem(): Boolean {
@@ -1000,18 +1021,19 @@ class ByodActivity : Activity() {
     // ───── 1.3.0 입력 칸(바꾸면 바로 기억) ─────
     // 261106 전화번호 칸 — 닫혀 있으면 「등록됨」과 「번호 바꾸기」, 열려 있으면 칸과 「번호 다 넣었습니다」
     private var phoneTeul: LinearLayout? = null
+    private lateinit var mudaeJul: TextView   // 1.18.0 「무대 영상 녹화 켜짐」
+    private lateinit var bangJungTeul: LinearLayout   // 1.18.0 방송 중에만 보이는 단추들
+    private lateinit var jeonJeomgeomDanchu: Button   // 1.18.0 더 보기의 방송 전 현장 점검
     private fun phoneKanChaeum() {
         val l = phoneTeul ?: return
         l.removeAllViews()
         val d = (pref.getString("haeseolsa_phone", "") ?: "").filter { it.isDigit() }
-        if (pref.getBoolean("haeseolsa_phone_jamgeum", false) && d.length >= 10) {
-            l.addView(geul("현장영상해설사 전화번호: 등록됨. 끝 네 자리 " + d.takeLast(4).toList().joinToString(" ")))
-            l.addView(danchu("번호 바꾸기") {
-                pref.edit().putBoolean("haeseolsa_phone_jamgeum", false).apply()
-                phoneKanChaeum()
-                malhagi("전화번호 칸을 열었습니다. 번호를 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.")
-            })
+        val ir = (pref.getString("haeseolsa", "") ?: "").trim()
+        if (pref.getBoolean("haeseolsa_phone_jamgeum", false) && d.length >= 10) {   // 1.18.0 한 줄로(바꾸기는 더 보기)
+            if (ir.isEmpty()) l.addView(kanMandeul("현장영상해설사 이름", "haeseolsa"))
+            l.addView(geul((if (ir.isEmpty()) "" else "$ir 해설사님, ") + "전화번호 끝 " + d.takeLast(4).toList().joinToString(" ")))
         } else {
+            l.addView(kanMandeul("현장영상해설사 이름", "haeseolsa"))   // 1.18.0 이름 칸도 여기로
             val e = kanMandeul("현장영상해설사 전화번호 (인터넷 방송에 꼭 필요합니다)", "haeseolsa_phone").apply { inputType = InputType.TYPE_CLASS_PHONE }
             l.addView(e)
             l.addView(danchu("번호 다 넣었습니다") {
@@ -1020,7 +1042,7 @@ class ByodActivity : Activity() {
                 if (n >= 10) {
                     pref.edit().putBoolean("haeseolsa_phone_jamgeum", true).apply()
                     phoneKanChaeum()
-                    malhagi("전화번호를 등록했습니다. 바꾸실 때는 번호 바꾸기 단추를 누르십시오.")
+                    malhagi("전화번호를 등록했습니다. 바꾸실 때는 더 보기의 이름과 전화번호 바꾸기 단추를 누르십시오.")
                 } else malhagi("전화번호가 ${n}자리입니다. 휴대전화 번호를 모두 넣어 주십시오.")
             })
         }

@@ -27,7 +27,7 @@ enum Hyeonjang {
         var l: [Jul] = []
         // 1. 방송
         l.append(b.kyeojim ? Jul(doem: true, mal: "방송: 켜져 있습니다. 듣는 분 \(b.deutnunSu)명.")
-                           : Jul(doem: false, mal: "방송: 꺼져 있습니다. 첫 화면의 BYOD 방송 시작을 누르십시오. 방송을 켜야 소리 크기도 잴 수 있습니다."))
+                           : Jul(doem: false, mal: "방송: 꺼져 있습니다. 첫 화면의 현장 방송 시작을 누르십시오. 방송을 켜야 소리 크기도 잴 수 있습니다."))
         // 1.5.0 함께 나가는 인터넷 방송
         if !InteonetBonaegi.hamkke { l.append(Jul(doem: true, mal: "인터넷 방송: 꺼 두셨습니다. BYOD 방송만 나갑니다.")) }
         else if InteonetBonaegi.jeonhwa.count < 9 { l.append(Jul(doem: false, mal: "인터넷 방송: 현장영상해설사 전화번호가 없어 함께 나가지 않습니다. 첫 화면의 전화번호 칸에 협회 명단의 번호를 넣으십시오.")) }
@@ -78,7 +78,7 @@ enum Hyeonjang {
         }
         // 1.9.0 (261024-BI11) 노트북판 현장 기능 — 피디 화면 파일과 피디 번호(아이피타임 방식에서 이 아이폰이 서버)
         l.append(Jaryo.pail("pd.html") != nil
-                 ? Jul(doem: true, mal: "피디 화면: 담아 두었습니다. 방송 중에 첫 화면의 피디 화면 열기로 엽니다. 피디 번호 \(HyeonjangGil.shared.pdKey). 무대 카메라와 관계자 무전은 안드로이드 LVD 송출이나 플린트 2에서만 됩니다.")
+                 ? Jul(doem: true, mal: "피디 화면: 담아 두었습니다. 방송 중에 첫 화면의 피디 화면 단추로 엽니다. 피디 번호 \(HyeonjangGil.shared.pdKey). 무대 카메라와 관계자 무전은 안드로이드 LVD 송출이나 플린트 2에서만 됩니다.")
                  : Jul(doem: false, mal: "피디 화면: 아직 담지 못했습니다. 인터넷이 되는 곳에서 더 보기의 새로고침을 누르십시오."))
         // 6. 엔에프시 태그 주소와 지금 주소
         let st = stickerJuso
