@@ -57,8 +57,8 @@ final class BogiTeulgae: ObservableObject {
             guard let s = self else { return }
             if st == .readyToPlay {
                 s.dasiSu = 0; s.dasiBoim = false
-                s.allyeo("영상으로 이어졌습니다.")
-                BfbGirok.shared.namgi("bogi", ["mal": "영상 이어짐", "sid": s.sid])
+                s.allyeo("영상으로 연결되었습니다.")
+                BfbGirok.shared.namgi("bogi", ["mal": "영상 연결됨", "sid": s.sid])
             } else if st == .failed {
                 s.jalmot()
             }
@@ -117,7 +117,7 @@ final class BogiTeulgae: ObservableObject {
                 guard let s = self, s.gidariJung, s.sid == jigeum, !s.kkeunkim else { return }
                 switch st {
                 case 0: s.bangKkeunnam()
-                case 1: s.gidariJung = false; s.dasiSu = 0; s.allyeo("방송이 다시 나옵니다. 영상을 잇습니다."); s.teulgi()
+                case 1: s.gidariJung = false; s.dasiSu = 0; s.allyeo("방송이 다시 나옵니다. 영상을 연결합니다."); s.teulgi()
                 default: s.gidarigi()
                 }
             }
@@ -142,14 +142,14 @@ final class BogiTeulgae: ObservableObject {
     private func dasiJalmot() {
         if dasiSu < 3 {
             dasiSu += 1
-            allyeo("영상이 끊겨 다시 잇고 있습니다.")
+            allyeo("영상이 끊겨 다시 연결하고 있습니다.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let s = self, !s.kkeunkim, !s.sid.isEmpty else { return }
                 s.teulgi()
             }
         } else {
             dasiBoim = true
-            allyeo("영상을 잇지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
+            allyeo("영상을 연결하지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
         }
     }
 
