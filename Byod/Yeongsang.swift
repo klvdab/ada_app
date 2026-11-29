@@ -274,7 +274,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
             self.kkeunkimNeogi("hwamyeon_kkeojim")
             if let o = self.output, o.isRecording { o.stopRecording() }
             self.sq.asyncAfter(deadline: .now() + 1) { if !self.hwalseong { return }; self.session?.stopRunning() }
-            self.malNeogi("화면이 꺼져 녹화를 잠시 멈췄습니다. 화면을 켜면 다시 잇습니다. 무대 녹화 동안에는 화면을 켜 두십시오.", allil: false)
+            self.malNeogi("화면이 꺼져 녹화를 잠시 멈췄습니다. 화면을 켜면 다시 연결합니다. 무대 녹화 동안에는 화면을 켜 두십시오.", allil: false)
         }
     }
 
