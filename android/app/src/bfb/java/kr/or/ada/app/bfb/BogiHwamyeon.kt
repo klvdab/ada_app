@@ -136,8 +136,8 @@ class BogiHwamyeon : Activity() {
             dasiDanchu.visibility = View.GONE
             try { mp.setVolume(1f, 1f) } catch (_: Exception) { }
             bv.start()
-            allim("영상으로 이어졌습니다.")
-            try { Girok.namgi("bogi", mapOf("mal" to "영상 이어짐", "sid" to sid)) } catch (_: Exception) { }
+            allim("영상으로 연결되었습니다.")
+            try { Girok.namgi("bogi", mapOf("mal" to "영상 연결됨", "sid" to sid)) } catch (_: Exception) { }
         }
         bv.setOnErrorListener { _, what, extra ->
             try { Girok.namgi("bogi", mapOf("mal" to "영상 오류", "sid" to sid, "what" to what, "extra" to extra)) } catch (_: Exception) { }
@@ -165,10 +165,10 @@ class BogiHwamyeon : Activity() {
     private fun dasiJalmot() {
         if (dasiSu < 3) {
             dasiSu++
-            allim("영상이 끊겨 다시 잇고 있습니다.")
+            allim("영상이 끊겨 다시 연결하고 있습니다.")
             hd.postDelayed({ if (!tonghwa && !isFinishing) teulgi() }, 3000)
         } else {
-            allim("영상을 잇지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
+            allim("영상을 연결하지 못했습니다. 방송이 끝났거나 연결이 약합니다. 아래 영상 다시 이어 보기를 누르시거나 뒤로 가서 소리로 들으십시오.")
             dasiDanchu.visibility = View.VISIBLE
         }
     }
@@ -204,7 +204,7 @@ class BogiHwamyeon : Activity() {
                 if (!gidariJung || tonghwa) return@bangSalpigi
                 when (st) {
                     0 -> bangKkeunnam()
-                    1 -> { gidariJung = false; dasiSu = 0; allim("방송이 다시 나옵니다. 영상을 잇습니다."); teulgi() }
+                    1 -> { gidariJung = false; dasiSu = 0; allim("방송이 다시 나옵니다. 영상을 연결합니다."); teulgi() }
                     else -> gidarigi()
                 }
             }
