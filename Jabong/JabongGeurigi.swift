@@ -82,6 +82,9 @@ struct GrGil: Codable, Identifiable {
     // 2.10.0 표시마다 짧게 남긴 목소리 토막(걸음 자리에 묶임)
     var sori: [GrTomak]? = nil
     var malgirok: [GrMalgirok]? = nil   // 2.41.0 말하며 걷기 — 단추에 없는 말을 그 걸음 자리에
+    var bopokGeunwon: String? = nil      // 2.42.0 보폭을 어떻게 얻었나(jaem3 세 번 잼·ki 키 어림·ipryeok 직접 넣음)
+    var bopok3: GrBopok3? = nil          // 2.42.0 보폭 세 번(보통·빠르게·아주 천천히) 잰 기록
+    var neungryeok: [String: String]? = nil   // 2.42.0 폰 기능 조용히 남김(화면에는 말하지 않음)
     // 2.11.0 올리기 — 협회 창고 번호와 서버 점검에서 나온 손볼 곳
     var seobeoId: String? = nil
     var heum: [String]? = nil
@@ -394,6 +397,7 @@ final class JeomGeurigi: ObservableObject {
         gil = GrGil(id: "JB" + String(Int(Date().timeIntervalSince1970)), sijak: Date(), kkeut: nil, from: "", to: "",
                     bopok: s.bopok, bopokMode: s.bopokMode, beonho: JabongNae.shared.beonho, pts: [], marks: [],
                     georeum: 0, olim: false, meomchum: false, gs: [], gigi: MomSensor.gigiJeongbo())
+        gil?.bopokGeunwon = JabongBopok.geunwon; gil?.bopok3 = JabongBopok.sebeon; gil?.neungryeok = JabongNeungryeok.salpigi()   // 2.42.0
         stGijun = WichiEngine.shared.georeumSu
         openPair = nil
         nakOpen = nil
@@ -1318,6 +1322,11 @@ final class JeomGeurigi: ObservableObject {
             "bopokMode": g.bopokMode, "pts": pts, "marks": marks, "sori": sori, "app": "ios-jabong-" + JabongPan.pan
         ]
         if let gd = try? enc.encode(g.gs ?? []), let gs = try? JSONSerialization.jsonObject(with: gd) { body["gs"] = gs }
+        // 2.42.0 보폭 세 번 기록·보폭 근원, 2.41.0 말하며 걷기의 말 기록 — 협회 원본에 함께 남김
+        if let bg = g.bopokGeunwon, !bg.isEmpty { body["bopokGeunwon"] = bg }
+        if let ny = g.neungryeok { body["neungryeok"] = ny }
+        if let b3 = g.bopok3, let bd = try? enc.encode(b3), let bj = try? JSONSerialization.jsonObject(with: bd) { body["bopok3"] = bj }
+        if let mg = g.malgirok, !mg.isEmpty, let md2 = try? enc.encode(mg), let mj = try? JSONSerialization.jsonObject(with: md2) { body["malgirok"] = mj }
         // 2.20.0 AI 밑그림과 견준 것 — 협회 점검에 참고로만(점지도에는 싣지 않음)
         if let m = g.mit {
             var mo: [String: Any] = ["geori": m.geori, "kkeok": m.kkeok.count]
@@ -1459,7 +1468,7 @@ struct GeurigiView: View {
                 TextField("출발지 이름 — 예를 들어 GS25 마로니에점 문 앞", text: $chulbal).textFieldStyle(.roundedBorder).font(.title3)
             }.font(.title3)
         } else {
-            NavigationLink { BopokView() } label: { Text("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다") }.buttonStyle(KeunDanchu())
+            NavigationLink { JabongBopokView() } label: { Text("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다") }.buttonStyle(KeunDanchu())
         }
         Button("지금 상태 듣기") { g.sangtaeAllim() }.buttonStyle(KeunDanchu())
         if !g.geurinGil.isEmpty {
