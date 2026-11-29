@@ -1,0 +1,81 @@
+// 아이폰 자봉 2.41.0 (261129-I40, 이사장님 지시 2026-11-29 「자봉앱을 획기적으로 쉽게」) — 말하며 걷기
+// 걷기 시작부터 다 걸었습니다까지 귀를 열어 두고, 말이 1초 멈추면 받아써서 표시로 바꿉니다(안드로이드 JbMalgeotgi.kt 와 같음).
+//   · 길눈과 함께 쓰는 귀(MalDeutgi)의 명령 듣기를 쉬지 않고 이어 엶 — 말이 없으면 그대로 다시 엶
+//   · 말을 시작한 자리 — 받아쓰기가 끝난 때에서 말한 길이만큼 앞의 걸음 자리(JeomGeurigi.jariJapgi)
+//   · 알아들은 표시는 걷는 화면의 같은 이름 단추에 3초 동안 노랗게 불, 짧은 소리와 진동 — 말로 대답하지 않음
+//   · 자봉이 말하는 동안에는 열지 않고, 그때 들어온 말은 버림
+import Foundation
+import Combine
+
+final class JabongMalgeotgi: ObservableObject {
+    static let shared = JabongMalgeotgi()
+
+    /// 설정 — 처음값 켬
+    static var sseunda: Bool {
+        get { UserDefaults.standard.object(forKey: "jb.malgeotgi") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "jb.malgeotgi") }
+    }
+
+    @Published private(set) var kyeojim = false
+    @Published private(set) var bul: String?
+    private var bulTtae = Date.distantPast
+    private var deutneun = false
+    private var yeollinTtae = Date()
+    private var silpae = 0
+
+    func sijak() {
+        guard !kyeojim else { return }
+        guard MalDeutgi.heorakItda else {
+            Girok.shared.namgi("jb_malgeotgi", ["ok": false])
+            return
+        }
+        kyeojim = true; silpae = 0
+        Girok.shared.namgi("jb_malgeotgi", ["ok": true])
+        dasi(0.6)
+    }
+
+    func datgi() {
+        guard kyeojim else { return }
+        kyeojim = false
+        if deutneun { deutneun = false; MalDeutgi.shared.meomchugi() }
+    }
+
+    func bulKyeogi(_ ireum: String) {
+        bul = ireum; bulTtae = Date()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let s = self else { return }
+            if Date().timeIntervalSince(s.bulTtae) >= 2.9 { s.bul = nil }
+        }
+    }
+
+    private func dasi(_ cho: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + cho) { [weak self] in self?.yeolgi() }
+    }
+
+    private func yeolgi() {
+        guard kyeojim, !deutneun else { return }
+        // 자봉이 말하는 동안이나 말로 표시·물음 듣기 중에는 열지 않음
+        if SoriEngine.shared.malhaneunJung || JeomGeurigi.shared.malDeutneun { dasi(0.4); return }
+        deutneun = true
+        yeollinTtae = Date()
+        let ok = MalDeutgi.shared.myeongryeong(gidarim: 10) { [weak self] alts in
+            guard let s = self else { return }
+            s.deutneun = false
+            MalDeutgi.shared.meomchugi()
+            guard s.kyeojim else { return }
+            let beorim = SoriEngine.shared.malhaneunJung
+            if !beorim, !alts.isEmpty {
+                // 말한 길이 — 글자 수로 어림(한 글자 0.2초, 1초 멈춤 더함), 그만큼 앞의 걸음 자리
+                let gil = Double((alts.first ?? "").count) * 0.2 + 1.0
+                JeomGeurigi.shared.malgeotgiBadeum(alts, apCho: gil)
+                s.silpae = 0
+            }
+            s.dasi(0.25)
+        }
+        if !ok {
+            deutneun = false
+            silpae += 1
+            dasi(min(20, 1.5 * Double(silpae)))
+        }
+    }
+}
