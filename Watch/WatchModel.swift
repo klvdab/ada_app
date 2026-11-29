@@ -94,7 +94,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate, CLLocatio
     /// 2.33.0 집기 세 번 — 폰 길눈이 말로 하기 듣기를 엶(폰의 마이크나 이어폰으로 말씀하시면 됨)
     func malSijak() {
         guard WCSession.isSupported(), WCSession.default.isReachable else {
-            speak("폰의 길눈과 이어져 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
+            speak("폰의 길눈과 연결되어 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
         }
         WCSession.default.sendMessage(["what": "malhagiSijak"], replyHandler: { [weak self] r in
             DispatchQueue.main.async {
@@ -109,7 +109,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate, CLLocatio
     // 260927-3 음향신호기 — 폰이 블루투스로 가까운 음향신호기를 울림 (1 위치안내 / 2 신호안내)
     func sinhogi(_ cmd: Int) {
         guard WCSession.isSupported(), WCSession.default.isReachable else {
-            speak("폰의 길눈과 이어져 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
+            speak("폰의 길눈과 연결되어 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
         }
         WKInterfaceDevice.current().play(.start)
         WCSession.default.sendMessage(["what": "sinhogi", "cmd": cmd], replyHandler: { [weak self] r in
@@ -124,7 +124,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate, CLLocatio
         let s = t.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return }
         guard WCSession.isSupported(), WCSession.default.isReachable else {
-            speak("폰의 길눈과 이어져 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
+            speak("폰의 길눈과 연결되어 있지 않습니다. 폰에서 길눈을 열어 주십시오.", jindong: .failure); return
         }
         WKInterfaceDevice.current().play(.start)
         dapMal = "폰 길눈이 알아보는 중입니다."
@@ -191,7 +191,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate, CLLocatio
 
     /// 폰이 곁에 없을 때 — 나스에 남은 마지막 것을 받아 말함, 그것도 안 되면 그렇다고 알려 드림
     private func fetchServer(_ what: String) {
-        let mot = "폰의 길눈과 이어져 있지 않습니다. 폰에서 길눈을 열어 주십시오."
+        let mot = "폰의 길눈과 연결되어 있지 않습니다. 폰에서 길눈을 열어 주십시오."
         guard let k = UserDefaults.standard.string(forKey: "watchBeonho"), !k.isEmpty,
               let u = URL(string: "\(WURL)?a=deut&k=\(k)&what=\(what)") else { speak(mot, jindong: .failure); return }
         URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
