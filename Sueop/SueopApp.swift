@@ -202,7 +202,7 @@ struct SueopHwamyeon: View {
             VStack(spacing: 12) {
                 meori.accessibilityFocused($meoriCursor)
                 if bang.kkeunkim {
-                    Geul("수업 화면과 잠시 끊겼습니다. 저절로 다시 잇습니다.", gulgeum: true, saek: Saek.norang)
+                    Geul("수업 화면과 잠시 끊겼습니다. 저절로 다시 연결합니다.", gulgeum: true, saek: Saek.norang)
                 }
                 // 0.2.0 함께하기 칸(질문 손들기·예상문제 풀이·검정 시험·화상 수업) — 웹 수업 보기처럼 맨 위쪽에
                 BuKanView()

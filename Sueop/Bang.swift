@@ -123,7 +123,7 @@ final class Bang: ObservableObject {
                 self.bogiJung = false
                 guard self.beonho == b, self.sigye != nil else { return }
                 guard let j = j else { self.motBatgi(); return }
-                if self.kkeunkim { self.kkeunkim = false; allim("다시 이어졌습니다.") }
+                if self.kkeunkim { self.kkeunkim = false; allim("다시 연결되었습니다.") }
                 self.mot = 0
                 if (j["ok"] as? Bool) != true {
                     if self.cheotBogi || (j["why"] as? String) == "bang" {
@@ -155,7 +155,7 @@ final class Bang: ObservableObject {
         mot += 1
         if mot == 5 && !kkeunkim {
             kkeunkim = true
-            allim("수업 화면과 잠시 끊겼습니다. 저절로 다시 잇습니다.")
+            allim("수업 화면과 잠시 끊겼습니다. 저절로 다시 연결합니다.")
             Girok.shared.namgi("sueop_kkeunkim", ["bang": beonho])
         }
     }
