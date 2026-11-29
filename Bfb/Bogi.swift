@@ -19,6 +19,8 @@ final class BogiTeulgae: ObservableObject {
     private var kkeunkim = false
     private var gamsi: AnyCancellable?
     private var kkeutGamsi: AnyCancellable?
+    var naogi: (() -> Void)?   // 2.15.0 방송이 끝났을 때 첫 화면으로
+    private var gidariJung = false   // 2.15.0 보내는 쪽이 잠시 멈춰 기다리는 중
 
     init() {
         NotificationCenter.default.addObserver(self, selector: #selector(kkeunkimBatgi(_:)), name: AVAudioSession.interruptionNotification, object: nil)
@@ -75,6 +77,69 @@ final class BogiTeulgae: ObservableObject {
     private func jalmot() {
         BfbGirok.shared.namgi("bogi", ["mal": "영상 끊김", "sid": sid])
         if kkeunkim { return }
+        // 2.15.0 (261128 새방클) 다시 잇기 전에 방송이 아직 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 영상 조각을 35~40초마다 되풀이해 틀던 일(11-28 볼권리 8차)
+        // 2.15.0 보완: 방이 닫혔을 때만 첫 화면으로. 방은 열려 있는데 조각이 45초 넘게 안 오면(보내는 쪽 「일시정지」·인터넷 끊김) 닫지 않고 기다렸다가 다시 나오면 저절로 이음
+        bangSalpigi { [weak self] st in
+            guard let s = self, !s.sid.isEmpty, !s.kkeunkim else { return }
+            switch st {
+            case 0: s.bangKkeunnam()
+            case 2: s.gidarigi()
+            default: s.dasiJalmot()
+            }
+        }
+    }
+
+    /// 2.15.0 방이 닫힘 — 알리고 3초 뒤 첫 화면으로(그 사이 뒤로를 누르셨으면 아무것도 안 함)
+    private func bangKkeunnam() {
+        gidariJung = false
+        dasiBoim = false
+        allyeo("이 방송은 끝났습니다. 첫 화면으로 돌아갑니다.")
+        BfbGirok.shared.namgi("bogi", ["mal": "방송 끝나 영상 닫음", "sid": sid])
+        let jigeum = sid
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let s = self, !s.sid.isEmpty, s.sid == jigeum else { return }
+            s.naogi?()
+        }
+    }
+
+    /// 2.15.0 보내는 쪽이 잠시 멈춤(일시정지 등) — 15초마다 중계에 물어, 다시 나오면 이어 틀고 방이 닫히면 첫 화면으로
+    private func gidarigi() {
+        if !gidariJung {
+            gidariJung = true
+            dasiBoim = false
+            allyeo("보내는 쪽이 잠시 멈췄습니다. 다시 나오면 저절로 이어 드립니다.")
+            BfbGirok.shared.namgi("bogi", ["mal": "보내는 쪽 멈춰 기다림", "sid": sid])
+        }
+        let jigeum = sid
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let s = self, s.gidariJung, !s.sid.isEmpty, s.sid == jigeum, !s.kkeunkim else { return }
+            s.bangSalpigi { [weak self] st in
+                guard let s = self, s.gidariJung, s.sid == jigeum, !s.kkeunkim else { return }
+                switch st {
+                case 0: s.bangKkeunnam()
+                case 1: s.gidariJung = false; s.dasiSu = 0; s.allyeo("방송이 다시 나옵니다. 영상을 잇습니다."); s.teulgi()
+                default: s.gidarigi()
+                }
+            }
+        }
+    }
+
+    /// 2.15.0 중계에 방송 상태를 물음 — 0 방이 닫힘, 1 살아 있음, 2 방은 열렸는데 45초 넘게 조각이 안 옴. 물어보지 못하면 1(다시 잇기)
+    private func bangSalpigi(_ kkeut: @escaping (Int) -> Void) {
+        guard let u = URL(string: Deut.JUNGYE + "/sangtae?sid=" + (sid.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? sid)) else { kkeut(1); return }
+        var r = URLRequest(url: u); r.timeoutInterval = 6; r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { d, _, _ in
+            var st = 1
+            if let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], j["ok"] as? Bool == true {
+                let on = j["on"] as? Bool ?? false
+                let maji = (j["maji"] as? NSNumber)?.doubleValue ?? 0
+                st = !on ? 0 : (maji < 45 ? 1 : 2)
+            }
+            DispatchQueue.main.async { kkeut(st) }
+        }.resume()
+    }
+
+    private func dasiJalmot() {
         if dasiSu < 3 {
             dasiSu += 1
             allyeo("영상이 끊겨 다시 잇고 있습니다.")
@@ -88,10 +153,11 @@ final class BogiTeulgae: ObservableObject {
         }
     }
 
-    func dasiNureum() { dasiSu = 0; dasiBoim = false; teulgi() }
+    func dasiNureum() { dasiSu = 0; dasiBoim = false; gidariJung = false; teulgi() }
 
     func kkeut() {
         sid = ""
+        gidariJung = false
         gamsi = nil; kkeutGamsi = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -144,6 +210,7 @@ struct BogiHwamyeon: View {
             UIApplication.shared.isIdleTimerDisabled = true   // 보는 동안 화면이 꺼지지 않게
             teul.sijak(sid)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cheotCursor = true }
+            teul.naogi = { naoda() }   // 2.15.0
         }
         .onDisappear {
             teul.kkeut()

@@ -5,6 +5,8 @@
 import WebKit
 
 enum BangsongsaMakgi {
+    /// 2.15.0 (261128 새방클, 이사장님 승인 「1」) 막기를 풂 — TV방송·MBC 듣는방송24 를 웹·안드로이드와 같이 틀기 위해. 방송사 공식 무료 주소만 씀. 다시 막으려면 true
+    static let makgi = false
     static let ireum = "lvd_bangsongsa_makgi_2"
     static let heorak = ["ada.or.kr", "youtube.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "ggpht.com",
                          "gstatic.com", "googleapis.com", "google.com", "cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com"]
@@ -22,6 +24,7 @@ enum BangsongsaMakgi {
     }
     /// 막기를 붙인 뒤 kkeut 을 부름(붙이지 못해도 부름 — 화면이 안 열리는 것보다 낫게)
     static func butigi(_ w: WKWebView, _ kkeut: @escaping () -> Void) {
+        if !makgi { kkeut(); return }
         let st = WKContentRuleListStore.default()
         st?.lookUpContentRuleList(forIdentifier: ireum) { l, _ in
             if let l = l { DispatchQueue.main.async { w.configuration.userContentController.add(l); kkeut() }; return }
