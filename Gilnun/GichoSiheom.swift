@@ -40,8 +40,8 @@ final class GichoSiheom: ObservableObject {
         Tongsin.shared.yeongyeolBakkwim
             .sink { [weak self] ok in
                 guard let self = self, self.doneunJung else { return }
-                SoriEngine.shared.mal(ok ? "통신이 다시 이어졌습니다. 쌓아 둔 기록을 보냅니다."
-                                         : "통신이 끊겼습니다. 기록은 폰에 쌓아 두었다가 이어지면 보냅니다.")
+                SoriEngine.shared.mal(ok ? "통신이 다시 연결되었습니다. 쌓아 둔 기록을 보냅니다."
+                                         : "통신이 끊겼습니다. 기록은 폰에 쌓아 두었다가 연결되면 보냅니다.")
             }
             .store(in: &ssak)
     }
@@ -161,7 +161,7 @@ struct GichoSiheomView: View {
                         Text("화면을 잠그십시오.")
                         Text("폰을 주머니에 넣으십시오.")
                         Text("음악이나 라디오를 트십시오. 길눈이 말할 때만 음악 소리가 잠시 작아집니다.")
-                        Text("비행기 모드를 켜서 통신을 끊어 보십시오. 위치는 계속 받고, 기록은 폰에 쌓였다가 통신이 이어지면 나스로 갑니다.")
+                        Text("비행기 모드를 켜서 통신을 끊어 보십시오. 위치는 계속 받고, 기록은 폰에 쌓였다가 통신이 연결되면 나스로 갑니다.")
                         Text("보이스오버를 켠 채로 해 보십시오.")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

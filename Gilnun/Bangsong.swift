@@ -617,8 +617,8 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
             return
         }
         if ieumSu == 2 {
-            sangtaeMal = "끊겨서 다시 잇는 중입니다."
-            SoriEngine.shared.mal("끊겨서 다시 잇는 중입니다.", .jeongbo)
+            sangtaeMal = "끊겨서 다시 연결하는 중입니다."
+            SoriEngine.shared.mal("끊겨서 다시 연결하는 중입니다.", .jeongbo)
         }
         switch jong {
         case .radio, .tv:
@@ -1129,8 +1129,8 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     func chaeneolTeulgi(_ c: Chaeneol, malHagi: Bool = true) {
         jigeumChaeneol = c
         if malHagi {
-            sangtaeMal = "\(c.name)에 잇는 중입니다."
-            SoriEngine.shared.mal("\(c.name)에 잇는 중입니다.", .jeongbo)
+            sangtaeMal = "\(c.name)에 연결 중입니다."
+            SoriEngine.shared.mal("\(c.name)에 연결 중입니다.", .jeongbo)
         }
         if c.kind == "radio" { UserDefaults.standard.set(c.id, forKey: "gn.majimakRadio") } else { UserDefaults.standard.set(c.id, forKey: "gn.majimakTv") }
         Girok.shared.namgi("bangsong", ["id": c.id])
@@ -1157,7 +1157,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
             await MainActor.run {
                 guard self.jigeumChaeneol?.id == c.id else { return }
                 guard (j?["ok"] as? Bool) == true, let s = j?["url"] as? String, !s.isEmpty else {
-                    self.sangtaeMal = (j?["msg"] as? String) ?? "\(c.name)에 잇지 못했습니다."
+                    self.sangtaeMal = (j?["msg"] as? String) ?? "\(c.name)에 연결하지 못했습니다."
                     SoriEngine.shared.mal(self.sangtaeMal)
                     return
                 }

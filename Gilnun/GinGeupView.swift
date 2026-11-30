@@ -133,7 +133,7 @@ struct JiinMyeongdanView: View {
 
     private var beonhoMal: String {
         let ttuim = jiin.beonho.map { String($0) }.joined(separator: " ")
-        return "이음 번호 \(ttuim). 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
+        return "연결 번호 \(ttuim). 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
     }
 
     var body: some View {
@@ -143,10 +143,10 @@ struct JiinMyeongdanView: View {
                     Button(beonhoMal + " — 다시 듣기") { SoriEngine.shared.mal(beonhoMal + ".") }
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($beonhoChojeom)
-                    Button("새 이음 번호 받기") { beonhoBatgi() }
+                    Button("새 연결 번호 받기") { beonhoBatgi() }
                         .buttonStyle(KeunDanchu())
                 } else {
-                    Button("이음 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi() }
+                    Button("연결 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi() }
                         .buttonStyle(KeunDanchu())
                 }
                 if !allim.isEmpty { Text(allim).font(.title3) }
@@ -208,7 +208,7 @@ struct JiinMyeongdanView: View {
             SoriEngine.shared.mal(Jiin.gadeukMal)
             return
         }
-        allim = "이음 번호를 받고 있습니다."
+        allim = "연결 번호를 받고 있습니다."
         Task {
             let (b, e) = await jiin.ieumBeonho()
             await MainActor.run {

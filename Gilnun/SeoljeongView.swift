@@ -41,7 +41,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 워치, 리모컨") }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { JiinMyeongdanView() } label: { Text("가족·지인 명단 — 이음 번호로 등록, 받는 분 화면에 뜰 내 이름") }
+                NavigationLink { JiinMyeongdanView() } label: { Text("가족·지인 명단 — 연결 번호로 등록, 받는 분 화면에 뜰 내 이름") }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { SeoryuhamView() } label: { Text("내 서류 보관함 — 복지카드와 신분증 담아 두기, 복지콜 등록") }
                     .buttonStyle(KeunDanchu())

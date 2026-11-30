@@ -325,7 +325,7 @@ struct YeogiJeomgeomView: View {
         await MainActor.run { doneun = true; kkeutna = false; jul = []; bonaen = "" }
         SoriEngine.shared.mal("점검을 시작합니다.", .jeongbo)
         await jeogi("길눈 \(Pan.pan)판, 빌드 \(Pan.bild)")
-        await jeogi(Tongsin.shared.yeongyeol ? "인터넷 이어져 있음" : "인터넷이 끊겨 있습니다")
+        await jeogi(Tongsin.shared.yeongyeol ? "인터넷 연결됨" : "인터넷이 끊겨 있습니다")
         let w = WichiEngine.shared.jigeum
         if let w = w {
             await jeogi("위치 잡힘, 오차 약 \(Int(w.ochae))미터" + (w.georeumChu ? ", 위성이 흐려 걸음으로 이어 셈하는 중" : ""))

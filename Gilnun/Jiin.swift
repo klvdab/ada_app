@@ -188,13 +188,13 @@ final class Jiin: ObservableObject {
         let nm = GinGeup.shared.naIrum
         guard let d = try? await Tongsin.shared.getSae(PHP, ["a": "ieum_man", "owner": owner, "who": nm.isEmpty ? "길눈 이용자" : nm]),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
-            return (nil, "이음 번호를 받지 못했습니다. 통신이 끊겼을 수 있습니다.")
+            return (nil, "연결 번호를 받지 못했습니다. 통신이 끊겼을 수 있습니다.")
         }
         guard (o["ok"] as? Bool) == true, let b = o["beonho"] as? String, b.count == 3 else {
             // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 나스가 열 분이 찼다고 하면 같은 말로
             let e = (o["error"] as? String) ?? ""
             if e.contains("10") || e.contains("열 분") || e.contains("가득") || e.contains("찼") { return (nil, Jiin.gadeukMal) }
-            return (nil, e.isEmpty ? "이음 번호를 받지 못했습니다." : e)
+            return (nil, e.isEmpty ? "연결 번호를 받지 못했습니다." : e)
         }
         Girok.shared.namgi("jiin_ieum_man", [:])
         return (b, "")

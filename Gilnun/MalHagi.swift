@@ -2778,7 +2778,7 @@ final class MalHagi: ObservableObject {
             }
         case .cha, .gicha, .gosokbeoseu, .seonbak:
             if taneunJung {
-                dap(apMal + "타고 가시는 중이니 \(g == .cha ? "차" : g.ireum) 안 안내로 잇습니다.", false)
+                dap(apMal + "타고 가시는 중이니 \(g == .cha ? "차" : g.ireum) 안 안내로 연결합니다.", false)
                 AnnaeEngine.shared.chaTagi(j)
             } else {
                 yj.jeonghagi(mk)

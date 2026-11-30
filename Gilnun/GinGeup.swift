@@ -266,7 +266,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             jindoTimer = nil
             sangtae = .yeongyeol
             UIApplication.shared.isIdleTimerDisabled = true; hwamyeonKyeoduim = true   // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 잇는 동안·통화 중 화면이 잠겨 카메라가 멈추지 않게
-            geul = "\(t) 님이 받으셨습니다. 잇는 중입니다."
+            geul = "\(t) 님이 받으셨습니다. 연결 중입니다."
             SoriEngine.shared.mal("\(t) 님이 받으셨습니다. 카메라와 마이크를 켭니다.")
             Girok.shared.namgi("gingeup_badeum", [:])
             // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 3초 사이에 그만두고 새로 요청하셨으면 옛 방의 통화를 열지 않음(안드로이드와 같음)
@@ -281,7 +281,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 40) {
                 guard self.sangtae == .yeongyeol, self.room == r else { return }
                 self.hangup()
-                self.kkeut("통화를 잇지 못했습니다. 다시 요청해 주십시오.")
+                self.kkeut("통화를 연결하지 못했습니다. 다시 요청해 주십시오.")
             }
             return
         }
@@ -563,7 +563,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         sigTimer?.invalidate()
         sigTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.sigPoll() }
         offerBonaegi(iceRestart: false)
-        geul = "도와주실 분과 잇는 중입니다."
+        geul = "도와주실 분과 연결 중입니다."
         Girok.shared.namgi("gingeup_tonghwa_sijak", [:])
     }
 
@@ -901,14 +901,14 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             case .failed:
                 if !self.dasiHan {
                     self.dasiHan = true
-                    self.geul = "연결이 막혀 한 번 더 잇는 중입니다."
+                    self.geul = "연결이 막혀 한 번 더 연결하는 중입니다."
                     self.offerBonaegi(iceRestart: true)
                 } else {
                     self.hangup()
                     self.kkeut("연결하지 못했습니다. 다시 요청해 주십시오.")
                 }
             case .disconnected:
-                self.geul = "연결이 잠시 끊겼습니다. 다시 잇는 중입니다."
+                self.geul = "연결이 잠시 끊겼습니다. 다시 연결하는 중입니다."
             default:
                 break
             }
