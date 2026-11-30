@@ -104,7 +104,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     func gajokDeungrok(beonho: String, ireum: String) async -> String? {
         let b = beonho.filter { $0.isNumber }
         let nm = ireum.trimmingCharacters(in: .whitespaces)
-        guard b.count == 3 || b.count == 6 else { return "이음 번호 세 자리를 넣어 주십시오." }
+        guard b.count == 3 || b.count == 6 else { return "연결 번호 세 자리를 넣어 주십시오." }
         guard !nm.isEmpty else { return "길손님이 부르실 내 이름을 적어 주십시오." }
         _ = await AVCaptureDevice.requestAccess(for: .video)
         _ = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
@@ -501,23 +501,23 @@ struct JbHamkkeView: View {
                         if !g.kind.isEmpty {
                             Button(g.yagan ? "밤에도 받기 — 켜져 있음, 누르면 끔" : "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi() }.buttonStyle(KeunDanchu()).disabled(hal)
                         }
-                        Button("가족·지인으로 받기 — 이음 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
+                        Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
                         Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
                         Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                     }.font(.title3)
                 } else if (!g.kind.isEmpty || !g.gajok.isEmpty) && !g.kyeojim && !gochim {
                     Text("지금은 쉬는 중입니다. 긴급통화가 울리지 않습니다.").font(.title3)
                     Button("다시 함께하기 — 긴급통화 받기") { swigi(false) }.buttonStyle(KeunDanchu()).disabled(hal)
-                    Button("가족·지인으로 받기 — 이음 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
+                    Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
                     Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
                     Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                 } else {
                     Text("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.").font(.body)
                     Button((kind == "haebong" ? "고름 — " : "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = "" }.buttonStyle(KeunDanchu())
                     Button((kind == "haeseolsa" ? "고름 — " : "") + "현장영상해설사로 받기 — 협회 해설사") { kind = "haeseolsa"; hwagin = "" }.buttonStyle(KeunDanchu())
-                    Button((kind == "gajok" ? "고름 — " : "") + "가족·지인으로 받기 — 길손님께 이음 번호를 받으신 분") { kind = "gajok" }.buttonStyle(KeunDanchu())
+                    Button((kind == "gajok" ? "고름 — " : "") + "가족·지인으로 받기 — 길손님께 연결 번호를 받으신 분") { kind = "gajok" }.buttonStyle(KeunDanchu())
                     if kind == "gajok" {
-                        TextField("이음 번호 세 자리 — 길손님께 받으신 번호", text: $beonho).keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
+                        TextField("연결 번호 세 자리 — 길손님께 받으신 번호", text: $beonho).keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
                         TextField("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", text: $gajokIreum).textFieldStyle(.roundedBorder).font(.title3)
                         Button("가족·지인으로 등록하기") { gajokDeungrok() }.buttonStyle(KeunDanchu()).disabled(hal)
                     } else {

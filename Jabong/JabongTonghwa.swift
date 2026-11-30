@@ -60,7 +60,7 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
         iEojim = false
         boim = true
         sijakT = Date()
-        geul = "길손님과 잇는 중입니다."
+        geul = "길손님과 연결 중입니다."
         SoriEngine.shared.modu_geodugi()
         SoriEngine.shared.tonghwaJung = true
         RTCAudioSession.sharedInstance().useManualAudio = true
@@ -309,9 +309,9 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
             DispatchQueue.main.async {
                 guard let self = self, r == self.room, self.tonghwaJung else { return }
                 if jang == 0 {
-                    self.geul = "길손님과 이어졌습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 말소리는 이어져 있습니다."
+                    self.geul = "길손님과 연결되었습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 말소리는 연결되어 있습니다."
                 } else if self.geul.contains("영상은 아직") {
-                    self.geul = "길손님과 이어졌습니다."
+                    self.geul = "길손님과 연결되었습니다."
                 }
             }
         }
@@ -345,15 +345,15 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
             case .connected, .completed:
                 if !self.iEojim {
                     self.iEojim = true
-                    self.geul = "길손님과 이어졌습니다."
-                    UIAccessibility.post(notification: .announcement, argument: "길손님과 이어졌습니다. 말씀하십시오.")
+                    self.geul = "길손님과 연결되었습니다."
+                    UIAccessibility.post(notification: .announcement, argument: "길손님과 연결되었습니다. 말씀하십시오.")
                     // 자봉 2.30.0 (261024-I24, 이사장님 지시 2026-10-24) 길손님 카메라 영상이 실제로 오는지 살펴 기록하고, 오지 않으면 화면에 알림
                     let r = self.room
                     DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.yeongsangSalpigi("8cho", r) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.yeongsangSalpigi("30cho", r) }
                 }
             case .disconnected:
-                self.geul = "연결이 잠시 끊겼습니다. 다시 잇는 중입니다."
+                self.geul = "연결이 잠시 끊겼습니다. 다시 연결하는 중입니다."
             case .failed:
                 self.geul = "연결하지 못했습니다."
                 self.kkeutnaegi()
