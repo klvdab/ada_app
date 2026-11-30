@@ -123,7 +123,7 @@ object JabongTonghwa {
         tonghwaJung = true
         iEojim = false
         sijakT = System.currentTimeMillis()
-        geul = "길손님과 잇는 중입니다."
+        geul = "길손님과 연결 중입니다."
         Sori.meomchugi()
         Sori.tonghwaJung = true
         val f = factoryJunbi(c.applicationContext)
@@ -521,17 +521,17 @@ object JabongTonghwa {
             PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> {
                 if (!iEojim) {
                     iEojim = true
-                    geulBakkum("길손님과 이어졌습니다.")
+                    geulBakkum("길손님과 연결되었습니다.")
                     seupikeo()
                     // 통화 중에는 길눈 말소리를 내지 않으므로 톡백으로 한 번만
-                    Sori.tokbaek?.invoke("길손님과 이어졌습니다. 말씀하십시오.")
+                    Sori.tokbaek?.invoke("길손님과 연결되었습니다. 말씀하십시오.")
                     // 자봉 2.30.0 (261024-A26, 이사장님 지시 2026-10-24) 길손님 카메라 영상이 실제로 오는지 살펴 기록하고, 오지 않으면 화면에 알림
                     val r = room
                     main.postDelayed({ yeongsangSalpigi("8cho", r) }, 8000)
                     main.postDelayed({ yeongsangSalpigi("30cho", r) }, 30000)
                 }
             }
-            PeerConnection.IceConnectionState.DISCONNECTED -> geulBakkum("연결이 잠시 끊겼습니다. 다시 잇는 중입니다.")
+            PeerConnection.IceConnectionState.DISCONNECTED -> geulBakkum("연결이 잠시 끊겼습니다. 다시 연결하는 중입니다.")
             PeerConnection.IceConnectionState.FAILED -> {
                 geulBakkum("연결하지 못했습니다.")
                 kkeutnaegi()
@@ -561,8 +561,8 @@ object JabongTonghwa {
                 main.post {
                     Girok.namgi("jabong_yeongsang", o)
                     if (r != room || !tonghwaJung) return@post
-                    if (j == 0L) geulBakkum("길손님과 이어졌습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 말소리는 이어져 있습니다.")
-                    else if (geul.contains("영상은 아직")) geulBakkum("길손님과 이어졌습니다.")
+                    if (j == 0L) geulBakkum("길손님과 연결되었습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 말소리는 연결되어 있습니다.")
+                    else if (geul.contains("영상은 아직")) geulBakkum("길손님과 연결되었습니다.")
                 }
             })
         } catch (x: Throwable) {}
