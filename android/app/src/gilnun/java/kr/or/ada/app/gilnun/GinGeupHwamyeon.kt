@@ -151,7 +151,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
     private var salpimR: Runnable? = null
 
     private fun beonhoMal(): String =
-        "이음 번호 ${beonho.toList().joinToString(" ")}. 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
+        "연결 번호 ${beonho.toList().joinToString(" ")}. 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
 
     override fun chaeugi(t: GilnunActivity) {
         chojeomJul = null
@@ -162,9 +162,9 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
         if (beonho.isNotEmpty() && System.currentTimeMillis() - beonhoTtae < 1800_000L) {
             val b = t.danchu(beonhoMal() + " — 다시 듣기") { Sori.mal(beonhoMal() + ".") }
             if (chojeomHal) chojeomJul = b
-            t.danchu("새 이음 번호 받기") { beonhoBatgi(t) }
+            t.danchu("새 연결 번호 받기") { beonhoBatgi(t) }
         } else {
-            t.danchu("이음 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi(t) }
+            t.danchu("연결 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi(t) }
         }
         if (allim.isNotEmpty()) t.geul(allim, true)
         // 2.42.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14, 아이폰과 같은 자리)
@@ -216,7 +216,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
             t.dasiGeurigi()
             return
         }
-        allim = "이음 번호를 받고 있습니다."
+        allim = "연결 번호를 받고 있습니다."
         t.dasiGeurigi()
         Jiin.ieumBeonho { b, e ->
             if (b == null) { allim = e; Sori.mal(e); if (t.wiHwamyeon === this) t.dasiGeurigi(); return@ieumBeonho }

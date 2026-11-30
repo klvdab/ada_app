@@ -377,7 +377,7 @@ object YeojeongMal {
             }
             Talgeot.CHA, Talgeot.GICHA, Talgeot.GOSOKBEOSEU, Talgeot.SEONBAK -> {
                 if (taneunJung) {
-                    dap(apMal + "타고 가시는 중이니 ${if (tg == Talgeot.CHA) "차" else tg.ireum} 안 안내로 잇습니다.", false)
+                    dap(apMal + "타고 가시는 중이니 ${if (tg == Talgeot.CHA) "차" else tg.ireum} 안 안내로 연결합니다.", false)
                     AnnaeEngine.chaTagi(j)
                 } else {
                     yj.jeonghagi(mk)

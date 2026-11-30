@@ -462,7 +462,7 @@ object GinGeup {
         val taken = j.optString("taken", "").trim()
         if (!j.isNull("taken") && taken.isNotEmpty()) {
             main.removeCallbacks(jindoR)
-            geul = "$taken 님이 받으셨습니다. 잇는 중입니다."
+            geul = "$taken 님이 받으셨습니다. 연결 중입니다."
             bakkum(GinGeupSangtae.YEONGYEOL)
             Sori.mal("$taken 님이 받으셨습니다. 카메라와 마이크를 켭니다.")
             Girok.namgi("gingeup_badeum")
@@ -474,7 +474,7 @@ object GinGeup {
             main.postDelayed({
                 if (sangtae == GinGeupSangtae.YEONGYEOL && room == r) {
                     hangup()
-                    kkeut("통화를 잇지 못했습니다. 다시 요청해 주십시오.")
+                    kkeut("통화를 연결하지 못했습니다. 다시 요청해 주십시오.")
                 }
             }, 40000)
             return
@@ -734,7 +734,7 @@ object GinGeup {
         main.removeCallbacks(sigR)
         main.postDelayed(sigR, 1000)
         offerBonaegi(false)
-        geulBakkum("도와주실 분과 잇는 중입니다.")
+        geulBakkum("도와주실 분과 연결 중입니다.")
         Girok.namgi("gingeup_tonghwa_sijak")
     }
 
@@ -1091,14 +1091,14 @@ object GinGeup {
             PeerConnection.IceConnectionState.FAILED -> {
                 if (!dasiHan) {
                     dasiHan = true
-                    geulBakkum("연결이 막혀 한 번 더 잇는 중입니다.")
+                    geulBakkum("연결이 막혀 한 번 더 연결하는 중입니다.")
                     offerBonaegi(true)
                 } else {
                     hangup()
                     kkeut("연결하지 못했습니다. 다시 요청해 주십시오.")
                 }
             }
-            PeerConnection.IceConnectionState.DISCONNECTED -> geulBakkum("연결이 잠시 끊겼습니다. 다시 잇는 중입니다.")
+            PeerConnection.IceConnectionState.DISCONNECTED -> geulBakkum("연결이 잠시 끊겼습니다. 다시 연결하는 중입니다.")
             else -> {}
         }
     }
@@ -1173,13 +1173,13 @@ object Jiin {
             val t = GinGeup.getText(PHP, mapOf("a" to "ieum_man", "owner" to ow, "who" to nm))
             val o = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
-                if (o == null) { kkeut(null, "이음 번호를 받지 못했습니다. 통신이 끊겼을 수 있습니다."); return@post }
+                if (o == null) { kkeut(null, "연결 번호를 받지 못했습니다. 통신이 끊겼을 수 있습니다."); return@post }
                 val b = o.optString("beonho", "")
                 if (!o.optBoolean("ok", false) || b.length != 3) {
                     // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 나스가 열 분이 찼다고 하면 같은 말로
                     val e = o.optString("error", "")
                     if (e.contains("10") || e.contains("열 분") || e.contains("가득") || e.contains("찼")) { kkeut(null, gadeukMal); return@post }
-                    kkeut(null, e.ifEmpty { "이음 번호를 받지 못했습니다." })
+                    kkeut(null, e.ifEmpty { "연결 번호를 받지 못했습니다." })
                     return@post
                 }
                 Girok.namgi("jiin_ieum_man")

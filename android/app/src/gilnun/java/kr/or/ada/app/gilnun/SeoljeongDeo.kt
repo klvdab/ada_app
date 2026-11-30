@@ -369,7 +369,7 @@ class YeogiJeomgeomHwamyeon : Hwamyeon("여기서 점검") {
         val ac = t.applicationContext
         NanumNas.dwiSil {
             jeogi(t, "안드로이드 길눈 ${Pan.pan}판, 빌드 ${Pan.bild}")
-            jeogi(t, if (Tongsin.yeongyeol) "인터넷 이어져 있음" else "인터넷이 끊겨 있습니다")
+            jeogi(t, if (Tongsin.yeongyeol) "인터넷 연결됨" else "인터넷이 끊겨 있습니다")
             val w = Wichi.jigeum
             if (w != null) jeogi(t, "위치 잡힘, 오차 약 ${w.ochae.toInt()}미터" + (if (w.georeumChu) ", 위성이 흐려 걸음으로 이어 셈하는 중" else ""))
             else jeogi(t, "위치를 아직 잡지 못했습니다. 하늘이 트인 곳으로 나가 보십시오")

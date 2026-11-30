@@ -1059,7 +1059,7 @@ object AnnaeEngine {
             JihacheolEngine.jungganSijak(y.mokjeok.jangso) { ok, mal ->
                 if (ok) Girok.namgi("jadong_jihacheol")
                 else if (mal == JihacheolEngine.TAN_YEOK_MUREUM) tanYeokMutgi("", chaDo = true)   // 2.73.0 (261024-A61) 땅속이라 타신 역을 짐작할 수 없으면 차로 넘기지 않고 여쭘
-                else { malHagi("$mal 차 안 안내로 잇습니다."); chaTatda("", false) }   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 짐작이 빗나간 것이니 이용자가 바로잡은 차로 남기지 않음(아이폰과 같음)
+                else { malHagi("$mal 차 안 안내로 연결합니다."); chaTatda("", false) }   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 짐작이 빗나간 것이니 이용자가 바로잡은 차로 남기지 않음(아이폰과 같음)
             }
             return
         }
@@ -1070,7 +1070,7 @@ object AnnaeEngine {
             yj.danggyeBakkugi(Danggye.TANEUN_JUNG)
             dasiSijak()
             yj.talgeotMokrokPyeolgi(true)   // 2.60.0
-            malHagi("정류장마다 서는 것을 보니 버스를 타신 것 같습니다. 버스 안 안내로 잇습니다. 버스가 아니면 바로 아래 탈것 목록에서 바로잡으십시오.")
+            malHagi("정류장마다 서는 것을 보니 버스를 타신 것 같습니다. 버스 안 안내로 연결합니다. 버스가 아니면 바로 아래 탈것 목록에서 바로잡으십시오.")
             Girok.namgi("jadong_beoseu", mapOf("gil" to "umjigim"))
             jigeumBoda()
             return
@@ -1722,7 +1722,7 @@ object AnnaeEngine {
                     chaNaerim && g == 30 -> { if (!ChaMat.hacha30Ham) malHagi(Annae.naerimMal(mok)) }
                     chaNaerim -> malHagi("${mok}까지 ${Annae.geoMal(d)} 남았습니다.")
                     g == 300 -> malHagi("곧 $mok 부근입니다. 내리실 준비를 하십시오. 남은 거리 ${Annae.geoMal(d)}.")
-                    g == 150 -> malHagi("$mok 부근입니다. 차에서 내려 걸으시면 저절로 걷는 안내로 이어 드립니다.")
+                    g == 150 -> malHagi("$mok 부근입니다. 차에서 내려 걸으시면 저절로 걷는 안내로 연결해 드립니다.")
                     else -> malHagi("${mok}까지 ${Annae.geoMal(d)} 남았습니다.")
                 }
             }

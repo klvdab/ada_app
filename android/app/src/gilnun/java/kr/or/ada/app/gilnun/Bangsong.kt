@@ -787,7 +787,7 @@ object Bangsong {
             anNaomAllim = true
             anNaomMalTtae = now
             val ireum = when (jong) { BangsongJong.RADIO -> "라디오"; BangsongJong.TV -> "TV"; else -> "음악" }
-            Sori.mal("$ireum 소리가 아직 나오지 않습니다. 다시 잇겠습니다.", MalGeup.JEONGBO)
+            Sori.mal("$ireum 소리가 아직 나오지 않습니다. 다시 연결하겠습니다.", MalGeup.JEONGBO)
             dasiIeum()
         }
     }
@@ -856,8 +856,8 @@ object Bangsong {
             return
         }
         if (ieumSu == 2) {
-            sangtaeMal = "끊겨서 다시 잇는 중입니다."
-            Sori.mal("끊겨서 다시 잇는 중입니다.", MalGeup.JEONGBO)
+            sangtaeMal = "끊겨서 다시 연결하는 중입니다."
+            Sori.mal("끊겨서 다시 연결하는 중입니다.", MalGeup.JEONGBO)
             allim()
         }
         when (jong) {
@@ -1430,8 +1430,8 @@ object Bangsong {
     fun chaeneolTeulgi(c: Chaeneol, malHagi: Boolean = true) {
         jigeumChaeneol = c
         if (malHagi) {
-            sangtaeMal = "${c.name}에 잇는 중입니다."
-            Sori.mal("${c.name}에 잇는 중입니다.", MalGeup.JEONGBO)
+            sangtaeMal = "${c.name}에 연결 중입니다."
+            Sori.mal("${c.name}에 연결 중입니다.", MalGeup.JEONGBO)
             allim()
         }
         if (c.kind == "radio") BangsongSeol.majimakRadio = c.id else BangsongSeol.majimakTv = c.id
@@ -1473,7 +1473,7 @@ object Bangsong {
             if (jigeumChaeneol?.id != c.id) return@mutgi
             val s = j?.bsGeul("url") ?: ""
             if (j == null || !j.optBoolean("ok", false) || s.isEmpty()) {
-                sangtaeMal = (j?.bsGeul("msg") ?: "").ifEmpty { "${c.name}에 잇지 못했습니다." }
+                sangtaeMal = (j?.bsGeul("msg") ?: "").ifEmpty { "${c.name}에 연결하지 못했습니다." }
                 Sori.mal(sangtaeMal)
                 allim()
                 return@mutgi

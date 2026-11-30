@@ -82,7 +82,7 @@ object GichoSiheomEngine {
             if (ok != yeongyeolJeon) {
                 yeongyeolJeon = ok
                 if (!ok) kkeunkimSu += 1
-                Sori.mal(if (ok) "통신이 다시 이어졌습니다. 쌓아 둔 기록을 보냅니다." else "통신이 끊겼습니다. 기록은 폰에 쌓아 두었다가 이어지면 보냅니다.")
+                Sori.mal(if (ok) "통신이 다시 연결되었습니다. 쌓아 둔 기록을 보냅니다." else "통신이 끊겼습니다. 기록은 폰에 쌓아 두었다가 연결되면 보냅니다.")
             }
             val j = Wichi.jigeum
             val cho = if (j == null) 999L else (System.currentTimeMillis() - j.ttae) / 1000
