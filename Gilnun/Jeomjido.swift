@@ -15,6 +15,7 @@ struct JeomJeom: Codable {
     var h: Double?
     var t: Double?
     var st: Double? = nil     // 2.63.0 (261010-I17, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈
+    var cad: Double? = nil    // 다음 판(자봉 5단계) 그린 이의 걸음 빠르기(1초에 몇 걸음) — 빠르기에 맞는 보폭으로 거리를 셈
     var m: String? = nil      // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
 }
 
@@ -55,13 +56,16 @@ struct JeomGil: Codable, Identifiable {
     /// 2.114.0 (261026-I68, 이사장님 승인 2026-10-26 「1」) 점지도 등급 A·B·C와 고칠 곳(그린 이 걸음 자리) — 협회 점검이 매김
     var deunggeup: String? = nil
     var gochilSt: [Int]? = nil
+    var bopokJeom: [[Double]]? = nil   // 다음 판(자봉 5단계) 그린 이가 세 번 잰 보폭 [빠르기, 보폭] — 협회 서버 bopok_gochim.jeom
     var stride: Double? = nil   // 2.63.0 그린 이의 보폭(미터) — 그린 이 걸음 × 그린 이 보폭 ÷ 내 보폭으로 걸음 수를 말씀드림
 
     static func batgi(_ o: [String: Any]) -> JeomGil? {
         let pts: [JeomJeom] = ((o["pts"] as? [[String: Any]]) ?? []).compactMap { p in
             guard let la = Chatgi.su(p["lat"]), let lo = Chatgi.su(p["lon"]), la != 0, lo != 0 else { return nil }
             let tm = (p["m"] as? String) ?? ""
-            return JeomJeom(lat: la, lon: lo, acc: Chatgi.su(p["acc"]), h: Chatgi.su(p["h"]), t: Chatgi.su(p["t"]), st: Chatgi.su(p["st"]), m: tm.isEmpty ? nil : tm)
+            var jj = JeomJeom(lat: la, lon: lo, acc: Chatgi.su(p["acc"]), h: Chatgi.su(p["h"]), t: Chatgi.su(p["t"]), st: Chatgi.su(p["st"]), m: tm.isEmpty ? nil : tm)
+            jj.cad = Chatgi.su(p["cad"])   // 다음 판(자봉 5단계)
+            return jj
         }
         // 2.59.0 (점검 — 자봉 앱과 잇기) 자봉은 위성이 흐린 자리(지하·실내)의 표시를 위치 없이 올림. 예전엔 길눈이 그런 표시를 버려
         // 지하 계단·문 표시가 사라졌음 — 같은 걸음 자리(st), 없으면 가까운 때(t)의 위치 있는 점으로 채움(안드로이드와 같음)
@@ -96,10 +100,25 @@ struct JeomGil: Codable, Identifiable {
                 marks2[k].sori = pail
             }
         }
+        // 다음 판(자봉 5단계) 협회가 고른 그린 이의 말(malgil, goreum) — 같은 걸음 자리(3걸음 안) 표시에 덧붙이고, 없으면 말 표시로 끼움
+        for x in (o["malgil"] as? [[String: Any]]) ?? [] {
+            guard (x["goreum"] as? Bool) == true, let ml = (x["mal"] as? String)?.trimmingCharacters(in: .whitespaces), !ml.isEmpty,
+                  let st = Chatgi.su(x["st"]).map({ Int($0) }) else { continue }
+            if let k = marks2.firstIndex(where: { ($0.st ?? -99) >= st - 3 && ($0.st ?? -99) <= st + 3 && ($0.mal ?? "").isEmpty && $0.kind != "malgil" }) {
+                marks2[k].mal = "그린 분이 남긴 말입니다. " + ml
+            } else if let c = chaeum(["st": st]) {
+                marks2.append(JeomPyo(lat: c.0, lon: c.1, name: "그린 분이 남긴 말", kind: "malgil", cnt: nil, mal: ml, t: nil, acc: nil, dist: nil, st: st))
+            }
+        }
+        marks2.sort { ($0.st ?? 0) < ($1.st ?? 0) }
         var gg = JeomGil(id: Nas.gul(o["id"]), title: Nas.gul(o["title"]), from: Nas.gul(o["from"]), to: Nas.gul(o["to"]),
                        who: Nas.gul(o["who"]), made: Nas.gul(o["made"]), dist: Chatgi.su(o["dist"]) ?? 0,
                        pts: pts, marks: marks2)
         if let sb = Chatgi.su(o["stride"]), sb > 0.3, sb < 1.2 { gg.stride = sb }
+        if let bj = (o["bopok_gochim"] as? [String: Any])?["jeom"] as? [[Any]] {   // 다음 판(자봉 5단계)
+            let jeom = bj.compactMap { a -> [Double]? in a.count == 2 ? (Chatgi.su(a[0]).flatMap { x in Chatgi.su(a[1]).map { [x, $0] } }) : nil }
+            if jeom.count >= 2 { gg.bopokJeom = jeom }
+        }
         let dg = Nas.gul(o["deunggeup"]); if !dg.isEmpty { gg.deunggeup = dg }   // 2.114.0
         gg.gochilSt = ((o["gochil_st"] as? [Any]) ?? []).compactMap { Chatgi.su($0).map { Int($0) } }
         return gg

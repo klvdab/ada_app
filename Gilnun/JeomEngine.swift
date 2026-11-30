@@ -416,7 +416,10 @@ final class JeomEngine: ObservableObject {
             var nu2: [Double] = [0]
             for i in 1..<p.count {
                 var d = WichiEngine.geori(p[i - 1].lat, p[i - 1].lon, p[i].lat, p[i].lon)
-                if p[i].m == nil && p[i - 1].m == nil, let a = p[i - 1].st, let b = p[i].st { d = abs(b - a) * sb }
+                if p[i].m == nil && p[i - 1].m == nil, let a = p[i - 1].st, let b = p[i].st {
+                    // 다음 판(자봉 5단계) 그린 이가 보폭을 세 번 쟀으면 그 구간의 걸음 빠르기에 맞는 보폭으로
+                    if let bj = g.bopokJeom, let c = p[i].cad ?? p[i - 1].cad { d = abs(b - a) * JeomEngine.bopokBbareugi(bj, c, sb) } else { d = abs(b - a) * sb }
+                }
                 nu2.append(nu2[i - 1] + d)
             }
             let wi = nu.last ?? 0, ge = nu2.last ?? 0
@@ -1689,7 +1692,7 @@ final class JeomEngine: ObservableObject {
         if nm == "길 폭 좁음" { return "길 폭이 좁아집니다" }
         if nm == "길 폭 보통" { return "길 폭이 보통이 됩니다" }
         if nm == "길 폭 넓음" { return "길 폭이 넓어집니다" }
-        if nm == "되돌아가는 곳" { return "뒤로, 6시 방향으로 돌아서는 곳입니다" }   // 2.130.0 (261121-I84, 이사장님 승인 2026-11-21 「1」)
+        if nm == "되돌아가는 곳" { return "뒤로 돌아서는 곳입니다" }   // 2.130.0 (261121-I84, 이사장님 승인 2026-11-21 「1」)
         return nm + "입니다"
     }
 
@@ -1704,7 +1707,21 @@ final class JeomEngine: ObservableObject {
         return (nm.contains("오른") || nm.contains("우회전")) ? "3시" : "9시"
     }
 
+    /// 다음 판(자봉 5단계) 빠르기(1초에 걸음) → 보폭, 세 번 잰 점 사이를 이음(협회 서버 jeom_olligi 0.6.0 과 같은 셈)
+    static func bopokBbareugi(_ d: [[Double]], _ cad: Double, _ gibon: Double) -> Double {
+        let s = d.filter { $0.count == 2 }.sorted { $0[0] < $1[0] }
+        guard s.count >= 2, cad > 0 else { return gibon }
+        if cad <= s[0][0] { return s[0][1] }
+        if cad >= s[s.count - 1][0] { return s[s.count - 1][1] }
+        for i in 0..<(s.count - 1) where cad >= s[i][0] && cad <= s[i + 1][0] {
+            let p = s[i + 1][0] - s[i][0]
+            return s[i][1] + (p > 0 ? (cad - s[i][0]) / p : 0) * (s[i + 1][1] - s[i][1])
+        }
+        return gibon
+    }
+
     private func yego(_ p: Pyo, _ ahead: Double, seoreun: Bool) -> String {
+        if p.p.kind == "malgil" { return "" }   // 다음 판(자봉 5단계) 그린 이의 말은 그 자리에 와서만
         let nm = p.p.ireum
         let apm = seoreun ? "직진 \(georeum(ahead)) 뒤 " : (ahead < 3 ? "바로 앞 " : "\(georeum(ahead)) 앞 ")
         if nm.contains("꺾임") {
@@ -1722,6 +1739,7 @@ final class JeomEngine: ObservableObject {
     }
 
     private func jigeumPyoMal(_ p: Pyo) -> String {
+        if p.p.kind == "malgil" { return "그린 분이 남긴 말입니다. " + (p.p.mal ?? "") }   // 다음 판(자봉 5단계)
         let nm = p.p.ireum
         if nm.contains("꺾임") {
             if kkeokGakkai(p.i) { return "" }
@@ -1739,7 +1757,7 @@ final class JeomEngine: ObservableObject {
             return "다 건넜습니다. " + daeumMalGil()
         }
         if nm.contains("계단 끝") { return "계단 끝입니다. " + daeumMalGil() }
-        if nm == "되돌아가는 곳" { dolgi(8); return "지금 뒤로, 6시 방향으로 돌아서십시오. " + daeumMalGil() }   // 2.63.0
+        if nm == "되돌아가는 곳" { dolgi(8); return "지금 뒤로 돌아서십시오. " + daeumMalGil() }   // 2.63.0
         if nm == "길 폭 좁음" { return "여기부터 길 폭이 좁습니다." }
         if nm == "길 폭 보통" { return "여기부터 길 폭이 보통입니다." }
         if nm == "길 폭 넓음" { return "여기부터 길 폭이 넓습니다." }

@@ -22,7 +22,7 @@ struct GigiSeoljeongView: View {
                     .font(.body)
                 NavigationLink { RimoView() } label: { Text("리모컨 배우기 — 블루투스 리모컨 단추를 익혀 두기") }
                     .buttonStyle(KeunDanchu())
-                Text("워치는 폰과 저절로 이어집니다. 워치 번호 \(beonho)")
+                Text("워치는 폰과 저절로 연결됩니다. 워치 번호 \(beonho)")
                     .font(.body)
             }
             .padding()
