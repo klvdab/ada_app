@@ -846,6 +846,9 @@ class ByodActivity : Activity() {
     private fun bangDanchuGeul() {
         songchulGeul()   // 1.14.0
         bangDanchu.text = if (Bang.kyeojim) "현장 방송 멈추기" else "현장 방송 시작"   // 1.18.0 이름(BYOD 방송)
+        // 1.18.1 (261130-B36, 새방클, 이사장님 승인 「1」) 현장 방송 동안 화면이 꺼지지 않게 — 방송을 멈추면 다시 평소대로
+        if (Bang.kyeojim) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (::bangJungTeul.isInitialized) bangJungTeul.visibility = if (Bang.kyeojim) View.VISIBLE else View.GONE   // 1.18.0
         if (::jeonJeomgeomDanchu.isInitialized) jeonJeomgeomDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
     }

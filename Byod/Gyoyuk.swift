@@ -132,7 +132,7 @@ struct GyoyukView: View {
         .padding(12)
         .accessibilityAction(.escape) { mutgi = true }
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true; ByodGirok.shared.namgi("gyoyuk_yeolgi", ["hwamyeon": jemok])    // 녹화하는 동안 화면이 꺼지지 않게
+            HwamyeonKkeumMakgi.kyeogi("gyoyuk"); ByodGirok.shared.namgi("gyoyuk_yeolgi", ["hwamyeon": jemok])    // 녹화하는 동안 화면이 꺼지지 않게
             SeoljeongDoragagi.jigeum = juso == GyoyukPan.LIVE ? "live" : (juso == GyoyukPan.TV ? "tv" : "gyoyuk")   // 1.17.2
             HeorakSalpim.salpigi(kamera: kamera) { k in   // 1.17.1 마이크·카메라 허락 살피기
                 guard !k.isEmpty else { return }
@@ -144,7 +144,7 @@ struct GyoyukView: View {
                 heorakBoim = true
             }
         }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; SeoljeongDoragagi.jigeum = ""; ByodGirok.shared.namgi("gyoyuk_datgi", ["hwamyeon": jemok]) }
+        .onDisappear { HwamyeonKkeumMakgi.kkeugi("gyoyuk"); SeoljeongDoragagi.jigeum = ""; ByodGirok.shared.namgi("gyoyuk_datgi", ["hwamyeon": jemok]) }
         .alert(jemok + "에서 나가기", isPresented: $mutgi) {
             Button("나가기", role: .destructive) { GyoyukPan.kkeutNaegi { dwiro() } }   // 1.19.1 방송·녹화를 제대로 끝낸 뒤 나감
             Button("머무르기", role: .cancel) { }

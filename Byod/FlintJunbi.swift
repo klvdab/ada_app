@@ -90,11 +90,11 @@ struct FlintJunbiView: View {
         if pw.isEmpty { mal("공유기 관리자 비밀번호를 넣어 주십시오."); return }
         dolgo = true; girok = []
         let p = pw
-        UIApplication.shared.isIdleTimerDisabled = true
+        HwamyeonKkeumMakgi.kyeogi("flint")   // 1.20.1
         Task { @MainActor in
             await FlintJunbiIl.sijak(p) { t in mal(t) }
             dolgo = false
-            UIApplication.shared.isIdleTimerDisabled = false
+            HwamyeonKkeumMakgi.kkeugi("flint")
         }
     }
 

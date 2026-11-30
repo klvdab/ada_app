@@ -52,7 +52,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             guard self.sesyeon() else { return }
             self.ss?.startRunning()
             DispatchQueue.main.async {
-                UIApplication.shared.isIdleTimerDisabled = true   // 화면이 꺼지면 아이폰이 카메라를 막음
+                HwamyeonKkeumMakgi.kyeogi("inteonet")   // 1.20.1 화면이 꺼지면 아이폰이 카메라를 막음
                 let nc = NotificationCenter.default
                 self.bomyeon.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
                     self?.q.async { self?.kkeutnae("화면이 꺼져 카메라가 멈췄습니다.") }
@@ -97,7 +97,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         let b = bomyeon; bomyeon = []
         DispatchQueue.main.async {
             b.forEach { NotificationCenter.default.removeObserver($0) }
-            if !YeongsangNokhwa.kyeojim { UIApplication.shared.isIdleTimerDisabled = false }
+            HwamyeonKkeumMakgi.kkeugi("inteonet")   // 1.20.1 다른 것이 돌고 있으면 그대로 켜 둠
         }
     }
 

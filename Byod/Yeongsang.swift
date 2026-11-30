@@ -126,12 +126,12 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.apeuroOm() }
             })
         }
-        UIApplication.shared.isIdleTimerDisabled = true   // 무대 녹화 동안 화면이 꺼지지 않게(꺼지면 카메라가 멈춤)
+        HwamyeonKkeumMakgi.kyeogi("mudae")   // 1.20.1 무대 녹화 동안 화면이 꺼지지 않게(꺼지면 카메라가 멈춤)
         YeongsangNokhwa.heorakMutgi { [weak self] ok in
             guard let self = self, self.mainKyeojim else { return }
             if !ok {
                 self.malNeogi("카메라 허락이 없어 녹화하지 못합니다. 아이폰 설정, LVD 송출, 카메라를 켜 주십시오. BYOD 방송은 그대로 계속됩니다.", allil: true)
-                UIApplication.shared.isIdleTimerDisabled = false
+                HwamyeonKkeumMakgi.kkeugi("mudae")
                 return
             }
             self.sq.async { self.yeolgi(sid0: sid0, bangsik: bangsik, jemok: jemok, haeseolsa: haeseolsa) }
@@ -142,7 +142,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
     func kkeugi() {
         if !mainKyeojim { return }
         mainKyeojim = false
-        UIApplication.shared.isIdleTimerDisabled = false
+        HwamyeonKkeumMakgi.kkeugi("mudae")   // 1.20.1 현장 방송 중이면 화면은 계속 켜 둠
         for o in bomyeon { NotificationCenter.default.removeObserver(o) }
         bomyeon.removeAll()
         UIDevice.current.endGeneratingDeviceOrientationNotifications()
