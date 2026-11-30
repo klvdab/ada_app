@@ -28,7 +28,8 @@ import kotlin.math.sin
 /** 점지도의 점 하나 */
 data class JeomJeom(val lat: Double, val lon: Double, val acc: Double?, val h: Double?, val t: Double?,
                     val m: String? = null,
-                    val st: Double? = null)   // 2.35.0 (261010-A23, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
+                    val st: Double? = null,
+                    val cad: Double? = null)   // 다음 판(자봉 5단계) 그린 이의 걸음 빠르기(1초에 몇 걸음) — 빠르기에 맞는 보폭으로 거리를 셈. 2.35.0 (261010-A23, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
 
 /** 점지도의 표시 하나(계단, 건널목, 꺾임 등) */
 data class JeomPyo(
@@ -70,7 +71,9 @@ data class JeomGil(
     val stride: Double? = null,     // 2.35.0 그린 이의 보폭(미터) — 그린 이 걸음 × 그린 이 보폭 ÷ 내 보폭으로 걸음 수를 말씀드림
     /** 2.79.0 (261026-A67, 이사장님 승인 2026-10-26 「1」, 아이폰 2.114.0과 같음) 점지도 등급 A·B·C와 고칠 곳(그린 이 걸음 자리) — 협회 점검이 매김 */
     val deunggeup: String = "",
-    val gochilSt: List<Int> = emptyList()
+    val gochilSt: List<Int> = emptyList(),
+    /** 다음 판(자봉 5단계) 그린 이가 세 번 잰 보폭 [빠르기, 보폭] — 협회 서버 bopok_gochim.jeom */
+    val bopokJeom: List<DoubleArray>? = null
 ) {
     /** 2.7.0 아이폰 JSONEncoder(JeomGil Codable)와 같은 꼴 — 맡기기(잠가 보냄)와 폰 안 담기에 씀. 없는 값은 넣지 않음 */
     fun json(): JSONObject {
@@ -225,7 +228,7 @@ data class JeomGil(
                 val lo = Jeomjido.su(p, "lon") ?: continue
                 if (la == 0.0 || lo == 0.0) continue
                 val tm = if (p.isNull("m")) "" else p.optString("m", "")
-                pts.add(JeomJeom(la, lo, Jeomjido.su(p, "acc"), Jeomjido.su(p, "h"), Jeomjido.su(p, "t"), tm.ifEmpty { null }, Jeomjido.su(p, "st")))
+                pts.add(JeomJeom(la, lo, Jeomjido.su(p, "acc"), Jeomjido.su(p, "h"), Jeomjido.su(p, "t"), tm.ifEmpty { null }, Jeomjido.su(p, "st"), Jeomjido.su(p, "cad")))
             }
             // 2.30.0 (점검 — 자봉 앱과 잇기) 자봉은 위성이 흐린 자리(지하·실내)의 표시를 위치 없이 올림. 예전엔 그런 표시를 버려
             // 지하 계단·문 표시가 사라졌음 — 같은 걸음 자리(st), 없으면 가까운 때(t)의 위치 있는 점으로 채움(아이폰과 같음)
@@ -273,13 +276,30 @@ data class JeomGil(
                     ?: marks.indexOfFirst { it.st == st && it.sori == null }.takeIf { it >= 0 } ?: continue
                 marks[k].sori = pail
             }
+            // 다음 판(자봉 5단계) 협회가 고른 그린 이의 말(malgil, goreum) — 같은 걸음 자리(3걸음 안) 표시에 덧붙이고, 없으면 말 표시로 끼움
+            o.optJSONArray("malgil")?.let { ga ->
+                for (i in 0 until ga.length()) {
+                    val x = ga.optJSONObject(i) ?: continue
+                    if (!x.optBoolean("goreum", false)) continue
+                    val ml = x.optString("mal", "").trim(); val st = Jeomjido.su(x, "st")?.toInt() ?: continue
+                    if (ml.isEmpty()) continue
+                    val k = marks.indexOfFirst { val s0 = it.st ?: -99; s0 in (st - 3)..(st + 3) && it.mal.isNullOrEmpty() && it.kind != "malgil" }
+                    if (k >= 0) marks[k].mal = "그린 분이 남긴 말입니다. $ml"
+                    else chaeum(JSONObject().put("st", st))?.let { c -> marks.add(JeomPyo(c.first, c.second, "그린 분이 남긴 말", "malgil", null, ml, null, null, null, st)) }
+                }
+                marks.sortBy { it.st ?: 0 }
+            }
+            val bopokJeom = o.optJSONObject("bopok_gochim")?.optJSONArray("jeom")?.let { a ->
+                (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.takeIf { it.length() == 2 }?.let { doubleArrayOf(it.optDouble(0), it.optDouble(1)) } }.takeIf { it.size >= 2 }
+            }
             return JeomGil(
                 Jeomjido.gul(o, "id"), Jeomjido.gul(o, "title"), Jeomjido.gul(o, "from"), Jeomjido.gul(o, "to"),
                 Jeomjido.gul(o, "who"), Jeomjido.gul(o, "made"), Jeomjido.su(o, "dist") ?: 0.0, pts, marks,
                 o.optBoolean("nae", false), o.optBoolean("matgim", false), o.optBoolean("ollim", false),
                 Jeomjido.su(o, "stride")?.takeIf { it > 0.3 && it < 1.2 },
                 Jeomjido.gul(o, "deunggeup"),
-                o.optJSONArray("gochil_st")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
+                o.optJSONArray("gochil_st")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList(),
+                bopokJeom
             )
         }
     }
