@@ -157,6 +157,9 @@ class JabongActivity : AppCompatActivity() {
             }
         }
         JabongNae.byeonhwa = { runOnUiThread { boyeojugi() } }
+        // 2.45.0 (자봉 6단계) 승강장 문 번호 저절로 읽기 — 읽은 번호는 그 걸음 자리에, 역 안에서 승강장을 남기면 저절로 켬
+        JbMunBeonho.badeum = { b -> Geurigi.munBeonhoBadeum(b) }
+        Geurigi.seungGangjang = { runOnUiThread { munBeonhoKyeogi(false) } }
         JabongDaegi.byeonhwa = { runOnUiThread { deopgaeMatchugi() } }
         JabongDaegi.ulimHwamyeon = { runOnUiThread { deopgaeMatchugi() } }
         JabongTonghwa.byeonhwa = { runOnUiThread { deopgaeMatchugi() } }
@@ -216,10 +219,29 @@ class JabongActivity : AppCompatActivity() {
         // 2.36.0 (261029-A32, 이사장님 승인 2026-10-29 「1」) 홈페이지 파일로 깔린 분께 구글 시험 참가(테스터 되기)를 한 번 여쭘 — 그리는 중에는 묻지 않음
         window.decorView.postDelayed({ if (!isFinishing) kr.or.ada.app.gilnun.TesteoDoegi.salpigi(this, "자봉") { Geurigi.sangtae != Geurigi.Sangtae.SWIM } }, 9000)
     }   // 2.12.0 돌아오면 새 판 살피기
+    /** 2.45.0 문 번호 저절로 읽기 켜기 — 카메라 허락이 없으면 여쭙고, 끝내 없으면 설정 열기로 바로 고치러 가게 */
+    fun munBeonhoKyeogi(sonEuro: Boolean) {
+        if (JbMunBeonho.kyeojim) return
+        if (!sonEuro && !JbMunBeonho.sseunda(this)) return
+        kameraHeorak("승강장 문 번호를 저절로 읽으려면") { ok ->
+            if (!ok) {
+                Sori.mal("카메라 허락이 없어 문 번호를 읽지 못합니다. 설정에서 카메라를 허용해 주십시오. 설정을 엽니다.")
+                try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+                return@kameraHeorak
+            }
+            JbMunBeonho.sijak(this) { oryu ->
+                if (oryu != null) Sori.mal(oryu)
+                else { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); Sori.mal("문 번호 저절로 읽기를 켰습니다. 폰 뒤 카메라가 앞을 보게 가슴 앞에 들고, 스크린도어 쪽으로 천천히 걸어 주십시오. 문 번호를 읽으면 그 자리에 남기고 짧게 진동합니다.") }
+                boyeojugi(false)
+            }
+        }
+    }
+
     override fun onPause() { super.onPause(); JabongBonche.jeojang(); kr.or.ada.app.gilnun.SinhogiEngine.dwiKyeogi(true) }   // 2.41.0 화면이 꺼지면 음향신호기 뒤 살피기로
 
     override fun onDestroy() {
         Geurigi.bakkwim = null
+        Geurigi.seungGangjang = null; JbMunBeonho.badeum = null; JbMunBeonho.kkeugi()   // 2.45.0
         Ollim.byeonhwa = null
         JabongNae.byeonhwa = null
         JabongDaegi.byeonhwa = null
@@ -741,7 +763,7 @@ class HamkkeHwamyeon : JbHwamyeon("긴급통화 받기") {
             t.pyeolchigi("더 보기", deo) { deo = !deo }
             if (deo) {
                 if (g.kind.isNotEmpty()) t.danchu(if (g.yagan) "밤에도 받기 — 켜져 있음, 누르면 끔" else "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi(t) }
-                t.danchu("가족·지인으로 받기 — 이음 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
+                t.danchu("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
                 t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
                 t.danchu("긴급통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
                 t.danchu("배터리 아끼기에서 자봉 빼기 — 화면이 꺼져도 늦지 않게 울리도록") { t.baeteoriYeojjum() }
@@ -749,16 +771,16 @@ class HamkkeHwamyeon : JbHwamyeon("긴급통화 받기") {
         } else if ((g.kind.isNotEmpty() || g.gajok.isNotEmpty()) && !g.kyeojim && !gochim) {
             t.geul("지금은 쉬는 중입니다. 긴급통화가 울리지 않습니다.", true)
             t.danchu("다시 함께하기 — 긴급통화 받기") { swigi(t, false) }
-            t.danchu("가족·지인으로 받기 — 이음 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
+            t.danchu("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
             t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
             t.danchu("긴급통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
         } else {
             t.geul("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.")
             t.danchu((if (kind == "haebong") "고름 — " else "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = ""; t.dasiGeurigi() }
             t.danchu((if (kind == "haeseolsa") "고름 — " else "") + "현장영상해설사로 받기 — 협회 해설사") { kind = "haeseolsa"; hwagin = ""; t.dasiGeurigi() }
-            t.danchu((if (kind == "gajok") "고름 — " else "") + "가족·지인으로 받기 — 길손님께 이음 번호를 받으신 분") { kind = "gajok"; t.dasiGeurigi() }
+            t.danchu((if (kind == "gajok") "고름 — " else "") + "가족·지인으로 받기 — 길손님께 연결 번호를 받으신 분") { kind = "gajok"; t.dasiGeurigi() }
             if (kind == "gajok") {
-                t.ipryeok("이음 번호 세 자리 — 길손님께 받으신 번호", beonho, InputType.TYPE_CLASS_NUMBER) { beonho = it }
+                t.ipryeok("연결 번호 세 자리 — 길손님께 받으신 번호", beonho, InputType.TYPE_CLASS_NUMBER) { beonho = it }
                 t.ipryeok("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", gajokIreum, InputType.TYPE_CLASS_TEXT) { gajokIreum = it }
                 t.danchu("가족·지인으로 등록하기") { gajokDeungrok(t) }
             } else {
@@ -865,7 +887,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
     private var dochak = ""
 
     /** 지금 화면의 틀(단추가 달라지는지 가리는 열쇠) */
-    private fun teulNow(): String = "${Geurigi.sangtae}|${System.identityHashCode(Geurigi.mureum)}|${Geurigi.malDeutneun}|${Geurigi.majimakGyedan != null}|${Geurigi.geurinGil.length()}|${Geurigi.allim.isEmpty()}|${Geurigi.olliJung}|${Geurigi.majimakId}|${Seoljeong.malKyeojim}"
+    private fun teulNow(): String = "${Geurigi.sangtae}|${System.identityHashCode(Geurigi.mureum)}|${Geurigi.malDeutneun}|${Geurigi.majimakGyedan != null}|${Geurigi.geurinGil.length()}|${Geurigi.allim.isEmpty()}|${Geurigi.olliJung}|${Geurigi.majimakId}|${Seoljeong.malKyeojim}|${JbMunBeonho.kyeojim}"
 
     /** 틀이 그대로이고 알림 글만 바뀌었으면 그 줄만 고쳐 쓰고 참 */
     fun geulMan(): Boolean {
@@ -877,6 +899,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
     }
 
     override fun chaeugi(t: JabongActivity) {
+        if (!JbMunBeonho.kyeojim) t.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // 2.45.0 문 번호 읽기를 마치면 화면 켜 두기도 풂
         teul = teulNow()
         allimJul = null
         // 폰이 여쭙는 말과 답하는 단추는 한 자리에
@@ -933,6 +956,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         }
         else t.danchu("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다") { t.yeolgi(BopokHwamyeon()) }
         if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2) t.ipryeok("출발지 이름 — 넣지 않으면 위성 주소", chulbal, InputType.TYPE_CLASS_TEXT) { chulbal = it }   // 2.11.0
+        if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2 && Geurigi.butak == null && Geurigi.bowan == null) yeokKan(t)   // 2.45.0 (자봉 6단계)
         t.danchu("지금 상태 듣기") { Geurigi.sangtaeAllim() }
         val mok = Geurigi.geurinGil
         if (mok.length() > 0) {
@@ -954,13 +978,58 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         bk.geurigi(t)
     }
 
+    // MARK: 2.45.0 (261130-A42, 이사장님 지시 자봉 6단계) 지하철역 안 그리기 — 정해진 자리에서 정해진 자리까지 한 토막
+
+    private var yeokPyeol = false
+
+    private fun yeokKan(t: JabongActivity) {
+        t.pyeolchigi("지하철역 안 그리기 — 출구, 개찰구, 승강장 사이를 한 토막씩", yeokPyeol) { yeokPyeol = !yeokPyeol }
+        if (!yeokPyeol) return
+        t.geul("역 안은 위성이 닿지 않으므로 정해진 자리에서 시작해 정해진 자리에서 마칩니다. 출구에서 개찰구까지, 개찰구에서 승강장까지처럼 한 토막씩 그리시고, 가는 쪽과 오는 쪽을 따로 그려 주십시오. 땅 위 출구에서 시작하실 때는 먼저 가까운 역 찾기를 누르십시오.")
+        t.danchu(if (JbYeok.chatneunJung) "찾는 중입니다" else "가까운 역 찾기 — 땅 위에서 위성으로") {
+            val w = Wichi.jigeum
+            if (w == null) { Sori.mal("위성 자리를 아직 받지 못했습니다. 땅 위에서 잠시 뒤 다시 눌러 주시거나 역 이름을 직접 넣어 주십시오."); return@danchu }
+            JbYeok.chatgi(w.lat, w.lon) { mal -> Sori.mal(mal); t.dasiGeurigi() }
+        }
+        t.ipryeok("역 이름 — 예: 약수", JbYeok.yeok, InputType.TYPE_CLASS_TEXT) { if (it.isNotBlank()) JbYeok.yeok = it.trim() }
+        for ((y, mt) in JbYeok.gakkaunYeok.drop(1).take(2)) t.danchu("${JbYeok.yeokBul(y)}으로 바꾸기 — 약 ${mt}미터") { JbYeok.yeok = y; Sori.mal("${JbYeok.yeokBul(y)}으로 정했습니다."); t.dasiGeurigi() }
+        for ((b, mt) in JbYeok.gakkaunChulgu) t.danchu("${b}번 출구에서 출발 — 약 ${mt}미터") {
+            JbYeok.chulJong = "출구"; JbYeok.chulBeon = b; Sori.mal("출발 자리를 ${JbYeok.jariIreum(JbYeok.yeok, "출구", b)}로 정했습니다. 이제 도착 자리를 골라 주십시오."); t.dasiGeurigi()
+        }
+        t.geul("출발 자리 — 지금 " + if (JbYeok.chulJong.isEmpty()) "고르지 않음" else JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon))
+        for (j in JbYeok.JARI) t.danchu("출발: $j" + if (JbYeok.chulJong == j) " — 골랐음" else "") { JbYeok.chulJong = j; Sori.mal("출발 자리를 ${j}로 골랐습니다. " + JbYeok.beonMal(j)); t.dasiGeurigi() }
+        if (JbYeok.chulJong.isNotEmpty()) t.ipryeok("출발 " + JbYeok.beonMal(JbYeok.chulJong), JbYeok.chulBeon, InputType.TYPE_CLASS_TEXT) { JbYeok.chulBeon = it.trim() }
+        t.geul("도착 자리 — 지금 " + if (JbYeok.doJong.isEmpty()) "고르지 않음" else JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon))
+        for (j in JbYeok.JARI) t.danchu("도착: $j" + if (JbYeok.doJong == j) " — 골랐음" else "") { JbYeok.doJong = j; Sori.mal("도착 자리를 ${j}로 골랐습니다. " + JbYeok.beonMal(j)); t.dasiGeurigi() }
+        if (JbYeok.doJong.isNotEmpty()) t.ipryeok("도착 " + JbYeok.beonMal(JbYeok.doJong), JbYeok.doBeon, InputType.TYPE_CLASS_TEXT) { JbYeok.doBeon = it.trim() }
+        val chul = JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon)
+        val doo = JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon)
+        t.danchu(if (JbYeok.junbiDoem()) "역 안 걷기 시작 — ${chul}에서 ${doo}까지" else "역 안 걷기 시작 — 아직 고를 것이 남았습니다") {
+            if (!JbYeok.junbiDoem()) { Sori.mal(JbYeok.bijin()); return@danchu }
+            val y = JbYeok.gilJeongbo()
+            if (JbMalgeotgi.sseunda(t)) t.maikHeorak("걸으며 말로 표시하려면") { Geurigi.sijak(chul, y, doo) } else Geurigi.sijak(chul, y, doo)
+        }
+        if (JbYeok.chulJong.isNotEmpty() && JbYeok.doJong.isNotEmpty()) t.danchu("거꾸로 — 오는 쪽 그리기로 출발과 도착 바꾸기") {
+            val j = JbYeok.chulJong; val b = JbYeok.chulBeon
+            JbYeok.chulJong = JbYeok.doJong; JbYeok.chulBeon = JbYeok.doBeon; JbYeok.doJong = j; JbYeok.doBeon = b
+            Sori.mal("출발과 도착을 바꿨습니다. ${JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon)}에서 ${JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon)}까지입니다."); t.dasiGeurigi()
+        }
+    }
+
     private fun georeumJung(t: JabongActivity) {
         JbJido.bogi(t) { Geurigi.jidoJigeum() }   // 2.21.0 걷는 화면 위쪽 절반에 지도 — 톡백에는 가림
         // 2.35.0 저절로 남긴 뒤 30초 동안 — 틀렸으면 바로 뺌
         if (Geurigi.jadongMa > 0L && System.currentTimeMillis() - Geurigi.jadongMa < 30_000) t.danchu("방금 저절로 남긴 표시 빼기") { Geurigi.jadongBbaegi() }
         // 2.42.0 화면 가득 큰 단추 — 단추 글자가 곧 말로 할 말. 말하며 걷기로 알아들은 단추에 불이 들어옴
         if (JbMalgeotgi.kyeojim) t.geul("마이크가 켜져 있습니다. 단추에 적힌 말로 말씀하시면 그 단추에 불이 들어오고 표시가 남습니다. 틀렸으면 아니야라고 하십시오.")
-        t.keunDanchuPan(Geurigi.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }
+        if (Geurigi.yeokMode) t.keunDanchuPan(JbYeok.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }   // 2.45.0 역 안 단추판
+        else t.keunDanchuPan(Geurigi.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }
+        if (Geurigi.yeokMode) {   // 2.45.0 승강장 문 번호 저절로 읽기
+            if (JbMunBeonho.kyeojim) t.danchu("문 번호 저절로 읽기 — 켜짐, 누르면 끔") {
+                JbMunBeonho.kkeugi(); t.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                Sori.mal("문 번호 저절로 읽기를 껐습니다."); t.dasiGeurigi()
+            } else t.danchu("문 번호 저절로 읽기 — 꺼짐, 승강장에서 누르면 켬") { t.munBeonhoKyeogi(true) }
+        }
         t.danchu(if (Geurigi.malDeutneun) "말로 표시 — 듣는 중" else "말로 표시 — 누르고 계단 시작처럼 말씀하십시오") {
             t.maikHeorak { ok -> if (ok) Geurigi.malloPyosi() else Sori.mal("말로 표시하려면 마이크와 음성 인식 허락이 필요합니다.") }
         }
@@ -969,7 +1038,8 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         bk.geurigi(t)   // 2.9.0
         t.pyeolchigi("다른 표시와 도구", pyeolchim) { pyeolchim = !pyeolchim }
         if (pyeolchim) {
-            for (n in Geurigi.MARKS.filter { it !in Geurigi.KEUN_DANCHU }) t.danchu(n) { Geurigi.pyosi(n) }
+            if (Geurigi.yeokMode) for (n in (JbYeok.CHEUNG + Geurigi.MARKS).filter { it !in JbYeok.KEUN_DANCHU && JbYeok.danchuIreum(it) !in JbYeok.KEUN_DANCHU }.distinct()) t.danchu(n) { Geurigi.pyosi(n) }   // 2.45.0 층 표시가 먼저
+            else for (n in Geurigi.MARKS.filter { it !in Geurigi.KEUN_DANCHU }) t.danchu(n) { Geurigi.pyosi(n) }
             t.danchu("지금 상태 듣기") { Geurigi.sangtaeAllim() }
             t.danchu("잠깐 멈춤") { Geurigi.jamkkan() }
             // 2.42.0 말하며 걷기 켜고 끄기(처음 켬)
@@ -1489,14 +1559,14 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "점지도 일곱 가지 약속" to "시작과 끝은 문 앞에서, 걸음을 끊지 않기, 폰은 가슴 앞에 걷는 쪽으로, 꺾이는 그 자리에서 바로 표시, 짝 표시는 시작과 끝을 함께, 보폭은 걷기 전에, 표시마다 짧게 말로 남기기입니다. 서버의 점지도 점검과 같은 잣대라, 약속대로 걸으시면 점검을 통과합니다. 내 기록 탭 교육 마당의 점지도 일곱 가지 약속 보기에서 언제든 보고 들으실 수 있습니다. 약속 한 장을 누르시면 그 약속만 다시 들으실 수 있습니다.",
             "탭 넷" to "화면 아래에 그리기, 나눔, 내 기록, 알림·설정 탭이 있고, 속 화면에서도 늘 보입니다. 속 화면의 뒤로 단추는 위에 하나 있고, 폰의 뒤로 동작을 하셔도 앞 화면으로 갑니다. 첫 화면에서는 앱 밖으로 나가지 않고 여기가 첫 화면이라고 알려 드립니다. 같은 탭을 한 번 더 누르시면 그 탭의 첫 화면으로 갑니다.",
             "프로그램 끝내기" to "알림·설정 탭의 도움말 바로 아래에 프로그램 끝내기 단추가 있습니다. 누르시면 그리던 길을 저장하고 위치, 걸음 세기, 안내 말소리를 모두 멈춘 뒤 자봉 앱을 닫습니다. 긴급통화 받기를 켜 두셨으면 계속 켜 둘지 한 번 여쭙니다. 네를 고르시면 앱을 닫아도 알림 칸의 자봉이 남아 길손님이 부르실 때 폰이 울리고, 아니요를 고르시면 받기까지 꺼져 다시 함께하기를 누르실 때까지 울리지 않습니다. 그리던 중이셨으면 잠깐 멈춤으로 저장되어, 다시 여시면 이어 그리실 수 있습니다.",
-            "긴급통화 받기" to "그리기 탭 맨 위에 있습니다. 자원봉사자나 현장영상해설사 가운데 받으실 역할을 고르고, 별명과 수료 번호(해설사는 협회에 등록한 전화번호)를 적은 뒤 함께하겠습니다를 한 번 누르시면 됩니다. 이때 카메라와 마이크, 알림 허락도 한 번에 받아 두고, 배터리 아끼기에서 자봉을 빼 달라고 한 번 여쭙니다. 그 뒤로는 길손님이 도움을 청하면 폰이 잠겨 있어도 벨소리와 진동이 울리고 받기와 거절이 뜹니다. 받기를 누르시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다. 다른 길눈님이 먼저 받으시면 벨이 멈추고 다른 분께 연결되었다고 알려 드립니다. 실명과 전화번호는 화면에 나오지 않고 별명만 씁니다. 잠시 쉬기를 누르시면 울리지 않습니다. 긴급통화는 이 자봉 앱으로만 받습니다. 자원봉사자와 현장영상해설사는 누구를 고를 수 없게 되어 있고, 받을 수 있는 분 가운데 먼저 받는 분이 연결됩니다. 기회가 고르게 가도록 처음 15초는 최근에 덜 받으신 다섯 분께 먼저 울리고, 그래도 아무도 안 받으면 모든 분께 울립니다. 통화료는 들지 않고 데이터만 씁니다(와이파이에서는 따로 드는 돈이 없음). 곧바로 잇지 못할 때 거치는 영상 다리 주소는 나스에서 받아 쓰므로, 다리를 옮겨도 앱을 새로 받으실 필요가 없습니다. 밤 10시부터 아침 7시까지는 밤에도 받기를 켜 두신 자원봉사자와 현장영상해설사께만 울립니다. 긴급통화 받기 화면의 더 보기 펼치기에서 켜고 끄실 수 있습니다(처음에는 꺼져 있습니다). 가족·지인으로 받으시는 요청은 밤에도 늘 울립니다.",
+            "긴급통화 받기" to "그리기 탭 맨 위에 있습니다. 자원봉사자나 현장영상해설사 가운데 받으실 역할을 고르고, 별명과 수료 번호(해설사는 협회에 등록한 전화번호)를 적은 뒤 함께하겠습니다를 한 번 누르시면 됩니다. 이때 카메라와 마이크, 알림 허락도 한 번에 받아 두고, 배터리 아끼기에서 자봉을 빼 달라고 한 번 여쭙니다. 그 뒤로는 길손님이 도움을 청하면 폰이 잠겨 있어도 벨소리와 진동이 울리고 받기와 거절이 뜹니다. 받기를 누르시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다. 다른 길눈님이 먼저 받으시면 벨이 멈추고 다른 분께 연결되었다고 알려 드립니다. 실명과 전화번호는 화면에 나오지 않고 별명만 씁니다. 잠시 쉬기를 누르시면 울리지 않습니다. 긴급통화는 이 자봉 앱으로만 받습니다. 자원봉사자와 현장영상해설사는 누구를 고를 수 없게 되어 있고, 받을 수 있는 분 가운데 먼저 받는 분이 연결됩니다. 기회가 고르게 가도록 처음 15초는 최근에 덜 받으신 다섯 분께 먼저 울리고, 그래도 아무도 안 받으면 모든 분께 울립니다. 통화료는 들지 않고 데이터만 씁니다(와이파이에서는 따로 드는 돈이 없음). 곧바로 연결하지 못할 때 거치는 영상 다리 주소는 나스에서 받아 쓰므로, 다리를 옮겨도 앱을 새로 받으실 필요가 없습니다. 밤 10시부터 아침 7시까지는 밤에도 받기를 켜 두신 자원봉사자와 현장영상해설사께만 울립니다. 긴급통화 받기 화면의 더 보기 펼치기에서 켜고 끄실 수 있습니다(처음에는 꺼져 있습니다). 가족·지인으로 받으시는 요청은 밤에도 늘 울립니다.",
             "긴급통화 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 지도로 열기를 누르시면 카카오맵에 길손이로 표시됩니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             // 261019 이사장님 승인 「1」 — 실제 시간(100초·30초·45초)에 맞춤, 겹친 100초 말을 하나로
-            "긴급통화 — 거절과 끊김" to "울리는 긴급통화를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 이어지지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 긴급통화 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
-            "가족·지인으로 받기 — 이음 번호" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에서 이음 번호 받기를 누르면 세 자리 숫자가 나옵니다. 이 번호를 전화로 불러 받으십시오. 번호는 30분 동안만 쓰입니다. 자봉 앱 그리기 탭, 긴급통화 받기에서 가족·지인으로 받기를 고르고, 이음 번호와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르시면 끝입니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
+            "긴급통화 — 거절과 끊김" to "울리는 긴급통화를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 연결되지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 긴급통화 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
+            "가족·지인으로 받기 — 연결 번호" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에서 연결 번호 받기를 누르면 세 자리 숫자가 나옵니다. 이 번호를 전화로 불러 받으십시오. 번호는 30분 동안만 쓰입니다. 자봉 앱 그리기 탭, 긴급통화 받기에서 가족·지인으로 받기를 고르고, 연결 번호와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르시면 끝입니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
             "긴급통화 받지 않기" to "점지도만 그려 주시고 통화는 원치 않으시면, 긴급통화 받기 화면의 긴급통화 받지 않기(처음이면 긴급통화는 받지 않겠습니다)를 누르십시오. 어떤 요청도 울리지 않고, 알림 칸의 자봉도 살피기를 멈춥니다. 점지도 그리기는 그대로 쓰십니다. 마음이 바뀌시면 같은 화면의 긴급통화 받기 시작을 누르시면 됩니다.",
             "긴급통화 받기 — 알림 칸의 자봉" to "안드로이드에서는 긴급통화를 받는 동안 알림 칸에 자봉 — 긴급통화를 받고 있습니다가 떠 있습니다. 이것이 5초마다 나스에 길손님의 부름이 왔는지 살핍니다. 알림 칸의 자봉을 지우거나 배터리 아끼기가 자봉을 재우면 늦게 울리거나 울리지 않을 수 있으니, 함께하겠습니다 때 여쭙는 배터리 창에서 허용을 눌러 주십시오. 다시 여시려면 긴급통화 받기 화면의 더 보기 안에 배터리 아끼기에서 자봉 빼기가 있습니다. 폰을 껐다 켜셔도 저절로 다시 기다립니다. 2.32.0부터는 15분마다 자봉이 스스로 기다림을 살펴 꺼져 있으면 다시 켜고, 최근 앱 목록에서 자봉을 밀어 닫으셔도 기다림은 이어 갑니다. 받기를 켜 두셨는데 배터리 사용 제한에 걸려 있으면 앱을 열 때 하루 한 번 허용 창을 띄워 드립니다. 갤럭시에서는 설정, 애플리케이션, 자봉, 배터리에서 「제한 없음」을 고르셔도 됩니다.",
-            "통화 화면" to "받으시면 탭 위에 통화 화면이 덮입니다. 맨 위에 지금 형편, 그 아래 길손님의 목적지, 길손님 카메라 화면, 맨 아래에 통화 마치기 단추가 있습니다. 이어지면 톡백으로 한 번 알려 드리고, 통화 중에는 자봉 말소리를 내지 않습니다. 이어폰이 없으면 스피커로 들립니다. 폰의 뒤로 동작을 하셔도 통화를 마칩니다. 15초 넘게 도와주시면 마칠 때 고맙다는 말씀을 드립니다.",
+            "통화 화면" to "받으시면 탭 위에 통화 화면이 덮입니다. 맨 위에 지금 형편, 그 아래 길손님의 목적지, 길손님 카메라 화면, 맨 아래에 통화 마치기 단추가 있습니다. 연결되면 톡백으로 한 번 알려 드리고, 통화 중에는 자봉 말소리를 내지 않습니다. 이어폰이 없으면 스피커로 들립니다. 폰의 뒤로 동작을 하셔도 통화를 마칩니다. 15초 넘게 도와주시면 마칠 때 고맙다는 말씀을 드립니다.",
             "지금 상태 듣기" to "그리기 탭에서 누르시면 자봉 번호, 긴급통화를 받는지, 보폭, 위성이 잘 잡혔는지를 말씀드립니다.",
             "내 보폭 재기 — 세 번" to "그리기 탭에서 엽니다. 줄자나 바닥 표시로 10미터를 미리 재 둔 곳에서 합니다. 같은 거리를 보통, 빠르게, 아주 천천히 세 번 걷습니다. 출발점에 서서 걷기 시작을 누르고, 곧게 걸어 도착점에 닿으시면 다 걸었습니다를 누르십시오. 차례마다 걸음 수, 걸린 초, 보폭을 말씀드리고 다음 빠르기를 알려 드립니다. 빠르게가 보통보다 빠르지 않거나, 아주 천천히가 보통보다 느리지 않으면 그 차례를 다시 걷게 합니다. 세 번을 마치면 점지도는 보통 걸음 보폭으로 셈하고, 세 값은 그리신 길과 함께 협회로 보내져 길손님 걸음 빠르기에 맞춰 거리를 고치는 데 쓰입니다. 세 번 재는 까닭은 길손님이 혼자 걸으실 때 봉사자님보다 천천히 걷는 일이 많고, 천천히 걸으면 한 걸음이 짧아지기 때문입니다. 미리 재 둔 곳이 없으면 카메라로 잴 수도 있습니다. 카메라로 걸은 거리를 잴 수 있는 폰에서는 첫 차례 전에 거리 재는 법 단추가 보입니다. 카메라로를 고르시면 폰을 가슴 앞에 세워 들고 카메라가 앞을 보게 한 채, 밝은 곳에서 10미터 넘게 곧게 걸으십시오. 폰이 걸은 거리를 재어 보폭을 셈합니다. 카메라 화면은 띄우지 않고 사진도 남기지 않습니다. 걸어 잴 곳이 없을 때만 키를 넣어 보폭을 어림할 수 있습니다. 어림은 정확하지 않으니 나중에 꼭 세 번 재 주십시오. 아시는 보폭을 센티미터로 넣으셔도 됩니다.",
             "새로고침" to "알림·설정 탭에서 누르시면 등록 정보와 그려 주신 길 수를 나스에서 다시 받습니다.",
@@ -1516,6 +1586,8 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             // 2.34.0 (261025-A30, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음, 아이폰 2.34.0과 같음)
             "점자블록 — 가까운 길로 그리고 있는지 없는지만" to "점자블록은 이어졌다 끊어졌다 하는 곳이 많습니다. 그래서 점지도는 점자블록을 따라 돌아가는 길이 아니라 가깝고 안전한 길로 그려 주십시오. 그리고 그 길 위에서 점자블록이 있는지 없는지만 남겨 주십시오. 점자블록이 시작되는 곳에서 점자블록 있음을, 끊어지는 곳에서 점자블록 끊김을, 끊겼다가 다시 나오는 곳에서 점자블록 다시 이어짐을 누르십시오. 말로 표시에서 점자블록 있음, 점자블록 끊김, 점자블록 다시 이어짐이라고 말씀하셔도 됩니다. 길손님께는 그 자리 앞에서 미리, 닿으시면 한 번 더 알려 드립니다. 끊기는 곳이 길손님이 가장 헷갈리시는 곳이니, 목소리 토막에 끊긴 뒤 무엇을 따라가면 되는지, 예를 들어 9시 방향 화단 턱을 따라가시면 됩니다처럼 한마디 남겨 주시면 더 좋습니다. 가까운 길이라도 차가 다니는 길이거나 위험한 곳이 있으면 안전한 길을 먼저 고르시고 조심할 곳을 남겨 주십시오.",
             "꺾임과 굽은 길" to "길이 꺾이는 곳에서는 꺾임 단추 하나만 누르시고 그대로 돌아서 걸으시면 됩니다. 몇 시 방향인지는 고르지 않으셔도 됩니다. 폰의 회전 센서가 몸이 돈 만큼 재서, 다 도신 뒤 2시 방향으로 꺾임처럼 남기고 한 번 알려 드립니다. 위성은 쓰지 않으므로 건물 옆에서도 맞습니다. 25도보다 적게 도셨으면 꺾임이 아니므로 남기지 않습니다. 방향이 틀렸으면 곧바로 말로 표시를 누르고 몇 시 방향인지 말씀하시면, 새로 남기지 않고 방금 것을 고칩니다. 공원 산책로나 건물을 끼고 도는 길처럼 몇 걸음에 걸쳐 둥글게 돌아가는 곳은 굽은 길이 시작되는 곳에서 굽은 길 시작을, 다 돌아 곧장 가게 되는 곳에서 굽은 길 끝을 누르십시오. 그 사이 걸음과 돈 방향을 폰이 재서 15걸음 동안 3시 방향으로 천천히 굽은 길처럼 남기고, 길손님께는 굽은 길 앞에서 미리 알려 드립니다. 목소리 토막을 켜 두셨으면 딩동 소리 뒤에 꺾는 곳에서 손이나 지팡이로 알 수 있는 것, 예를 들어 벽이 끝나는 모서리처럼 한마디 남겨 주십시오. 길손님이 걸으실 때 그 목소리를 들려 드립니다. 꺾임과 굽은 길은 폰이 저절로 남기기도 합니다. 걷다가 몸이 35도 넘게 돌고 다시 곧게 걸으시면, 12걸음 안에 다 돈 것은 꺾임으로, 더 길게 천천히 돈 것은 굽은 길로 폰이 알아채 남기고 짧게 진동합니다. 틀렸으면 30초 안에 화면 맨 위의 방금 저절로 남긴 표시 빼기를 누르십시오. 손으로 꺾임이나 굽은 길을 누르신 자리에서는 저절로 남기지 않습니다. 다른 표시와 도구 펼치기 안의 꺾임·굽은 길 저절로 남기기로 끄고 켤 수 있으며, 처음에는 켜져 있습니다. 올린 점지도는 협회가 A급, B급, C급으로 매깁니다. A급은 점검에서 고칠 곳이 없고 출발과 도착 이름이 있으며 걸음 거리와 위성 거리가 거의 맞는 길입니다. B급은 고칠 곳이 3곳 이하인 길, C급은 걸음이 빈 구간이 있거나 고칠 곳이 많은 길입니다. B급과 C급은 보완 목록에 올라 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있고, 보완해서 기준을 넘으면 등급이 저절로 오릅니다.",
+            "승강장 문 번호 저절로 읽기와 갈래길" to "역 안을 그리실 때 걷는 화면의 문 번호 저절로 읽기를 켜시거나 승강장 단추를 누르시면 폰 뒤 카메라가 켜집니다. 폰 뒤 카메라가 앞을 보게 가슴 앞에 드시고 스크린도어 쪽으로 천천히 걸으십시오. 스크린도어에 붙은 4-2 같은 칸과 문 번호를 폰이 저절로 읽어, 그 걸음 자리에 승강장 문 4-2 표시를 남기고 짧게 진동합니다. 점자를 만지거나 서 계신 분께 비켜 달라고 하지 않으셔도 됩니다. 같은 번호를 두 번 읽어야 남기므로 헛읽기가 적고, 같은 문은 20초 안에 다시 남기지 않습니다. 사진은 남기지 않고 화면에 띄우지도 않으며 인터넷 없이 폰 안에서 읽습니다. 읽는 동안에는 화면이 꺼지지 않습니다. 다 걸었습니다를 누르시면 저절로 꺼집니다. 이렇게 모인 문 번호로 길눈이 계단이나 엘리베이터에서 몇 걸음 가면 몇 번 문인지 알려 드리게 됩니다. 점자블록 갈림을 누르시거나 말씀하시면 폰이 몇 시 쪽이 어디로 가는지 여쭙니다. 12초 안에 9시 쪽 화장실, 12시 쪽 개찰구처럼 말씀하시면 그 갈림 표시에 그대로 적고, 길눈이 갈림길마다 갈래와 방향을 알려 드립니다. 말하며 걷기 중에는 폰이 말하지 않고, 점자블록 갈림이라고 하신 뒤 이어서 갈래를 말씀하시면 됩니다. 카메라 허락이 없으면 그 자리에서 설정을 열어 드립니다.",
+            "지하철역 안 점지도 그리기" to "그리기 탭의 지하철역 안 그리기 펼치기에서 합니다. 역 안은 위성이 닿지 않으므로 정해진 자리에서 시작해 정해진 자리에서 마칩니다. 출구에서 개찰구까지, 개찰구에서 승강장 타는 곳까지처럼 한 토막씩 그리시고, 같은 토막을 오는 쪽으로도 따로 그려 주십시오. 오는 쪽은 거꾸로 단추를 누르면 출발과 도착이 바뀝니다. 땅 위 출구에서 시작하실 때는 먼저 가까운 역 찾기를 누르십시오. 위성으로 가까운 역 이름을 넣고 가까운 출구를 거리 차례로 보여 드립니다. 몇 번 출구에서 출발 단추를 누르시면 출발 자리가 곧바로 정해집니다. 역 안에서 시작하실 때는 역 이름을 직접 넣으시고, 출발과 도착을 출구, 개찰구, 승강장 타는 곳, 환승 통로, 엘리베이터 앞 가운데서 고른 뒤 번호 칸에 출구 번호나 타는 곳 번호(예: 3-2)를 넣으십시오. 그다음 역 안 걷기 시작을 누르십시오. 걷는 동안 큰 단추판이 역 안 것으로 바뀝니다. 개찰구, 넓은 개찰구, 출구, 승강장, 스크린도어, 엘리베이터 탐과 엘리베이터 내림, 에스컬레이터, 계단, 점자블록 갈림, 기둥, 환승 통로, 화장실, 고객안내센터가 있고, 단추에 적힌 말로 말씀하셔도 됩니다. 계단, 에스컬레이터, 엘리베이터는 폰이 높이를 재어 몇 미터 오르내렸는지 남깁니다. 엘리베이터에서 내리시면 몇 층인지 지하 2층처럼 말씀하시거나 다른 표시와 도구에서 층 단추를 눌러 주십시오. 역 안은 쇠붙이가 많아 나침반이 틀리므로 방향은 회전 센서로만 잽니다. 폰을 가슴 앞에 바로 들고 걸어 주십시오. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오. 협회는 올라온 토막을 역마다 모아 어느 토막이 빠졌는지 살펴 보완을 부탁드립니다.",
             "폰이 먼저 찾는 꺾임" to "걸으시다 몸이 돌면 폰이 회전 센서로 알아보고 꺾임을 먼저 남깁니다. 맞으면 꺾임 단추를 누르시거나 꺾임이라고 말씀하십시오. 폰이 찾은 꺾임이 맞다고 담깁니다. 몇 시 방향이 다르면 3시 방향으로 꺾임처럼 말씀하시면 그대로 고칩니다. 틀렸으면 아니야라고 하시거나 방금 저절로 남긴 표시 빼기를 누르십시오. 말하며 걷기 중에는 폰이 말하지 않고 꺾임 단추에 불을 켜고 소리를 냅니다.",
             "계단과 횡단보도 끝은 저절로" to "계단 시작을 남기시면, 계단이 끝나 평지를 걸으실 때 폰이 높이로 알아보고 계단 끝을 저절로 남깁니다. 횡단보도는 건너편 인도에 올라서시면 끝을 눌러 주십시오. 끝을 잊으시고 다른 표시를 남기시면 그 자리에 끝을 저절로 남기고, 다 걸었습니다를 누르시면 다 걸은 자리에 남깁니다. 저절로 남긴 끝은 협회 점검에서 한 번 더 살핍니다.",
             "걷는 자리 점검과 다 걸은 뒤 읽기" to "걸으시는 동안 걸음이 세어지지 않거나 고르게 세어지지 않으면 그 자리에서 바로 알려 드립니다. 그때는 폰을 가슴 앞에 바로 들고 일정하게 걸어 주십시오. 다 걸었습니다를 누르시면 남기신 표시를 차례로, 앞 표시에서 몇 걸음 가서 무엇인지 읽어 드립니다. 다시 들으시려면 방금 그린 길 차례로 다시 듣기를 누르십시오. 틀린 곳이 있으면 그 길을 지우고 다시 그려 주십시오.",

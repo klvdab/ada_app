@@ -73,7 +73,7 @@ object JabongDaegi {
     fun gajokDeungrok(beonho: String, ireum: String, kkeut: (String?) -> Unit) {
         val b = beonho.filter { it.isDigit() }
         val nm = ireum.trim()
-        if (b.length != 3 && b.length != 6) { kkeut("이음 번호 세 자리를 넣어 주십시오."); return }
+        if (b.length != 3 && b.length != 6) { kkeut("연결 번호 세 자리를 넣어 주십시오."); return }
         if (nm.isEmpty()) { kkeut("길손님이 부르실 내 이름을 적어 주십시오."); return }
         val kk = k
         il.execute {

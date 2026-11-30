@@ -64,6 +64,7 @@ object Geurigi {
         "횡단보도 건너기 시작" to Jjak("횡단보도 건너기 끝", "횡단보도", "", false),
         "에스컬레이터 올라감" to Jjak("에스컬레이터 내림", "에스컬레이터", "오르막", true),
         "에스컬레이터 내려감" to Jjak("에스컬레이터 내림", "에스컬레이터", "내리막", true),
+        "엘리베이터 탐" to Jjak("엘리베이터 내림", "엘리베이터", "", true),   // 2.45.0 (자봉 6단계) 역 안 — 높이로 몇 미터 오르내렸는지 잼
         "지하철 탐" to Jjak("지하철 내림", "지하철", "", true),
         "버스 탐" to Jjak("버스 내림", "버스", "", true)
     )
@@ -121,6 +122,8 @@ object Geurigi {
     }
 
     var sangtae = Sangtae.SWIM; private set
+    /** 2.45.0 (자봉 6단계) 지금 그리는 길이 지하철역 안 길인가 — 그린 길에 yeok 이 있으면 */
+    val yeokMode: Boolean get() = gil?.has("yeok") == true
     var mureum: Mureum? = null; private set
     var allim = ""; private set
     var malDeutneun = false; private set
@@ -239,7 +242,7 @@ object Geurigi {
         heotgeoreumBaegi()
         val p = JSONObject()
         p.put("t", chobun); p.put("st", georeum)
-        if (Wichi.nachimban >= 0) p.put("h", r1(Wichi.nachimban))
+        if (Wichi.nachimban >= 0 && !yeokMode) p.put("h", r1(Wichi.nachimban))   // 2.45.0 역 안은 쇠붙이로 나침반이 틀려 회전 센서만 씀
         Wichi.jigeum?.let { w ->
             if (System.currentTimeMillis() - w.ttae < 15000) { p.put("lat", w.lat); p.put("lon", w.lon); p.put("acc", r1(w.ochae)) }
         }
@@ -270,6 +273,10 @@ object Geurigi {
     private var malgirok = JSONArray()
     /** 말로 남긴 표시의 짧은 알림 — 말하지 않고 소리·진동만 */
     private var jjalge = false
+    /** 2.45.0 (자봉 6단계) 점자블록 갈림 뒤 12초 동안 들은 말은 갈래 설명(9시 쪽 화장실 등)으로 그 표시에 붙임 */
+    private var garaeDaegi: Pair<Int, Long>? = null
+    /** 2.45.0 역 안에서 승강장 표시를 남기면 — 화면 쪽이 문 번호 저절로 읽기를 켬 */
+    var seungGangjang: (() -> Unit)? = null
 
     /** 말을 시작한 순간의 자리(걷는 중일 때만) */
     fun jariJapgi(): JSONObject? = if (sangtae == Sangtae.GEOREUM && gil != null) jigeumJari() else null
@@ -282,6 +289,22 @@ object Geurigi {
         val z = MalSajeon.ttuk(alts.firstOrNull() ?: "")
         if (z.isEmpty()) return
         val p = jari ?: jigeumJari()
+        // 2.45.0 갈래 설명 — 점자블록 갈림을 남긴 뒤 12초 안에 하신 말
+        garaeDaegi?.let { (gi, gt) ->
+            if (System.currentTimeMillis() - gt < 12000 && !(z.length <= 6 && (z.startsWith("아니") || z.startsWith("취소")))) {
+                garaeDaegi = null
+                val gm = marks.optJSONObject(gi)
+                if (gm != null && gm.optString("name") == "점자블록 갈림") {
+                    val mal = (alts.firstOrNull() ?: "").trim().take(80)
+                    gm.put("garae", if (gm.has("garae")) gm.optString("garae") + ", " + mal else mal)
+                    jeojang()
+                    Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+                    Girok.namgi("jb_garae", mapOf("mal" to mal))
+                    allim = "갈래를 적었습니다. $mal"; bakkwim?.invoke()
+                    return
+                }
+            } else if (System.currentTimeMillis() - gt >= 12000) garaeDaegi = null
+        }
         if (z.length <= 6 && (z.startsWith("아니") || z.startsWith("취소") || z.startsWith("지워") || z.startsWith("잘못"))) {
             // 2.44.0 폰이 30초 안에 저절로 찾은 꺾임·계단 끝이 말로 남긴 것보다 나중이면 그것을 뺌
             val maMalo = (0 until marks.length()).mapNotNull { marks.optJSONObject(it) }.filter { it.optBoolean("malo") }.maxOfOrNull { it.optInt("t") } ?: -1
@@ -321,7 +344,10 @@ object Geurigi {
     }
 
     /** 큰 단추판에 있는 단추 가운데 불을 켤 것 — 몇 시 방향 꺾임은 꺾임 단추로 */
-    fun bulDanchu(ireum: String): String = if (ireum in KEUN_DANCHU) ireum else if (ireum.endsWith("방향으로 꺾임")) "꺾임" else ireum
+    fun bulDanchu(ireum: String): String {
+        if (yeokMode) { val d = JbYeok.danchuIreum(ireum); if (d in JbYeok.KEUN_DANCHU) return d }   // 2.45.0 역 안 단추판
+        return if (ireum in KEUN_DANCHU) ireum else if (ireum.endsWith("방향으로 꺾임")) "꺾임" else ireum
+    }
 
     /** 걷는 화면의 큰 단추 — 단추 글자가 곧 말로 할 말 */
     val KEUN_DANCHU = listOf("꺾임", "3시 방향으로 꺾임", "9시 방향으로 꺾임", "되돌아가는 곳",
@@ -378,7 +404,7 @@ object Geurigi {
         }
     private val mitAllimDoen = HashSet<Int>()
 
-    fun sijak(chulbal: String = "") {
+    fun sijak(chulbal: String = "", yeok: JSONObject? = null, dochak: String = "") {
         val c = ctx ?: return
         if (!Seoljeong.bopokJaem || Seoljeong.bopok <= 0.2) {
             alrigi("먼저 보폭을 재 주십시오. 점지도의 걸음 수가 정확하려면 그리시는 분의 보폭이 꼭 있어야 합니다."); return
@@ -396,6 +422,7 @@ object Geurigi {
             // 2.43.0 보폭을 어떻게 얻었나(세 번 잼·키 어림·직접 넣음)와 세 번 잰 기록 — 협회가 길손님 빠르기에 맞춰 거리를 고칠 때 씀
             put("bopokGeunwon", JbBopok.geunwon(c)); JbBopok.sebeon(c)?.let { put("bopok3", it) }
             put("neungryeok", JbNeungryeok.salpigi(c))   // 2.43.0 폰 기능 조용히 남김(화면에는 말하지 않음)
+            if (yeok != null) { put("yeok", yeok); if (dochak.isNotEmpty()) put("to", dochak.take(40)) }   // 2.45.0 (자봉 6단계) 지하철역 안 — 정해진 자리에서 정해진 자리까지
         }
         stGijun = Wichi.georeumSu
         openPair = null; nakOpen = null; rideMode = ""; mureum = null
@@ -422,6 +449,10 @@ object Geurigi {
         gijunBogiSijak()
         malgeotgiKyeogi()
         Girok.namgi("jb_geurigi_sijak", mapOf("id" to gil?.optString("id")))
+        if (yeok != null) {   // 2.45.0 역 안 — 시작 안내를 역 안 것으로
+            Girok.namgi("jb_yeok_sijak", mapOf("yeok" to yeok.optString("ireum"), "tomak" to yeok.optString("toMak")))
+            alrigi("지하철역 안, ${cb}에서 ${dochak}까지 그립니다. 걷기 시작했습니다. 역 안은 위성이 닿지 않아 걸음과 회전 센서, 높이로만 그립니다. 폰을 가슴 앞에 바로 들고 평소 걸음으로 걸으십시오. 개찰구, 계단, 에스컬레이터, 엘리베이터에 닿는 순간 표시를 남겨 주십시오. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오." + (if (ctx?.let { JbMalgeotgi.sseunda(it) } == true) " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." else ""))
+        } else
         alrigi((if (bt != null) "길손님 부탁 길, ${if (NnButak.wiseongJari(bt.second)) "출발 자리" else bt.second}에서 ${bt.third}까지 그립니다. " else if (bw != null) "보완 길, ${bw.second}에서 ${bw.third}까지 다시 그립니다. " else "") + "걷기 시작했습니다. 평소 걸음으로 걸으시고, 꺾이는 곳과 계단, 건널목, 문에 닿는 순간 표시를 남겨 주십시오." + (if (ctx?.let { JbMalgeotgi.sseunda(it) } == true) " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." else ""))
         // 출발한 자리 주소를 저절로 적음 — 2.11.0 봉사자가 이름을 넣었으면 그대로 둠
         val w = Wichi.jigeum
@@ -563,6 +594,7 @@ object Geurigi {
     /** 다 걸었습니다 */
     fun kkeut() {
         JbMalgeotgi.datgi()   // 2.42.0
+        JbMunBeonho.kkeugi(); garaeDaegi = null   // 2.45.0
         Tomak.dakgi(); tomakDaegi = null
         jaegiMatgi()   // 2.34.0 재던 꺾임·열린 굽은 길을 먼저 마무리
         tomakDaegi = null
@@ -739,7 +771,8 @@ object Geurigi {
     // MARK: 표시
 
     /** 표시 남기기 — jari 가 있으면 그 자리(물음·말로 표시), 없으면 지금 자리 */
-    fun pyosi(name: String, jari: JSONObject? = null, malo: Boolean = false, mu: Boolean = false) {
+    fun pyosi(name0: String, jari: JSONObject? = null, malo: Boolean = false, mu: Boolean = false) {
+        val name = JbYeok.pyosiIreum(name0)   // 2.45.0 역 안 단추 「개찰구」는 길눈이 알던 「지하철 개찰구」로
         if (gil == null) { alrigi("걷기를 시작한 뒤에 눌러 주십시오."); return }
         if (sangtae != Sangtae.GEOREUM) { alrigi("지금은 잠깐 멈춤입니다. 다시 걷기를 먼저 눌러 주십시오."); return }
         val p = jari ?: jigeumJari()
@@ -881,14 +914,21 @@ object Geurigi {
         }
         val o = openPair
         // 탈것에서 내림
-        if (name == "에스컬레이터 내림" || name == "지하철 내림" || name == "버스 내림") {
+        if (name == "에스컬레이터 내림" || name == "엘리베이터 내림" || name == "지하철 내림" || name == "버스 내림") {
             if (o != null && PAIR[o.optString("name")]?.ride == true) {
                 val kk = PAIR[o.optString("name")]?.kind ?: ""
                 val secs = m.optInt("t") - o.optInt("t")
                 val dd = geori(o, m)
                 marks.optJSONObject(o.optInt("idx"))?.apply { put("secs", secs); put("dist", dd); put("ride", true) }
                 m.put("pairOf", o.optString("name")); m.put("ride", true)
+                val nopi = nopiCha(o.optInt("idx"), m)   // 2.45.0 탄 자리와 내린 자리의 높이 차
+                if (nopi != null) marks.optJSONObject(o.optInt("idx"))?.put("nopi", nopi)
                 marks.put(m); rideMode = ""; openPair = null; jeojang()
+                if (kk == "엘리베이터" || (yeokMode && kk == "에스컬레이터")) {
+                    alrigi(kk + "에서 내리셨습니다. " + (if (nopi != null) JbYeok.nopiMal(nopi) else "높이는 재지 못했습니다.") +
+                        if (kk == "엘리베이터") " 몇 층에서 내리셨는지 지하 2층처럼 말씀하시거나 다른 표시에서 층을 눌러 주십시오." else "")
+                    return
+                }
                 var mal = kk + "에서 내리셨습니다. "
                 mal += if (secs >= 60) "${secs / 60}분 ${secs % 60}초" else "${secs}초"
                 mal += " 타셨고, " + (if (dd >= 1000) String.format(Locale.US, "%.1f킬로미터", dd / 1000.0) else "${dd}미터")
@@ -906,8 +946,10 @@ object Geurigi {
                 val d = geori(o, m)
                 marks.optJSONObject(o.optInt("idx"))?.apply { put("cnt", n); put("dist", d) }
                 m.put("pairOf", o.optString("name"))
+                val nopi = if (PAIR[o.optString("name")]?.kind == "계단") nopiCha(o.optInt("idx"), m) else null   // 2.45.0
+                if (nopi != null) marks.optJSONObject(o.optInt("idx"))?.put("nopi", nopi)
                 marks.put(m); openPair = null; jeojang()
-                alrigi(if (PAIR[o.optString("name")]?.kind == "계단") "${PAIR[o.optString("name")]?.up ?: ""} 계단이 ${n}칸입니다. 이대로 적습니다. 틀리면 계단 칸수 고치기를 눌러 주십시오."
+                alrigi(if (PAIR[o.optString("name")]?.kind == "계단") "${PAIR[o.optString("name")]?.up ?: ""} 계단이 ${n}칸입니다. " + (if (yeokMode && nopi != null) JbYeok.nopiMal(nopi) + " " else "") + "이대로 적습니다. 틀리면 계단 칸수 고치기를 눌러 주십시오."
                        else "횡단보도를 ${n}걸음, 약 ${d}미터 건너셨습니다. 그대로 적었습니다.")
                 return
             }
@@ -936,6 +978,13 @@ object Geurigi {
             }
             return
         }
+        // 2.45.0 (자봉 6단계) 역 안 — 갈림길은 갈래와 방향을 여쭘, 승강장에서는 문 번호 저절로 읽기를 켬
+        if (yeokMode && name == "점자블록 갈림") {
+            garaeDaegi = Pair(marks.length() - 1, System.currentTimeMillis())
+            if (!jjalge) alrigi("점자블록 갈림을 남겼습니다. 몇 시 쪽이 어디로 가는지 말씀해 주십시오. 예를 들어 9시 쪽 화장실, 12시 쪽 개찰구입니다." + if (JbMalgeotgi.kyeojim) "" else " 말하며 걷기를 켜시면 그대로 적습니다.")
+            return
+        }
+        if (yeokMode && name == "승강장") seungGangjang?.invoke()
         alrigi("${name}을 남겼습니다. 지금까지 ${st}걸음, 표시 ${marks.length()}개입니다.")
     }
 
@@ -995,10 +1044,35 @@ object Geurigi {
         }, 350)
     }
 
+    /** 2.45.0 (자봉 6단계) 카메라가 승강장 문 번호를 읽었을 때 — 그 걸음 자리에 「승강장 문 4-2」, 말없이 소리·진동(말하며 걷기 중이면)으로 */
+    fun munBeonhoBadeum(b: String) {
+        if (sangtae != Sangtae.GEOREUM || gil == null || !yeokMode) return
+        val ireum = "승강장 문 $b"
+        for (i in marks.length() - 1 downTo maxOf(0, marks.length() - 3)) if (marks.optJSONObject(i)?.optString("name") == ireum) return
+        Girok.namgi("jb_munbeonho", mapOf("b" to b))
+        Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+        jjalge = JbMalgeotgi.kyeojim
+        try { pyosi(ireum) } finally { jjalge = false }
+        marks.optJSONObject(marks.length() - 1)?.takeIf { it.optString("name") == ireum }?.apply { put("kamera", true); put("kind", "munbeonho") }
+        jeojang()
+    }
+
+    /** 2.45.0 (자봉 6단계) 시작 표시(idx)와 끝 표시 m 의 높이 차(미터, 오르면 +). 기압이 없으면 null */
+    private fun nopiCha(idx: Int, m: JSONObject): Double? {
+        val a = marks.optJSONObject(idx) ?: return null
+        if (!a.has("ralt") || !m.has("ralt")) return null
+        return Math.round((m.getDouble("ralt") - a.getDouble("ralt")) * 10) / 10.0
+    }
+
     fun malChatgi(alts: List<String>): String? {
         for (a in alts) {
             val z = MalSajeon.ttuk(a)
             if (z.isEmpty()) continue
+            if (yeokMode) {   // 2.45.0 역 안 말 먼저(출구·승강장·층)
+                JbYeok.MARKS.firstOrNull { MalSajeon.ttuk(it) == z }?.let { return it }
+                JbYeok.BYEOLCHING[z]?.let { return it }
+                for (k in JbYeok.BYEOLCHING.keys.sortedByDescending { it.length }) if (k.length >= 3 && z.contains(k)) return JbYeok.BYEOLCHING[k]
+            }
             MARKS.firstOrNull { MalSajeon.ttuk(it) == z }?.let { return it }
             BYEOLCHING[z]?.let { return it }
             // 긴 말 안에 든 것 — 긴 이름부터
@@ -1195,6 +1269,7 @@ object Geurigi {
         g.optJSONObject("bopok3")?.let { b.put("bopok3", it) }
         g.optJSONObject("neungryeok")?.let { b.put("neungryeok", it) }
         g.optJSONArray("malgirok")?.takeIf { it.length() > 0 }?.let { b.put("malgirok", it) }
+        g.optJSONObject("yeok")?.let { b.put("yeok", it) }   // 2.45.0 (자봉 6단계) 지하철역 안 토막 — 협회가 역 단위로 모음
         b.put("app", "android-jabong-" + JabongPan.pan)
         // 2.21.0 AI 밑그림과 견준 것 — 협회 점검에 참고로만(점지도에는 싣지 않음)
         g.optJSONObject("mit")?.let { m ->
@@ -1400,6 +1475,7 @@ object Geurigi {
         val n = m.optInt("st") - o.optInt("st")
         val d = geori(o, m)
         marks.optJSONObject(o.optInt("idx"))?.apply { put("cnt", n); put("dist", d) }
+        if (jj.kind == "계단") nopiCha(o.optInt("idx"), m)?.let { marks.optJSONObject(o.optInt("idx"))?.put("nopi", it) }   // 2.45.0
         m.put("pairOf", o.optString("name")); m.put("kind", jj.kind); m.put("jadong", true); m.put("jadongIyu", iyu)
         openPair = null
         pyosiNeoki(m)
