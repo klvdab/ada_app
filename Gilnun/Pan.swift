@@ -12,13 +12,20 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.144.0" }
-    static let bild = "261126-I96"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.145.0" }
+    static let bild = "261130-I99"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.145.0", bild: "261130-I99", nal: "2026-11-30", naeyong: [
+            "★방송(라디오·TV) 소리 자리 다툼 바로잡음(이사장님 승인 2026-11-30 「속히 수정」) — 11월 30일 출근길에 폰이 잠긴 채 방송 소리 자리를 잡지 못하고 30분 동안 315번 다시 잡으려 했던 것",
+            "폰이 잠겼거나 길눈이 뒤에 있어 소리 자리를 잡지 못하면 다른 소리와 섞어서라도 한 번 열고, 2분 동안 다시 잡으려 하지 않음",
+            "하이 길눈 마이크가 쓰는 소리 자리(재생·녹음)는 방송 방식으로 바꾸지 않음 — 둘이 서로 자리를 빼앗던 것을 막음(하이 길눈을 못 알아듣던 까닭 가운데 하나)",
+            "방송 방식 바로잡기는 30초에 한 번까지, 뒤에서 잇달아 세 번 못 잡으면 길눈이 앞으로 올 때까지 쉼",
+            "앱 글말 「잇다」를 「연결」로(이사장님 지시 2026-11-30, 연결 뜻만)"
+        ]),
         Gochim(pan: "2.144.0", bild: "261127-I98", nal: "2026-11-27", naeyong: [
             "★점지도 먼저(이사장님 11-26 지시) — 어느 화면·말로 걷기를 시작하든 점지도가 있는지 먼저 찾고 없을 때만 위성. 11-26 17시 46분 국립극장 다시 가기가 5미터 옆 C급 점지도를 살피지 않고 위성으로만 간 일",
             "맞는 점지도가 여럿이면 A·B·C급 차례로 첫째·둘째·셋째를 알리고 말(A급·둘째)이나 단추로 고름, 20초 안에 고르지 않으면 첫째",

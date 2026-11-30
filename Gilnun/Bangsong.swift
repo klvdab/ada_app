@@ -281,9 +281,24 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
             if s.category != .playback || s.mode != .default || !s.categoryOptions.isEmpty { SoriGirok.nuga = "bangsong"; try s.setCategory(.playback, mode: .default, options: []) }
             try s.setActive(true)
         } catch {
-            Girok.shared.namgi("bangsong_oryu", ["dan": "sesyeon", "code": (error as NSError).code])
+            let code = (error as NSError).code
+            Girok.shared.namgi("bangsong_oryu", ["dan": "sesyeon", "code": code])
+            // 2.145.0 (261130-I99, 이사장님 승인 2026-11-30 「속히 수정」) 폰이 잠겼거나 길눈이 뒤에 있을 때는 다른 소리를 끊고 들어가지 못함(!int).
+            //   11-30 출근길에 이 실패를 30분 동안 315번 되풀이했음 → 섞기로라도 한 번 열고, 바로잡기는 잠시 쉼(SoriGirok)
+            if code == 560557684 {
+                sesyeonSilpaeTtae = Date()
+                do {
+                    try s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                    try s.setActive(true)
+                    Girok.shared.namgi("bangsong_seokgi", ["ok": true])
+                } catch {
+                    Girok.shared.namgi("bangsong_seokgi", ["ok": false, "code": (error as NSError).code])
+                }
+            }
         }
     }
+    /// 2.145.0 마지막으로 소리 자리를 잡지 못한(!int) 때 — 이 뒤 얼마 동안은 방식 바로잡기를 하지 않음
+    private(set) var sesyeonSilpaeTtae: Date?
 
     // MARK: 길눈 말과 함께(가1)
 

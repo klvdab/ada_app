@@ -118,10 +118,16 @@ final class SoriGirok: NSObject, MXMetricManagerSubscriber {
         // 방송 크기가 길눈 말 때문에 줄어든 채 오래 남으면 되돌림(2.126.0 소리 하나로 쥐기)
         BangsongEngine.shared.jageunChaeNamumPulgi()
         // 2.127.0 방송이 나오는 동안 길눈이 말하지 않는데 소리 방식이 방송 방식(재생·기본·섞지 않음)이 아니면 바로잡음
+        // 2.145.0 (261130-I99) 11-30 출근길에 1초마다 바로잡기를 되풀이하며(298번) 하이 길눈 마이크 자리(재생·녹음)와 다퉜음 —
+        //   ① 재생·녹음은 하이 길눈이 쓰는 자리이니 건드리지 않음(방송은 그 자리에서도 나옴) ② 바로잡기는 30초에 한 번까지
+        //   ③ 소리 자리를 잡지 못한(!int) 뒤 2분, 또는 길눈이 뒤에 있는 동안 잇달아 세 번 못 잡으면 길눈이 앞으로 올 때까지 쉼
         if BangsongEngine.shared.naneunJung, !SoriEngine.shared.bappeum, !MalDeutgi.shared.dolgoItda, !RemoteDanchu.shared.kyeojim,
-           b != "Playback/Default/0" {
+           b != "Playback/Default/0", !b.hasPrefix("PlayAndRecord"), barojapgiDoenda() {
+            barojapgiTtae = Date()
             BangsongEngine.shared.sesyeonJapgi()
-            Girok.shared.namgi("bangsong_bangsik_barojapgi", ["jeon": b])
+            let mot = BangsongEngine.shared.sesyeonSilpaeTtae.map { Date().timeIntervalSince($0) < 2 } ?? false
+            barojapgiMot = mot ? barojapgiMot + 1 : 0
+            Girok.shared.namgi("bangsong_bangsik_barojapgi", ["jeon": b, "mot": barojapgiMot])
         }
         // 1분마다 살아 있음 표시, 방송이 나오는 동안 10분마다 기록
         let jigeum = Date()
@@ -132,6 +138,17 @@ final class SoriGirok: NSObject, MXMetricManagerSubscriber {
         }
     }
     private var naoneunGirokTtae = Date()
+    /// 2.145.0 방송 방식 바로잡기 쉬기
+    private var barojapgiTtae = Date.distantPast
+    private var barojapgiMot = 0
+    private func barojapgiDoenda() -> Bool {
+        let ap = UIApplication.shared.applicationState == .active
+        if ap { barojapgiMot = 0 }
+        if Date().timeIntervalSince(barojapgiTtae) < 30 { return false }
+        if let t = BangsongEngine.shared.sesyeonSilpaeTtae, Date().timeIntervalSince(t) < 120, !ap { return false }
+        if barojapgiMot >= 3 && !ap { return false }
+        return true
+    }
 
     private func saraitda() {
         saraitdaTtae = Date()
