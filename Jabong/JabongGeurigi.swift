@@ -63,9 +63,26 @@ struct GrPyosi: Codable {
     var hwagin: Bool?    // 2.43.0 폰이 찾은 꺾임을 봉사자가 맞다고 확인함
     var jadongIyu: String?   // 2.43.0 짝 끝을 저절로 남긴 까닭(nopi 높이·daeum 다음 표시·kkeut 다 걸음)
     var garae: String? = nil   // 2.44.0 (자봉 6단계) 점자블록 갈림의 갈래 설명(9시 쪽 화장실, 12시 쪽 개찰구)
+    var garaeMok: [GrGarae]? = nil   // 다음 판 — 시계 방향마다 갈래(몇 개든)
     var kamera: Bool? = nil    // 2.44.0 카메라가 읽어 남긴 승강장 문 번호
     var nopi: Double? = nil  // 2.44.0 (자봉 6단계) 계단·에스컬레이터·엘리베이터로 오르내린 높이(미터, 오르면 +) — 시작 표시에
+    // 다음 판(이사장님 결정 2026-12-01 「1」) 계단
+    var upMal: String? = nil        // 봉사자가 말하거나 고른 오르내림
+    var upNopi: String? = nil       // 폰이 높이로 찾은 오르내림
+    var nopiBaro: Bool? = nil       // 폰이 높이로 오르내림을 바로잡음
+    var hwaginPilyo: Bool? = nil    // 봉사자 말과 센서가 어긋남 — 협회 점검
+    var mukeum: [Int]? = nil        // 계단 묶음 칸 수(16, 16, 13) — 그린 분 말이 먼저
+    var mukeumMal: [Int]? = nil     // 그린 분이 말한 칸 수
+    var mukeumNopi: [Int]? = nil    // 높이로 가린 칸 수
+    var jjalbeun: Bool? = nil       // 짧은 계단(1~5칸) — 센서로 못 가림
+    var mal: String? = nil          // 그린 분이 그 자리에서 한 말
+    var sajin: String? = nil        // 다음 판 — 카메라가 읽은 문 번호 표지 둘레 사진(JPEG base64)
+    var bangmyeon: String? = nil    // 다음 판 — 표지의 방면
+    var seunggangiMun: Bool? = nil  // 다음 판 — 승강기 자료에 있는 문 번호와 같음
 }
+
+/// 다음 판 갈래 하나 — si 시 쪽 gal, 봉사자가 한 말 mal
+struct GrGarae: Codable { var si: Int; var gal: String; var mal: String? = nil }
 
 struct GrGil: Codable, Identifiable {
     var id: String
@@ -89,7 +106,8 @@ struct GrGil: Codable, Identifiable {
     var malgirok: [GrMalgirok]? = nil   // 2.41.0 말하며 걷기 — 단추에 없는 말을 그 걸음 자리에
     var bopokGeunwon: String? = nil      // 2.42.0 보폭을 어떻게 얻었나(jaem3 세 번 잼·ki 키 어림·ipryeok 직접 넣음)
     var bopok3: GrBopok3? = nil          // 2.42.0 보폭 세 번(보통·빠르게·아주 천천히) 잰 기록
-    var neungryeok: [String: String]? = nil   // 2.42.0 폰 기능 조용히 남김(화면에는 말하지 않음)
+    var neungryeok: [String: String]? = nil
+    var georeumJeomgeom: Int? = nil   // 다음 판 — 걸음이 고르게 세어지지 않은 번 수(봉사자에게 말하지 않고 협회 점검용)   // 2.42.0 폰 기능 조용히 남김(화면에는 말하지 않음)
     var yeok: GrYeok? = nil   // 2.44.0 (자봉 6단계) 지하철역 안 토막 — 역 이름과 출발·도착 자리
     // 2.11.0 올리기 — 협회 창고 번호와 서버 점검에서 나온 손볼 곳
     var seobeoId: String? = nil
@@ -119,11 +137,11 @@ final class JeomGeurigi: ObservableObject {
     }
 
     /// 표시 스물두 가지 — 웹 jeom_rec.js 와 같음
-    static let MARKS = ["올라가는 계단 시작", "내려가는 계단 시작", "계단 끝", "오름턱", "내림턱", "횡단보도 건너기 시작", "횡단보도 건너기 끝",
+    static let MARKS = ["계단 시작", "올라가는 계단 시작", "내려가는 계단 시작", "계단 끝", "오름턱", "내림턱", "횡단보도 건너기 시작", "횡단보도 건너기 끝",
                         "9시 방향으로 꺾임", "3시 방향으로 꺾임", "점자블록 끊김", "문", "엘리베이터", "버스 정류장", "지하철 개찰구", "조심할 곳",
                         "에스컬레이터 올라감", "에스컬레이터 내려감", "에스컬레이터 내림", "지하철 탐", "지하철 내림", "버스 탐", "버스 내림",
                         // 2.19.0 (261010-I13, 이사장님 승인 2026-10-10 — 청계천 첫 따라 걷기 뒤) 낙상 주의 구간(어느 쪽인지 시계 방향으로)·길 폭·되돌아가는 곳
-                        "낙상 주의 시작 3시 쪽", "낙상 주의 시작 9시 쪽", "낙상 주의 시작 양쪽", "낙상 주의 끝", "길 폭 좁음", "길 폭 보통", "길 폭 넓음", "되돌아가는 곳",
+                        "낙상 주의 시작 3시 쪽", "낙상 주의 시작 9시 쪽", "낙상 주의 시작 양쪽", "낙상 주의 끝", "길 폭 좁음", "길 폭 보통", "길 폭 넓음", "막다른 길", "3시 방향으로 유턴", "9시 방향으로 유턴", "되돌아가는 곳",
                         // 2.34.0 (261025-I28, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음) 꺾임 하나(각도는 폰이 잼)·굽은 길
                         "꺾임", "굽은 길 시작", "굽은 길 끝",
                         // 2.34.0 점자블록 — 길은 가까운 길로 그리고, 점자블록은 있는지 없는지만 남김(이사장님 승인 2026-10-25)
@@ -135,6 +153,7 @@ final class JeomGeurigi: ObservableObject {
     static let JAJU = ["꺾임", "굽은 길 시작", "굽은 길 끝", "올라가는 계단 시작", "내려가는 계단 시작", "계단 끝", "횡단보도 건너기 시작", "횡단보도 건너기 끝", "문"]
     struct Jjak { let end: String; let kind: String; let up: String; let ride: Bool }
     static let PAIR: [String: Jjak] = [
+        "계단 시작": Jjak(end: "계단 끝", kind: "계단", up: "", ride: false),   // 다음 판 — 오르내림은 폰이 높이로 바로잡음
         "올라가는 계단 시작": Jjak(end: "계단 끝", kind: "계단", up: "오르막", ride: false),
         "내려가는 계단 시작": Jjak(end: "계단 끝", kind: "계단", up: "내리막", ride: false),
         "횡단보도 건너기 시작": Jjak(end: "횡단보도 건너기 끝", kind: "횡단보도", up: "", ride: false),
@@ -157,7 +176,7 @@ final class JeomGeurigi: ObservableObject {
         "7시방향": "7시 방향으로 꺾임", "8시방향": "8시 방향으로 꺾임", "9시방향": "9시 방향으로 꺾임", "10시방향": "10시 방향으로 꺾임", "11시방향": "11시 방향으로 꺾임",
         "1시방향으로": "1시 방향으로 꺾임", "2시방향으로": "2시 방향으로 꺾임", "3시방향으로": "3시 방향으로 꺾임", "4시방향으로": "4시 방향으로 꺾임", "5시방향으로": "5시 방향으로 꺾임",
         "7시방향으로": "7시 방향으로 꺾임", "8시방향으로": "8시 방향으로 꺾임", "9시방향으로": "9시 방향으로 꺾임", "10시방향으로": "10시 방향으로 꺾임", "11시방향으로": "11시 방향으로 꺾임",
-        "올라가는계단": "올라가는 계단 시작", "오르막계단": "올라가는 계단 시작", "계단올라감": "올라가는 계단 시작", "계단시작": "올라가는 계단 시작",
+        "올라가는계단": "올라가는 계단 시작", "오르막계단": "올라가는 계단 시작", "계단올라감": "올라가는 계단 시작", "계단시작": "계단 시작", "계단": "계단 시작",
         "내려가는계단": "내려가는 계단 시작", "내리막계단": "내려가는 계단 시작", "계단내려감": "내려가는 계단 시작",
         "계단끝": "계단 끝", "계단끝남": "계단 끝", "계단다": "계단 끝",
         "턱": "오름턱", "오르막턱": "오름턱", "올라가는턱": "오름턱", "내리막턱": "내림턱", "내려가는턱": "내림턱",
@@ -179,7 +198,13 @@ final class JeomGeurigi: ObservableObject {
         "낙상주의끝": "낙상 주의 끝", "낙상끝": "낙상 주의 끝", "낙상구간끝": "낙상 주의 끝",
         "길폭좁음": "길 폭 좁음", "좁은길": "길 폭 좁음", "길이좁아": "길 폭 좁음", "길좁음": "길 폭 좁음",
         "길폭보통": "길 폭 보통", "보통길": "길 폭 보통", "길폭넓음": "길 폭 넓음", "넓은길": "길 폭 넓음", "길이넓어": "길 폭 넓음", "길넓음": "길 폭 넓음",
-        "되돌아가는곳": "되돌아가는 곳", "유턴": "되돌아가는 곳", "돌아서는곳": "되돌아가는 곳", "되돌아감": "되돌아가는 곳",
+        // 다음 판(이사장님 결정 2026-12-01 「1」) 되돌아가는 곳을 막다른 길과 3시·9시 방향 유턴으로 나눔. 도는 쪽을 말하지 않으면 폰이 몸이 돈 쪽으로 정함
+        "막다른길": "막다른 길", "막다른곳": "막다른 길", "막힌길": "막다른 길", "길없음": "막다른 길", "길이없어": "막다른 길", "길이없음": "막다른 길",
+        "우측으로유턴": "3시 방향으로 유턴", "오른쪽으로유턴": "3시 방향으로 유턴", "오른쪽유턴": "3시 방향으로 유턴", "우측유턴": "3시 방향으로 유턴",
+        "3시유턴": "3시 방향으로 유턴", "3시방향유턴": "3시 방향으로 유턴", "3시방향으로유턴": "3시 방향으로 유턴", "우측으로되돌아": "3시 방향으로 유턴", "오른쪽으로돌아": "3시 방향으로 유턴",
+        "좌측으로유턴": "9시 방향으로 유턴", "왼쪽으로유턴": "9시 방향으로 유턴", "왼쪽유턴": "9시 방향으로 유턴", "좌측유턴": "9시 방향으로 유턴",
+        "9시유턴": "9시 방향으로 유턴", "9시방향유턴": "9시 방향으로 유턴", "9시방향으로유턴": "9시 방향으로 유턴", "좌측으로되돌아": "9시 방향으로 유턴", "왼쪽으로돌아": "9시 방향으로 유턴",
+        "유턴": "유턴", "되돌아": "유턴", "되돌아가는곳": "유턴", "돌아서는곳": "유턴", "되돌아감": "유턴",
         // 2.39.0 오르막·내리막
         "오르막": "오르막", "오르막길": "오르막", "오르막시작": "오르막", "올라가는길": "오르막", "비탈오름": "오르막",
         "내리막": "내리막", "내리막길": "내리막", "내리막시작": "내리막", "내려가는길": "내리막", "비탈내림": "내리막",
@@ -193,8 +218,8 @@ final class JeomGeurigi: ObservableObject {
     ]
 
     /// 2.41.0 걷는 화면 큰 단추 — 단추 글자가 곧 말로 할 말(안드로이드 KEUN_DANCHU 와 같음)
-    static let KEUN_DANCHU = ["꺾임", "3시 방향으로 꺾임", "9시 방향으로 꺾임", "되돌아가는 곳",
-        "올라가는 계단 시작", "내려가는 계단 시작", "계단 끝", "횡단보도 건너기 시작", "횡단보도 건너기 끝",
+    static let KEUN_DANCHU = ["꺾임", "3시 방향으로 꺾임", "9시 방향으로 꺾임", "막다른 길", "3시 방향으로 유턴", "9시 방향으로 유턴",
+        "계단 시작", "계단 끝", "올라가는 계단 시작", "내려가는 계단 시작", "횡단보도 건너기 시작", "횡단보도 건너기 끝",
         "굽은 길 시작", "굽은 길 끝", "오르막", "내리막", "오름턱", "내림턱", "점자블록 끊김", "문", "조심할 곳"]
     static func bulDanchu(_ ireum: String) -> String {
         if JeomGeurigi.shared.yeokMode { let d = JabongYeok.danchuIreum(ireum); if JabongYeok.KEUN_DANCHU.contains(d) { return d } }   // 2.44.0 역 안 단추판
@@ -342,8 +367,125 @@ final class JeomGeurigi: ObservableObject {
 
     /// 말로 남긴 표시의 짧은 알림 — 말하지 않고 소리·진동만
     private var jjalge = false
-    /// 2.44.0 (자봉 6단계) 점자블록 갈림 뒤 12초 동안 들은 말은 갈래 설명으로 그 표시에 붙임
-    private var garaeDaegi: (idx: Int, t: Date)?
+    // MARK: 다음 판(이사장님 결정 2026-12-01 「1」) 갈림길 갈래 넣기 — 시계 방향마다 갈래를 몇 개든, 시간 제한 없이
+    /// 갈래를 넣는 중인 갈림길 — 자리 번호가 아니라 그 표시의 걸음·때로 붙들어(저절로 남긴 표시가 앞에 끼어도 어긋나지 않게)
+    @Published private(set) var garaeKi: (t: Int, st: Int)? = nil
+    var garaeIdx: Int {
+        guard let k = garaeKi, let g = gil else { return -1 }
+        return g.marks.firstIndex(where: { $0.t == k.t && $0.st == k.st && $0.name == "점자블록 갈림" }) ?? -1
+    }
+    @Published var garaeSi = 0
+    @Published private(set) var yeokGarae: [String] = []
+    private(set) var yeokSeungMun: Set<String> = []
+    static let GARAE_JONG = ["화장실", "출구", "올라가는 에스컬레이터", "내려가는 에스컬레이터", "올라가는 계단", "내려가는 계단",
+        "엘리베이터", "개찰구", "승강장", "환승 통로", "고객안내센터"]
+
+    func garaeMal() -> String {
+        guard let g = gil, garaeIdx >= 0, garaeIdx < g.marks.count, let a = g.marks[garaeIdx].garaeMok else { return "" }
+        return a.map { "\($0.si)시 쪽 \($0.gal)" }.joined(separator: ", ")
+    }
+
+    func garaeNeoki(_ si: Int, _ gal: String, mal: String? = nil) {
+        guard let g = gil, garaeIdx >= 0, garaeIdx < g.marks.count, (1...12).contains(si) else { return }
+        let gl = String(gal.trimmingCharacters(in: .whitespaces).prefix(40))
+        guard !gl.isEmpty else { return }
+        var a = g.marks[garaeIdx].garaeMok ?? []
+        a.append(GrGarae(si: si, gal: gl, mal: mal.map { String($0.prefix(80)) }))
+        gil?.marks[garaeIdx].garaeMok = a
+        gil?.marks[garaeIdx].garae = garaeMal()   // 협회 창고·역 점검 화면은 글 한 줄로 봄
+        jeojang()
+        garaeSi = 0
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+        Girok.shared.namgi("jb_garae", ["si": si, "gal": gl])
+        allim = "\(si)시 쪽 \(gl)을 넣었습니다."
+        if mal == nil { SoriEngine.shared.mal(allim, .annae) }   // 단추로 넣을 때만 짧게 말함
+    }
+
+    func garaeBbaegi() {
+        guard let g = gil, garaeIdx >= 0, garaeIdx < g.marks.count, var a = g.marks[garaeIdx].garaeMok, !a.isEmpty else { return }
+        a.removeLast(); gil?.marks[garaeIdx].garaeMok = a; gil?.marks[garaeIdx].garae = garaeMal(); jeojang()
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("long")
+        allim = "방금 넣은 갈래를 뺐습니다."
+    }
+
+    func garaeKkeut() {
+        guard garaeIdx >= 0 else { return }
+        let n = (gil?.marks.indices.contains(garaeIdx) == true ? gil?.marks[garaeIdx].garaeMok?.count : 0) ?? 0
+        garaeKi = nil; garaeSi = 0
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+        allim = "갈래 \(n)개를 넣었습니다. 이어 걸어 주십시오."
+        SoriEngine.shared.mal(allim, .annae)
+    }
+
+    /// 말로 넣기 — 「2시 엘리베이터, 9시 쪽 내려가는 계단」 여러 갈래를 한 번에. 넣은 수
+    @discardableResult private func garaeMalBadeum(_ t: String) -> Int {
+        let su = ["한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10, "열한": 11, "열두": 12]
+        let num = "(1[0-2]|[1-9]|열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한)"
+        guard let re = try? NSRegularExpression(pattern: num + "\\s*시\\s*(?:방향|쪽|방면)?\\s*(?:(?:으로|에|은|는)\\s+)?([^,]*?)(?=\\s*" + num + "\\s*시|,|$)") else { return 0 }
+        let ns = t as NSString
+        var n = 0
+        for m in re.matches(in: t, range: NSRange(location: 0, length: ns.length)) {
+            let a = ns.substring(with: m.range(at: 1))
+            guard let si = Int(a) ?? su[a] else { continue }
+            let gal = ns.substring(with: m.range(at: 2)).trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+            if gal.isEmpty { garaeSi = si; continue }
+            garaeNeoki(si, gal, mal: t); n += 1
+        }
+        return n
+    }
+
+    /// 갈래 「말로 넣기」 단추
+    func malloGarae() {
+        guard garaeIdx >= 0, !malDeutneun else { return }
+        guard MalDeutgi.heorakItda else { MalDeutgi.heorak { ok in if ok { self.malloGarae() } }; return }
+        malDeutneun = true
+        SoriEngine.shared.sori(.deutgi)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            let ok = MalDeutgi.shared.myeongryeong(gidarim: 8) { [weak self] alts in
+                guard let self = self else { return }
+                self.malDeutneun = false
+                MalDeutgi.shared.meomchugi()
+                let raw = (alts.first ?? "").trimmingCharacters(in: .whitespaces)
+                if raw.isEmpty { SoriEngine.shared.mal("말씀이 들리지 않았습니다. 다시 눌러 주십시오.", .annae); return }
+                if self.garaeMalBadeum(raw) == 0 {
+                    if self.garaeSi > 0 { self.garaeNeoki(self.garaeSi, raw, mal: raw) } else { SoriEngine.shared.mal("몇 시 쪽인지 함께 말씀해 주십시오.", .annae) }
+                }
+            }
+            if !ok { self.malDeutneun = false; SoriEngine.shared.mal("지금은 마이크를 열지 못했습니다. 단추로 넣어 주십시오.", .annae) }
+        }
+    }
+
+    /// 이 역의 승강기 이름 — 갈래 단추용(서울교통공사 자료, yudo.php seunggangi)
+    func yeokGaraeBatgi(_ yeok: String) {
+        let y = yeok.hasSuffix("역") ? String(yeok.dropLast()) : yeok
+        guard !y.isEmpty else { yeokGarae = []; return }
+        Task { @MainActor in
+            guard let d = try? await Tongsin.shared.getSae("/jeom/yudo.php", ["a": "seunggangi", "yeok": y]),
+                  let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+            var l: [String] = []
+            for (k, nm) in [("elevator", "엘리베이터"), ("escalator", "에스컬레이터")] {
+                for s0 in (o[k] as? [String]) ?? [] {
+                    var bon = s0.components(separatedBy: "-").dropFirst().joined(separator: "-")
+                    bon = bon.components(separatedBy: " (").first ?? bon
+                    bon = bon.components(separatedBy: "#").first ?? bon
+                    if bon.hasPrefix(y) { bon = String(bon.dropFirst(y.count)) }
+                    if bon.hasPrefix("("), let e = bon.firstIndex(of: ")") { bon = String(bon[bon.index(after: e)...]) }
+                    bon = bon.trimmingCharacters(in: .whitespaces)
+                    if !bon.isEmpty { let n = "\(bon) \(nm)"; if !l.contains(n) { l.append(n) } }
+                }
+            }
+            self.yeokGarae = Array(l.prefix(12))
+            // 승강기 자료에 적힌 문 번호 — 카메라가 읽은 번호를 맞대 봄
+            var mun = Set<String>()
+            if let re = try? NSRegularExpression(pattern: "(?<![0-9])(10|[1-9])-([1-4])(?![0-9])") {
+                for k in ["elevator", "escalator"] { for s0 in (o[k] as? [String]) ?? [] {
+                    let ns = s0 as NSString
+                    for m in re.matches(in: s0, range: NSRange(location: 0, length: ns.length)) { mun.insert(ns.substring(with: m.range)) }
+                } }
+            }
+            self.yeokSeungMun = mun
+        }
+    }
     /// 2.44.0 역 안에서 승강장 표시를 남기면 — 화면 쪽이 문 번호 저절로 읽기를 켬
     var seungGangjang: (() -> Void)?
 
@@ -354,21 +496,15 @@ final class JeomGeurigi: ObservableObject {
         guard !z.isEmpty else { return }
         let tt = chobun - Int(apCho.rounded())
         let p = g.pts.last(where: { $0.t <= tt && $0.cut == nil }) ?? jigeumJari()
-        // 2.44.0 갈래 설명 — 점자블록 갈림을 남긴 뒤 12초 안에 하신 말
-        if let gd = garaeDaegi {
-            if Date().timeIntervalSince(gd.t) < 12 && !(z.count <= 6 && (z.hasPrefix("아니") || z.hasPrefix("취소"))) {
-                garaeDaegi = nil
-                if gd.idx < g.marks.count, g.marks[gd.idx].name == "점자블록 갈림" {
-                    let mal = String((alts.first ?? "").trimmingCharacters(in: .whitespaces).prefix(80))
-                    let ap = gil?.marks[gd.idx].garae
-                    gil?.marks[gd.idx].garae = ap.map { $0 + ", " + mal } ?? mal
-                    jeojang()
-                    SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
-                    Girok.shared.namgi("jb_garae", ["mal": mal])
-                    allim = "갈래를 적었습니다. " + mal
-                    return
-                }
-            } else if Date().timeIntervalSince(gd.t) >= 12 { garaeDaegi = nil }
+        // 다음 판 — 「여기가 끝」·「다 걸었습니다」 말로도 마침
+        if z.count <= 10 && (z.hasPrefix("여기가끝") || z.hasPrefix("다걸었")) { kkeut(); return }
+        // 다음 판 갈래 넣기 중 — 「2시 엘리베이터, 9시 내려가는 계단」 「다 넣었습니다」 「아니야」(방금 갈래 빼기)
+        if garaeIdx >= 0 {
+            if z.hasPrefix("다넣었") || z.hasPrefix("갈래다") || z.hasPrefix("끝") { garaeKkeut(); return }
+            if z.count <= 6 && (z.hasPrefix("아니") || z.hasPrefix("취소") || z.hasPrefix("빼")) { garaeBbaegi(); return }
+            let raw = (alts.first ?? "").trimmingCharacters(in: .whitespaces)
+            if garaeMalBadeum(raw) > 0 { return }
+            if garaeSi > 0 && !raw.isEmpty { garaeNeoki(garaeSi, raw, mal: raw); return }
         }
         if z.count <= 6 && (z.hasPrefix("아니") || z.hasPrefix("취소") || z.hasPrefix("지워") || z.hasPrefix("잘못")) {
             // 2.43.0 폰이 30초 안에 저절로 찾은 꺾임이 말로 남긴 것보다 나중이면 그것을 뺌
@@ -390,6 +526,8 @@ final class JeomGeurigi: ObservableObject {
             }
             return
         }
+        // 다음 판 — 「16, 16, 13 계단」 「계단 세 칸」
+        if gyedanMalBadeum((alts.first ?? "").trimmingCharacters(in: .whitespaces), p) { return }
         guard let ireum = JeomGeurigi.malChatgi(alts) else {
             if gil?.malgirok == nil { gil?.malgirok = [] }
             gil?.malgirok?.append(GrMalgirok(t: p.t, st: p.st, mal: String((alts.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))))
@@ -467,9 +605,12 @@ final class JeomGeurigi: ObservableObject {
         Girok.shared.namgi("jb_geurigi_sijak", ["id": gil?.id ?? ""])
         if let y = yeok {   // 2.44.0 역 안 — 시작 안내를 역 안 것으로
             Girok.shared.namgi("jb_yeok_sijak", ["yeok": y.ireum, "tomak": y.toMak])
-            alrigi("지하철역 안, \(cb)에서 \(dochak)까지 그립니다. 걷기 시작했습니다. 역 안은 위성이 닿지 않아 걸음과 회전 센서, 높이로만 그립니다. 폰을 가슴 앞에 바로 들고 평소 걸음으로 걸으십시오. 개찰구, 계단, 에스컬레이터, 엘리베이터에 닿는 순간 표시를 남겨 주십시오. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오." + (JabongMalgeotgi.shared.kyeojim ? " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." : ""))
+            yeokGaraeBatgi(y.ireum)   // 다음 판 — 갈래 단추에 이 역 승강기 이름
+            // 다음 판 — 역 안은 걷기 시작부터 카메라(장면·문 번호·동영상), 말하며 걷기로 마이크를 쓰면 동영상은 소리 없이
+            if JabongMunBeonho.sseunda, let id = gil?.id { JabongMunBeonho.shared.kyeogiAnnae(gilId: id, soriDo: !JabongMalgeotgi.sseunda, sonEuro: false) }
+            alrigiMal("\(cb)에서 시작합니다. 다 걸으신 자리에서 여기가 끝을 누르시면 그 자리가 도착이 됩니다. 걷기 시작했습니다. 역 안은 위성이 닿지 않아 걸음과 회전 센서, 높이로만 그립니다. 폰을 가슴 앞에 바로 들고 평소 걸음으로 걸으십시오. 개찰구, 계단, 에스컬레이터, 엘리베이터에 닿는 순간 표시를 남겨 주십시오. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오." + (JabongMalgeotgi.shared.kyeojim ? " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." : ""))
         } else {
-        alrigi((butak.map { "길손님 부탁 길, \(Butak.wiseongJari($0.sin) ? "출발 자리" : $0.sin)에서 \($0.min)까지 그립니다. " } ?? (bowan.map { "보완 길, \($0.from)에서 \($0.to)까지 다시 그립니다. " } ?? "")) + "걷기 시작했습니다. 평소 걸음으로 걸으시고, 꺾이는 곳과 계단, 건널목, 문에 닿는 순간 표시를 남겨 주십시오." + (JabongMalgeotgi.shared.kyeojim ? " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." : ""))
+        alrigiMal((butak.map { "길손님 부탁 길, \(Butak.wiseongJari($0.sin) ? "출발 자리" : $0.sin)에서 \($0.min)까지 그립니다. " } ?? (bowan.map { "보완 길, \($0.from)에서 \($0.to)까지 다시 그립니다. " } ?? "")) + "걷기 시작했습니다. 평소 걸음으로 걸으시고, 꺾이는 곳과 계단, 건널목, 문에 닿는 순간 표시를 남겨 주십시오." + (JabongMalgeotgi.shared.kyeojim ? " 마이크가 켜졌습니다. 단추에 적힌 말로 말씀하셔도 표시가 남습니다." : ""))
         }
         // 출발한 자리 주소를 저절로 적음 — 2.11.0 봉사자가 이름을 넣었으면 그대로 둠
         if cb.isEmpty, let w = WichiEngine.shared.jigeum {
@@ -589,7 +730,7 @@ final class JeomGeurigi: ObservableObject {
     /// 다 걸었습니다
     func kkeut() {
         JabongMalgeotgi.shared.datgi()   // 2.41.0
-        JabongMunBeonho.shared.kkeugi(); garaeDaegi = nil   // 2.44.0
+        JabongMunBeonho.shared.kkeugi(); garaeKi = nil; garaeSi = 0   // 2.44.0 — 다음 판: 동영상은 마무리 뒤 와이파이에서 올림
         TomakNokeum.shared.dakgi()
         jaegiMatgi()   // 2.34.0 재던 꺾임·열린 굽은 길을 먼저 마무리
         guard var g = gil else { return }
@@ -607,6 +748,14 @@ final class JeomGeurigi: ObservableObject {
         MomSensor.shared.kkeugi()
         g.georeum = sangtae == .georeum ? georeum : g.georeum
         g.kkeut = Date()
+        // 다음 판 — 역 안은 「여기가 끝」을 찍은 자리가 도착: 마지막 자리 표시로 이름을 붙임
+        if var y = g.yeok {
+            let kn = JabongYeok.kkeutIreum(g.marks.map { $0.name }, ((y.hoseon ?? "").isEmpty ? "" : (y.hoseon ?? "") + " ") + y.ireum)
+            y.dochak = GrYeokJari(jong: "여기가 끝", beon: String(kn.prefix(30)))
+            y.toMak = y.chulbal.jong + "→" + kn
+            g.yeok = y
+            g.to = kn
+        }
         g.meomchum = false
         sangtae = .swim
         mureum = nil
@@ -625,7 +774,7 @@ final class JeomGeurigi: ObservableObject {
         if nakOpen != nil { mal += " 낙상 주의 시작 뒤에 낙상 주의 끝 표시가 없습니다. 길눈은 그 표시부터 열 걸음을 낙상 주의 구간으로 봅니다." }   // 2.19.0
         nakOpen = nil
         kkeokJaegi = nil; jaenKkeok = nil; gubeunOpen = nil   // 2.34.0
-        mal += " 그린 길은 폰에 담아 두었습니다. 바로 아래 방금 그린 길 올리기를 누르시면 협회 점검을 거쳐 길눈에 실립니다."
+        mal += " 그린 길을 협회로 올립니다. 인터넷이 안 되면 폰에 두었다가 이어지는 대로 저절로 올립니다."   // 다음 판 — 저절로 올리기
         openPair = nil
         rideMode = ""
         gil = nil
@@ -635,8 +784,10 @@ final class JeomGeurigi: ObservableObject {
         // 2.11.0 함께한 기록판은 올린 길만 셈 — 올리기가 되면 그때 알림
         try? FileManager.default.removeItem(at: JeomGeurigi.jigeumPail)
         Girok.shared.namgi("jb_geurigi_kkeut", ["id": g.id, "georeum": g.georeum, "pyosi": g.marks.count, "jari": g.pts.count])
-        alrigi(mal + " " + JeomGeurigi.gilIlgiMal(g))   // 2.43.0 다 걸은 뒤 남긴 표시를 차례로 읽어 드림
+        alrigi(mal + " " + JeomGeurigi.gilIlgiMal(g), malhagi: true)   // 2.43.0 다 걸은 뒤 남긴 표시를 차례로 읽어 드림
         mitGyeonjugi(g.id)   // 2.20.0
+        let oid = g.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.olligi(oid, jadong: true) }   // 다음 판 — 「다 걸었습니다」를 누르면 저절로 올림
         // 도착한 자리 주소를 저절로 적음
         // 261019 이사장님 승인 「1」 — 도착지 이름을 넣으셨으면 그 이름을 같은 길로 알림(주소는 이름이 없을 때만)
         let id = g.id
@@ -690,12 +841,13 @@ final class JeomGeurigi: ObservableObject {
         // 물음은 20초 지나면 거둠
         if let m = mureum, Date().timeIntervalSince(m.ttae) > 20 { mureum = nil }
         kkeokJaegiBoda(p)   // 2.34.0 꺾임을 누른 뒤 몸이 돈 각도 재기
+        utunBoda(p)         // 다음 판 — 도는 쪽을 말하지 않은 유턴
         gyedanBoda()        // 2.43.0 계단이 끝나면 높이로 알아보고 끝을 저절로
         jariJeomgeom(p)     // 2.43.0 걷는 자리에서 바로 살핌(걸음이 세어지는지)
         // 2.35.0 꺾임·굽은 길 저절로 남기기(처음값 켬). 끄면 예전처럼 꺾임 여쭙기를 켰을 때만 여쭘
         if rideMode.isEmpty && kkeokJaegi == nil && gubeunOpen == nil {
             if JeomGeurigi.kkeokJadong { jadongBoda() }
-            else if JeomGeurigi.kkeokMutgi { kkeokimBoda() }   // 2.11.0 계단 여쭙기 없앰, 꺾임 여쭙기는 켰을 때만
+            // 다음 판 — 꺾이셨습니까 되묻기 없앰(봉사자는 제 길을 앎)   // 2.11.0 계단 여쭙기 없앰, 꺾임 여쭙기는 켰을 때만
         } else { dolGugan = nil; gojeongSu = 0 }
         // 2.39.0 (261126 이사장님 지시) 그리는 동안 위성으로 하던 말을 모두 뺌 — 위성은 출발과 도착 주소를 넣을 때만
         //   (걷는 중 「~에 접어드셨습니다」 길 이름 알림, 밑그림 꺾는 곳 15미터 앞 알림을 하지 않음)
@@ -788,7 +940,8 @@ final class JeomGeurigi: ObservableObject {
         defer { if tomakHal { tomakYeolgi(name, st: st) } }   // 2.10.0 안내 말이 끝나면 짧게 귀를 엶
 
         // 2.43.0 (자봉 4단계) 짝 표시 없애기 — 계단·횡단보도 끝을 잊고 다른 표시를 남기면 그 자리에 끝을 저절로 남김
-        if let o = openPair, name != JeomGeurigi.PAIR[o.name]?.end { jjakDatgi(p, iyu: "daeum") }
+        //   다음 판 — 계단은 높이(기압)를 잴 수 있으면 다른 표시(쉼터의 꺾임·유턴 등)로 닫지 않음
+        if let o = openPair, name != JeomGeurigi.PAIR[o.name]?.end, !(JeomGeurigi.PAIR[o.name]?.kind == "계단" && nopiItda) { jjakDatgi(p, iyu: "daeum") }
         // 2.43.0 꺾임 먼저 찾기 — 폰이 방금(20초 안) 저절로 찾은 꺾임이 있으면, 꺾임을 누르거나 말하신 것은 그 꺾임이 맞다는 확인으로 받음
         if name == "꺾임" || name.hasSuffix("방향으로 꺾임"), let jm = jadongMa, Date().timeIntervalSince(jm) < 20, jadongMaSt.count == 1,
            let i = gil?.marks.firstIndex(where: { $0.jadong == true && $0.st == jadongMaSt[0] }) {
@@ -882,17 +1035,33 @@ final class JeomGeurigi: ObservableObject {
             alrigi("낙상 주의 끝을 눌렀으나 시작 표시가 없습니다. 그냥 표시로만 남깁니다.")
             return
         }
+        // 다음 판 — 막다른 길·유턴
+        if name == "막다른 길" || name.hasSuffix("유턴") {
+            m.kind = name == "막다른 길" ? "막다른 길" : "유턴"
+            if name == "유턴", let d = p.dg { utunJae = ((gil?.marks.count ?? 0), d, Date()) }
+            gil?.marks.append(m)
+            alrigi(name == "막다른 길" ? "막다른 길을 남겼습니다." : "\(name)을 남겼습니다.")
+            return
+        }
         if name == "되돌아가는 곳" {
             gil?.marks.append(m)
             alrigi("되돌아가는 곳을 남겼습니다. 그 자리에서 돌아서서 이어 걸어 주십시오. 길눈이 이 자리 앞에서 돌아서실 곳을 알려 드립니다.")
             return
         }
         // 시작 표시면 짝을 열어 둠
+        // 다음 판 — 계단 안에서 「계단」을 또 들으면 새 계단으로 열지 않음(쉼터 뒤 이어지는 계단은 한 묶음). 방향만 담음
+        if let jj = JeomGeurigi.PAIR[name], jj.kind == "계단", let oc = openPair, JeomGeurigi.PAIR[oc.name]?.kind == "계단" {
+            if !jj.up.isEmpty { gyedanBanghyang(jj.up, malhan: true) }
+            Jindong.hagi("short")
+            return
+        }
         if let jj = JeomGeurigi.PAIR[name] {
             openPair = (name, st, m.lat, m.lon, gil?.marks.count ?? 0, m.t)
             jjakPi = gil?.pts.count ?? 0
+            jjakBaro = false
             m.kind = jj.kind
             if !jj.up.isEmpty { m.up = jj.up }
+            if jj.kind == "계단" && !jj.up.isEmpty { m.upMal = jj.up }   // 다음 판 — 센서와 어긋나면 확인 필요
             if jj.ride { m.ride = true; rideMode = jj.kind }
             gil?.marks.append(m)
             alrigi(name + "을 남겼습니다. " + (jj.ride ? "내리실 때 \(jj.end)을 눌러 주십시오. 타고 가시는 동안은 걸음으로 재지 않습니다."
@@ -946,6 +1115,7 @@ final class JeomGeurigi: ObservableObject {
                 m.pairOf = o.name
                 let nopi = JeomGeurigi.PAIR[o.name]?.kind == "계단" ? nopiCha(p.ralt) : nil   // 2.44.0
                 if let v = nopi, o.idx < (gil?.marks.count ?? 0) { gil?.marks[o.idx].nopi = v }
+                if JeomGeurigi.PAIR[o.name]?.kind == "계단" { mukeumDamgi(kkeutSt: m.st) }   // 다음 판 — 계단 묶음
                 gil?.marks.append(m)
                 if JeomGeurigi.PAIR[o.name]?.kind == "계단" {
                     alrigi("\(JeomGeurigi.PAIR[o.name]?.up ?? "") 계단이 \(n)칸입니다. " + (yeokMode ? (nopi.map { JabongYeok.nopiMal($0) + " " } ?? "") : "") + "이대로 적습니다. 틀리면 계단 칸수 고치기를 눌러 주십시오.")
@@ -982,11 +1152,13 @@ final class JeomGeurigi: ObservableObject {
         }
         // 2.44.0 (자봉 6단계) 역 안 — 갈림길은 갈래와 방향을 여쭘, 승강장에서는 문 번호 저절로 읽기를 켬
         if yeokMode && name == "점자블록 갈림" {
-            garaeDaegi = ((gil?.marks.count ?? 1) - 1, Date())
-            if !jjalge { alrigi("점자블록 갈림을 남겼습니다. 몇 시 쪽이 어디로 가는지 말씀해 주십시오. 예를 들어 9시 쪽 화장실, 12시 쪽 개찰구입니다." + (JabongMalgeotgi.shared.kyeojim ? "" : " 말하며 걷기를 켜시면 그대로 적습니다.")) }
+            if let lm = gil?.marks.last { garaeKi = (lm.t, lm.st) }; garaeSi = 0   // 다음 판 — 갈래 넣기 화면으로(시간 제한 없음, 묻지 않음)
+            SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+            allim = "갈림길을 남겼습니다. 시계 방향을 고르고 갈래를 넣어 주십시오. 말로 2시 엘리베이터, 9시 내려가는 계단처럼 하셔도 됩니다."
             return
         }
         if yeokMode && name == "승강장" { if let f = seungGangjang { f() } else if JabongMunBeonho.sseunda { JabongMunBeonho.shared.kyeogiAnnae() } }
+        if !jjalge && !malo { SoriEngine.shared.sori(.dingdong); Jindong.hagi("short") }   // 다음 판 — 단추로 남기면 말 대신 소리·진동 한 번
         alrigi(name + "을 남겼습니다. 지금까지 \(st)걸음, 표시 \(gil?.marks.count ?? 0)개입니다.")
     }
 
@@ -1138,10 +1310,10 @@ final class JeomGeurigi: ObservableObject {
             JabongMalgeotgi.shared.bulKyeogi(georeumSu <= 12 ? JeomGeurigi.bulDanchu("\(s)시 방향으로 꺾임") : "굽은 길 시작")
             SoriEngine.shared.sori(.dingdong)
             jjalge = true
-            alrigi(mal + " 맞으면 꺾임이라고 하시고, 틀렸으면 아니야라고 하십시오.")
+            alrigi(mal)   // 다음 판 — 저절로 찾은 것은 말없이, 맞다 틀리다 묻지 않음
             jjalge = false
         } else {
-            alrigi(mal + " 맞으면 꺾임을 누르시고, 틀렸으면 방금 저절로 남긴 표시 빼기를 누르십시오.")
+            alrigi(mal)
         }
     }
 
@@ -1156,6 +1328,7 @@ final class JeomGeurigi: ObservableObject {
         let d = JeomGeurigi.geori(o.lat, o.lon, m.lat, m.lon)
         if o.idx < (gil?.marks.count ?? 0) { gil?.marks[o.idx].cnt = n; gil?.marks[o.idx].dist = d }
         if jj.kind == "계단", let v = nopiCha(p.ralt), o.idx < (gil?.marks.count ?? 0) { gil?.marks[o.idx].nopi = v }   // 2.44.0
+        if jj.kind == "계단" { mukeumDamgi(kkeutSt: m.st) }   // 다음 판 — 계단 묶음
         m.pairOf = o.name; m.kind = jj.kind; m.jadong = true; m.jadongIyu = iyu
         openPair = nil
         pyosiNeoki(m)
@@ -1163,23 +1336,160 @@ final class JeomGeurigi: ObservableObject {
         Girok.shared.namgi("jb_jjak_jadong", ["name": jj.end, "iyu": iyu, "cnt": n])
     }
 
-    /// 계단 안에서 높이(기압)가 1미터 넘게 바뀐 뒤, 4초 동안 3걸음 넘게 걸었는데 높이가 그대로면 계단이 끝난 것
+    /// 다음 판 — 도는 쪽을 말하지 않은 유턴(표시 자리, 그때 돈 각도, 때)
+    private var utunJae: (idx: Int, dg: Double, t: Date)?
+    private func utunBoda(_ p: GrJari) {
+        guard let u = utunJae else { return }
+        guard let g = gil, u.idx < g.marks.count, g.marks[u.idx].name == "유턴" else { utunJae = nil; return }
+        if let dg = p.dg, abs(dg - u.dg) >= 120 {
+            let d = dg - u.dg
+            gil?.marks[u.idx].name = d > 0 ? "3시 방향으로 유턴" : "9시 방향으로 유턴"
+            utunJae = nil; jeojang(); Jindong.hagi(d > 0 ? "right" : "left")
+            Girok.shared.namgi("jb_utun_jae", ["gak": Int(d.rounded())])
+            return
+        }
+        if Date().timeIntervalSince(u.t) > 15 { gil?.marks[u.idx].hwaginPilyo = true; utunJae = nil; jeojang() }
+    }
+
+    /// 다음 판 — 이 폰이 높이(기압)를 재고 있는가
+    private var nopiItda: Bool {
+        guard let ps = gil?.pts, ps.count >= 3 else { return false }
+        let r = ps.suffix(10)
+        return r.filter { $0.ralt != nil }.count * 2 > r.count && nopiMideum(max(0, ps.count - 30), ps.count - 1)
+    }
+
+    /// 다음 판 — 12-01 약수역 기록에서 역 안 높이(기압)가 1초에 수십~수백 미터씩 튀었음(열차 바람·환기). 이웃한 두 자리 차이가 0.8미터를 넘으면 믿지 않음
+    private func nopiMideum(_ a: Int, _ b: Int) -> Bool {
+        guard let ps = gil?.pts, !ps.isEmpty else { return false }
+        var ap: Double?
+        for i in max(0, a)...min(b, ps.count - 1) {
+            guard let h = ps[i].ralt else { continue }
+            if let x = ap, abs(h - x) > 0.8 { return false }
+            ap = h
+        }
+        return true
+    }
+    private var jjakBaro = false
+
+    /// 다음 판 — 계단 오르내림을 정함: 폰이 높이로 찾았거나(malhan false) 봉사자가 말함(malhan true). 어긋나면 「확인 필요」
+    private func gyedanBanghyang(_ up: String, malhan: Bool) {
+        guard let o = openPair, var g = gil, o.idx < g.marks.count else { return }
+        var sm = g.marks[o.idx]
+        let ap = sm.up ?? ""
+        let saeIreum = up == "오르막" ? "올라가는 계단 시작" : "내려가는 계단 시작"
+        if malhan {
+            sm.upMal = up
+            if sm.nopiBaro == true && !ap.isEmpty && ap != up { sm.hwaginPilyo = true } else { sm.up = up; sm.name = saeIreum }
+        } else {
+            sm.nopiBaro = true; sm.upNopi = up
+            if let mal = sm.upMal, !mal.isEmpty, mal != up { sm.hwaginPilyo = true }   // 사람 말을 먼저 믿고 협회가 봄
+            else { sm.up = up; sm.name = saeIreum }
+        }
+        g.marks[o.idx] = sm
+        gil = g
+        openPair?.name = sm.name
+        jeojang()
+    }
+
+    /// 다음 판(이사장님 결정 2026-12-01 「1」) 계단 — 높이(기압)로 ① 오르내림 바로잡기(잇달아 세 번 같은 쪽, 1미터 넘게) ② 열 걸음 넘게 평지면 처음 멈춘 자리로 거슬러 계단 끝(쉼터는 끝으로 보지 않음)
     private func gyedanBoda() {
         guard let o = openPair, JeomGeurigi.PAIR[o.name]?.kind == "계단", let ps = gil?.pts else { return }
         let n = ps.count
-        guard n >= 6, n - jjakPi >= 6, jjakPi < n, let a0 = ps[jjakPi].ralt, let now = ps[n - 1].ralt, let ap4 = ps[n - 5].ralt else { return }
-        let gr = ps[n - 1].st - ps[n - 5].st
-        guard abs(now - a0) >= 1.0, abs(now - ap4) < 0.15, gr >= 3 else { return }
-        jjakDatgi(ps[n - 5], iyu: "nopi")
-        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
-        if JabongMalgeotgi.shared.kyeojim {
-            JabongMalgeotgi.shared.bulKyeogi("계단 끝")
-            jjalge = true
-            alrigi("계단 끝을 저절로 남겼습니다.")
-            jjalge = false
-        } else {
-            alrigi("계단이 끝난 것을 높이로 알아보고 계단 끝을 저절로 남겼습니다.")
+        guard n >= 4, n - jjakPi >= 3, jjakPi < n, let a0 = ps[jjakPi].ralt, let now = ps[n - 1].ralt else { return }
+        // 다음 판 — 높이가 튀었거나, 걸음에 견주어 너무 빨리 바뀌면(한 걸음에 35센티미터 넘게) 믿지 않음
+        guard nopiMideum(jjakPi, n - 1), abs(now - a0) <= 0.35 * Double(max(ps[n - 1].st - ps[jjakPi].st, 3)) else { return }
+        if !jjakBaro, let h1 = ps[n - 3].ralt, let h2 = ps[n - 2].ralt, abs(now - a0) >= 1.0 {
+            let ol = now > a0
+            if ol ? (h1 <= h2 && h2 <= now) : (h1 >= h2 && h2 >= now) {
+                jjakBaro = true
+                gyedanBanghyang(ol ? "오르막" : "내리막", malhan: false)
+                Jindong.hagi("left")   // 저절로 찾은 것 — 다른 느낌 진동, 말 없음
+                Girok.shared.namgi("jb_gyedan_baro", ["up": ol ? "오르막" : "내리막", "nopi": ((now - a0) * 10).rounded() / 10])
+            }
         }
+        guard abs(now - a0) >= 1.0 else { return }
+        var fi = n - 1
+        while fi - 1 > jjakPi, let h = ps[fi - 1].ralt, abs(h - now) <= 0.25 { fi -= 1 }
+        guard ps[n - 1].st - ps[fi].st >= 10 else { return }
+        jjakDatgi(ps[fi], iyu: "nopi")
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("left")
+        if JabongMalgeotgi.shared.kyeojim { JabongMalgeotgi.shared.bulKyeogi("계단 끝") }
+        allim = "계단 끝을 저절로 남겼습니다."
+    }
+
+    /// 다음 판 — 계단 묶음: 높이가 바뀌는 토막 = 계단, 두 걸음 넘게 멈춘 토막 = 쉼터
+    private func mukeumSem(_ piA: Int, kkeutSt: Int) -> [Int] {
+        guard let ps = gil?.pts, piA < ps.count else { return [] }
+        let l = ps[piA...].filter { $0.st <= kkeutSt }.compactMap { p in p.ralt.map { (p.st, $0) } }
+        guard l.count >= 4 else { return [] }
+        var mok: [Int] = []
+        var gyeSi = -1, pyeongSi = -1
+        var maH = l[0].1, maSt = l[0].0
+        for (st, h) in l.dropFirst() {
+            if abs(h - maH) >= 0.12 * Double(max(1, st - maSt)) {
+                if gyeSi < 0 { gyeSi = maSt }
+                pyeongSi = -1
+            } else if gyeSi >= 0 {
+                if pyeongSi < 0 { pyeongSi = maSt }
+                if st - pyeongSi >= 2 { if pyeongSi - gyeSi >= 2 { mok.append(pyeongSi - gyeSi) }; gyeSi = -1; pyeongSi = -1 }
+            }
+            maH = h; maSt = st
+        }
+        if gyeSi >= 0 { let e = pyeongSi >= 0 ? pyeongSi : maSt; if e - gyeSi >= 2 { mok.append(e - gyeSi) } }
+        return mok
+    }
+
+    /// 다음 판 — 계단을 닫을 때 묶음을 시작 표시에 담음(그린 분이 말한 칸 수가 먼저)
+    private func mukeumDamgi(kkeutSt: Int) {
+        guard let o = openPair, gil != nil, o.idx < gil!.marks.count else { return }
+        let mn = nopiMideum(jjakPi, gil!.pts.count - 1) ? mukeumSem(jjakPi, kkeutSt: kkeutSt) : []   // 높이가 튀었으면 그린 분 말만
+        if mn.count >= 2 { gil!.marks[o.idx].mukeumNopi = mn }
+        let mm = gil!.marks[o.idx].mukeumMal ?? []
+        let mok = mm.isEmpty ? mn : mm
+        if mok.count >= 2 { gil!.marks[o.idx].mukeum = mok }
+        if !mm.isEmpty { gil!.marks[o.idx].cnt = mm.reduce(0, +) }
+    }
+
+    /// 다음 판 — 말로 계단 칸 수: 「16, 16, 13 계단」 「계단 세 칸」 「3칸 내려가는 계단」
+    private func gyedanMalBadeum(_ raw: String, _ p: GrJari) -> Bool {
+        guard raw.contains("계단") else { return false }
+        let su = ["한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10]
+        guard let re = try? NSRegularExpression(pattern: "([0-9]{1,2})(?![0-9]|\\s*(?:시|번|호|층|미터|분|-))|(다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)\\s*칸") else { return false }
+        let ns = raw as NSString
+        var nums: [Int] = []
+        for m in re.matches(in: raw, range: NSRange(location: 0, length: ns.length)) {
+            if m.range(at: 1).location != NSNotFound, let v = Int(ns.substring(with: m.range(at: 1))) { nums.append(v) }
+            else if m.range(at: 2).location != NSNotFound, let v = su[ns.substring(with: m.range(at: 2))] { nums.append(v) }
+        }
+        nums = nums.filter { (1...60).contains($0) }
+        guard !nums.isEmpty else { return false }
+        let up = (raw.contains("내려") || raw.contains("내리")) ? "내리막" : ((raw.contains("올라") || raw.contains("오르")) ? "오르막" : "")
+        let gyedanAn = openPair.map { JeomGeurigi.PAIR[$0.name]?.kind == "계단" } ?? false
+        if nums.count == 1 && nums[0] <= 5 && !gyedanAn {
+            var m = GrPyosi(t: p.t, st: p.st, name: "계단 \(nums[0])칸")
+            m.h = p.h; m.lat = p.lat; m.lon = p.lon; m.acc = p.acc
+            m.kind = "계단"; m.cnt = nums[0]; m.jjalbeun = true; m.malo = true; m.mal = String(raw.prefix(80))
+            if !up.isEmpty { m.up = up }
+            pyosiNeoki(m); jeojang()
+            SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+            Girok.shared.namgi("jb_gyedan_jjalbeun", ["cnt": nums[0], "up": up])
+            allim = (up == "내리막" ? "내려가는 " : (up == "오르막" ? "올라가는 " : "")) + "계단 \(nums[0])칸을 남겼습니다."
+            return true
+        }
+        if gyedanAn, let o = openPair, o.idx < (gil?.marks.count ?? 0) {
+            gil?.marks[o.idx].mukeumMal = nums; gil?.marks[o.idx].mal = String(raw.prefix(80))
+            if !up.isEmpty { gyedanBanghyang(up, malhan: true) }
+        } else {
+            jjalge = true
+            pyosi(up == "오르막" ? "올라가는 계단 시작" : (up == "내리막" ? "내려가는 계단 시작" : "계단 시작"), jari: p, malo: true)
+            jjalge = false
+            if let o2 = openPair, o2.idx < (gil?.marks.count ?? 0) { gil?.marks[o2.idx].mukeumMal = nums; gil?.marks[o2.idx].mal = String(raw.prefix(80)); if !up.isEmpty { gil?.marks[o2.idx].upMal = up } }
+        }
+        jeojang()
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+        Girok.shared.namgi("jb_gyedan_mukeum", ["mal": nums.map(String.init).joined(separator: ",")])
+        allim = "계단 " + nums.map(String.init).joined(separator: ", ") + "칸을 담았습니다."
+        return true
     }
 
     /// 걷는 자리 점검 — 30초 동안 몸 센서는 걸음을 세는데 폰 걸음 센서가 거의 세지 못하거나, 둘이 크게 다르면 바로 알림(90초에 한 번까지)
@@ -1198,7 +1508,9 @@ final class JeomGeurigi: ObservableObject {
         else { return }
         jgMa = now
         Girok.shared.namgi("jb_jari_jeomgeom", ["d1": d1, "d2": d2])
-        alrigi(mal)
+        // 다음 판 — 봉사자에게 말하지 않고 기록에만 「걸음 점검 필요」(협회 점검 때 봄)
+        gil?.georeumJeomgeom = (gil?.georeumJeomgeom ?? 0) + 1
+        allim = mal
     }
 
     /// 방금 마친 길
@@ -1312,7 +1624,11 @@ final class JeomGeurigi: ObservableObject {
                 MalDeutgi.shared.meomchugi()
                 if let ireum = JeomGeurigi.malChatgi(alts) {
                     // 2.10.0 말로 찍은 표시는 되물어 네라고 하셔야 찍힘(받아쓰기가 틀릴 수 있어서)
-                    self.yeojjum("\(ireum), 이대로 남길까요?", ireum, 0, jari: jari, malo: true)
+                    // 다음 판 — 되묻지 않고 그대로 남김(틀렸으면 봉사자가 「아니야」·「방금 표시 빼기」)
+                    JabongMalgeotgi.shared.bulKyeogi(JeomGeurigi.bulDanchu(ireum)); SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
+                    self.jjalge = true
+                    self.pyosi(ireum, jari: jari, malo: true)
+                    self.jjalge = false
                 } else {
                     // 2.11.0 단추에 없는 말도 말한 그대로 표시로 — 되물어 네라고 하셔야 남음
                     let t = String((alts.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
@@ -1320,7 +1636,10 @@ final class JeomGeurigi: ObservableObject {
                     if t.isEmpty {
                         self.alrigi("말씀이 들리지 않았습니다. 다시 말로 표시를 눌러 주십시오.")
                     } else {
-                        self.yeojjum("\(t), 이대로 남길까요?", t, 0, jari: jari, malo: true)
+                        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")   // 다음 판 — 단추에 없는 말도 되묻지 않고 그대로
+                        self.jjalge = true
+                        self.pyosi(t, jari: jari, malo: true)
+                        self.jjalge = false
                     }
                 }
             }
@@ -1329,16 +1648,22 @@ final class JeomGeurigi: ObservableObject {
     }
 
     /// 2.44.0 (자봉 6단계) 카메라가 승강장 문 번호를 읽었을 때 — 그 걸음 자리에 「승강장 문 4-2」, 말하며 걷기 중이면 말없이 소리·진동으로
-    func munBeonhoBadeum(_ b: String) {
+    func munBeonhoBadeum(_ b: String, sajin: String? = nil, bang: String = "") {
         guard sangtae == .georeum, gil != nil, yeokMode else { return }
         let ireum = "승강장 문 " + b
         if (gil?.marks.suffix(3) ?? []).contains(where: { $0.name == ireum }) { return }
-        Girok.shared.namgi("jb_munbeonho", ["b": b])
-        SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
-        jjalge = JabongMalgeotgi.shared.kyeojim
+        Girok.shared.namgi("jb_munbeonho", ["b": b, "bang": bang, "sajin": sajin != nil])
+        SoriEngine.shared.sori(.dingdong); Jindong.hagi("left")   // 다음 판 — 저절로 찾은 것: 말없이 다른 느낌 진동
+        jjalge = true
         pyosi(ireum)
         jjalge = false
-        if let i = gil?.marks.indices.last, gil?.marks[i].name == ireum { gil?.marks[i].kamera = true; gil?.marks[i].kind = "munbeonho" }
+        if let i = gil?.marks.lastIndex(where: { $0.name == ireum }) {
+            gil?.marks[i].kamera = true; gil?.marks[i].kind = "munbeonho"
+            if let sj = sajin { gil?.marks[i].sajin = sj }
+            if !bang.isEmpty { gil?.marks[i].bangmyeon = bang }
+            if yeokSeungMun.contains(b) { gil?.marks[i].seunggangiMun = true }
+        }
+        allim = "승강장 문 \(b)을 남겼습니다." + (bang.isEmpty ? "" : " \(bang).")
         jeojang()
     }
 
@@ -1385,7 +1710,7 @@ final class JeomGeurigi: ObservableObject {
     // MARK: 지금 상태 듣기
 
     /// 2.11.0 말소리를 꺼 두셔도 화면 글자로 읽히게(보이스오버 커서가 그 줄로)
-    func sangtaeAllim() { alrigi(sangtaeMal()) }
+    func sangtaeAllim() { alrigi(sangtaeMal(), malhagi: true) }   // 봉사자가 물을 때는 말함
 
     func sangtaeMal() -> String {
         switch sangtae {
@@ -1432,21 +1757,31 @@ final class JeomGeurigi: ObservableObject {
     }
 
     /// 그린 길 올리기 — 협회 서버가 걸음 잣대로 점검해 통과한 길만 점지도 창고에 넣음
-    func olligi(_ id: String) {
+    /// 다음 판(이사장님 결정 2026-12-01 「1」) jadong = 「다 걸었습니다」·앱을 다시 열 때 저절로 — 미리 말하지 않고, 못 올리면 조용히 다음에 다시
+    private var jadongOlli = false
+    func olligi(_ id: String, jadong: Bool = false) {
         guard !olliJung, let g = geurinGil.first(where: { $0.id == id }) else { return }
-        if g.olim { alrigi("이미 올린 길입니다. 길눈에 실려 있습니다."); return }
+        if g.olim { if !jadong { alrigi("이미 올린 길입니다. 길눈에 실려 있습니다.") }; return }
         olliJung = true
-        alrigi("길을 협회로 올립니다. 협회 점검까지 잠시 걸립니다.")
+        jadongOlli = jadong
+        if !jadong { alrigi("길을 협회로 올립니다. 협회 점검까지 잠시 걸립니다.") }
         Task {
             let r = await JeomGeurigi.bonaegi(g)
             await MainActor.run { self.olligiDap(id, g, r) }
         }
     }
 
+    /// 다음 판 — 아직 못 올린 길(다 걸은 것만)을 하나씩 조용히 올림 — 앱이 다시 앞으로 올 때 부름
+    func motOllinOlligi() {
+        guard !olliJung, sangtae == .swim else { return }
+        if let g = geurinGil.first(where: { !$0.olim && !$0.meomchum && $0.kkeut != nil && $0.heum == nil }) { olligi(g.id, jadong: true) }
+    }
+
     private func olligiDap(_ id: String, _ g: GrGil, _ r: [String: Any]?) {
         olliJung = false
         guard let i = geurinGil.firstIndex(where: { $0.id == id }) else { return }
         guard let r = r else {
+            if jadongOlli { allim = "인터넷이 이어지지 않아 아직 올리지 못했습니다. 인터넷이 이어지면 저절로 올립니다."; return }
             alrigi("올리지 못했습니다. 통신을 확인하시고 잠시 뒤 다시 올려 주십시오. 그린 길은 폰에 그대로 있습니다."); return
         }
         if (r["ok"] as? Bool) != true {
@@ -1563,9 +1898,14 @@ final class JeomGeurigi: ObservableObject {
         if let d = try? JSONEncoder().encode(geurinGil) { try? d.write(to: JeomGeurigi.mokPail, options: .atomic) }
     }
 
-    private func alrigi(_ t: String) {
+    /// 다음 판(이사장님 결정 2026-12-01 「1」 그리는 동안 조용히) — 자봉은 그리는 앱, 걷는 동안 폰은 말하지 않음.
+    /// 말하는 때는 셋뿐: 시작할 때·「여기가 끝」을 찍을 때·봉사자가 물을 때(malhagi: true). 나머지는 화면 글(보이스오버)과 진동만
+    /// 다음 판 — 말해도 되는 때(시작)
+    private func alrigiMal(_ t: String) { alrigi(t, malhagi: true) }
+    private func alrigi(_ t: String, malhagi: Bool = false) {
         allim = t
-        if jjalge { return }   // 2.41.0 말로 남긴 표시 — 소리·진동만(제 말소리가 받아쓰기에 섞이지 않게)
+        if jjalge { return }
+        if sangtae == .georeum && !malhagi { return }   // 2.41.0 말로 남긴 표시 — 소리·진동만(제 말소리가 받아쓰기에 섞이지 않게)
         SoriEngine.shared.mal(t, .annae)
     }
 
@@ -1637,7 +1977,7 @@ struct GeurigiView: View {
                 if !g.allim.isEmpty { Text(g.allim).font(.title3).accessibilityFocused($allimChojeom) }
                 // 2.11.0 방금 마친 길 — 안내 바로 아래에 올리기 단추
                 if g.sangtae == .swim, let id = g.majimakId, g.geurinGil.contains(where: { $0.id == id && !$0.olim }) {
-                    Button(g.olliJung ? "올리는 중입니다" : "방금 그린 길 올리기 — 협회 점검을 거쳐 길눈에 실림") { g.olligi(id) }
+                    Button(g.olliJung ? "올리는 중입니다" : "아직 못 올린 길 올리기 — 협회 점검을 거쳐 길눈에 실림") { g.olligi(id) }   // 다음 판 — 저절로 올리지 못했을 때만
                         .buttonStyle(KeunDanchu()).disabled(g.olliJung)
                 }
                 // 2.43.0 (자봉 4단계) 다 걸은 뒤 읽기 — 남긴 표시를 차례로 다시 듣기
@@ -1647,7 +1987,7 @@ struct GeurigiView: View {
                 }
                 switch g.sangtae {
                 case .swim: sijakJeon
-                case .georeum: georeumJung
+                case .georeum: if g.garaeIdx >= 0 { garaeNeokiHwamyeon } else { georeumJung }   // 다음 판 갈래 넣기
                 case .meomchum: meomchumJung
                 }
             }
@@ -1695,7 +2035,7 @@ struct GeurigiView: View {
                 }
             }.font(.title3)
         }
-        Text("걷기를 시작하면 마이크가 켜집니다. 걸으시면서 단추에 적힌 말로 말씀하시면 그 자리에 표시가 남고, 화면의 같은 단추에 불이 들어옵니다. 말 대신 단추를 누르셔도 됩니다. 꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 말로 찍은 표시는 폰이 되물어 네라고 하셔야 남습니다.")
+        Text("걷기를 시작하면 마이크가 켜집니다. 걸으시면서 단추에 적힌 말로 말씀하시면 그 자리에 표시가 남고, 화면의 같은 단추에 불이 들어옵니다. 말 대신 단추를 누르셔도 됩니다. 꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 그리는 동안 폰은 방향을 말하거나 되묻지 않습니다. 말씀하시거나 누르신 것은 그대로 남고 짧게 진동합니다. 틀렸으면 아니야라고 하시거나 방금 표시 빼기를 누르십시오.")
             .font(.body)
         DisclosureGroup("볼거리 표시 — 팽나무·동상처럼 찾아갈 것 남기기", isExpanded: $bgPyeol) { bolgeoriKan }.font(.title3)
     }
@@ -1710,6 +2050,45 @@ struct GeurigiView: View {
                 g.bolgeoriNamgi(bgIreum, bgMal) { ok in if ok { bgIreum = ""; bgMal = ""; bgPyeol = false } }
             }.buttonStyle(KeunDanchu())
         }
+    }
+
+    @State private var garaeBeon = ""      // 다음 판 갈래 — 출구 번호·승강장 방면 넣는 중
+    @State private var garaeBeonGap = ""
+    /// 다음 판(이사장님 결정 2026-12-01 「1」) 갈림길 갈래 넣기 — 시계 방향 큰 단추 열두 개, 고르면 갈래 단추, 몇 개든, 시간 제한 없이
+    @ViewBuilder private var garaeNeokiHwamyeon: some View {
+        let jigeum = g.garaeMal()
+        Text("갈래 넣기 — " + (jigeum.isEmpty ? "아직 넣은 갈래가 없습니다." : "지금까지 \(jigeum).") +
+             (g.garaeSi > 0 ? " \(g.garaeSi)시 쪽에 무엇이 있는지 골라 주십시오." : " 먼저 시계 방향을 고르십시오. 말로 2시 엘리베이터, 9시 내려가는 계단처럼 하셔도 됩니다."))
+            .font(.title3)
+        if g.garaeSi == 0 {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(1...12, id: \.self) { n in
+                    KeunPyosiDanchu(ireum: "\(n)시", kyeojin: false) { g.garaeSi = n; SoriEngine.shared.mal("\(n)시 쪽입니다. 무엇이 있는지 골라 주십시오.", .annae) }
+                }
+            }
+        } else if !garaeBeon.isEmpty {
+            TextField(garaeBeon == "출구" ? "몇 번 출구입니까 — 예: 5" : "어느 방면 승강장입니까 — 예: 금호 방면(모르면 비움)", text: $garaeBeonGap)
+                .textFieldStyle(.roundedBorder).font(.title3)
+            Button("넣기") {
+                let v = garaeBeonGap.trimmingCharacters(in: .whitespaces)
+                var b = v; if b.hasSuffix("번 출구") { b = String(b.dropLast(4)) } else if b.hasSuffix("번") { b = String(b.dropLast(1)) }
+                g.garaeNeoki(g.garaeSi, garaeBeon == "출구" ? (b.isEmpty ? "출구" : "\(b)번 출구") : (v.isEmpty ? "승강장" : "\(v) 승강장"))
+                garaeBeon = ""; garaeBeonGap = ""
+            }.buttonStyle(KeunDanchu())
+            Button("그만 — 갈래 고르기로") { garaeBeon = ""; garaeBeonGap = "" }.buttonStyle(KeunDanchu())
+        } else {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(g.yeokGarae + JeomGeurigi.GARAE_JONG, id: \.self) { n in
+                    KeunPyosiDanchu(ireum: n, kyeojin: false) {
+                        if n == "출구" || n == "승강장" { garaeBeon = n } else { g.garaeNeoki(g.garaeSi, n) }
+                    }
+                }
+            }
+            Button(g.malDeutneun ? "듣는 중입니다" : "말로 넣기 — \(g.garaeSi)시 쪽에 있는 것을 말씀하십시오") { g.malloGarae() }.buttonStyle(KeunDanchu())
+            Button("시계 방향 다시 고르기") { g.garaeSi = 0 }.buttonStyle(KeunDanchu())
+        }
+        if !jigeum.isEmpty { Button("방금 넣은 갈래 빼기") { g.garaeBbaegi() }.buttonStyle(KeunDanchu()) }
+        Button("갈래 다 넣었습니다 — 이어 걷기") { g.garaeKkeut() }.buttonStyle(KeunDanchu())
     }
 
     @ViewBuilder private var georeumJung: some View {
@@ -1734,13 +2113,14 @@ struct GeurigiView: View {
             }
         }
         if g.yeokMode {   // 2.44.0 승강장 문 번호 저절로 읽기
-            Button(mb.kyeojim ? "문 번호 저절로 읽기 — 켜짐, 누르면 끔" : "문 번호 저절로 읽기 — 꺼짐, 승강장에서 누르면 켬") {
-                if mb.kyeojim { mb.kkeugi(); JabongMunBeonho.mal("문 번호 저절로 읽기를 껐습니다.") } else { mb.kyeogiAnnae() }
+            if mb.kyeojim, let ss = mb.ses { JabongKameraJangmyeon(ses: ss).frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 12)) }   // 다음 판 — 카메라가 비추는 장면
+            Button(mb.kyeojim ? "카메라 — 켜짐(장면·문 번호 읽기·동영상), 누르면 끔" : "카메라 — 꺼짐, 누르면 켬(장면·문 번호 읽기·동영상)") {
+                if mb.kyeojim { mb.kkeugi(); JabongMunBeonho.mal("카메라를 껐습니다.") } else { mb.kyeogiAnnae(gilId: g.gil?.id, soriDo: !JabongMalgeotgi.sseunda) }
             }.buttonStyle(KeunDanchu())
         }
         Button(g.malDeutneun ? "말로 표시 — 듣는 중" : "말로 표시 — 누르고 계단 시작처럼 말씀하십시오") { g.malloPyosi() }
             .buttonStyle(KeunDanchu())
-        Button("다 걸었습니다") { g.kkeut() }.buttonStyle(KeunDanchu())
+        Button(g.yeokMode ? "여기가 끝 — 다 걸었습니다" : "다 걸었습니다") { g.kkeut() }.buttonStyle(KeunDanchu())
         // 2.40.0 (261126 이사장님 지시) 음향신호기 울리기 — 건널목 앞에서 바로(둘레 신호기는 저절로도 울림)
         Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu())
         DisclosureGroup("볼거리 표시 — 팽나무·동상처럼 찾아갈 것 남기기", isExpanded: $bgPyeol) { bolgeoriKan }.font(.title3)   // 2.9.0
