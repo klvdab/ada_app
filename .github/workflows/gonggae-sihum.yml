@@ -11,6 +11,9 @@ on:
       moim:
         description: "바깥 시험 모임 이름"
         default: "자봉 공개 시험"
+      mueot:
+        description: "이 판에서 시험할 것(비우면 자봉 글)"
+        default: ""
 jobs:
   gonggae:
     runs-on: ubuntu-latest
@@ -45,4 +48,5 @@ jobs:
         env:
           DAE_BUNDLE: ${{ github.event.inputs.dae || 'kr.or.ada.jabong' }}
           MOIM: ${{ github.event.inputs.moim || '자봉 공개 시험' }}
+          MUEOT: ${{ github.event.inputs.mueot }}
         run: /tmp/py/bin/python tools/gonggae_sihum.py
