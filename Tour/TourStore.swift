@@ -42,6 +42,7 @@ final class TourStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         else { TourAPI.token = "" }
     }
     func login(id: String, pw: String) async -> String? {
+        let id = id.range(of: "^[0-9\\-\\s().+]+$", options: .regularExpression) != nil ? id.filter { $0.isNumber } : id   // 261201 하이픈·띄어쓰기 빼기(웹과 같게)
         let j = await TourAPI.call("login", ["id": id, "pw": pw])
         guard TourAPI.ok(j), let tk = j["token"] as? String else { return TourAPI.err(j) }
         TourAPI.token = tk

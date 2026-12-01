@@ -388,13 +388,13 @@ class TourActivity : Activity() {
     // ── 들어오기 ──
     internal fun login() {
         meori()
-        geul("웹 투어스튜디오와 같은 아이디와 비밀번호로 들어오십시오. 아이디가 없으시면 아래 가입 신청을 눌러 주십시오.")
-        val id = EditText(this).apply { hint = "아이디"; inputType = InputType.TYPE_CLASS_TEXT; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+        geul("아이디는 가입하신 전화번호입니다. 웹 투어스튜디오와 같은 전화번호와 비밀번호로 들어오십시오. 홈페이지 아이디가 아닙니다. 가입하지 않으셨으면 아래 가입 신청을 눌러 주십시오.")   // 261201 새방클(이사장님 승인)
+        val id = EditText(this).apply { hint = "전화번호 (아이디)"; inputType = InputType.TYPE_CLASS_TEXT; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
         val pw = EditText(this).apply { hint = "비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
         body.addView(id, lp(8)); body.addView(pw, lp(6))
         val mal = TextView(this).apply { setTextColor(Saek.geulja(this@TourActivity)) }
         danchu("들어가기", keun = true) {
-            val i = id.text.toString().trim(); val p = pw.text.toString()
+            val i0 = id.text.toString().trim(); val i = if (Regex("^[0-9\\-\\s().+]+$").matches(i0)) i0.replace(Regex("[^0-9]"), "") else i0; val p = pw.text.toString()   // 261201 하이픈·띄어쓰기 빼기(웹과 같게)
             if (i.isEmpty() || p.isEmpty()) { mal.text = "아이디와 비밀번호를 적어 주십시오."; cheotJul(mal); return@danchu }
             mal.text = "들어가는 중입니다."
             pool.execute {
@@ -1499,6 +1499,7 @@ val DOUM: List<Pair<String, String>> = listOf(
     "코스 지우기와 휴지통" to "코스 탭의 이 코스 지우기를 누르면 한 번 묻고 휴지통으로 보냅니다. 코스 탭 맨 아래 휴지통에서 지운 코스를 골라 되살리면 코스 목록에 다시 들어갑니다. 교본은 지울 수 없습니다.",
     "관리자에게 봐 달라고 알리기" to "코스 탭의 관리자에게 봐 달라고 알리기에 함께 전할 말을 적고(없어도 됩니다) 누르면, 지금 코스를 저장하고 관리자에게 봐 달라고 알립니다.",
     "분야·지역·참가 인원·현장영상해설사 수" to "코스 탭의 코스 정보에서 더 적을 것의 분야와 지역 단추를 눌러 고르고, 참가 인원과 현장영상해설사 수를 숫자로 적습니다. 웹 1단계의 더 적을 것과 같은 칸입니다.",
+    "전화번호로 들어오기" to "투어스튜디오 아이디는 가입하신 전화번호입니다. 들어오기 화면의 전화번호 칸에 01012345678처럼 넣습니다. 010-1234-5678처럼 하이픈을 넣어도 알아서 빼고 받습니다. 홈페이지 아이디는 투어스튜디오 아이디가 아니어서, 넣으면 「투어스튜디오 아이디는 가입하신 전화번호입니다」라고 알려 드립니다. 비밀번호를 다섯 번 틀리면 10분 동안 쉬었다가 다시 하셔야 합니다.",
     "가입 신청" to "들어오기 화면의 가입 신청에서 이름, 전화번호, 비밀번호를 적어 보냅니다. 전화번호가 아이디가 됩니다. 협회에서 확인한 뒤 열어 드립니다.",
     "비밀번호 바꾸기" to "코스 탭 도구의 비밀번호 바꾸기에서 지금 비밀번호와 새 비밀번호를 넣습니다. 처음 들어오신 분은 들어오자마자 이 화면이 먼저 나옵니다.",
     "다음 할 일" to "코스를 열면 코스 탭에 다음 할 일이 한 줄 나옵니다. 장소 정하기, 답사, 대본 쓰기, 원칙 점검, 협회 승인까지 이 코스에서 지금 해야 할 것을 알려 드립니다.",

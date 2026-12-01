@@ -60,5 +60,6 @@ object Api {
     }
     fun fileUrl(kind: String, course: String, f: String, tk: String): String =
         Uri.parse(BASE).buildUpon().appendQueryParameter("action", kind).appendQueryParameter("c", course)
-            .appendQueryParameter("f", f).appendQueryParameter("tk", tk).build().toString()
+            .appendQueryParameter("f", f).appendQueryParameter("tk", tk)
+            .apply { if (asWho.isNotEmpty()) appendQueryParameter("as", asWho) }.build().toString()   // 261201 남의 자리 사진·녹음도 그분 것으로
 }

@@ -13,8 +13,8 @@ struct LoginView: View {
             Form {
                 Section { Meori().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 Section {
-                    Text("웹 투어스튜디오와 같은 아이디와 비밀번호로 들어오십시오. 아이디가 없으시면 아래 가입 신청하기를 눌러 주십시오.")
-                    TextField("아이디", text: $id)
+                    Text("아이디는 가입하신 전화번호입니다. 웹 투어스튜디오와 같은 전화번호와 비밀번호로 들어오십시오. 홈페이지 아이디가 아닙니다. 가입하지 않으셨으면 아래 가입 신청하기를 눌러 주십시오.")   // 261201 새방클(이사장님 승인)
+                    TextField("전화번호 (아이디)", text: $id)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textContentType(.username)

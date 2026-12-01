@@ -64,6 +64,7 @@ enum TourAPI {
         var c = URLComponents(string: base)
         c?.queryItems = [URLQueryItem(name: "action", value: kind), URLQueryItem(name: "c", value: course),
                          URLQueryItem(name: "f", value: f), URLQueryItem(name: "tk", value: tk)]
+        if !asWho.isEmpty { c?.queryItems?.append(URLQueryItem(name: "as", value: asWho)) }   // 261201 남의 자리 사진·녹음도 그분 것으로
         return c?.url
     }
 }
