@@ -413,6 +413,8 @@ object Geurigi {
         val z = MalSajeon.ttuk(alts.firstOrNull() ?: "")
         if (z.isEmpty()) return
         val p = jari ?: jigeumJari()
+        // 다음 판 — 확인 칸 「말로 다시 고치기」·「계단 칸 수 말하기」를 누른 뒤 들린 말
+        if (malMode != 0) { val md = malMode; malMode = 0; malModeCheori(md, alts, if (md == 1) (banggeumJari ?: deureunJari ?: p) else p); return }
         // 다음 판 — 「여기가 끝」·「다 걸었습니다」 말로도 마침
         if (z.length <= 10 && (z.startsWith("여기가끝") || z.startsWith("다걸었"))) { kkeut(); return }
         // 다음 판 갈래 넣기 중 — 「2시 엘리베이터, 9시 내려가는 계단」 「다 넣었습니다」 「아니야」(방금 갈래 빼기)
@@ -438,19 +440,31 @@ object Geurigi {
                     pyosiBbaegi(i); jeojang()
                     Eum.naegi(EumJong.TTAENG); Jindong.hagi("long")
                     Girok.namgi("jb_malgeotgi_bbaegi", mapOf("name" to nm))
-                    allim = "${nm} 표시를 뺐습니다."; bakkwim?.invoke()
+                    allim = "${nm} 표시를 뺐습니다."
+                    deureunMal = (alts.firstOrNull() ?: "").trim(); deureunGyeol = allim; deureunMotalm = false   // 다음 판 확인 칸
+                    bakkwim?.invoke()
                     return
                 }
             }
             return
         }
         // 다음 판 — 「16, 16, 13 계단」 「계단 세 칸」
-        if (gyedanMalBadeum((alts.firstOrNull() ?: "").trim(), p)) return
+        val raw0 = (alts.firstOrNull() ?: "").trim()
+        val ap0 = marksMok()
+        if (gyedanMalBadeum(raw0, p)) {
+            saeBanggeum(ap0, raw0, p)
+            if (banggeumIdx() < 0 || marksMok().none { n -> ap0.none { it === n } }) { deureunMal = raw0; deureunGyeol = allim; deureunMotalm = false }
+            bakkwim?.invoke()
+            return
+        }
         val ireum = malChatgi(alts)
         if (ireum == null) {
-            malgirok.put(JSONObject().apply { put("t", p.optInt("t")); put("st", p.optInt("st")); put("mal", (alts.firstOrNull() ?: "").trim().take(80)) })
+            malgirok.put(JSONObject().apply { put("t", p.optInt("t")); put("st", p.optInt("st")); put("mal", raw0.take(80)) })
             gil?.put("malgirok", malgirok)
             jeojang()
+            // 다음 판 확인 칸 — 알아듣지 못한 말도 화면 맨 위에 그대로 보임(말 기록에만 적음, 고르면 표시로)
+            deureunMal = raw0; deureunGyeol = "표시로 알아듣지 못해 말 기록에만 적었습니다."; deureunMotalm = true; deureunJari = p
+            bakkwim?.invoke()
             return
         }
         JbMalgeotgi.bulKyeogi(bulDanchu(ireum))
@@ -459,8 +473,79 @@ object Geurigi {
         val n0 = marks.length()
         jjalge = true
         try { pyosi(ireum, p, malo = true) } finally { jjalge = false }
+        saeBanggeum(ap0, raw0, p); bakkwim?.invoke()   // 다음 판 확인 칸
         // 표시가 남지 않은 까닭(짝이 없음 등)은 말로 알림
         if (marks.length() == n0 && allim.isNotEmpty()) Sori.mal(allim, MalGeup.ANNAE)
+    }
+
+    // MARK: 다음 판(이사장님 결정 2026-12-01 「1」 단추 배치) — 그리는 화면 맨 위 「방금 들은 말」 확인 칸
+    //   봉사자가 말하거나 누른 것을 그 자리에서 보고(들은 말 그대로·무엇으로 남겼는지), 바로 밑 단추로 빼거나 고침
+
+    /** 방금 받아쓴 말 그대로(단추로 남겼으면 빈칸) */
+    var deureunMal = ""; private set
+    /** 그 말을 무엇으로 했는지 — 「「계단 시작」 표시로 남겼습니다」 등 */
+    var deureunGyeol = ""; private set
+    /** 표시로 알아듣지 못해 말 기록에만 적은 말인가 */
+    var deureunMotalm = false; private set
+    private var deureunJari: JSONObject? = null
+    /** 방금 남긴 표시 — 자리 번호가 아니라 그 표시 자체를 붙듦(저절로 남긴 표시가 앞에 끼어도 어긋나지 않게) */
+    private var banggeumMark: JSONObject? = null
+    private var banggeumJari: JSONObject? = null
+    private fun marksMok(): List<JSONObject> = (0 until marks.length()).mapNotNull { marks.optJSONObject(it) }
+    private fun banggeumIdx(): Int { val b = banggeumMark ?: return -1; return (0 until marks.length()).firstOrNull { marks.optJSONObject(it) === b } ?: -1 }
+    /** 방금 남긴 표시 이름(아직 남아 있을 때만) */
+    val banggeumIreum: String? get() = if (banggeumIdx() >= 0) banggeumMark?.optString("name") else null
+    private fun saeBanggeum(ap: List<JSONObject>, mal: String, jari: JSONObject?, gochim: Boolean = false) {
+        val sae = marksMok().lastOrNull { n -> ap.none { it === n } } ?: return
+        banggeumMark = sae; banggeumJari = jari; deureunMal = mal; deureunMotalm = false; deureunJari = null
+        deureunGyeol = (if (gochim) "고쳤습니다 — " else "") + "「${sae.optString("name")}」 표시로 남겼습니다."
+    }
+    private fun deureunBiugi() { malMode = 0; deureunMal = ""; deureunGyeol = ""; deureunMotalm = false; deureunJari = null; banggeumMark = null; banggeumJari = null }
+
+    /** 지금 열려 있는 짝의 끝 단추 이름과 종류(계단·에스컬레이터·엘리베이터·횡단보도 등) — 화면에 지금 상황 단추로 먼저 내밈 */
+    fun yeolinJjak(): Pair<String, String>? = openPair?.let { o -> PAIR[o.optString("name")]?.let { it.end to it.kind } }
+
+    /** 큰 단추·펼치기 단추로 남길 때 — 확인 칸에 「방금 남긴 것」으로 보임 */
+    fun danchuPyosi(name: String) {
+        val ap = marksMok()
+        val p = if (sangtae == Sangtae.GEOREUM && gil != null) jigeumJari() else null
+        pyosi(name, p)
+        saeBanggeum(ap, "", p)
+        bakkwim?.invoke()
+    }
+
+    /** 방금 남긴 표시를 조용히 뺌 — 뺀 이름(없으면 null) */
+    private fun banggeumBbae(): String? {
+        val i = banggeumIdx()
+        if (i < 0) return null
+        val nm = marks.optJSONObject(i)?.optString("name") ?: ""
+        if (openPair?.optInt("idx", -1) == i) openPair = null   // 연 짝의 시작을 뺐으면 짝도 닫음
+        if (nakOpen?.optInt("idx", -1) == i) nakOpen = null
+        if (gubeunOpen?.optInt("idx", -1) == i) gubeunOpen = null
+        pyosiBbaegi(i); jeojang()
+        banggeumMark = null
+        Girok.namgi("jb_banggeum_bbaegi", mapOf("name" to nm))
+        return nm
+    }
+
+    /** 확인 칸 「방금 것 빼기」 */
+    fun banggeumBbaegi() {
+        val nm = banggeumBbae()
+        if (nm == null) { alrigi("뺄 표시가 없습니다."); return }
+        Eum.naegi(EumJong.TTAENG); Jindong.hagi("long")
+        deureunGyeol = "「$nm」 표시를 뺐습니다."; allim = deureunGyeol
+        bakkwim?.invoke()
+    }
+
+    /** 확인 칸 「들은 말 그대로 표시로 남기기」 — 표시로 알아듣지 못한 말을 말한 그 자리에 그대로 */
+    fun motalmNamgigi() {
+        if (!deureunMotalm || deureunMal.isBlank() || sangtae != Sangtae.GEOREUM) return
+        val ap = marksMok(); val p = deureunJari; val mal = deureunMal
+        jjalge = true
+        try { pyosi(mal.take(20), p, malo = true) } finally { jjalge = false }
+        Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+        saeBanggeum(ap, mal, p)
+        bakkwim?.invoke()
     }
 
     /** 큰 단추판에 있는 단추 가운데 불을 켤 것 — 몇 시 방향 꺾임은 꺾임 단추로 */
@@ -473,6 +558,13 @@ object Geurigi {
     val KEUN_DANCHU = listOf("꺾임", "3시 방향으로 꺾임", "9시 방향으로 꺾임", "막다른 길", "3시 방향으로 유턴", "9시 방향으로 유턴",
         "계단 시작", "계단 끝", "올라가는 계단 시작", "내려가는 계단 시작", "횡단보도 건너기 시작", "횡단보도 건너기 끝",
         "굽은 길 시작", "굽은 길 끝", "오르막", "내리막", "오름턱", "내림턱", "점자블록 끊김", "문", "조심할 곳")
+    /** 다음 판(이사장님 결정 2026-12-01 「1」 단추 배치) 바깥 길 큰 단추 묶음 — 걸으며 만나는 차례로, 관계있는 것끼리(KEUN_DANCHU 와 같은 단추) */
+    val MUKKEUM = listOf(
+        "방향" to listOf("꺾임", "3시 방향으로 꺾임", "9시 방향으로 꺾임", "굽은 길 시작", "굽은 길 끝", "막다른 길", "3시 방향으로 유턴", "9시 방향으로 유턴"),
+        "오르내림" to listOf("계단 시작", "계단 끝", "올라가는 계단 시작", "내려가는 계단 시작", "오르막", "내리막"),
+        "횡단보도" to listOf("횡단보도 건너기 시작", "횡단보도 건너기 끝"),
+        "바닥 턱과 점자블록" to listOf("오름턱", "내림턱", "점자블록 끊김"),
+        "문과 조심할 곳" to listOf("문", "조심할 곳"))
 
     private fun momKyeogi() {
         val c = ctx ?: return
@@ -547,6 +639,7 @@ object Geurigi {
         stGijun = Wichi.georeumSu
         openPair = null; nakOpen = null; rideMode = ""; mureum = null
         kkeokJaegi = null; jaenKkeok = null; gubeunOpen = null   // 2.34.0
+        deureunBiugi()   // 다음 판 확인 칸
         gilJari = null; gilIreum = ""
         majimakId = null
         var cb = chulbal.trim().take(40)
@@ -718,6 +811,7 @@ object Geurigi {
     fun kkeut() {
         JbMalgeotgi.datgi()   // 2.42.0
         JbMunBeonho.kkeugi(); garaeMark = null; garaeSi = 0   // 2.45.0
+        deureunBiugi()   // 다음 판 확인 칸
         ctx?.let { JbYeongsang.olligi(it) }   // 다음 판 — 담은 동영상은 와이파이에서 올림
         JbBicon.kkeugi(ctx)
         Tomak.dakgi(); tomakDaegi = null
@@ -1171,13 +1265,24 @@ object Geurigi {
     }
 
     /** 말로 표시 — 누른 순간의 자리를 잡고, 말씀이 끝나면 이름을 붙임(마이크 허락은 화면이 먼저 여쭘) */
-    fun malloPyosi() {
+    /** 다음 판 — 말하며 걷기로 귀가 이미 열려 있을 때 고치기·계단 칸 수는 귀를 하나 더 열지 않고 다음에 들리는 말로(두 귀가 부딪치지 않게) */
+    private var malMode = 0
+
+    /** mode 0 = 말로 표시, 1 = 확인 칸 「말로 다시 고치기」(방금 것을 그 자리에서 바꿈), 2 = 계단 칸 수 말하기 */
+    fun malloPyosi(mode: Int = 0) {
         val c = ctx ?: return
         if (sangtae != Sangtae.GEOREUM) { alrigi("걷기를 시작한 뒤에 말씀해 주십시오."); return }
         if (!MalDeutgi.heorakItda(c)) { alrigi("말로 표시하려면 마이크와 음성 인식 허락이 필요합니다."); return }
         if (malDeutneun) return
+        if (mode != 0 && JbMalgeotgi.kyeojim) {
+            malMode = mode
+            Eum.naegi(EumJong.DINGDONG); Jindong.hagi("short")
+            allim = if (mode == 2) "계단 칸 수를 말씀하십시오. 예를 들어 16, 16, 13입니다." else "맞는 이름을 말씀하십시오."
+            bakkwim?.invoke()
+            return
+        }
         Tomak.dakgi(); tomakDaegi = null
-        val jari = jigeumJari()
+        val jari = if (mode == 1) (banggeumJari ?: deureunJari ?: jigeumJari()) else jigeumJari()
         malDeutneun = true
         bakkwim?.invoke()
         Sori.deutgiSijak()
@@ -1186,27 +1291,45 @@ object Geurigi {
             val ok = MalDeutgi.deutgi(c, 6) { alts, _ ->
                 malDeutneun = false
                 Sori.deutgiKkeut()
-                val ireum = malChatgi(alts)
-                if (ireum != null) {
-                    // 2.10.0 말로 찍은 표시는 되물어 네라고 하셔야 찍힘(받아쓰기가 틀릴 수 있어서)
-                    // 다음 판 — 되묻지 않고 그대로 남김(틀렸으면 봉사자가 「아니야」·「방금 표시 빼기」)
-                    JbMalgeotgi.bulKyeogi(bulDanchu(ireum)); Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
-                    jjalge = true
-                    try { pyosi(ireum, jari, malo = true) } finally { jjalge = false }
-                } else {
-                    // 2.11.0 단추에 없는 말도 말한 그대로 표시로 — 되물어 네라고 하셔야 남음
-                    val t = (alts.firstOrNull() ?: "").trim().take(20)
-                    Girok.namgi("jb_malpyosi_jayu", mapOf("mal" to t))
-                    if (t.isEmpty()) alrigi("말씀이 들리지 않았습니다. 다시 말로 표시를 눌러 주십시오.")
-                    else {   // 다음 판 — 단추에 없는 말도 되묻지 않고 그대로
-                        Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
-                        jjalge = true
-                        try { pyosi(t, jari, malo = true) } finally { jjalge = false }
-                    }
-                }
+                malModeCheori(mode, alts, jari)
             }
             if (!ok) { malDeutneun = false; Sori.deutgiKkeut(); alrigi("지금은 마이크를 열지 못했습니다. 단추로 남겨 주십시오.") }
         }, 350)
+    }
+
+    /** 들은 말을 mode 대로 — 말로 표시·고치기·계단 칸 수 */
+    private fun malModeCheori(mode: Int, alts: List<String>, jari: JSONObject) {
+        val raw = (alts.firstOrNull() ?: "").trim()
+        // 다음 판 — 계단 칸 수 말하기: 「16, 16, 13」만 말해도 계단 칸 수로
+        if (mode == 2) {
+            if (raw.isEmpty()) alrigi("말씀이 들리지 않았습니다. 다시 눌러 주십시오.")
+            else if (gyedanMalBadeum(if (raw.contains("계단")) raw else "계단 $raw", jari)) { deureunMal = raw; deureunGyeol = allim; deureunMotalm = false }
+            else alrigi("칸 수를 숫자로 말씀해 주십시오. 예를 들어 16, 16, 13입니다.")
+            bakkwim?.invoke()
+            return
+        }
+        // 다음 판 — 고치기: 방금 것을 빼고 그 자리에 새로 남김
+        if (mode == 1 && raw.isNotEmpty()) banggeumBbae()
+        val ap = marksMok()
+        val ireum = malChatgi(alts)
+        if (ireum != null) {
+            // 다음 판 — 되묻지 않고 그대로 남김(틀렸으면 확인 칸 「방금 것 빼기」·「말로 다시 고치기」)
+            JbMalgeotgi.bulKyeogi(bulDanchu(ireum)); Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+            jjalge = true
+            try { pyosi(ireum, jari, malo = true) } finally { jjalge = false }
+            saeBanggeum(ap, raw, jari, gochim = mode == 1); bakkwim?.invoke()
+        } else {
+            // 2.11.0 단추에 없는 말도 말한 그대로 표시로
+            val t = raw.take(20)
+            Girok.namgi("jb_malpyosi_jayu", mapOf("mal" to t))
+            if (t.isEmpty()) alrigi("말씀이 들리지 않았습니다. 다시 눌러 주십시오.")
+            else {   // 다음 판 — 단추에 없는 말도 되묻지 않고 그대로
+                Eum.naegi(EumJong.HWAKSIN); Jindong.hagi("short")
+                jjalge = true
+                try { pyosi(t, jari, malo = true) } finally { jjalge = false }
+                saeBanggeum(ap, raw, jari, gochim = mode == 1); bakkwim?.invoke()
+            }
+        }
     }
 
     /** 2.45.0 (자봉 6단계) 카메라가 승강장 문 번호를 읽었을 때 — 그 걸음 자리에 「승강장 문 4-2」, 말없이 소리·진동(말하며 걷기 중이면)으로 */
