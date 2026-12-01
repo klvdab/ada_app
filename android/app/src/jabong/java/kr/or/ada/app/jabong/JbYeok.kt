@@ -1,7 +1,7 @@
 // 안드로이드 자봉 2.45.0 (261130-A42, 이사장님 지시 2026-11-29 자봉 6단계) — 지하철역 안 점지도 그리기
 // 아이폰 JabongYeok.swift 와 같음.
 //   1. 출발 자리를 정해진 곳에서 — 역 안은 위성이 닿지 않으므로 「약수역 9번 출구」 「개찰구 앞」 「승강장 3-2 타는 곳」처럼 정해진 자리에서 시작
-//      역 이름과 가까운 출구는 땅 위에 있을 때 위성으로 미리 찾음(나스 jeom/yeok.php a=gakkaun·chulgu)
+//      다음 판(2026-12-01 이사장님 「걷는 데 위성 금지」) 역 이름은 봉사자가 넣고 이름으로만 확인(나스 jeom/yeok.php a=chatgi), 출구 번호는 봉사자가 보고 넣음 — 위성 안 씀
 //   2. 역 안은 토막으로 — 출구→개찰구, 개찰구→승강장처럼 한 토막씩, 가는 쪽과 오는 쪽을 따로 그림(협회가 역 단위로 모아 빠진 토막을 봄)
 //   3. 층 바꾸기 — 계단·에스컬레이터·엘리베이터는 기압으로 높이를 재어 몇 미터 오르내렸는지 남김, 엘리베이터는 몇 층에서 내렸는지 말로
 //   4. 역 안 큰 단추판 — 개찰구·출구·승강장·스크린도어·엘리베이터·에스컬레이터·계단·점자블록 갈림·기둥·화장실·고객안내센터·환승 통로
@@ -31,15 +31,9 @@ object JbYeok {
     var chulBeon = ""
     var doJong = ""
     var doBeon = ""
-    /** 가까운 역(이름, 미터)과 가까운 출구(번호, 미터) — 땅 위에서 위성으로 찾은 것 */
-    var gakkaunYeok: List<Pair<String, Int>> = emptyList()
-    var gakkaunChulgu: List<Pair<String, Int>> = emptyList()
     /** 다음 판(이사장님 결정 2026-12-01) 자봉은 이미 출구 앞에 선 봉사자 — 둘레 출구 목록 대신 지금 선 출구 하나를 「3호선 약수역 5번 출구」로 정해 출발 도장.
-     *  출구마다 몇 호선인지 — 그 출구에서 가장 가까운 호선 자리(카카오 「약수역 3호선」 자리)로 어림 */
+     *  호선은 역 이름 확인에서 하나면 저절로, 여럿이면 봉사자가 고름 */
     var hoseon = ""
-    var chulguHoseon: Map<String, String> = emptyMap()
-    /** 위성으로 찾은 지금 선 출구(번호) — 봉사자가 「맞습니다」 하면 출발 도장 */
-    var jigeumChulgu = ""
     var chatneunJung = false
 
     fun yeokBul(y: String): String { val s = y.trim(); return if (s.isEmpty()) "" else if (s.endsWith("역")) s else s + "역" }
@@ -60,12 +54,13 @@ object JbYeok {
     }
 
     /** 다음 판 — 도착은 미리 고르지 않음(봉사자가 「여기가 끝」을 찍는 자리가 도착) */
-    fun junbiDoem(): Boolean = yeok.isNotBlank() && chulJong.isNotEmpty()
+    fun junbiDoem(): Boolean = yeok.isNotBlank() && chulJong.isNotEmpty() && (chulJong != "출구" || chulBeon.isNotBlank())
 
     /** 아직 고르지 않은 것 — 말로 알려 드림 */
     fun bijin(): String = when {
-        yeok.isBlank() -> "역 이름을 먼저 넣어 주십시오. 땅 위에서 지금 선 출구 찾기를 누르시면 저절로 들어갑니다."
+        yeok.isBlank() -> "역 이름을 먼저 넣어 주십시오."
         chulJong.isEmpty() -> "출발 자리를 골라 주십시오."
+        chulJong == "출구" && chulBeon.isBlank() -> "지금 서 계신 출구 번호를 넣어 주십시오. 출구 기둥이나 안내판에 있는 번호입니다."
         else -> ""
     }
 
@@ -88,49 +83,40 @@ object JbYeok {
         put("toMak", chulJong + "→")
     }
 
-    /** 땅 위에서 가까운 역과 출구 찾기 — 이름이 비었으면 가장 가까운 역을 넣음 */
-    fun chatgi(lat: Double, lon: Double, kkeut: (String) -> Unit) {
+    /** 다음 판(이사장님 결정 2026-12-01 「1」 걷는 데 위성 금지) 역 이름으로만 역을 확인 — 위성을 쓰지 않음.
+     *  나스 jeom/yeok.php a=chatgi(서울 지하철 역 목록)로 이름을 바로잡고 그 역의 호선을 받음.
+     *  호선이 하나면 저절로 넣고, 여럿이면 yeokHoseon 에 담아 봉사자가 고르게 함 */
+    var yeokHoseon: List<String> = emptyList()
+    fun hwagin(kkeut: (String) -> Unit) {
         if (chatneunJung) return
+        val q0 = yeok.trim().removeSuffix("역")
+        if (q0.isEmpty()) { kkeut("역 이름을 먼저 넣어 주십시오."); return }
         chatneunJung = true
-        val q = mapOf("lat" to String.format(Locale.US, "%.6f", lat), "lon" to String.format(Locale.US, "%.6f", lon))
-        JbTongsin.getJson("yeok.php", q + ("a" to "gakkaun")) { o ->
+        JbTongsin.getJson("yeok.php", mapOf("a" to "chatgi", "q" to q0)) { o ->
+            chatneunJung = false
             val rows = o?.optJSONArray("rows")
-            val ys = ArrayList<Pair<String, Int>>()
-            val hoJari = ArrayList<Triple<String, Double, Double>>()   // 다음 판 (역, 호선, 자리)
+            val ireum = LinkedHashMap<String, MutableList<String>>()
             if (rows != null) for (i in 0 until rows.length()) {
                 val r = rows.optJSONObject(i) ?: continue
-                val y = r.optString("yeok")
-                if (y.isNotEmpty() && ys.none { it.first == y }) ys.add(y to r.optInt("meter"))
-                val ho = Regex("([0-9]+호선|[가-힣]+선)$").find(r.optString("ireum").trim())?.value ?: ""
-                if (y.isNotEmpty() && ho.isNotEmpty() && r.has("lat")) hoJari.add(Triple("$y|$ho", r.optDouble("lat"), r.optDouble("lon")))
+                val nm = r.optString("nm").trim().removeSuffix("역"); val ho = r.optString("hoseon").trim()
+                if (nm.isEmpty()) continue
+                val l = ireum.getOrPut(nm) { ArrayList() }
+                if (ho.isNotEmpty() && ho !in l) l.add(ho)
             }
-            gakkaunYeok = ys
-            if (ys.isNotEmpty()) yeok = ys[0].first   // 다음 판 — 지금 선 출구 찾기는 늘 가장 가까운 역으로(예전 역 이름이 남아 엉뚱한 역 출구를 찾지 않게)
-            JbTongsin.getJson("yeok.php", q + ("a" to "chulgu") + ("yeok" to yeok.removeSuffix("역"))) { c ->
-                chatneunJung = false
-                val cr = c?.optJSONArray("rows")
-                val cs = ArrayList<Pair<String, Int>>()
-                val ch = HashMap<String, String>()
-                val yh = hoJari.filter { it.first.startsWith(yeok.removeSuffix("역") + "|") }
-                if (cr != null) for (i in 0 until cr.length()) {
-                    val r = cr.optJSONObject(i) ?: continue
-                    val b = r.optString("beon")
-                    if (b.isNotEmpty() && cs.none { it.first == b }) cs.add(b to r.optInt("meter"))
-                    // 그 출구에서 가장 가까운 호선
-                    if (b.isNotEmpty() && yh.isNotEmpty() && r.has("lat")) {
-                        val la = r.optDouble("lat"); val lo = r.optDouble("lon")
-                        yh.minByOrNull { (it.second - la) * (it.second - la) + (it.third - lo) * (it.third - lo) * 0.62 }?.let { ch[b] = it.first.substringAfter("|") }
-                    }
+            when {
+                o == null -> kkeut("협회에 닿지 못했습니다. 역 이름은 넣으신 대로 두고 그릴 수 있습니다.")
+                ireum.isEmpty() -> kkeut("${yeokBul(q0)}을 서울 지하철 역 목록에서 찾지 못했습니다. 이름을 다시 넣으시거나, 넣으신 대로 그대로 그리셔도 됩니다.")
+                ireum.size > 1 -> kkeut("이름이 비슷한 역이 여럿입니다. " + ireum.keys.joinToString(", ") { yeokBul(it) } + ". 역 이름을 끝까지 넣어 주십시오.")
+                else -> {
+                    val (nm, hos) = ireum.entries.first()
+                    yeok = nm; yeokHoseon = hos
+                    if (hos.size == 1) hoseon = hos[0] else if (hoseon !in hos) hoseon = ""
+                    kkeut(when {
+                        hos.size == 1 -> "${hos[0]} ${yeokBul(nm)}입니다. 이제 지금 선 출구 번호를 넣어 주십시오."
+                        hos.size > 1 -> "${yeokBul(nm)}은 " + hos.joinToString(", ") + "이 지납니다. 서 계신 출구가 어느 호선 쪽인지 아시면 고르시고, 모르시면 그대로 두셔도 됩니다."
+                        else -> "${yeokBul(nm)}입니다. 이제 지금 선 출구 번호를 넣어 주십시오."
+                    })
                 }
-                chulguHoseon = ch
-                gakkaunChulgu = cs.sortedBy { it.second }.take(3)
-                jigeumChulgu = gakkaunChulgu.firstOrNull()?.first ?: ""
-                hoseon = ch[jigeumChulgu] ?: ""
-                kkeut(when {
-                    ys.isEmpty() -> "가까운 지하철역을 찾지 못했습니다. 역 이름을 직접 넣어 주십시오."
-                    cs.isEmpty() -> "${yeokBul(yeok)} 앞으로 보입니다. 출구 번호는 찾지 못했습니다. 출구 번호를 넣어 주십시오."
-                    else -> "${jariIreum(yeok, "출구", jigeumChulgu)} 앞입니다. 맞습니까"
-                })
             }
         }
     }
