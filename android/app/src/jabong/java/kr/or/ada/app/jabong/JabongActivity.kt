@@ -158,7 +158,7 @@ class JabongActivity : AppCompatActivity() {
         }
         JabongNae.byeonhwa = { runOnUiThread { boyeojugi() } }
         // 2.45.0 (자봉 6단계) 승강장 문 번호 저절로 읽기 — 읽은 번호는 그 걸음 자리에, 역 안에서 승강장을 남기면 저절로 켬
-        JbMunBeonho.badeum = { b -> Geurigi.munBeonhoBadeum(b) }
+        JbMunBeonho.badeum = { b, sajin, bang -> Geurigi.munBeonhoBadeum(b, sajin, bang) }
         Geurigi.seungGangjang = { runOnUiThread { munBeonhoKyeogi(false) } }
         JabongDaegi.byeonhwa = { runOnUiThread { deopgaeMatchugi() } }
         JabongDaegi.ulimHwamyeon = { runOnUiThread { deopgaeMatchugi() } }
@@ -213,6 +213,8 @@ class JabongActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume(); Wichi.wiseongDolligi(); deopgaeMatchugi(); Ollim.dorawatda(this)
+        JbYeongsang.olligi(this)   // 다음 판 — 못 올린 동영상(와이파이에서만)
+        window.decorView.postDelayed({ if (!isFinishing) Geurigi.motOllinOlligi() }, 4000)   // 다음 판 — 못 올린 길 저절로
         kr.or.ada.app.gilnun.SinhogiEngine.dwiKyeogi(false); kr.or.ada.app.gilnun.SinhogiEngine.saerogochim()   // 2.41.0 음향신호기 앞 살피기
         baeteoriHaruHanbeon()
         if (JbMadang.bakkwim) { JbMadang.bakkwim = false; dasiGeurigi() }   // 2.23.0 동영상을 다 보고 돌아오면 다 보심 표시
@@ -229,9 +231,12 @@ class JabongActivity : AppCompatActivity() {
                 try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (e: Exception) {}
                 return@kameraHeorak
             }
-            JbMunBeonho.sijak(this) { oryu ->
+            // 다음 판 — 역 안은 걷기 시작부터 켜 둠(장면 띄우기·문 번호 읽기·동영상). 말하며 걷기로 마이크를 쓰면 동영상은 소리 없이
+            val gid = Geurigi.gilId?.takeIf { Geurigi.yeokMode }
+            JbMunBeonho.sijak(this, gid, soriDo = !JbMalgeotgi.sseunda(this)) { oryu ->
                 if (oryu != null) Sori.mal(oryu)
-                else { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); Sori.mal("문 번호 저절로 읽기를 켰습니다. 폰 뒤 카메라가 앞을 보게 가슴 앞에 들고, 스크린도어 쪽으로 천천히 걸어 주십시오. 문 번호를 읽으면 그 자리에 남기고 짧게 진동합니다.") }
+                else { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (sonEuro) Sori.mal("카메라를 켰습니다. 화면에 카메라가 비추는 장면이 나옵니다. 승강장에서는 폰 뒤 카메라를 3시나 9시 방향의 스크린도어 쪽으로 돌려 들고 지나가시면 문 옆 표지의 문 번호를 저절로 읽습니다.") }
                 boyeojugi(false)
             }
         }
@@ -481,7 +486,8 @@ class JabongActivity : AppCompatActivity() {
             val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             if (kyeom) window.addFlags(f) else window.clearFlags(f)
         }
-        if (kyeom) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // 다음 판(12-01 약수역 시험) 문 번호 읽기 중에는 화면 켜 두기를 풀지 않음 — 화면이 꺼지면 카메라가 멈춤
+        if (kyeom || JbMunBeonho.kyeojim) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     fun deopgaeMatchugi() {
@@ -548,6 +554,14 @@ class JabongActivity : AppCompatActivity() {
     // MARK: 줄 만들기
 
     fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /** 다음 판 — 카메라가 비추는 장면을 화면에(높이 240) */
+    fun kameraBogi(v: View) {
+        (v.parent as? ViewGroup)?.removeView(v)
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))
+        lp.topMargin = dp(10)
+        nae.addView(v, lp)
+    }
 
     private fun deohagi(v: View) {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -920,7 +934,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         // 2.11.0 방금 마친 길 — 안내 바로 아래에 올리기 단추
         val mid = Geurigi.majimakId
         if (Geurigi.sangtae == Geurigi.Sangtae.SWIM && mid != null && Geurigi.gilChatgi(mid)?.optBoolean("olim", false) == false) {
-            t.danchu(if (Geurigi.olliJung) "올리는 중입니다" else "방금 그린 길 올리기 — 협회 점검을 거쳐 길눈에 실림") { if (!Geurigi.olliJung) Geurigi.olligi(mid) }
+            t.danchu(if (Geurigi.olliJung) "올리는 중입니다" else "아직 못 올린 길 올리기 — 협회 점검을 거쳐 길눈에 실림") { if (!Geurigi.olliJung) Geurigi.olligi(mid) }   // 다음 판 — 저절로 올리지 못했을 때만 보임
         }
         // 2.44.0 (자봉 4단계) 다 걸은 뒤 읽기 — 남긴 표시를 차례로 다시 듣기
         if (Geurigi.sangtae == Geurigi.Sangtae.SWIM && mid != null && Geurigi.majimakGil() != null) {
@@ -974,7 +988,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
                 if (gilJjok > 0) t.danchu("이전 보기") { gilJjok -= 1; t.dasiGeurigi() }
             }
         }
-        t.geul("걷기를 시작하면 마이크가 켜집니다. 걸으시면서 단추에 적힌 말로 말씀하시면 그 자리에 표시가 남고, 화면의 같은 단추에 불이 들어옵니다. 말 대신 단추를 누르셔도 됩니다. 꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 말로 찍은 표시는 폰이 되물어 네라고 하셔야 남습니다.")
+        t.geul("걷기를 시작하면 마이크가 켜집니다. 걸으시면서 단추에 적힌 말로 말씀하시면 그 자리에 표시가 남고, 화면의 같은 단추에 불이 들어옵니다. 말 대신 단추를 누르셔도 됩니다. 꺾이는 곳, 계단, 건널목, 문에 닿는 순간 표시를 남기시면 됩니다. 단추에 없는 것도 말로 표시를 누르고 말씀하시면 그 말 그대로 남길 수 있습니다. 표시를 남기면 안내 말 뒤에 딩동 소리가 나고 폰이 짧게 귀를 엽니다. 그 자리 모습을 한두 마디로 말씀해 주십시오. 말이 멈추면 저절로 끊기고 길어도 10초입니다. 그리는 동안 폰은 방향을 말하거나 되묻지 않습니다. 말씀하시거나 누르신 것은 그대로 남고 짧게 진동합니다. 틀렸으면 아니야라고 하시거나 방금 표시 빼기를 누르십시오.")
         bk.geurigi(t)
     }
 
@@ -985,39 +999,92 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
     private fun yeokKan(t: JabongActivity) {
         t.pyeolchigi("지하철역 안 그리기 — 출구, 개찰구, 승강장 사이를 한 토막씩", yeokPyeol) { yeokPyeol = !yeokPyeol }
         if (!yeokPyeol) return
-        t.geul("역 안은 위성이 닿지 않으므로 정해진 자리에서 시작해 정해진 자리에서 마칩니다. 출구에서 개찰구까지, 개찰구에서 승강장까지처럼 한 토막씩 그리시고, 가는 쪽과 오는 쪽을 따로 그려 주십시오. 땅 위 출구에서 시작하실 때는 먼저 가까운 역 찾기를 누르십시오.")
-        t.danchu(if (JbYeok.chatneunJung) "찾는 중입니다" else "가까운 역 찾기 — 땅 위에서 위성으로") {
-            val w = Wichi.jigeum
-            if (w == null) { Sori.mal("위성 자리를 아직 받지 못했습니다. 땅 위에서 잠시 뒤 다시 눌러 주시거나 역 이름을 직접 넣어 주십시오."); return@danchu }
-            JbYeok.chatgi(w.lat, w.lon) { mal -> Sori.mal(mal); t.dasiGeurigi() }
+        // 다음 판(이사장님 결정 2026-12-01 「1」) 자봉은 이미 출구 앞에 선 봉사자 — 둘레 출구 목록을 늘어놓지 않고 지금 선 출구 하나를 정해 출발 도장.
+        //   도착은 미리 고르지 않음 — 봉사자가 「여기가 끝」을 찍는 자리가 도착
+        t.geul("지금 서 계신 출구 앞에서 시작합니다. 도착은 미리 고르지 않습니다. 다 걸으신 자리에서 여기가 끝을 누르시면 그 자리가 도착이 됩니다.")
+        if (JbYeok.jigeumChulgu.isEmpty()) {
+            t.danchu(if (JbYeok.chatneunJung) "찾는 중입니다" else "지금 선 출구 찾기 — 땅 위에서 위성으로") {
+                val w = Wichi.jigeum
+                if (w == null) { Sori.mal("위성 자리를 아직 받지 못했습니다. 땅 위에서 잠시 뒤 다시 눌러 주시거나 아래에 역 이름과 출구 번호를 넣어 주십시오."); return@danchu }
+                JbYeok.chatgi(w.lat, w.lon) { mal -> Sori.mal(mal); t.dasiGeurigi() }
+            }
+        } else {
+            val ireum = JbYeok.jariIreum(JbYeok.yeok, "출구", JbYeok.jigeumChulgu)
+            t.danchu("맞습니다 — $ireum 앞에서 시작") {
+                JbYeok.chulJong = "출구"; JbYeok.chulBeon = JbYeok.jigeumChulgu
+                val y = JbYeok.gilJeongbo()
+                JbYeok.jigeumChulgu = ""   // 다음 토막은 그 자리에서 다시 찾게(옛 출구가 남아 있지 않게)
+                if (JbMalgeotgi.sseunda(t)) t.maikHeorak("걸으며 말로 표시하려면") { Geurigi.sijak(ireum, y, "") } else Geurigi.sijak(ireum, y, "")
+            }
+            // 두 출구가 가까워 위성으로 가리기 어려울 때만 — 바로 다음 출구가 30미터 안쪽이면 그 출구도
+            val cs = JbYeok.gakkaunChulgu
+            val ch = cs.firstOrNull()
+            for ((b, mt) in cs.drop(1)) if (ch != null && mt - ch.second <= 30) t.danchu("아닙니다 — ${b}번 출구입니다") {
+                JbYeok.jigeumChulgu = b; JbYeok.hoseon = JbYeok.chulguHoseon[b] ?: JbYeok.hoseon
+                Sori.mal("${JbYeok.jariIreum(JbYeok.yeok, "출구", b)} 앞으로 바꿨습니다."); t.dasiGeurigi()
+            }
+            t.danchu("다시 찾기") { JbYeok.jigeumChulgu = ""; t.dasiGeurigi() }
         }
+        // 위성이 안 될 때·역 안에서 이어 그릴 때 — 역 이름과 지금 선 자리를 직접
+        t.pyeolchigi("역 안에서 시작하기 — 역 이름과 지금 선 자리를 직접", yeokJikjeop) { yeokJikjeop = !yeokJikjeop }
+        if (!yeokJikjeop) return
         t.ipryeok("역 이름 — 예: 약수", JbYeok.yeok, InputType.TYPE_CLASS_TEXT) { if (it.isNotBlank()) JbYeok.yeok = it.trim() }
-        for ((y, mt) in JbYeok.gakkaunYeok.drop(1).take(2)) t.danchu("${JbYeok.yeokBul(y)}으로 바꾸기 — 약 ${mt}미터") { JbYeok.yeok = y; Sori.mal("${JbYeok.yeokBul(y)}으로 정했습니다."); t.dasiGeurigi() }
-        for ((b, mt) in JbYeok.gakkaunChulgu) t.danchu("${b}번 출구에서 출발 — 약 ${mt}미터") {
-            JbYeok.chulJong = "출구"; JbYeok.chulBeon = b; Sori.mal("출발 자리를 ${JbYeok.jariIreum(JbYeok.yeok, "출구", b)}로 정했습니다. 이제 도착 자리를 골라 주십시오."); t.dasiGeurigi()
-        }
-        t.geul("출발 자리 — 지금 " + if (JbYeok.chulJong.isEmpty()) "고르지 않음" else JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon))
-        for (j in JbYeok.JARI) t.danchu("출발: $j" + if (JbYeok.chulJong == j) " — 골랐음" else "") { JbYeok.chulJong = j; Sori.mal("출발 자리를 ${j}로 골랐습니다. " + JbYeok.beonMal(j)); t.dasiGeurigi() }
-        if (JbYeok.chulJong.isNotEmpty()) t.ipryeok("출발 " + JbYeok.beonMal(JbYeok.chulJong), JbYeok.chulBeon, InputType.TYPE_CLASS_TEXT) { JbYeok.chulBeon = it.trim() }
-        t.geul("도착 자리 — 지금 " + if (JbYeok.doJong.isEmpty()) "고르지 않음" else JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon))
-        for (j in JbYeok.JARI) t.danchu("도착: $j" + if (JbYeok.doJong == j) " — 골랐음" else "") { JbYeok.doJong = j; Sori.mal("도착 자리를 ${j}로 골랐습니다. " + JbYeok.beonMal(j)); t.dasiGeurigi() }
-        if (JbYeok.doJong.isNotEmpty()) t.ipryeok("도착 " + JbYeok.beonMal(JbYeok.doJong), JbYeok.doBeon, InputType.TYPE_CLASS_TEXT) { JbYeok.doBeon = it.trim() }
+        t.ipryeok("호선 — 예: 3호선(모르면 비움)", JbYeok.hoseon, InputType.TYPE_CLASS_TEXT) { JbYeok.hoseon = it.trim() }
+        t.geul("지금 선 자리 — " + if (JbYeok.chulJong.isEmpty()) "고르지 않음" else JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon))
+        for (j in JbYeok.JARI) t.danchu("지금 선 자리: $j" + if (JbYeok.chulJong == j) " — 골랐음" else "") { JbYeok.chulJong = j; Sori.mal("${j}로 골랐습니다. " + JbYeok.beonMal(j)); t.dasiGeurigi() }
+        if (JbYeok.chulJong.isNotEmpty()) t.ipryeok(JbYeok.beonMal(JbYeok.chulJong), JbYeok.chulBeon, InputType.TYPE_CLASS_TEXT) { JbYeok.chulBeon = it.trim() }
         val chul = JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon)
-        val doo = JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon)
-        t.danchu(if (JbYeok.junbiDoem()) "역 안 걷기 시작 — ${chul}에서 ${doo}까지" else "역 안 걷기 시작 — 아직 고를 것이 남았습니다") {
+        t.danchu(if (JbYeok.junbiDoem()) "역 안 걷기 시작 — ${chul}에서" else "역 안 걷기 시작 — 아직 고를 것이 남았습니다") {
             if (!JbYeok.junbiDoem()) { Sori.mal(JbYeok.bijin()); return@danchu }
             val y = JbYeok.gilJeongbo()
-            if (JbMalgeotgi.sseunda(t)) t.maikHeorak("걸으며 말로 표시하려면") { Geurigi.sijak(chul, y, doo) } else Geurigi.sijak(chul, y, doo)
+            if (JbMalgeotgi.sseunda(t)) t.maikHeorak("걸으며 말로 표시하려면") { Geurigi.sijak(chul, y, "") } else Geurigi.sijak(chul, y, "")
         }
-        if (JbYeok.chulJong.isNotEmpty() && JbYeok.doJong.isNotEmpty()) t.danchu("거꾸로 — 오는 쪽 그리기로 출발과 도착 바꾸기") {
-            val j = JbYeok.chulJong; val b = JbYeok.chulBeon
-            JbYeok.chulJong = JbYeok.doJong; JbYeok.chulBeon = JbYeok.doBeon; JbYeok.doJong = j; JbYeok.doBeon = b
-            Sori.mal("출발과 도착을 바꿨습니다. ${JbYeok.jariIreum(JbYeok.yeok, JbYeok.chulJong, JbYeok.chulBeon)}에서 ${JbYeok.jariIreum(JbYeok.yeok, JbYeok.doJong, JbYeok.doBeon)}까지입니다."); t.dasiGeurigi()
+    }
+    private var yeokJikjeop = false
+
+    private var garaeBeon = ""
+    /** 다음 판 갈래 넣기 화면 */
+    private fun garaeNeokiHwamyeon(t: JabongActivity) {
+        val jigeum = Geurigi.garaeMal()
+        t.geul("갈래 넣기 — " + (if (jigeum.isEmpty()) "아직 넣은 갈래가 없습니다." else "지금까지 $jigeum.") +
+            (if (Geurigi.garaeSi > 0) " ${Geurigi.garaeSi}시 쪽에 무엇이 있는지 골라 주십시오." else " 먼저 시계 방향을 고르십시오. 말로 2시 엘리베이터, 9시 내려가는 계단처럼 하셔도 됩니다."), true)
+        if (Geurigi.garaeSi == 0) {
+            t.keunDanchuPan((1..12).map { "${it}시" }, JbMalgeotgi.bulIreum()) { n ->
+                Geurigi.garaeSi = n.removeSuffix("시").toIntOrNull() ?: 0
+                Sori.mal("${Geurigi.garaeSi}시 쪽입니다. 무엇이 있는지 골라 주십시오."); t.dasiGeurigi()
+            }
+        } else {
+            val si = Geurigi.garaeSi
+            val mok = Geurigi.yeokGarae + Geurigi.GARAE_JONG
+            if (garaeBeon.isNotEmpty()) {   // 출구 번호·승강장 방면 넣기
+                var b = ""
+                val e = t.ipryeok(if (garaeBeon == "출구") "몇 번 출구입니까 — 예: 5" else "어느 방면 승강장입니까 — 예: 금호 방면(모르면 비움)", "", InputType.TYPE_CLASS_TEXT) { b = it }
+                t.chojeom(e)
+                t.danchu("넣기") {
+                    val v = b.trim()
+                    Geurigi.garaeNeoki(si, if (garaeBeon == "출구") (if (v.isEmpty()) "출구" else "${v.removeSuffix("번 출구").removeSuffix("번")}번 출구") else (if (v.isEmpty()) "승강장" else "$v 승강장"))
+                    garaeBeon = ""; t.dasiGeurigi()
+                }
+                t.danchu("그만 — 갈래 고르기로") { garaeBeon = ""; t.dasiGeurigi() }
+                return
+            }
+            t.keunDanchuPan(mok, null) { gal ->
+                if (gal == "출구" || gal == "승강장") { garaeBeon = gal; t.dasiGeurigi() }
+                else { Geurigi.garaeNeoki(si, gal); t.dasiGeurigi() }
+            }
+            t.danchu("말로 넣기 — ${si}시 쪽에 있는 것을 말씀하십시오") {
+                t.maikHeorak { ok -> if (ok) Geurigi.malloGarae() else Sori.mal("말로 넣으려면 마이크와 음성 인식 허락이 필요합니다.") }
+            }
+            t.danchu("시계 방향 다시 고르기") { Geurigi.garaeSi = 0; t.dasiGeurigi() }
         }
+        if (jigeum.isNotEmpty()) t.danchu("방금 넣은 갈래 빼기") { Geurigi.garaeBbaegi(); t.dasiGeurigi() }
+        t.danchu("갈래 다 넣었습니다 — 이어 걷기") { Geurigi.garaeKkeut(); t.dasiGeurigi() }
     }
 
     private fun georeumJung(t: JabongActivity) {
         JbJido.bogi(t) { Geurigi.jidoJigeum() }   // 2.21.0 걷는 화면 위쪽 절반에 지도 — 톡백에는 가림
+        // 다음 판(이사장님 결정 2026-12-01 「1」) 갈림길 갈래 넣기 — 시계 방향 큰 단추 열두 개, 고르면 갈래 단추, 몇 개든, 시간 제한 없이
+        if (Geurigi.garaeIdx >= 0) { garaeNeokiHwamyeon(t); return }
         // 2.35.0 저절로 남긴 뒤 30초 동안 — 틀렸으면 바로 뺌
         if (Geurigi.jadongMa > 0L && System.currentTimeMillis() - Geurigi.jadongMa < 30_000) t.danchu("방금 저절로 남긴 표시 빼기") { Geurigi.jadongBbaegi() }
         // 2.42.0 화면 가득 큰 단추 — 단추 글자가 곧 말로 할 말. 말하며 걷기로 알아들은 단추에 불이 들어옴
@@ -1025,15 +1092,16 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
         if (Geurigi.yeokMode) t.keunDanchuPan(JbYeok.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }   // 2.45.0 역 안 단추판
         else t.keunDanchuPan(Geurigi.KEUN_DANCHU, JbMalgeotgi.bulIreum()) { Geurigi.pyosi(it) }
         if (Geurigi.yeokMode) {   // 2.45.0 승강장 문 번호 저절로 읽기
-            if (JbMunBeonho.kyeojim) t.danchu("문 번호 저절로 읽기 — 켜짐, 누르면 끔") {
+            JbMunBeonho.hwamyeon?.let { v -> if (JbMunBeonho.kyeojim) t.kameraBogi(v) }   // 다음 판 — 카메라가 비추는 장면
+            if (JbMunBeonho.kyeojim) t.danchu("카메라 — 켜짐(장면·문 번호 읽기·동영상), 누르면 끔") {
                 JbMunBeonho.kkeugi(); t.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 Sori.mal("문 번호 저절로 읽기를 껐습니다."); t.dasiGeurigi()
-            } else t.danchu("문 번호 저절로 읽기 — 꺼짐, 승강장에서 누르면 켬") { t.munBeonhoKyeogi(true) }
+            } else t.danchu("카메라 — 꺼짐, 누르면 켬(장면·문 번호 읽기·동영상)") { t.munBeonhoKyeogi(true) }
         }
         t.danchu(if (Geurigi.malDeutneun) "말로 표시 — 듣는 중" else "말로 표시 — 누르고 계단 시작처럼 말씀하십시오") {
             t.maikHeorak { ok -> if (ok) Geurigi.malloPyosi() else Sori.mal("말로 표시하려면 마이크와 음성 인식 허락이 필요합니다.") }
         }
-        t.danchu("다 걸었습니다") { Geurigi.kkeut() }
+        t.danchu(if (Geurigi.yeokMode) "여기가 끝 — 다 걸었습니다" else "다 걸었습니다") { Geurigi.kkeut() }   // 다음 판 — 역 안은 찍는 자리가 도착
         t.danchu("음향신호기 울리기 — 신호 안내") { t.sinhogiHagi { kr.or.ada.app.gilnun.SinhogiEngine.ulligi(2) } }   // 2.41.0 건널목 앞에서 바로
         bk.geurigi(t)   // 2.9.0
         t.pyeolchigi("다른 표시와 도구", pyeolchim) { pyeolchim = !pyeolchim }
@@ -1554,7 +1622,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "처음 등록" to "자봉 앱을 처음 여시면 한 번만 등록합니다. 이름, 연락처, 네 자리 숫자만 적고 등록 마치기를 누르시면 1분이면 끝납니다. 1365 아이디는 나중에 내 기록 탭에서 넣으시면 됩니다. 칸이 비었거나 맞지 않으면 무엇이 모자란지 말로 알려 드립니다. 등록을 마치면 큰 박수와 함께 환영 화면에서 자봉 번호를 알려 드리고, 첫 길 그려 보기를 누르시면 그리기 탭으로 갑니다. 처음 그리실 때는 그리기 화면에 세 가지만 알려 드립니다. 보폭부터 재기, 문 앞에서 시작하기, 꺾이는 그 자리에서 꺾임 누르기입니다. 첫 점지도를 올리시면 큰 박수로 축하드리고, 그리기 탭에 더 잘 그리고 싶으시면 2편 동영상 보기 단추가 나옵니다. 웹 자봉에서 이미 등록하셨으면 자봉 번호와 네 자리 숫자로 이어서 쓰십시오.",   // 2.23.0
             "교육 마당·사용법 동영상" to "내 기록 탭 아래쪽에 있습니다. 사용법 동영상 네 편(1편 설치와 처음 등록, 2편 점지도 그리기, 3편 부탁 길과 AI 밑그림, 4편 점검과 보완)을 앱 안에서 바로 보실 수 있고, 한 편이 2분 안팎입니다. 끝까지 보신 편에는 다 보심이 붙습니다. 동영상 화면에는 닫기, 멈춤과 재생, 10초 뒤로, 10초 앞으로, 처음부터 다시 보기, 다음 편 단추가 있습니다. 협회 점검에서 고칠 곳이 나오면 보완 부탁 화면의 도움 되는 동영상으로 맞는 편을 바로 여실 수 있습니다. 점지도 일곱 가지 약속도 이 교육 마당에서 보고 들으십니다. 첫 점지도, 약속 일곱 익힘, 동영상 다 보심, 길 열 개처럼 해 보신 만큼 배지가 늘어납니다.",   // 2.23.0
             "실력 다지기" to "교육 마당에 있는 아홉 문제입니다. 꼭 푸셔야 하는 것은 아니고, 더 잘하고 싶으실 때 편하게 풀어 보시면 됩니다. 문제와 고를 말 넷(가, 나, 다, 라)을 읽어 드리고, 맞히면 박수 소리와 진동으로, 틀리면 아쉽네요와 함께 풀이를 들려 드리니 한 번 더 고르시면 됩니다. 아홉 문제를 모두 맞히시면 약속 일곱 익힘 배지를 드리고, 교육을 마친 날짜가 협회 등록 창고에 남습니다.",   // 2.23.0
-            "새 표시 — 낙상 주의, 길 폭, 되돌아가는 곳" to "다른 표시와 도구 펼치기 안에 있습니다. 옆으로 떨어질 수 있는 곳(물가, 낭떠러지, 턱 없는 가장자리 같은 곳)이 시작되는 자리에서 낙상 주의 시작을 위험한 쪽에 맞춰 3시 쪽, 9시 쪽, 양쪽 가운데 하나로 누르시고, 위험이 끝나는 자리에서 낙상 주의 끝을 누르십시오. 그 사이 걸음과 거리를 적어 두면 길눈이 이 구간 앞에서 미리 알리고, 구간 안에서는 위험한 쪽으로 반 걸음만 비켜나도 끌 수 없는 경고로 겹으로 살핍니다. 끝을 빠뜨리시면 길눈은 시작 표시부터 열 걸음을 구간으로 봅니다. 길 폭이 바뀌는 곳에서는 길 폭 좁음, 보통, 넓음을 남겨 주십시오. 길이 막혀 돌아서 되돌아가야 하는 곳은 그 자리에서 되돌아가는 곳을 누르시고, 돌아서서 이어 걸으십시오. 말로 표시에서 3시 쪽 낙상, 낙상 끝, 좁은 길, 유턴처럼 말씀하셔도 됩니다.",   // 2.20.0 (261010-A16, 이사장님 승인 2026-10-10)
+            "새 표시 — 낙상 주의, 길 폭, 막다른 길과 유턴" to "다른 표시와 도구 펼치기 안에 있습니다. 옆으로 떨어질 수 있는 곳(물가, 낭떠러지, 턱 없는 가장자리 같은 곳)이 시작되는 자리에서 낙상 주의 시작을 위험한 쪽에 맞춰 3시 쪽, 9시 쪽, 양쪽 가운데 하나로 누르시고, 위험이 끝나는 자리에서 낙상 주의 끝을 누르십시오. 그 사이 걸음과 거리를 적어 두면 길눈이 이 구간 앞에서 미리 알리고, 구간 안에서는 위험한 쪽으로 반 걸음만 비켜나도 끌 수 없는 경고로 겹으로 살핍니다. 끝을 빠뜨리시면 길눈은 시작 표시부터 열 걸음을 구간으로 봅니다. 길 폭이 바뀌는 곳에서는 길 폭 좁음, 보통, 넓음을 남겨 주십시오. 길이 없어 더 갈 수 없는 곳은 막다른 길을, 찾는 곳이 돌아선 쪽에 있어 방향을 틀어 가는 곳은 3시 방향으로 유턴이나 9시 방향으로 유턴을 누르십시오. 길눈은 막다른 길에서 막다른 길이니 되돌아가시라고, 유턴에서는 몇 걸음 가면 무엇이 있는지까지 알려 드립니다. 말로 3시 쪽 낙상, 낙상 끝, 좁은 길, 막다른 길, 오른쪽으로 유턴처럼 말씀하셔도 됩니다. 유턴이라고만 하시면 폰이 몸이 돈 쪽으로 3시, 9시를 정합니다.",   // 2.20.0 (261010-A16, 이사장님 승인 2026-10-10)
             "AI 밑그림과 지도" to "AI 밑그림은 협회 걷기 길찾기가 짐작한 길입니다. 밑그림은 짐작일 뿐, 실제로 걷는 길이 정답입니다. 그려 주세요 부탁을 열면 맨 위 AI 밑그림 듣기로 몇 미터 가서 몇 시 방향으로 꺾는지 미리 들으실 수 있습니다. 부탁 길을 출발 자리에서 걷기 시작하시면 밑그림을 받아 들려 드리고, 걷는 동안 밑그림의 꺾는 곳 15미터 앞에서 한 번씩 미리 알려 드립니다(다른 표시와 도구 펼치기 안에서 끄고 켬). 다 걸으시면 밑그림과 견주어 15미터 넘게 어긋난 구간과 꺾임 표시가 빠졌을 수 있는 곳을 알려 드립니다. 막지는 않으며, 그린 길 화면에서 까닭 말로 남기기를 눌러 공사 중이라 돌아갔습니다처럼 남겨 주시면 올릴 때 협회 점검에 함께 갑니다. 밑그림은 봉사자께만 쓰이고 길눈 이용자께 점지도로 가지 않습니다. 눈으로 보시는 분께는 걷는 화면 위쪽에 지도가 나옵니다. 회색 점선이 밑그림, 파란 선이 걸은 자취, 점이 표시, 주황이 어긋난 구간, 빨강 반짝임이 표시가 빠졌을 수 있는 곳이고, 걷는 쪽이 위로 오게 돌아갑니다. 톡백을 쓰실 때는 지도를 가립니다.",   // 2.21.0 (261012-A17, 이사장님 승인 2026-10-12)
             "점지도 일곱 가지 약속" to "시작과 끝은 문 앞에서, 걸음을 끊지 않기, 폰은 가슴 앞에 걷는 쪽으로, 꺾이는 그 자리에서 바로 표시, 짝 표시는 시작과 끝을 함께, 보폭은 걷기 전에, 표시마다 짧게 말로 남기기입니다. 서버의 점지도 점검과 같은 잣대라, 약속대로 걸으시면 점검을 통과합니다. 내 기록 탭 교육 마당의 점지도 일곱 가지 약속 보기에서 언제든 보고 들으실 수 있습니다. 약속 한 장을 누르시면 그 약속만 다시 들으실 수 있습니다.",
             "탭 넷" to "화면 아래에 그리기, 나눔, 내 기록, 알림·설정 탭이 있고, 속 화면에서도 늘 보입니다. 속 화면의 뒤로 단추는 위에 하나 있고, 폰의 뒤로 동작을 하셔도 앞 화면으로 갑니다. 첫 화면에서는 앱 밖으로 나가지 않고 여기가 첫 화면이라고 알려 드립니다. 같은 탭을 한 번 더 누르시면 그 탭의 첫 화면으로 갑니다.",
@@ -1577,23 +1645,23 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "볼거리 표시" to "점지도 그리기 화면에 볼거리 표시 펼치기가 있습니다. 팽나무, 동상, 안내판, 분수처럼 길손님이 찾아가실 만한 것 바로 앞에 서서, 이름과 만져지는 것과 다가가는 법(예를 들어 오른손을 뻗으면 줄기가 닿습니다, 둘레에 낮은 나무 울타리가 있습니다)을 적고 볼거리 남기기를 누르시면 지금 자리와 함께 협회 서버에 남습니다. 걷기 전에도, 그리는 중에도 남길 수 있습니다. 길손님이 그곳을 목적지로 걸어오시면 마지막 스무 걸음을 이 자리로 이끌고, 닿으면 남겨 주신 말을 들려 드립니다. 남기면 박수로 고마움을 전합니다.",
             "점지도 그리기" to "그리기 탭에서 엽니다. 보폭을 먼저 재 두셔야 시작할 수 있습니다. 걷기 시작을 누르시면 출발한 자리 주소를 저절로 적고, 걸음 수와 방향, 위성 자리, 높이를 1초마다 폰 안에 기록합니다. 걷기 시작을 누르신 뒤 처음 15초 동안 폰이 그 전에 걸은 걸음을 한꺼번에 보내 걸음이 갑자기 크게 늘면 그만큼은 저절로 뺍니다. 화면이 꺼지거나 다른 앱을 쓰셔도 알림 칸의 자봉이 붙들어 이어 갑니다. 길을 접어드시면 무슨 길에 접어드셨는지 알려 드립니다. 다 걸었습니다를 누르시면 걸음과 거리, 표시 수를 말씀드리고 도착한 자리 주소를 적어 그린 길로 폰에 담아 둡니다. 그린 길은 같은 화면의 그린 길 펼치기에서 다섯 개씩 보시고, 다섯 줄 아래의 더 보기로 다음 다섯을, 이전 보기로 앞의 다섯을 봅니다. 다 걸으신 뒤 안내 바로 아래 방금 그린 길 올리기를 누르시면 협회로 올라가고, 그린 길 줄을 누르시면 그 길의 올리기, 이름 고치기, 지우기 화면이 열립니다.",
             "방향은 시계 방향으로" to "점지도의 모든 방향은 시계 방향으로 남깁니다. 걷는 쪽이 12시, 오른손 쪽이 3시, 뒤가 6시, 왼손 쪽이 9시입니다. 꺾임 단추를 누르시면 몸이 돈 만큼 폰이 재서 2시 방향으로 꺾임처럼 남기고, 폰이 먼저 여쭐 때는 실제로 도신 만큼 2시 방향으로 꺾이셨습니까처럼 여쭙니다. 말로 표시에서는 3시, 3시 방향이라고 말씀하셔도 되고, 오른쪽이라고 하셔도 3시 방향으로 꺾임으로 남깁니다. 표시마다 짧게 말을 남기실 때도 3시 방향에 화단 턱이 있습니다처럼 시계 방향으로 말씀해 주십시오.",
-            "그린 길 올리기" to "다 걸으신 뒤 안내 바로 아래의 방금 그린 길 올리기를 누르시거나, 그린 길 펼치기에서 길을 골라 이 길 올리기를 누르십시오. 협회 서버가 점지도 일곱 가지 약속의 잣대로 점검해, 통과한 길만 점지도 창고에 넣어 길손님이 쓰시게 합니다. 고칠 곳이 있으면 40걸음째에서 길이 크게 꺾였는데 꺾임 표시가 없습니다처럼 걸음 자리로 알려 드리고 올리지 않습니다. 출발지나 도착지 이름이 빠진 것은 그 화면에서 바로 넣고 다시 올리시면 되고, 걸음이나 표시가 빠진 구간은 다시 걸어 새로 그려 주십시오. 함께한 기록판에는 올린 길만 셈합니다. 그린 길 줄에서 올림, 올리기 전, 고칠 곳 있음으로 들립니다.",
+            "그린 길 올리기" to "다 걸었습니다(역 안은 여기가 끝)를 누르시면 저절로 협회로 올라갑니다. 인터넷이 안 되면 폰에 두었다가 이어지는 대로, 앱을 다시 여실 때 저절로 올립니다. 그래도 못 올린 길은 안내 바로 아래 아직 못 올린 길 올리기를 누르시거나, 그린 길 펼치기에서 길을 골라 이 길 올리기를 누르십시오. 협회 서버가 점지도 일곱 가지 약속의 잣대로 점검해, 통과한 길만 점지도 창고에 넣어 길손님이 쓰시게 합니다. 고칠 곳이 있으면 40걸음째에서 길이 크게 꺾였는데 꺾임 표시가 없습니다처럼 걸음 자리로 알려 드리고 올리지 않습니다. 출발지나 도착지 이름이 빠진 것은 그 화면에서 바로 넣고 다시 올리시면 되고, 걸음이나 표시가 빠진 구간은 다시 걸어 새로 그려 주십시오. 함께한 기록판에는 올린 길만 셈합니다. 그린 길 줄에서 올림, 올리기 전, 고칠 곳 있음으로 들립니다.",
             "그린 길 지우기" to "잘못 그린 길은 그린 길 펼치기에서 길을 골라 이 길 지우기를 누르십시오. 이 길을 지울까요 하고 한 번 여쭙고, 네 — 이 길 지우기를 누르시면 폰 안의 길과 그 길의 목소리 토막이 지워집니다. 이미 협회에 올린 길은 협회 창고에 그대로 남습니다.",
             "출발지와 도착지 이름" to "출발지와 도착지는 위성이 잡은 주소가 저절로 들어갑니다. 직접 넣고 싶으시면 걷기 시작 아래의 출발지 이름 칸에 적고 걷기 시작을 누르십시오. 그리는 중에는 다른 표시와 도구 펼치기 안에서, 다 그린 뒤에는 그린 길 화면의 출발지·도착지 이름 고치기에서 적으실 수 있습니다. 직접 넣으신 이름이 있으면 위성 주소로 덮어쓰지 않습니다. GS25 마로니에점 문 앞처럼 문 앞 자리까지 적어 주시면 길손님이 찾아가시기 좋습니다.",
             // 261019 이사장님 승인 「1」 — 실제로 없는 「진동」 말을 뺌
             "안내 말소리 끄기" to "그리는 중 다른 표시와 도구 펼치기 안의 안내 말소리를 끄시면 앱이 하는 안내 말소리가 멈추고, 같은 안내가 화면 글자로만 나옵니다. 톡백을 쓰시면 톡백이 그 안내를 읽습니다. 지금 상태 듣기도 화면 글자로 보여 드립니다. 설정의 말소리와 같은 스위치입니다. 처음 설치하시면 안내 말소리는 꺼져 있습니다. 소리로 들으시려면 설정의 말소리나 그리는 중 펼치기 안의 안내 말소리를 켜 주십시오.",
-            "표시 남기기" to "그리는 중 화면 겉에 큰 단추 열여덟 가지(꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 되돌아가는 곳, 올라가는 계단 시작, 내려가는 계단 시작, 계단 끝, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳)가 두 칸씩 크게 있고, 다른 표시와 도구 펼치기 안에 나머지 표시들과 잠깐 멈춤, 계단 칸수 고치기가 있습니다. 계단과 횡단보도는 시작을 찍으면 끝도 꼭 찍으셔야 하며, 그 사이 칸수와 걸음을 셈해 알려 드립니다. 에스컬레이터, 지하철, 버스는 탈 때와 내릴 때를 찍으시면 그 사이는 걸음으로 재지 않습니다. 문은 딱 찍고 두 걸음 앞에서 한 번 더 찍으셔야 확실한 문이 됩니다.",
+            "표시 남기기" to "그리는 중 화면 겉에 큰 단추(꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 막다른 길, 3시 방향으로 유턴, 9시 방향으로 유턴, 계단 시작, 계단 끝, 올라가는 계단 시작, 내려가는 계단 시작, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳)가 두 칸씩 크게 있고, 다른 표시와 도구 펼치기 안에 나머지 표시들과 잠깐 멈춤, 계단 칸수 고치기가 있습니다. 계단은 계단 시작만 찍으셔도 됩니다. 폰이 높이로 올라가는지 내려가는지 바로잡고, 평지를 열 걸음쯤 걸으시면 계단 끝을 처음 평지가 된 자리에 저절로 남깁니다. 쉼터를 사이에 두고 이어지는 계단은 한 묶음으로 남기고, 16, 16, 13 계단처럼 칸 수를 말씀하시면 그대로 담습니다. 한두 칸짜리 짧은 계단은 폰이 가리지 못하니 계단 세 칸처럼 말씀해 주십시오. 역 안처럼 높이가 흔들리는 곳에서는 폰이 바로잡지 않으니 계단 끝도 찍어 주십시오. 횡단보도는 시작을 찍으면 끝도 꼭 찍으셔야 하며, 그 사이 걸음을 셈합니다. 에스컬레이터, 지하철, 버스는 탈 때와 내릴 때를 찍으시면 그 사이는 걸음으로 재지 않습니다. 문은 딱 찍고 두 걸음 앞에서 한 번 더 찍으셔야 확실한 문이 됩니다.",
             // 2.34.0 (261025-A30, 이사장님 승인 2026-10-25 — 박재욱 현장영상해설사 물음, 아이폰 2.34.0과 같음)
             "점자블록 — 가까운 길로 그리고 있는지 없는지만" to "점자블록은 이어졌다 끊어졌다 하는 곳이 많습니다. 그래서 점지도는 점자블록을 따라 돌아가는 길이 아니라 가깝고 안전한 길로 그려 주십시오. 그리고 그 길 위에서 점자블록이 있는지 없는지만 남겨 주십시오. 점자블록이 시작되는 곳에서 점자블록 있음을, 끊어지는 곳에서 점자블록 끊김을, 끊겼다가 다시 나오는 곳에서 점자블록 다시 이어짐을 누르십시오. 말로 표시에서 점자블록 있음, 점자블록 끊김, 점자블록 다시 이어짐이라고 말씀하셔도 됩니다. 길손님께는 그 자리 앞에서 미리, 닿으시면 한 번 더 알려 드립니다. 끊기는 곳이 길손님이 가장 헷갈리시는 곳이니, 목소리 토막에 끊긴 뒤 무엇을 따라가면 되는지, 예를 들어 9시 방향 화단 턱을 따라가시면 됩니다처럼 한마디 남겨 주시면 더 좋습니다. 가까운 길이라도 차가 다니는 길이거나 위험한 곳이 있으면 안전한 길을 먼저 고르시고 조심할 곳을 남겨 주십시오.",
             "꺾임과 굽은 길" to "길이 꺾이는 곳에서는 꺾임 단추 하나만 누르시고 그대로 돌아서 걸으시면 됩니다. 몇 시 방향인지는 고르지 않으셔도 됩니다. 폰의 회전 센서가 몸이 돈 만큼 재서, 다 도신 뒤 2시 방향으로 꺾임처럼 남기고 한 번 알려 드립니다. 위성은 쓰지 않으므로 건물 옆에서도 맞습니다. 25도보다 적게 도셨으면 꺾임이 아니므로 남기지 않습니다. 방향이 틀렸으면 곧바로 말로 표시를 누르고 몇 시 방향인지 말씀하시면, 새로 남기지 않고 방금 것을 고칩니다. 공원 산책로나 건물을 끼고 도는 길처럼 몇 걸음에 걸쳐 둥글게 돌아가는 곳은 굽은 길이 시작되는 곳에서 굽은 길 시작을, 다 돌아 곧장 가게 되는 곳에서 굽은 길 끝을 누르십시오. 그 사이 걸음과 돈 방향을 폰이 재서 15걸음 동안 3시 방향으로 천천히 굽은 길처럼 남기고, 길손님께는 굽은 길 앞에서 미리 알려 드립니다. 목소리 토막을 켜 두셨으면 딩동 소리 뒤에 꺾는 곳에서 손이나 지팡이로 알 수 있는 것, 예를 들어 벽이 끝나는 모서리처럼 한마디 남겨 주십시오. 길손님이 걸으실 때 그 목소리를 들려 드립니다. 꺾임과 굽은 길은 폰이 저절로 남기기도 합니다. 걷다가 몸이 35도 넘게 돌고 다시 곧게 걸으시면, 12걸음 안에 다 돈 것은 꺾임으로, 더 길게 천천히 돈 것은 굽은 길로 폰이 알아채 남기고 짧게 진동합니다. 틀렸으면 30초 안에 화면 맨 위의 방금 저절로 남긴 표시 빼기를 누르십시오. 손으로 꺾임이나 굽은 길을 누르신 자리에서는 저절로 남기지 않습니다. 다른 표시와 도구 펼치기 안의 꺾임·굽은 길 저절로 남기기로 끄고 켤 수 있으며, 처음에는 켜져 있습니다. 올린 점지도는 협회가 A급, B급, C급으로 매깁니다. A급은 점검에서 고칠 곳이 없고 출발과 도착 이름이 있으며 걸음 거리와 위성 거리가 거의 맞는 길입니다. B급은 고칠 곳이 3곳 이하인 길, C급은 걸음이 빈 구간이 있거나 고칠 곳이 많은 길입니다. B급과 C급은 보완 목록에 올라 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있고, 보완해서 기준을 넘으면 등급이 저절로 오릅니다.",
-            "승강장 문 번호 저절로 읽기와 갈래길" to "역 안을 그리실 때 걷는 화면의 문 번호 저절로 읽기를 켜시거나 승강장 단추를 누르시면 폰 뒤 카메라가 켜집니다. 폰 뒤 카메라가 앞을 보게 가슴 앞에 드시고 스크린도어 쪽으로 천천히 걸으십시오. 스크린도어에 붙은 4-2 같은 칸과 문 번호를 폰이 저절로 읽어, 그 걸음 자리에 승강장 문 4-2 표시를 남기고 짧게 진동합니다. 점자를 만지거나 서 계신 분께 비켜 달라고 하지 않으셔도 됩니다. 같은 번호를 두 번 읽어야 남기므로 헛읽기가 적고, 같은 문은 20초 안에 다시 남기지 않습니다. 사진은 남기지 않고 화면에 띄우지도 않으며 인터넷 없이 폰 안에서 읽습니다. 읽는 동안에는 화면이 꺼지지 않습니다. 다 걸었습니다를 누르시면 저절로 꺼집니다. 이렇게 모인 문 번호로 길눈이 계단이나 엘리베이터에서 몇 걸음 가면 몇 번 문인지 알려 드리게 됩니다. 점자블록 갈림을 누르시거나 말씀하시면 폰이 몇 시 쪽이 어디로 가는지 여쭙니다. 12초 안에 9시 쪽 화장실, 12시 쪽 개찰구처럼 말씀하시면 그 갈림 표시에 그대로 적고, 길눈이 갈림길마다 갈래와 방향을 알려 드립니다. 말하며 걷기 중에는 폰이 말하지 않고, 점자블록 갈림이라고 하신 뒤 이어서 갈래를 말씀하시면 됩니다. 카메라 허락이 없으면 그 자리에서 설정을 열어 드립니다.",
-            "지하철역 안 점지도 그리기" to "그리기 탭의 지하철역 안 그리기 펼치기에서 합니다. 역 안은 위성이 닿지 않으므로 정해진 자리에서 시작해 정해진 자리에서 마칩니다. 출구에서 개찰구까지, 개찰구에서 승강장 타는 곳까지처럼 한 토막씩 그리시고, 같은 토막을 오는 쪽으로도 따로 그려 주십시오. 오는 쪽은 거꾸로 단추를 누르면 출발과 도착이 바뀝니다. 땅 위 출구에서 시작하실 때는 먼저 가까운 역 찾기를 누르십시오. 위성으로 가까운 역 이름을 넣고 가까운 출구를 거리 차례로 보여 드립니다. 몇 번 출구에서 출발 단추를 누르시면 출발 자리가 곧바로 정해집니다. 역 안에서 시작하실 때는 역 이름을 직접 넣으시고, 출발과 도착을 출구, 개찰구, 승강장 타는 곳, 환승 통로, 엘리베이터 앞 가운데서 고른 뒤 번호 칸에 출구 번호나 타는 곳 번호(예: 3-2)를 넣으십시오. 그다음 역 안 걷기 시작을 누르십시오. 걷는 동안 큰 단추판이 역 안 것으로 바뀝니다. 개찰구, 넓은 개찰구, 출구, 승강장, 스크린도어, 엘리베이터 탐과 엘리베이터 내림, 에스컬레이터, 계단, 점자블록 갈림, 기둥, 환승 통로, 화장실, 고객안내센터가 있고, 단추에 적힌 말로 말씀하셔도 됩니다. 계단, 에스컬레이터, 엘리베이터는 폰이 높이를 재어 몇 미터 오르내렸는지 남깁니다. 엘리베이터에서 내리시면 몇 층인지 지하 2층처럼 말씀하시거나 다른 표시와 도구에서 층 단추를 눌러 주십시오. 역 안은 쇠붙이가 많아 나침반이 틀리므로 방향은 회전 센서로만 잽니다. 폰을 가슴 앞에 바로 들고 걸어 주십시오. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오. 협회는 올라온 토막을 역마다 모아 어느 토막이 빠졌는지 살펴 보완을 부탁드립니다.",
+            "승강장 문 번호 저절로 읽기와 갈래길" to "역 안을 그리시면 걷기 시작부터 폰 뒤 카메라가 켜지고, 화면에 카메라가 비추는 장면이 나옵니다. 승강장에서는 폰 뒤 카메라를 3시나 9시 방향의 스크린도어 쪽으로 돌려 들고 지나가기만 하시면, 문 옆 묵자 표지의 4-2 같은 칸과 문 번호, 어느 방면인지를 폰이 저절로 읽어 그 걸음 자리에 승강장 문 4-2 표시를 남기고 진동합니다. 멈추거나 점자를 만지지 않으셔도 됩니다. 읽은 표지 둘레만 잘라 사진으로 붙여, 협회가 번호가 맞는지 살핍니다. 역 안을 걷는 동안은 걷는 길을 동영상으로도 담아 두었다가 와이파이에 이어졌을 때 협회로 올립니다. 말하며 걷기로 마이크를 쓰시는 동안은 동영상에 소리가 담기지 않습니다. 카메라 단추로 끄고 켤 수 있습니다. 갈림길에서는 갈림길, 갈래길, 점자블록 갈림 가운데 어느 말이든 하시거나 단추를 누르시면 갈래 넣기 화면이 됩니다. 1시부터 12시까지 시계 방향을 고르고 그 쪽에 있는 것(화장실, 출구, 에스컬레이터, 계단, 엘리베이터, 개찰구, 승강장, 그 역의 승강기 이름 등)을 고르십시오. 갈래는 몇 개든 넣을 수 있고 시간 제한은 없습니다. 말로 2시 엘리베이터, 9시 내려가는 계단처럼 이어서 말씀하셔도 됩니다. 다 넣으시면 갈래 다 넣었습니다를 누르십시오. 길눈은 갈림길에서 갈래를 모두 알려 드립니다.",
+            "지하철역 안 점지도 그리기" to "그리기 탭의 지하철역 안 그리기 펼치기에서 합니다. 이미 출구 앞에 서 계시므로 둘레 출구를 늘어놓지 않습니다. 지금 선 출구 찾기를 누르시면 3호선 약수역 5번 출구 앞입니다처럼 지금 서 계신 출구 하나를 알려 드리고, 맞습니다를 누르시면 그 자리를 출발 도장으로 찍고 걷기를 시작합니다. 두 출구가 아주 가까우면 다른 출구를 고를 수 있습니다. 위성이 안 될 때나 역 안에서 이어 그리실 때는 역 안에서 시작하기를 펼쳐 역 이름과 지금 선 자리를 넣으십시오. 도착은 미리 고르지 않습니다. 다 걸으신 자리에서 여기가 끝을 누르시거나 말씀하시면 그 자리가 도착이 되고, 마지막에 남긴 표시(문 번호, 개찰구 등)로 이름을 붙입니다. 그리는 동안 폰은 방향을 말하거나 되묻지 않고 진동만 합니다. 계단, 에스컬레이터, 엘리베이터는 폰이 높이를 재지만 역 안은 열차 바람으로 높이가 흔들리기 쉬워, 흔들릴 때는 폰이 바로잡지 않습니다. 계단 칸 수는 16, 16, 13 계단처럼 말씀해 주시면 가장 정확합니다. 승강장에서는 가장자리 쪽으로 걷지 마시고 점자블록 안쪽으로 걸어 주십시오. 다 마치면 저절로 협회로 올라갑니다. 안드로이드 폰은 역 안에서 표시를 남길 때마다 둘레의 지하철 비콘 번호와 세기를 함께 남깁니다. 비콘은 소리를 내지 않고 번호만 내보내는 블루투스 장치로, 모이면 길눈이 위성 없이 지금 어느 기준점 근처인지 알아챕니다. 사람의 폰이나 이어폰 같은 기기는 남기지 않습니다.",
             "폰이 먼저 찾는 꺾임" to "걸으시다 몸이 돌면 폰이 회전 센서로 알아보고 꺾임을 먼저 남깁니다. 맞으면 꺾임 단추를 누르시거나 꺾임이라고 말씀하십시오. 폰이 찾은 꺾임이 맞다고 담깁니다. 몇 시 방향이 다르면 3시 방향으로 꺾임처럼 말씀하시면 그대로 고칩니다. 틀렸으면 아니야라고 하시거나 방금 저절로 남긴 표시 빼기를 누르십시오. 말하며 걷기 중에는 폰이 말하지 않고 꺾임 단추에 불을 켜고 소리를 냅니다.",
             "계단과 횡단보도 끝은 저절로" to "계단 시작을 남기시면, 계단이 끝나 평지를 걸으실 때 폰이 높이로 알아보고 계단 끝을 저절로 남깁니다. 횡단보도는 건너편 인도에 올라서시면 끝을 눌러 주십시오. 끝을 잊으시고 다른 표시를 남기시면 그 자리에 끝을 저절로 남기고, 다 걸었습니다를 누르시면 다 걸은 자리에 남깁니다. 저절로 남긴 끝은 협회 점검에서 한 번 더 살핍니다.",
             "걷는 자리 점검과 다 걸은 뒤 읽기" to "걸으시는 동안 걸음이 세어지지 않거나 고르게 세어지지 않으면 그 자리에서 바로 알려 드립니다. 그때는 폰을 가슴 앞에 바로 들고 일정하게 걸어 주십시오. 다 걸었습니다를 누르시면 남기신 표시를 차례로, 앞 표시에서 몇 걸음 가서 무엇인지 읽어 드립니다. 다시 들으시려면 방금 그린 길 차례로 다시 듣기를 누르십시오. 틀린 곳이 있으면 그 길을 지우고 다시 그려 주십시오.",
             "말하며 걷기 — 걸으며 말로 표시" to "걷기 시작을 누르면 다 걸었습니다를 누를 때까지 마이크가 켜져 있습니다. 걸으시면서 단추에 적힌 말, 예를 들어 3시 방향으로 꺾임, 올라가는 계단 시작, 계단 끝, 횡단보도 건너기 시작, 문처럼 말씀하시면 말을 시작한 그 걸음 자리에 표시가 남습니다. 알아들으면 화면의 같은 이름 단추에 3초 동안 노랗게 불이 들어오고 짧은 소리와 진동이 한 번 납니다. 자봉은 이때 말로 대답하지 않습니다. 틀렸으면 30초 안에 아니야 또는 취소라고 하시면 방금 말로 남긴 표시를 뺍니다. 단추에 없는 말, 예를 들어 바닥이 미끄러워요는 표시로 만들지 않고 그 자리의 말 기록으로 남겨 협회가 길 안내에 쓸 말을 고릅니다. 자봉이 안내 말을 하는 동안 들어온 말은 받지 않습니다. 말 대신 큰 단추를 누르셔도 똑같이 남습니다. 끄시려면 걷는 화면의 다른 표시와 도구에서 말하며 걷기를 누르십시오. 처음 쓰실 때 마이크 허락을 여쭙니다.",
-            "큰 단추 — 걷는 화면" to "걷는 화면에는 꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 되돌아가는 곳, 올라가는 계단 시작, 내려가는 계단 시작, 계단 끝, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳 단추가 두 칸씩 크게 놓여 있습니다. 단추 글자가 곧 말로 하실 말입니다. 그 밖의 표시는 다른 표시와 도구를 펼치면 있습니다.",
-            "말로 표시" to "손이 바쁘실 때 말로 표시 단추를 누르고 계단 시작, 3시 방향, 횡단보도 끝, 문처럼 말씀하시면 단추를 누른 그 자리에 표시를 남깁니다. 꺾임, 모퉁이, 굽은 길, 굽은 길 끝도 알아듣습니다. 좌회전, 우회전, 건널목, 승강기 같은 말도 알아듣습니다. 단추에 없는 것은 벤치, 공사 가림막처럼 말씀하신 그대로 표시로 남깁니다. 받아쓰기가 틀릴 수 있으니 벤치, 이대로 남길까요 하고 되물어, 네라고 하셔야 남습니다. 딩동 소리 뒤에 말씀하십시오. 처음 쓰실 때 마이크 허락을 여쭙니다. 받아쓰기는 폰의 구글 음성 인식을 씁니다.",
+            "큰 단추 — 걷는 화면" to "걷는 화면에는 꺾임, 3시 방향으로 꺾임, 9시 방향으로 꺾임, 막다른 길, 3시 방향으로 유턴, 9시 방향으로 유턴, 계단 시작, 계단 끝, 올라가는 계단 시작, 내려가는 계단 시작, 횡단보도 건너기 시작과 끝, 굽은 길 시작과 끝, 오르막, 내리막, 오름턱, 내림턱, 점자블록 끊김, 문, 조심할 곳 단추가 두 칸씩 크게 놓여 있습니다. 단추 글자가 곧 말로 하실 말입니다. 그 밖의 표시는 다른 표시와 도구를 펼치면 있습니다.",
+            "말로 표시" to "손이 바쁘실 때 말로 표시 단추를 누르고 계단 시작, 3시 방향, 횡단보도 끝, 문처럼 말씀하시면 단추를 누른 그 자리에 표시를 남깁니다. 꺾임, 모퉁이, 굽은 길, 굽은 길 끝도 알아듣습니다. 좌회전, 우회전, 건널목, 승강기 같은 말도 알아듣습니다. 단추에 없는 것은 벤치, 공사 가림막처럼 말씀하신 그대로 표시로 남깁니다. 되묻지 않고 그대로 남깁니다. 틀렸으면 아니야라고 하시거나 방금 표시 빼기를 누르십시오. 딩동 소리 뒤에 말씀하십시오. 처음 쓰실 때 마이크 허락을 여쭙니다. 받아쓰기는 폰의 구글 음성 인식을 씁니다.",
             // 261019 이사장님 승인 「1」 — 보완 부탁 목록을 다섯 건씩(더 보기)
             "보완 부탁" to "올린 길은 협회 점검에서 고칠 곳이 나와도 모두 받아 점지도 창고에 넣고, 보완 필요 표를 붙여 보완 목록에도 올립니다. 그린 분이나 다른 봉사자 누구든 이어서 보완할 수 있습니다. 「조금만 더 보완해 주세요. 시각장애인이 기다립니다」로 보완을 부탁드립니다. 그리기 탭에 보완 부탁 몇 건이 한 줄로 뜨고, 알림·설정 탭 맨 위에 길마다 단계와 기한이 나옵니다. 다섯 건씩 보여 드리며, 더 있으면 아래의 더 보기를 누르시면 됩니다. 길을 누르시면 고칠 곳을 몇 걸음째인지와 빛깔(빨강은 따라 걸을 수 없게 하는 것, 주황은 방향 빠짐, 노랑은 목소리 토막 손볼 것)로 보여 드리고, 빨강은 깜박입니다. 고칠 곳 말로 듣기를 누르시면 차례로 읽어 드립니다. 3일째에는 앱을 여실 때 한 번 다시 알려 드리고, 7일이 지나도 보완이 없으면 협회 보완팀이 맡습니다. 그린 분의 이름은 그대로 남습니다. 같은 출발지와 도착지로 다시 걸어 점검을 통과하면 저절로 보완 완료가 됩니다. 보완 부탁 한 건 화면 맨 위의 보완하기를 누르시면 출발지와 도착지가 그 길과 같게 들어간 채 그리기 탭으로 옮겨 가고, 점지도 그리기 단추에 보완 길이라고 나옵니다. 걷기 시작을 누르시면 그 이름으로 그려지고, 올려서 협회 점검을 통과하면 보완 완료가 됩니다. 그리기 화면의 보완 그만두기를 누르시면 보통 그리기로 돌아갑니다. 보완 부탁 목록 줄마다 협회가 매긴 등급이 A급, B급, C급으로 붙고, 한 건 화면 맨 위에 지금 몇 급인지와 보완하면 어떻게 되는지 알려 드립니다.",
             "1365 아이디 넣기·고치기" to "내 기록 탭에서 1365 아이디 넣기(넣은 분은 1365 아이디 고치기)를 누르시면 칸이 열립니다. 아이디를 적고 1365 아이디 넣기 — 협회 등록에도를 누르시면 협회 등록 창고에도 함께 들어가고, 지난 봉사 기록도 이 아이디에 이어 붙습니다. 칸을 비우고 누르시면 지웁니다. 폰에 네 자리 숫자가 없으면 등록 때 정하신 네 자리 숫자를 한 번 여쭙니다.",
