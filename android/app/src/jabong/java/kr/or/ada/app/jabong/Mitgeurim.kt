@@ -155,7 +155,7 @@ object JbMit {
             for (j in 0 until marks.length()) {
                 val mk = marks.optJSONObject(j) ?: continue
                 val n = mk.optString("name")
-                if (!n.endsWith("꺾임") && n != "되돌아가는 곳") continue
+                if (!n.endsWith("꺾임") && !n.endsWith("유턴") && n != "되돌아가는 곳" && n != "막다른 길") continue
                 if (abs(mk.optInt("st") - near.optInt("st")) <= 12) { itda = true; break }
                 if (mk.has("lat") && Wichi.geori(mk.optDouble("lat"), mk.optDouble("lon"), la, lo) <= 20) { itda = true; break }
             }
