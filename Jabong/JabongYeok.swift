@@ -1,7 +1,7 @@
 // 아이폰 자봉 2.44.0 (261130-I43, 이사장님 지시 2026-11-29 자봉 6단계) — 지하철역 안 점지도 그리기
 // 안드로이드 JbYeok.kt 와 같음.
 //   1. 출발 자리를 정해진 곳에서 — 역 안은 위성이 닿지 않으므로 「약수역 9번 출구」 「개찰구 앞」 「승강장 3-2 타는 곳」처럼 정해진 자리에서 시작
-//      역 이름과 가까운 출구는 땅 위에 있을 때 위성으로 미리 찾음(나스 jeom/yeok.php a=gakkaun·chulgu)
+//      다음 판(2026-12-01 이사장님 「걷는 데 위성 금지」) 역 이름은 봉사자가 넣고 이름으로만 확인(나스 jeom/yeok.php a=chatgi), 출구 번호는 봉사자가 보고 넣음 — 위성 안 씀
 //   2. 역 안은 토막으로 — 출구→개찰구, 개찰구→승강장처럼 한 토막씩, 가는 쪽과 오는 쪽을 따로
 //   3. 층 바꾸기 — 계단·에스컬레이터·엘리베이터는 기압으로 높이를 재어 남김, 엘리베이터는 내린 층을 말로
 //   4. 역 안 큰 단추판
@@ -30,14 +30,10 @@ final class JabongYeok: ObservableObject {
     @Published var chulBeon = ""
     @Published var doJong = ""
     @Published var doBeon = ""
-    struct Gakkaun: Identifiable { var id: String { ireum }; let ireum: String; let meter: Int }
-    @Published var gakkaunYeok: [Gakkaun] = []
-    @Published var gakkaunChulgu: [Gakkaun] = []   // ireum 에 출구 번호
     @Published var chatneunJung = false
     /// 다음 판(이사장님 결정 2026-12-01) 자봉은 이미 출구 앞에 선 봉사자 — 지금 선 출구 하나를 「3호선 약수역 5번 출구」로 정해 출발 도장
     @Published var hoseon = ""
-    @Published var jigeumChulgu = ""
-    var chulguHoseon: [String: String] = [:]
+    @Published var yeokHoseon: [String] = []   // 역 이름 확인에서 받은 그 역의 호선들
 
     static func yeokBul(_ y: String) -> String {
         let s = y.trimmingCharacters(in: .whitespaces)
@@ -66,11 +62,12 @@ final class JabongYeok: ObservableObject {
     var doIreum: String { Self.jariIreum(yeok, doJong, doBeon) }
 
     /// 다음 판 — 도착은 미리 고르지 않음(봉사자가 「여기가 끝」을 찍는 자리가 도착)
-    var junbiDoem: Bool { !yeok.trimmingCharacters(in: .whitespaces).isEmpty && !chulJong.isEmpty }
+    var junbiDoem: Bool { !yeok.trimmingCharacters(in: .whitespaces).isEmpty && !chulJong.isEmpty && (chulJong != "출구" || !chulBeon.trimmingCharacters(in: .whitespaces).isEmpty) }
 
     var bijin: String {
-        if yeok.trimmingCharacters(in: .whitespaces).isEmpty { return "역 이름을 먼저 넣어 주십시오. 땅 위에서 가까운 역 찾기를 누르시면 저절로 들어갑니다." }
+        if yeok.trimmingCharacters(in: .whitespaces).isEmpty { return "역 이름을 먼저 넣어 주십시오." }
         if chulJong.isEmpty { return "출발 자리를 골라 주십시오." }
+        if chulJong == "출구" && chulBeon.trimmingCharacters(in: .whitespaces).isEmpty { return "지금 서 계신 출구 번호를 넣어 주십시오. 출구 기둥이나 안내판에 있는 번호입니다." }
         return ""
     }
 
@@ -93,50 +90,36 @@ final class JabongYeok: ObservableObject {
         chulJong = doJong; chulBeon = doBeon; doJong = j; doBeon = b
     }
 
-    /// 땅 위에서 가까운 역과 출구 찾기 — 이름이 비었으면 가장 가까운 역을 넣음
-    @MainActor func chatgi(lat: Double, lon: Double) async -> String {
-        if chatneunJung { return "찾는 중입니다." }
+    /// 다음 판(이사장님 결정 2026-12-01 「1」 걷는 데 위성 금지) 역 이름으로만 역을 확인 — 위성을 쓰지 않음.
+    /// 나스 jeom/yeok.php a=chatgi(서울 지하철 역 목록)로 이름을 바로잡고 그 역의 호선을 받음. 하나면 저절로, 여럿이면 yeokHoseon 에서 고름
+    @MainActor func hwagin() async -> String {
+        if chatneunJung { return "확인하는 중입니다." }
+        var q0 = yeok.trimmingCharacters(in: .whitespaces)
+        if q0.hasSuffix("역") { q0 = String(q0.dropLast()) }
+        if q0.isEmpty { return "역 이름을 먼저 넣어 주십시오." }
         chatneunJung = true
         defer { chatneunJung = false }
-        let q = ["lat": String(format: "%.6f", lat), "lon": String(format: "%.6f", lon)]
-        var ys: [Gakkaun] = []
-        var hoJari: [(String, String, Double, Double)] = []   // 다음 판 (역, 호선, 자리)
-        if let d = try? await Tongsin.shared.getSae("yeok.php", q.merging(["a": "gakkaun"]) { $1 }),
-           let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let rows = o["rows"] as? [[String: Any]] {
-            for r in rows {
-                let y = (r["yeok"] as? String) ?? ""
-                if !y.isEmpty && !ys.contains(where: { $0.ireum == y }) { ys.append(Gakkaun(ireum: y, meter: (r["meter"] as? Int) ?? 0)) }
-                let ir = ((r["ireum"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
-                if let ho = ir.components(separatedBy: " ").last, ho.hasSuffix("선"), let la = r["lat"] as? Double, let lo = r["lon"] as? Double, !y.isEmpty {
-                    hoJari.append((y, ho, la, lo))
-                }
-            }
+        guard let d = try? await Tongsin.shared.getSae("yeok.php", ["a": "chatgi", "q": q0]),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            return "협회에 닿지 못했습니다. 역 이름은 넣으신 대로 두고 그릴 수 있습니다."
         }
-        gakkaunYeok = ys
-        if yeok.trimmingCharacters(in: .whitespaces).isEmpty, let f = ys.first { yeok = f.ireum }
-        var cs: [Gakkaun] = []
-        let y0 = yeok.hasSuffix("역") ? String(yeok.dropLast()) : yeok
-        if let d = try? await Tongsin.shared.getSae("yeok.php", q.merging(["a": "chulgu", "yeok": y0]) { $1 }),
-           let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let rows = o["rows"] as? [[String: Any]] {
-            let yh = hoJari.filter { $0.0 == y0 }
-            var ch: [String: String] = [:]
-            for r in rows {
-                let b = (r["beon"] as? String) ?? ""
-                if !b.isEmpty && !cs.contains(where: { $0.ireum == b }) { cs.append(Gakkaun(ireum: b, meter: (r["meter"] as? Int) ?? 0)) }
-                // 그 출구에서 가장 가까운 호선
-                if !b.isEmpty, let la = r["lat"] as? Double, let lo = r["lon"] as? Double,
-                   let m = yh.min(by: { (($0.2 - la) * ($0.2 - la) + ($0.3 - lo) * ($0.3 - lo) * 0.62) < (($1.2 - la) * ($1.2 - la) + ($1.3 - lo) * ($1.3 - lo) * 0.62) }) {
-                    ch[b] = m.1
-                }
-            }
-            chulguHoseon = ch
+        var irs: [String] = []; var hm: [String: [String]] = [:]
+        for r in (o["rows"] as? [[String: Any]]) ?? [] {
+            var nm = ((r["nm"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            if nm.hasSuffix("역") { nm = String(nm.dropLast()) }
+            let ho = ((r["hoseon"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            if nm.isEmpty { continue }
+            if hm[nm] == nil { irs.append(nm); hm[nm] = [] }
+            if !ho.isEmpty && !(hm[nm]!.contains(ho)) { hm[nm]!.append(ho) }
         }
-        gakkaunChulgu = Array(cs.sorted { $0.meter < $1.meter }.prefix(3))
-        jigeumChulgu = gakkaunChulgu.first?.ireum ?? ""
-        hoseon = chulguHoseon[jigeumChulgu] ?? ""
-        if ys.isEmpty { return "가까운 지하철역을 찾지 못했습니다. 역 이름을 직접 넣어 주십시오." }
-        guard gakkaunChulgu.first != nil else { return "\(Self.yeokBul(yeok)) 앞으로 보입니다. 출구 번호는 찾지 못했습니다. 출구 번호를 넣어 주십시오." }
-        return "\(Self.jariIreum(yeok, "출구", jigeumChulgu)) 앞입니다. 맞습니까"
+        if irs.isEmpty { return "\(Self.yeokBul(q0))을 서울 지하철 역 목록에서 찾지 못했습니다. 이름을 다시 넣으시거나, 넣으신 대로 그대로 그리셔도 됩니다." }
+        if irs.count > 1 { return "이름이 비슷한 역이 여럿입니다. " + irs.map { Self.yeokBul($0) }.joined(separator: ", ") + ". 역 이름을 끝까지 넣어 주십시오." }
+        let nm = irs[0], hos = hm[nm] ?? []
+        yeok = nm; yeokHoseon = hos
+        if hos.count == 1 { hoseon = hos[0] } else if !hos.contains(hoseon) { hoseon = "" }
+        if hos.count == 1 { return "\(hos[0]) \(Self.yeokBul(nm))입니다. 이제 지금 선 출구 번호를 넣어 주십시오." }
+        if hos.count > 1 { return "\(Self.yeokBul(nm))은 " + hos.joined(separator: ", ") + "이 지납니다. 서 계신 출구가 어느 호선 쪽인지 아시면 고르시고, 모르시면 그대로 두셔도 됩니다." }
+        return "\(Self.yeokBul(nm))입니다. 이제 지금 선 출구 번호를 넣어 주십시오."
     }
 
     // MARK: 역 안 큰 단추판과 말
@@ -223,46 +206,36 @@ struct JabongYeokKan: View {
             Button(pyeol ? "지하철역 안 그리기 접기" : "지하철역 안 그리기 펼치기 — 출구, 개찰구, 승강장 사이를 한 토막씩") { pyeol.toggle() }
                 .buttonStyle(.borderedProminent)
             if pyeol {
-                // 다음 판(이사장님 결정 2026-12-01 「1」) 자봉은 이미 출구 앞에 선 봉사자 — 지금 선 출구 하나를 정해 출발 도장, 도착은 「여기가 끝」
-                Text("지금 서 계신 출구 앞에서 시작합니다. 도착은 미리 고르지 않습니다. 다 걸으신 자리에서 여기가 끝을 누르시면 그 자리가 도착이 됩니다.")
-                if y.jigeumChulgu.isEmpty {
-                    Button(y.chatneunJung ? "찾는 중입니다" : "지금 선 출구 찾기 — 땅 위에서 위성으로") {
-                        guard let w = WichiEngine.shared.jigeum else { malhagi("위성 자리를 아직 받지 못했습니다. 땅 위에서 잠시 뒤 다시 눌러 주시거나 아래에 역 이름과 출구 번호를 넣어 주십시오."); return }
-                        Task { let mal = await y.chatgi(lat: w.lat, lon: w.lon); malhagi(mal) }
-                    }.buttonStyle(.borderedProminent)
-                } else {
-                    let ireum = JabongYeok.jariIreum(y.yeok, "출구", y.jigeumChulgu)
-                    Button("맞습니다 — \(ireum) 앞에서 시작") {
-                        y.chulJong = "출구"; y.chulBeon = y.jigeumChulgu
-                        let gj = y.gilJeongbo()
-                        if JabongMalgeotgi.sseunda && !MalDeutgi.heorakItda { MalDeutgi.heorak { _ in g.sijak(chulbal: ireum, yeok: gj, dochak: "") } } else { g.sijak(chulbal: ireum, yeok: gj, dochak: "") }
-                    }.buttonStyle(.borderedProminent)
-                    // 두 출구가 가까워 위성으로 가리기 어려울 때만 — 바로 다음 출구가 30미터 안쪽이면
-                    ForEach(Array(y.gakkaunChulgu.dropFirst()).filter { c in (y.gakkaunChulgu.first.map { c.meter - $0.meter <= 30 } ?? false) }) { c in
-                        Button("아닙니다 — \(c.ireum)번 출구입니다") {
-                            y.jigeumChulgu = c.ireum; y.hoseon = y.chulguHoseon[c.ireum] ?? y.hoseon
-                            malhagi("\(JabongYeok.jariIreum(y.yeok, "출구", c.ireum)) 앞으로 바꿨습니다.")
-                        }.buttonStyle(.bordered)
+                // 다음 판(이사장님 결정 2026-12-01 「1」 걷는 데 위성 금지) 위성으로 출구를 짐작하지 않음 — 봉사자가 역 이름과 출구 번호를 넣고, 역 이름은 이름으로만 확인
+                Text("지금 서 계신 출구 앞에서 시작합니다. 역 이름과 출구 번호를 넣어 주십시오. 출구 번호는 출구 기둥이나 안내판에 있습니다. 위성은 쓰지 않습니다. 도착은 미리 고르지 않습니다. 다 걸으신 자리에서 여기가 끝을 누르시면 그 자리가 도착이 됩니다.")
+                TextField("역 이름 — 예: 약수", text: $y.yeok).textFieldStyle(.roundedBorder).font(.title3)
+                Button(y.chatneunJung ? "역 이름 확인하는 중입니다" : "역 이름 확인") {
+                    Task { let mal = await y.hwagin(); malhagi(mal) }
+                }.buttonStyle(.bordered)
+                if y.yeokHoseon.count > 1 {
+                    ForEach(y.yeokHoseon, id: \.self) { h in
+                        Button("호선: \(h)" + (y.hoseon == h ? " — 골랐음" : "")) { y.hoseon = h; malhagi("\(h)로 골랐습니다.") }.buttonStyle(.bordered)
                     }
-                    Button("다시 찾기") { y.jigeumChulgu = "" }.buttonStyle(.bordered)
                 }
-                Button(jikjeop ? "역 안에서 시작하기 접기" : "역 안에서 시작하기 — 역 이름과 지금 선 자리를 직접") { jikjeop.toggle() }.buttonStyle(.bordered)
+                TextField("호선 — 예: 3호선(모르면 비움)", text: $y.hoseon).textFieldStyle(.roundedBorder).font(.title3)
+                Text("지금 선 자리 — " + y.chulIreum)
+                TextField(JabongYeok.beonMal(y.chulJong), text: $y.chulBeon).textFieldStyle(.roundedBorder).font(.title3)
+                Button(y.junbiDoem ? "맞습니다 — \(y.chulIreum) 앞에서 시작" : "시작 — 아직 넣을 것이 남았습니다") {
+                    guard y.junbiDoem else { malhagi(y.bijin); return }
+                    let ci = y.chulIreum, gj = y.gilJeongbo()
+                    y.chulBeon = ""   // 다음 토막은 그 자리에서 새로 넣게
+                    if JabongMalgeotgi.sseunda && !MalDeutgi.heorakItda { MalDeutgi.heorak { _ in g.sijak(chulbal: ci, yeok: gj, dochak: "") } } else { g.sijak(chulbal: ci, yeok: gj, dochak: "") }
+                }.buttonStyle(.borderedProminent)
+                // 역 안에서 이어 그릴 때 — 출구가 아닌 자리(개찰구·승강장 등)에서 시작
+                Button(jikjeop ? "출구가 아닌 자리에서 시작하기 접기" : "출구가 아닌 자리에서 시작하기 — 개찰구, 승강장 타는 곳 등") { jikjeop.toggle() }.buttonStyle(.bordered)
                 if jikjeop {
-                    TextField("역 이름 — 예: 약수", text: $y.yeok).textFieldStyle(.roundedBorder).font(.title3)
-                    TextField("호선 — 예: 3호선(모르면 비움)", text: $y.hoseon).textFieldStyle(.roundedBorder).font(.title3)
-                    Text("지금 선 자리 — " + (y.chulJong.isEmpty ? "고르지 않음" : y.chulIreum))
                     ForEach(JabongYeok.JARI, id: \.self) { j in
-                        Button("지금 선 자리: \(j)" + (y.chulJong == j ? " — 골랐음" : "")) { y.chulJong = j; malhagi("\(j)로 골랐습니다. " + JabongYeok.beonMal(j)) }.buttonStyle(.bordered)
+                        Button("지금 선 자리: \(j)" + (y.chulJong == j ? " — 골랐음" : "")) { y.chulJong = j; y.chulBeon = ""; malhagi("\(j)로 골랐습니다. " + JabongYeok.beonMal(j)) }.buttonStyle(.bordered)
                     }
-                    if !y.chulJong.isEmpty { TextField(JabongYeok.beonMal(y.chulJong), text: $y.chulBeon).textFieldStyle(.roundedBorder).font(.title3) }
-                    Button(y.junbiDoem ? "역 안 걷기 시작 — \(y.chulIreum)에서" : "역 안 걷기 시작 — 아직 고를 것이 남았습니다") {
-                        guard y.junbiDoem else { malhagi(y.bijin); return }
-                        let ci = y.chulIreum, gj = y.gilJeongbo()
-                        if JabongMalgeotgi.sseunda && !MalDeutgi.heorakItda { MalDeutgi.heorak { _ in g.sijak(chulbal: ci, yeok: gj, dochak: "") } } else { g.sijak(chulbal: ci, yeok: gj, dochak: "") }
-                    }.buttonStyle(.borderedProminent)
                 }
             }
         }
+        .onAppear { if y.chulJong.isEmpty { y.chulJong = "출구" } }
     }
 
     private func malhagi(_ t: String) {
