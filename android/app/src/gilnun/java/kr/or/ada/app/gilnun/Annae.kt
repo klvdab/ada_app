@@ -266,7 +266,7 @@ object AnnaeEngine {
         yj.danggyeBakkugi(Danggye.TANEUN_GOT_KKAJI)
         dasiSijak()
         if (malEopsi) return
-        malHagi("${g.ipgu.ireum}까지 걷는 안내를 시작합니다.")
+        malHagi("${g.ipgu.ireum}까지 위성으로 걷는 안내를 시작합니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오.")   // 261201 이사장님 결정 「2」 위성 걷기는 시작할 때 꼭 알림
         jigeumBoda()
     }
 
@@ -279,7 +279,7 @@ object AnnaeEngine {
         yj.talgeotJeonghagi(Talgeot.BEOSEU, true)
         yj.danggyeBakkugi(Danggye.TANEUN_GOT_KKAJI)
         dasiSijak()
-        malHagi("${jr.ireum} 정류장까지 걷는 안내를 시작합니다.")
+        malHagi("${jr.ireum} 정류장까지 위성으로 걷는 안내를 시작합니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오.")
         jigeumBoda()
     }
 
@@ -391,7 +391,7 @@ object AnnaeEngine {
         yj.danggyeBakkugi(Danggye.NAM_EUN_GIL)
         dasiSijak()
         // 2.18.0 흰지팡이 당부, 보폭을 재기 전이면 미터로 안내한다고 알림(이사장님 승인)
-        malHagi("걷는 안내를 시작합니다. 흰지팡이를 꼭 짚어 주십시오." + (if (Seoljeong.bopokJaem) "" else " 보폭을 아직 재지 않으셔서 걸음 수 대신 미터로 알려 드립니다."))
+        malHagi("위성으로 걷는 안내를 시작합니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오." + (if (Seoljeong.bopokJaem) "" else " 보폭을 아직 재지 않으셔서 걸음 수 대신 미터로 알려 드립니다."))
         jigeumBoda()
     }
 
@@ -458,7 +458,7 @@ object AnnaeEngine {
             JeomEngine.naerinDwiGeotgi(c, mok, g)
         } else {
             Girok.namgi("naerim_jeom", mapOf("iss" to false))
-            malHagi("점지도가 아직 없어 방향으로 안내해 드리겠습니다.")
+            malHagi("점지도가 아직 없어 위성으로 방향을 안내해 드리겠습니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오.")
             jigeumBoda()
         }
     }
