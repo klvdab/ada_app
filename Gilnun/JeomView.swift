@@ -273,6 +273,7 @@ struct MunjeView: View {
 struct JeomSeoljeongView: View {
     @ObservedObject private var s = Seoljeong.shared
     @AppStorage("gn.tomakDeutgi") private var tomakDeutgi = true   // 2.78.0 말하기 설정의 자봉 목소리 토막 듣기와 같은 칸
+    @AppStorage("gn.mokSoriBangsik") private var mokSoriBangsik = 0   // 다음 판(261201) 그린 분이 남긴 말 듣는 법(0 둘 다·1 길눈 목소리만·2 그린 분 목소리만)
 
     var body: some View {
         ScrollView {
@@ -302,9 +303,15 @@ struct JeomSeoljeongView: View {
                             SoriEngine.shared.mal("점지도를 따라 걸으실 때 \(s.hwaksinGan)미터마다 제대로 가고 있다고 말씀드립니다.")
                         }
                         .buttonStyle(KeunDanchu())
-                        Button("자봉 목소리 토막 듣기 — " + (tomakDeutgi ? "켜져 있음 (누르면 끕니다)" : "꺼져 있음 (누르면 켭니다)")) {
-                            tomakDeutgi.toggle()
-                            SoriEngine.shared.mal(tomakDeutgi ? "표시에 닿기 앞서 그린 분이 그 자리에 남긴 짧은 말을 들려 드립니다." : "그린 분의 목소리 토막을 들려 드리지 않습니다. 길눈 안내 말은 그대로 나옵니다.")
+                        // 2.78.0 자봉 목소리 토막 듣기 → 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 그린 분이 남긴 말 듣는 법 세 가지로(꺼짐은 「길눈 목소리만」과 같음)
+                        Button("그린 분이 남긴 말 듣기 — \(["길눈 목소리와 그린 분 목소리 둘 다", "길눈 목소리만", "그린 분 목소리만"][tomakDeutgi ? min(max(mokSoriBangsik, 0), 2) : 1]) (누르면 바뀝니다)") {
+                            let jigeum = tomakDeutgi ? min(max(mokSoriBangsik, 0), 2) : 1
+                            let sae = (jigeum + 1) % 3
+                            mokSoriBangsik = sae
+                            tomakDeutgi = sae != 1
+                            SoriEngine.shared.mal(sae == 0 ? "표시에 닿기 앞서 길눈 안내 말과 그린 분이 그 자리에 남긴 목소리를 둘 다 들려 드립니다."
+                                : (sae == 1 ? "그린 분의 목소리는 들려 드리지 않고 길눈 목소리로만 안내합니다."
+                                : "그린 분 목소리가 있는 표시에서는 그 목소리로 들려 드리고, 같은 말을 길눈 목소리로 다시 읽지 않습니다. 거리와 방향 안내는 그대로 길눈이 말합니다."))
                         }
                         .buttonStyle(KeunDanchu())
                         Button("지나는 곳 안내 — " + (s.gilOn ? "켜져 있음 (누르면 끕니다)" : "꺼져 있음 (누르면 켭니다)")) {
@@ -332,45 +339,67 @@ final class NaeGeurigi: ObservableObject {
     private var t0 = Date()
     private var majimak = Date.distantPast
     private var ssak: AnyCancellable?
+    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음) 나만의 점지도도 걸음 수와 몸이 돈 각도(자이로)로 그림.
+    //   1초마다 몸 센서의 걸음 수·각도를 점으로 남기고, 폰이 아는 위성 자리는 이름표(지명)용으로만 곁에 적음(없으면 0). 따라 걸을 때는 걸음 좌표로만 걸음
+    private var tik: Timer?
+    private var momNaega = false
+    private var st0 = 0
+    private var bopok: Double { let b = Seoljeong.shared.bopok; return (b > 0.3 && b < 1.2) ? b : 0.7 }
 
     var gilLen: Double {
-        var d = 0.0
-        if pts.count > 1 { for i in 1..<pts.count { d += WichiEngine.geori(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) } }
-        return d
+        guard let a = pts.first?.st, let b = pts.last?.st else { return 0 }
+        return abs(b - a) * bopok
     }
 
     func sijak() {
         pts = []; marks = []; t0 = Date(); majimak = .distantPast
-        WichiEngine.shared.sijak()
-        ssak = WichiEngine.shared.saeWichi.receive(on: DispatchQueue.main).sink { [weak self] w in
-            guard let self = self, !w.georeumChu else { return }
-            let now = Date()
-            if now.timeIntervalSince(self.majimak) < 0.9 { return }
-            self.majimak = now
-            self.pts.append(JeomJeom(lat: w.lat, lon: w.lon, acc: (w.ochae * 10).rounded() / 10, h: w.banghyang >= 0 ? w.banghyang : 0,
-                                     t: now.timeIntervalSince(self.t0).rounded()))
+        let ms = MomSensor.shared
+        if !ms.dollyeo { ms.kyeogi(); momNaega = true }
+        st0 = ms.georeumSu
+        guard ms.dollyeo else {
+            SoriEngine.shared.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 나만의 점지도를 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
+            return
         }
         geurineun = true
         damgilGeot = false
-        SoriEngine.shared.mal("그리기 시작했습니다. 평소대로 걸으십시오.")
+        tik?.invalidate()
+        tik = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jjikgi() }
+        SoriEngine.shared.mal("그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 걸음과 몸이 도는 방향으로 그립니다.")
+    }
+
+    private func jjikgi() {
+        guard geurineun else { return }
+        let ms = MomSensor.shared
+        guard ms.dollyeo else { return }
+        let now = Date()
+        var la = 0.0, lo = 0.0, ac: Double? = nil
+        if let w = WichiEngine.shared.jigeum, now.timeIntervalSince(w.ttae) < 15, !w.georeumChu { la = w.lat; lo = w.lon; ac = (w.ochae * 10).rounded() / 10 }
+        let st = Double(ms.georeumSu - st0)
+        let tt = now.timeIntervalSince(t0).rounded()
+        var p = JeomJeom(lat: la, lon: lo, acc: ac, h: nil, t: tt, st: st, m: nil)
+        if pts.count >= 4, let ast = pts[pts.count - 4].st, let at = pts[pts.count - 4].t, tt > at { p.cad = ((st - ast) / (tt - at) * 100).rounded() / 100 }
+        p.dg = (ms.nujeokDol * 10).rounded() / 10
+        pts.append(p)
     }
 
     func kkeut() {
         ssak = nil
+        tik?.invalidate(); tik = nil
         geurineun = false
+        if momNaega && !JeomEngine.shared.georeoJung { MomSensor.shared.kkeugi(); momNaega = false }
         damgilGeot = pts.count >= 3
         SoriEngine.shared.mal(pts.count < 3 ? "점이 너무 적어 담을 수 없습니다. 다시 걸어 주십시오."
                                              : "걷기를 마쳤습니다. \(Int(gilLen.rounded()))미터, 표시 \(marks.count)개입니다. 이 길을 어떻게 할까요. 이름을 적고 나만 쓰기나 모두가 쓰도록 점지도에 올리기를 고르십시오.")
     }
 
     func sangtae() {
-        guard let p = pts.last else { SoriEngine.shared.mal("아직 그리지 않았습니다."); return }
-        SoriEngine.shared.mal("지금까지 \(Int(gilLen.rounded()))미터, 점 \(pts.count)개, 표시 \(marks.count)개입니다. 위치 오차는 \(Int((p.acc ?? 0).rounded()))미터입니다.")
+        guard !pts.isEmpty else { SoriEngine.shared.mal("아직 그리지 않았습니다."); return }
+        SoriEngine.shared.mal("지금까지 \(Int(gilLen.rounded()))미터, 점 \(pts.count)개, 표시 \(marks.count)개입니다.")
     }
 
     func pyo(_ nm: String, _ mal: String = "") {
-        guard let p = pts.last else { SoriEngine.shared.mal("지금 자리를 잡는 중입니다. 잠시만 기다려 주십시오."); return }
-        marks.append(JeomPyo(lat: p.lat, lon: p.lon, name: nm, kind: nil, cnt: nil, mal: mal, t: p.t, acc: p.acc, dist: nil))
+        guard let p = pts.last else { SoriEngine.shared.mal("걷기 시작 뒤 한두 걸음 걸으신 다음 눌러 주십시오."); return }
+        marks.append(JeomPyo(lat: p.lat, lon: p.lon, name: nm, kind: nil, cnt: nil, mal: mal, t: p.t, acc: p.acc, dist: nil, st: p.st.map { Int($0) }))
         SoriEngine.shared.mal(nm + (mal.isEmpty ? "" : ", " + mal) + " 남겼습니다. 모두 \(marks.count)개입니다.")
     }
 
@@ -380,8 +409,10 @@ final class NaeGeurigi: ObservableObject {
         f.dateFormat = "yyyy-MM-dd HH:mm"
         let id = "nae_" + { let x = DateFormatter(); x.dateFormat = "yyyyMMddHHmmss"; return x.string(from: Date()) }()
         let nm = ireum.isEmpty ? "내 길 " + f.string(from: Date()) : ireum
-        return JeomGil(id: id, title: nm, from: nm, to: "", who: "본인", made: f.string(from: Date()), dist: gilLen.rounded(),
+        var g = JeomGil(id: id, title: nm, from: nm, to: "", who: "본인", made: f.string(from: Date()), dist: gilLen.rounded(),
                        pts: pts, marks: marks, nae: true)
+        g.stride = bopok   // 다음 판(261201) 걸음 좌표로 따라 걸을 수 있게
+        return g
     }
 
     func biugi() { damgilGeot = false }

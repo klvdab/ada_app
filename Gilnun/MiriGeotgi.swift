@@ -87,7 +87,9 @@ enum MiriGeotgi {
     }
 
     /// 저장된 길을 걸음 마디로 풂 — 자리점이 너무 적으면 nil
-    static func madi(_ g: JeomGil) -> [MiriMadi]? {
+    static func madi(_ g0: JeomGil) -> [MiriMadi]? {
+        // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 위성 자리가 아니라 걸음 좌표(그린 분 걸음 × 보폭, 몸이 돈 각도)로 — 걸음 기록이 없는 길은 미리 걷지 않음
+        guard let g = g0.georeumJwapyo() else { return nil }
         let pts = g.pts
         guard pts.count >= 3 else { return nil }
         var marks: [(p: JeomPyo, i: Int)] = g.marks.compactMap { m in
@@ -300,7 +302,7 @@ struct MiriGeotgiView: View {
         let g = dwit ? g0.dwit() : g0
         await MainActor.run {
             guard let md = MiriGeotgi.madi(g) else {
-                mot = "이 길에는 자리점이 너무 적어 미리 걸어 볼 수 없습니다."
+                mot = "이 길에는 그린 분의 걸음과 몸 방향 기록이 없어 미리 걸어 볼 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다."   // 다음 판(261201)
                 SoriEngine.shared.mal(mot)
                 chojeom()
                 return

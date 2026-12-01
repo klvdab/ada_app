@@ -17,6 +17,11 @@ struct JeomJeom: Codable {
     var st: Double? = nil     // 2.63.0 (261010-I17, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈
     var cad: Double? = nil    // 다음 판(자봉 5단계) 그린 이의 걸음 빠르기(1초에 몇 걸음) — 빠르기에 맞는 보폭으로 거리를 셈
     var m: String? = nil      // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
+    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음) 그린 분 몸이 돈 각도의 누계(자이로, 시계 방향 +)
+    var dg: Double? = nil
+    // 걸음 좌표로 바꾼 뒤에도 남겨 두는 원래 위성 자리(차를 타는 구간의 내릴 곳·여정 목적지에만 씀). 없으면 nil
+    var wonLat: Double? = nil
+    var wonLon: Double? = nil
 }
 
 struct JeomPyo: Codable {
@@ -31,6 +36,15 @@ struct JeomPyo: Codable {
     var dist: Double?
     var st: Int? = nil        // 2.55.0 그린 이의 걸음 자리
     var sori: String? = nil   // 2.55.0 자봉 목소리 토막(점검을 거친 mp3, 나스 sori/ 아래 자리)
+    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 자봉 2.500.0에 맞춤) 자봉이 새로 남기는 값. 폰 안에 담은 옛 길에도 없을 수 있어 모두 옵셔널
+    var garae: [JeomGarae]? = nil   // 점자블록 갈림의 갈래(몇 시 쪽에 무엇)
+    var mukeum: [Int]? = nil        // 이어진 계단 칸 수 묶음(쉼터마다 한 수)
+    var up: String? = nil           // 계단·에스컬레이터 오르내림(오르막·내리막)
+    var jjalbeun: Bool? = nil       // 짧은 계단(끝 표시 없음, cnt 가 칸 수)
+    var hwaginPilyo: Bool? = nil    // 자봉이 확인 필요로 남긴 표시
+    var bangmyeon: String? = nil    // 승강장 문 번호 표지의 방면
+    var wonLat: Double? = nil       // 다음 판(261201) 걸음 좌표로 바꾼 뒤에도 남겨 두는 원래 위성 자리(차 내릴 곳에만 씀)
+    var wonLon: Double? = nil
 
     var ireum: String {
         let n = (name ?? "").trimmingCharacters(in: .whitespaces)
@@ -38,6 +52,19 @@ struct JeomPyo: Codable {
         let k = (kind ?? "").trimmingCharacters(in: .whitespaces)
         return k.isEmpty ? "표시" : k
     }
+}
+
+/// 다음 판(261201) 점자블록 갈림의 갈래 하나 — si 는 그린 분이 그 자리에서 바라본 시계 방향
+struct JeomGarae: Codable {
+    var si: Int
+    var gal: String
+    var mal: String? = nil
+}
+
+/// 다음 판(261201) 지하철역 안 길(자봉 6단계) — 역 이름·호선(출발·도착 이름은 길의 from·to)
+struct JeomYeok: Codable {
+    var ireum: String
+    var hoseon: String
 }
 
 struct JeomGil: Codable, Identifiable {
@@ -58,13 +85,79 @@ struct JeomGil: Codable, Identifiable {
     var gochilSt: [Int]? = nil
     var bopokJeom: [[Double]]? = nil   // 다음 판(자봉 5단계) 그린 이가 세 번 잰 보폭 [빠르기, 보폭] — 협회 서버 bopok_gochim.jeom
     var stride: Double? = nil   // 2.63.0 그린 이의 보폭(미터) — 그린 이 걸음 × 그린 이 보폭 ÷ 내 보폭으로 걸음 수를 말씀드림
+    var yeok: JeomYeok? = nil   // 다음 판(261201) 지하철역 안 길이면 역 정보
+    /// 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 점이 걸음 좌표(그린 분 걸음 × 보폭과 몸이 돈 각도로 이은 자리)인가
+    var georeumJwa: Bool? = nil
+    /// 다음 판(261201) 길의 처음·끝 원래 위성 자리 [위도, 경도](여정 목적지 이름표에만 씀, 걷는 안내에는 쓰지 않음)
+    var wonSijak: [Double]? = nil
+    var wonKkeut: [Double]? = nil
+
+    /// 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음)
+    /// 점지도의 점을 위성 자리 대신 「그린 분 걸음 × 보폭」과 「그린 분 몸이 돈 각도(자이로)」로만 이어 다시 그림.
+    /// 위성은 건물 사이·지하에서 수십 미터씩 튀어(12-01 약수역 기록 가운데값 48미터) 꺾이는 곳·거리·표시 자리를 틀리게 만들기 때문.
+    /// 그린 분 처음 방향을 위쪽(0도)으로 둔 걸음 좌표 — 땅 위 실제 방위가 아니라 길의 모양만 담음. 걸음 자리·각도·보폭이 모자라면 nil
+    func georeumJwapyo() -> JeomGil? {
+        if georeumJwa == true { return self }
+        guard let sb = stride, pts.count >= 3 else { return nil }
+        guard pts.filter({ $0.st != nil && $0.dg != nil }).count >= pts.count * 8 / 10 else { return nil }
+        let jin = pts.filter { $0.lat != 0 && $0.lon != 0 }
+        let la0 = jin.first?.lat ?? 37.5665, lo0 = jin.first?.lon ?? 126.978
+        let d5 = Array(pts.compactMap { $0.dg }.prefix(5))
+        let dg0 = d5.isEmpty ? 0 : d5.reduce(0, +) / Double(d5.count)
+        let kosin = max(0.2, cos(la0 * .pi / 180))
+        var x = 0.0, y = 0.0
+        var apSt: Double? = nil, apDg: Double? = nil
+        var out: [JeomJeom] = []
+        for p in pts {
+            let dg = p.dg ?? apDg
+            if let st = p.st, let a = apSt, let g = dg, p.m == nil {
+                var bo = sb
+                if let bj = bopokJeom, let c = p.cad { bo = JeomEngine.bopokBbareugi(bj, c, sb) }
+                let d = abs(st - a) * bo
+                let th = (g - dg0) * .pi / 180
+                x += d * sin(th); y += d * cos(th)
+            }
+            if let st = p.st { apSt = st }
+            if let g = p.dg { apDg = g }
+            var q = p
+            q.wonLat = p.lat == 0 ? nil : p.lat; q.wonLon = p.lon == 0 ? nil : p.lon
+            q.lat = la0 + y / 111320.0; q.lon = lo0 + x / (111320.0 * kosin); q.acc = 0
+            out.append(q)
+        }
+        // 표시는 그린 분 걸음 자리(st)로 걸음 좌표 위에 놓음. 걸음 자리가 없는 옛 표시는 원래 위성 자리에서 가장 가까운 점으로
+        var ma: [JeomPyo] = []
+        for m in marks {
+            var k = -1
+            if let mst = m.st.map({ Double($0) }) {
+                var bd = 1e9
+                for (i, q) in pts.enumerated() { if let s0 = q.st, abs(s0 - mst) < bd { bd = abs(s0 - mst); k = i } }
+            }
+            if k < 0, let la = m.lat, let lo = m.lon, la != 0 {
+                var bd = 1e9
+                for (i, q) in pts.enumerated() where q.lat != 0 { let d = WichiEngine.geori(la, lo, q.lat, q.lon); if d < bd { bd = d; k = i } }
+            }
+            guard k >= 0 else { continue }
+            var x2 = m
+            x2.wonLat = m.lat; x2.wonLon = m.lon; x2.lat = out[k].lat; x2.lon = out[k].lon
+            ma.append(x2)
+        }
+        var g = self
+        g.pts = out; g.marks = ma; g.georeumJwa = true
+        if let a = jin.first { g.wonSijak = [a.lat, a.lon] }
+        if let b = jin.last { g.wonKkeut = [b.lat, b.lon] }
+        return g
+    }
 
     static func batgi(_ o: [String: Any]) -> JeomGil? {
         let pts: [JeomJeom] = ((o["pts"] as? [[String: Any]]) ?? []).compactMap { p in
-            guard let la = Chatgi.su(p["lat"]), let lo = Chatgi.su(p["lon"]), la != 0, lo != 0 else { return nil }
+            let st = Chatgi.su(p["st"]), dg = Chatgi.su(p["dg"])
+            // 다음 판(261201) 위성 자리가 없는 점(역 안·지하)도 걸음 자리와 각도가 있으면 버리지 않음 — 걸음 좌표로 이음
+            let la = Chatgi.su(p["lat"]) ?? 0, lo = Chatgi.su(p["lon"]) ?? 0
+            if (la == 0 || lo == 0) && (st == nil || dg == nil) { return nil }
             let tm = (p["m"] as? String) ?? ""
-            var jj = JeomJeom(lat: la, lon: lo, acc: Chatgi.su(p["acc"]), h: Chatgi.su(p["h"]), t: Chatgi.su(p["t"]), st: Chatgi.su(p["st"]), m: tm.isEmpty ? nil : tm)
+            var jj = JeomJeom(lat: la, lon: lo, acc: Chatgi.su(p["acc"]), h: Chatgi.su(p["h"]), t: Chatgi.su(p["t"]), st: st, m: tm.isEmpty ? nil : tm)
             jj.cad = Chatgi.su(p["cad"])   // 다음 판(자봉 5단계)
+            jj.dg = dg
             return jj
         }
         // 2.59.0 (점검 — 자봉 앱과 잇기) 자봉은 위성이 흐린 자리(지하·실내)의 표시를 위치 없이 올림. 예전엔 길눈이 그런 표시를 버려
@@ -87,9 +180,32 @@ struct JeomGil: Codable, Identifiable {
         let marks: [JeomPyo] = ((o["marks"] as? [[String: Any]]) ?? []).map { m in
             var la = Chatgi.su(m["lat"]), lo = Chatgi.su(m["lon"])
             if la == nil || lo == nil || la == 0 || lo == 0, let c = chaeum(m) { la = c.0; lo = c.1 }
-            return JeomPyo(lat: la, lon: lo, name: m["name"] as? String, kind: m["kind"] as? String,
+            var jp = JeomPyo(lat: la, lon: lo, name: m["name"] as? String, kind: m["kind"] as? String,
                     cnt: Chatgi.su(m["cnt"]).map { Int($0) }, mal: m["mal"] as? String, t: Chatgi.su(m["t"]),
                     acc: Chatgi.su(m["acc"]), dist: Chatgi.su(m["dist"]), st: Chatgi.su(m["st"]).map { Int($0) })
+            // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 자봉 2.500.0 새 값
+            let ga: [JeomGarae] = ((m["garaeMok"] as? [[String: Any]]) ?? []).compactMap { x in
+                let si = Chatgi.su(x["si"]).map { Int($0) } ?? 0
+                let gal = ((x["gal"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+                guard (1...12).contains(si), !gal.isEmpty else { return nil }
+                let ml = ((x["mal"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+                return JeomGarae(si: si, gal: gal, mal: ml.isEmpty ? nil : ml)
+            }
+            if !ga.isEmpty { jp.garae = ga }
+            let mk = ((m["mukeum"] as? [Any]) ?? []).compactMap { Chatgi.su($0).map { Int($0) } }.filter { (1...200).contains($0) }
+            if mk.count >= 2 { jp.mukeum = mk }
+            if let u = m["up"] as? String, u == "오르막" || u == "내리막" { jp.up = u }
+            if (m["jjalbeun"] as? Bool) == true { jp.jjalbeun = true }
+            if (m["hwaginPilyo"] as? Bool) == true { jp.hwaginPilyo = true }
+            if let b = (m["bangmyeon"] as? String)?.trimmingCharacters(in: .whitespaces), !b.isEmpty { jp.bangmyeon = b }
+            if let g = m["garae"] as? [[String: Any]], jp.garae == nil {   // 폰 안에 담은 길(Codable)은 garae 로 담김
+                let gb = g.compactMap { x -> JeomGarae? in
+                    guard let si = Chatgi.su(x["si"]).map({ Int($0) }), (1...12).contains(si), let gal = x["gal"] as? String, !gal.isEmpty else { return nil }
+                    return JeomGarae(si: si, gal: gal, mal: x["mal"] as? String)
+                }
+                if !gb.isEmpty { jp.garae = gb }
+            }
+            return jp
         }
         // 2.55.0 목소리 따라 걷기 — 받아쓰기·mp3 를 거친 토막만, 같은 걸음 자리의 표시에 붙임(이사장님 확정 방식)
         var marks2 = marks
@@ -120,6 +236,11 @@ struct JeomGil: Codable, Identifiable {
             if jeom.count >= 2 { gg.bopokJeom = jeom }
         }
         let dg = Nas.gul(o["deunggeup"]); if !dg.isEmpty { gg.deunggeup = dg }   // 2.114.0
+        // 다음 판(261201) 지하철역 안 길 — 출발·도착 이름은 자봉이 정한 from·to(「3호선 약수역 5번 출구」·「… 승강장 문 4-2 앞」)
+        if let y = o["yeok"] as? [String: Any] {
+            let ir = ((y["ireum"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            if !ir.isEmpty { gg.yeok = JeomYeok(ireum: ir, hoseon: ((y["hoseon"] as? String) ?? "").trimmingCharacters(in: .whitespaces)) }
+        }
         gg.gochilSt = ((o["gochil_st"] as? [Any]) ?? []).compactMap { Chatgi.su($0).map { Int($0) } }
         return gg
     }
@@ -133,10 +254,17 @@ struct JeomGil: Codable, Identifiable {
             x.sori = nil   // 2.55.0 되돌아가는 길에서는 목소리 토막을 들려 드리지 않음(방향이 거꾸로라서)
             if let n = m.name { x.name = JeomGil.DWIT[n] ?? n }
             if let k = m.kind { x.kind = JeomGil.DWIT[k] ?? k }
+            // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 거꾸로 걸으면 — 갈래는 바라보는 쪽이 반대라 6시간 돌림, 짧은 계단은 오르내림이 뒤바뀜
+            x.garae = m.garae?.map { var gg = $0; gg.si = ($0.si + 5) % 12 + 1; return gg }   // 12시→6시, 3시→9시, 6시→12시
+            if m.jjalbeun == true { x.up = JeomGil.upDwit(m.up) }
             return x
         }
+        // 다음 판(261201) 표시가 모두 그린 이 걸음 자리(st)를 가졌으면 짝 찾기를 걸음 자리 차례로 — 역 안처럼 위성이 수십 미터 흔들리는 곳에서
+        //   위성 자리로 짝을 찾으면 다른 계단 끝과 짝지을 수 있음
+        let stDa = !marks.isEmpty && marks.allSatisfy { $0.st != nil }
         // 2.12.0 계단과 건널목은 시작과 끝을 짝지어 바꿈 — 거꾸로 걸으면 끝이 시작이 됨
         func jari(_ m: JeomPyo) -> Int {
+            if stDa { return m.st ?? -1 }
             guard let la = m.lat, let lo = m.lon, la != 0 else { return -1 }
             var b = -1, bd = 1e9
             for (k, p) in pts.enumerated() {
@@ -152,16 +280,18 @@ struct JeomGil: Codable, Identifiable {
         //   거꾸로 걸을 때 먼저 닿는 원래 내림 자리에서 "에스컬레이터 내림", 원래 타던 자리에서 "내려감"으로 거꾸로 알렸음.
         //   이제 원래 내림 자리가 타는 곳(방향을 뒤집어 "에스컬레이터 내려감/올라감"), 원래 타던 자리가 "에스컬레이터 내림"
         func eseu(_ n: String) -> Bool { n.contains("에스컬레이터") }
-        func kkeutIn(_ n: String) -> Bool { eseu(n) ? n.contains("내림") : n.contains("끝") }
+        func elli(_ n: String) -> Bool { n == "엘리베이터 탐" || n == "엘리베이터 내림" }   // 다음 판(261201) 자봉 역 안 엘리베이터 짝
+        func kkeutIn(_ n: String) -> Bool { (eseu(n) || elli(n)) ? n.contains("내림") : n.contains("끝") }
         var sseun = Set<Int>()
         for (n, m) in marks.enumerated() {
             let nm = m.ireum
-            let gy = gyedan(nm), gn = geonneol(nm), es = eseu(nm)
-            guard (gy || gn || es), !kkeutIn(nm), ix[n] >= 0 else { continue }
+            let gy = gyedan(nm), gn = geonneol(nm), es = eseu(nm), el = elli(nm)
+            // 다음 판(261201) 짧은 계단(「계단 3칸」)은 끝 표시가 없음 — 뒤에 오는 다른 계단의 끝과 짝짓지 않음
+            guard (gy || gn || es || el), m.jjalbeun != true, !kkeutIn(nm), ix[n] >= 0 else { continue }
             var e: Int?
-            for (k, q) in marks.enumerated() where k != n && !sseun.contains(k) && ix[k] >= ix[n] && kkeutIn(q.ireum) {
+            for (k, q) in marks.enumerated() where k != n && !sseun.contains(k) && ix[k] >= ix[n] && kkeutIn(q.ireum) && q.jjalbeun != true {
                 let qn = q.ireum
-                guard es ? eseu(qn) : (gy ? gyedan(qn) : geonneol(qn)) else { continue }
+                guard es ? eseu(qn) : (el ? elli(qn) : (gy ? gyedan(qn) : geonneol(qn))) else { continue }
                 if e == nil || ix[k] < ix[e!] { e = k }
             }
             guard let ek = e else { continue }
@@ -169,13 +299,24 @@ struct JeomGil: Codable, Identifiable {
             if es {
                 out[ek].name = JeomGil.DWIT[nm] ?? nm
                 out[ek].kind = marks[n].kind.map { JeomGil.DWIT[$0] ?? $0 }
+                out[ek].up = JeomGil.upDwit(m.up)
                 out[n].name = marks[ek].ireum
                 out[n].kind = marks[ek].kind
+                out[n].up = nil
+            } else if el {
+                out[ek].name = "엘리베이터 탐"
+                out[n].name = "엘리베이터 내림"
             } else if gy {
                 out[ek].name = JeomGil.DWIT[nm] ?? nm
                 out[ek].cnt = m.cnt
+                // 다음 판(261201) 이어진 계단 묶음은 차례를 거꾸로, 오르내림은 뒤집음, 확인 필요와 그린 분 말은 시작 쪽으로 옮김
+                out[ek].mukeum = m.mukeum.map { Array($0.reversed()) }
+                out[ek].up = JeomGil.upDwit(m.up)
+                out[ek].hwaginPilyo = m.hwaginPilyo
+                if (out[ek].mal ?? "").isEmpty { out[ek].mal = m.mal }
                 out[n].name = "계단 끝"
                 out[n].cnt = nil
+                out[n].mukeum = nil; out[n].up = nil; out[n].hwaginPilyo = nil; out[n].mal = nil
             } else {
                 out[ek].name = nm
                 out[ek].dist = m.dist
@@ -208,10 +349,16 @@ struct JeomGil: Codable, Identifiable {
         g.marks = out.reversed()
         g.from = to
         g.to = from
+        g.wonSijak = wonKkeut; g.wonKkeut = wonSijak   // 다음 판(261201)
         return g
     }
 
+    /// 다음 판(261201) 거꾸로 걸으면 오르막은 내리막
+    static func upDwit(_ u: String?) -> String? { u == "오르막" ? "내리막" : (u == "내리막" ? "오르막" : u) }
+
     static let DWIT: [String: String] = [
+        // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 유턴 — 거꾸로 걸으면 도는 쪽이 거울처럼(3시 ↔ 9시)
+        "3시 방향으로 유턴": "9시 방향으로 유턴", "9시 방향으로 유턴": "3시 방향으로 유턴",
         "왼쪽으로 꺾임": "3시 방향으로 꺾임", "오른쪽으로 꺾임": "9시 방향으로 꺾임",
         // 2.53.0 시계 방향 꺾임 — 거꾸로 걸으면 거울처럼(2시 ↔ 10시)
         "1시 방향으로 꺾임": "11시 방향으로 꺾임", "2시 방향으로 꺾임": "10시 방향으로 꺾임", "3시 방향으로 꺾임": "9시 방향으로 꺾임",
@@ -436,8 +583,10 @@ enum Jeomjido {
 
     /// 모두가 쓰도록 점지도에 올리기
     static func olligi(_ g: JeomGil) async -> (Bool, String) {
-        guard g.pts.count >= 5, let e = g.pts.last else { return (false, "자리가 적어 올릴 수 없습니다.") }
-        var kkeut = await jimyeong(e.lat, e.lon)
+        guard g.pts.count >= 5 else { return (false, "자리가 적어 올릴 수 없습니다.") }
+        // 다음 판(261201) 끝 이름표(지명)는 위성 자리가 있는 마지막 점으로 — 없으면 이름 없이(걷는 안내에는 위성을 쓰지 않음)
+        var kkeut = ""
+        if let e = g.pts.last(where: { $0.lat != 0 && $0.lon != 0 }) { kkeut = await jimyeong(e.lat, e.lon) }
         let nm = g.title.isEmpty ? "내 길" : g.title
         if kkeut.isEmpty { kkeut = nm + " 끝" }
         let pts: [[String: Any]] = g.pts.map { p in
@@ -445,6 +594,7 @@ enum Jeomjido {
             if let a = p.acc { d["acc"] = a }
             if let h = p.h { d["h"] = h }
             if let t = p.t { d["t"] = t }
+            if let s = p.st { d["st"] = s }; if let g2 = p.dg { d["dg"] = g2 }; if let c = p.cad { d["cad"] = c }   // 다음 판(261201) 걸음 좌표
             return d
         }
         let marks: [[String: Any]] = g.marks.map { m in
@@ -453,10 +603,11 @@ enum Jeomjido {
             if let o = m.lon { d["lon"] = o }
             if let t = m.t { d["t"] = t }
             if let c = m.acc { d["acc"] = c }
+            if let s = m.st { d["st"] = s }   // 다음 판(261201)
             return d
         }
         let body: [String: Any] = ["title": "\(nm) 에서 \(kkeut) 까지", "from": nm, "to": kkeut, "who": "본인", "who_kind": "sigak",
-                                   "dist": Int(g.dist), "secs": 0, "steps": 0, "stride": 0, "pts": pts, "marks": marks]
+                                   "dist": Int(g.dist), "secs": 0, "steps": Int(g.pts.last?.st ?? 0), "stride": g.stride ?? 0, "pts": pts, "marks": marks]
         guard let o = await Nas.postJson("jeom.php", [("a", "save")], body) else { return (false, "보내지 못했습니다. 잠시 뒤 다시 눌러 주십시오.") }
         if (o["ok"] as? Bool) ?? false { return (true, kkeut) }
         return (false, "보내지 못했습니다. " + Nas.gul(o["msg"]))
