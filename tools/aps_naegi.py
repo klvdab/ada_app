@@ -16,6 +16,9 @@ BUNDLE = os.environ.get("BUNDLE", "").strip()
 PAN = os.environ.get("PAN", "").strip()          # 새 정식 판 번호 예: 2.109.0
 BILD = os.environ.get("BILD", "").strip()        # 붙일 빌드 번호 예: 2610251225
 SAE = os.environ.get("SAE", "").strip()          # 새 기능 글(한국어)
+# 1.3판(261201, 이사장님 「심사 통과하면 바로 출시하는 것으로 수정하자」) 새 판은 통과하면 저절로 공개(AFTER_APPROVAL).
+#   jadong : 심사 기다리는·심사 중인 판을 「통과하면 저절로 공개」로 바꾸고, 이미 통과해 기다리는 판은 곧바로 공개
+RT = "AFTER_APPROVAL"
 
 
 def tok():
@@ -123,6 +126,17 @@ def sangtae(v):
 if HAL == "boda":
     sys.exit(0)
 
+if HAL == "jadong":
+    for v in vs:
+        st = sangtae(v)
+        if st in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PREPARE_FOR_SUBMISSION") and v["attributes"].get("releaseType") != RT:
+            try:
+                mal("PATCH", "appStoreVersions/%s" % v["id"], mom={"data": {"type": "appStoreVersions", "id": v["id"], "attributes": {"releaseType": RT}}})
+                allim("%s %s판: 통과하면 저절로 공개로 바꿈" % (ireum, v["attributes"]["versionString"]))
+            except SystemExit:
+                allim("%s %s판: 지금 상태(%s)에서는 공개 방식을 바꿀 수 없음 — 통과하면 곧바로 gonggae 로 공개해야 함" % (ireum, v["attributes"]["versionString"], st))
+    HAL = "gonggae"
+
 if HAL == "gonggae":
     gi = [v for v in vs if sangtae(v) == "PENDING_DEVELOPER_RELEASE"]
     if not gi:
@@ -155,16 +169,16 @@ if HAL == "saepan":
     jun = [v for v in vs if v["attributes"]["versionString"] == PAN and sangtae(v) in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")]
     if jun:
         vid = jun[0]["id"]
-        mal("PATCH", "appStoreVersions/%s" % vid, mom={"data": {"type": "appStoreVersions", "id": vid, "attributes": {"releaseType": "MANUAL"}}})
+        mal("PATCH", "appStoreVersions/%s" % vid, mom={"data": {"type": "appStoreVersions", "id": vid, "attributes": {"releaseType": RT}}})
     else:
         jun2 = [v for v in vs if sangtae(v) in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")]   # 1.1 거절된 판도 번호를 바꿔 다시 씀
         if jun2:   # 다른 번호의 준비 중 판은 번호만 바꿔 씀(앱마다 준비 중 판은 하나뿐)
             vid = jun2[0]["id"]
             mal("PATCH", "appStoreVersions/%s" % vid, mom={"data": {"type": "appStoreVersions", "id": vid,
-                                                                     "attributes": {"versionString": PAN, "releaseType": "MANUAL"}}})
+                                                                     "attributes": {"versionString": PAN, "releaseType": RT}}})
         else:
             vid = mal("POST", "appStoreVersions", mom={"data": {"type": "appStoreVersions",
-                      "attributes": {"platform": "IOS", "versionString": PAN, "releaseType": "MANUAL"},
+                      "attributes": {"platform": "IOS", "versionString": PAN, "releaseType": RT},
                       "relationships": {"app": {"data": {"type": "apps", "id": ap["id"]}}}}})["data"]["id"]
     mal("PATCH", "appStoreVersions/%s/relationships/build" % vid, mom={"data": {"type": "builds", "id": b["id"]}})
     sajin_bakkugi(vid)   # 1.2 앱스토어 사진 갈아 끼우기
@@ -182,7 +196,7 @@ if HAL == "saepan":
     except SystemExit:
         allim("묶음에 이미 들어 있을 수 있어 그대로 냄을 시도함")
     mal("PATCH", "reviewSubmissions/%s" % rid, mom={"data": {"type": "reviewSubmissions", "id": rid, "attributes": {"submitted": True}}})
-    allim("%s %s판(빌드 %s)을 심사에 냄 — 통과해도 공개하지 않고 기다림(공개 날은 이사장님이 정하심)" % (ireum, PAN, BILD))
+    allim("%s %s판(빌드 %s)을 심사에 냄 — 통과하면 저절로 공개" % (ireum, PAN, BILD))
     sys.exit(0)
 
 allim("할 일(HAL)은 boda, gonggae, saepan 가운데 하나")
