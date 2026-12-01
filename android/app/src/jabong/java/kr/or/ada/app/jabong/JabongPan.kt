@@ -3,12 +3,15 @@
 package kr.or.ada.app.jabong
 
 object JabongPan {
-    const val pan = "2.45.0"
-    const val bild = "261130-A42"
+    const val pan = "2.500.0"
+    const val bild = "261201-A43"
 
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.500.0", "261201-A43", "2026-12-01", listOf(
+            "★판 번호를 길눈·자봉, 아이폰·안드로이드 모두 2.500.0으로 맞춤(이사장님 뜻 「2.5」는 2.500 — 2026-12-01 바로잡음) — 같은 번호로 앱스토어·플레이 함께 심사. 기능은 2.45.0과 같음"
+        )),
         Gochim("2.45.0", "261130-A42", "2026-11-30", listOf(
             "★지하철역 안 점지도 그리기 — 그리기 탭 「지하철역 안 그리기」에서 역 이름과 출발·도착 자리(출구·개찰구·승강장 타는 곳·환승 통로·엘리베이터 앞)를 골라 한 토막씩 그림(자봉 6단계)",
             "땅 위에서 가까운 역과 가까운 출구를 위성으로 찾아 줌, 오는 쪽 그리기로 출발과 도착 바꾸기",
