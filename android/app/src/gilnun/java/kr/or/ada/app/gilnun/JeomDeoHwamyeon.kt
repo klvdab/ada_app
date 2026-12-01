@@ -94,10 +94,17 @@ class JeomSeoljeongHwamyeon : Hwamyeon("점지도와 걸음") {
                 Sori.mal("점지도를 따라 걸으실 때 ${JeomSeol.hwaksinGan}미터마다 제대로 가고 있다고 말씀드립니다.")
                 t.dasiGeurigi()
             }
-            t.danchu("자봉 목소리 토막 듣기 — " + (if (TomakDeutgi.kyeojim(t)) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)")) {   // 2.23.0
-                val on = !TomakDeutgi.kyeojim(t)
-                TomakDeutgi.kyeogi(t, on)
-                Sori.mal(if (on) "표시에 닿기 앞서 그린 분이 그 자리에 남긴 짧은 말을 들려 드립니다." else "그린 분의 목소리 토막을 들려 드리지 않습니다. 길눈 안내 말은 그대로 나옵니다.")
+            // 2.23.0 자봉 목소리 토막 듣기 → 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 그린 분이 남긴 말 듣는 법 세 가지로(꺼짐은 「길눈 목소리만」과 같음)
+            val msb = if (!TomakDeutgi.kyeojim(t)) 1 else JeomSeol.mokSoriBangsik
+            t.danchu("그린 분이 남긴 말 듣기 — ${JeomSeol.MOKSORI_IREUM[msb]} (누르면 바뀝니다)") {
+                val sae = (msb + 1) % 3
+                JeomSeol.mokSoriBangsik = sae
+                TomakDeutgi.kyeogi(t, sae != 1)
+                Sori.mal(when (sae) {
+                    0 -> "표시에 닿기 앞서 길눈 안내 말과 그린 분이 그 자리에 남긴 목소리를 둘 다 들려 드립니다."
+                    1 -> "그린 분의 목소리는 들려 드리지 않고 길눈 목소리로만 안내합니다."
+                    else -> "그린 분 목소리가 있는 표시에서는 그 목소리로 들려 드리고, 같은 말을 길눈 목소리로 다시 읽지 않습니다. 거리와 방향 안내는 그대로 길눈이 말합니다."
+                })
                 t.dasiGeurigi()
             }
             t.danchu("지나는 곳 안내 — " + (if (JeomSeol.gilOn) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)")) {

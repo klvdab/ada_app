@@ -336,7 +336,8 @@ object GinGeup {
         val jg = JeomEngine.gil
         if (JeomEngine.georeoJung && jg != null && jg.to.isNotEmpty()) {
             q["mok"] = jg.to
-            jg.pts.lastOrNull()?.let { q["mlat"] = it.lat.toString(); q["mlon"] = it.lon.toString() }
+            // 다음 판(261201) 따라 걷는 점지도는 걸음 좌표라 실제 자리가 아님 — 길 끝의 원래 자리를 보냄(없으면 보내지 않음)
+            (jg.wonKkeut ?: if (jg.georeumJwa) null else jg.pts.lastOrNull()?.let { it.lat to it.lon })?.let { q["mlat"] = it.first.toString(); q["mlon"] = it.second.toString() }
         }
         val bureum = hashMapOf("a" to "bureum", "room" to room, "gil" to malHan, "meonjeo" to meonjeo, "galrae" to g.kod, "target" to target)
         for ((k, v) in jari) if (!bureum.containsKey(k)) bureum[k] = v
