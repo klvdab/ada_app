@@ -86,7 +86,9 @@ object MiriGeotgi {
     }
 
     /** 저장된 길을 걸음 마디로 풂 — 자리점이 너무 적으면 null */
-    fun madi(g: JeomGil): List<MiriMadi>? {
+    fun madi(g0: JeomGil): List<MiriMadi>? {
+        // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 위성 자리가 아니라 걸음 좌표(그린 분 걸음 × 보폭, 몸이 돈 각도)로 — 걸음 기록이 없는 길은 미리 걷지 않음
+        val g = g0.georeumJwapyo() ?: return null
         val pts = g.pts
         if (pts.size < 3) return null
         class Pi(val p: JeomPyo, val i: Int)
@@ -252,7 +254,7 @@ class MiriGeotgiHwamyeon(private val j: JeomMok, private var dwit: Boolean) : Hw
                     val g = if (dwit) g0.dwit() else g0
                     val md = MiriGeotgi.madi(g)
                     if (md == null) {
-                        mot = "이 길에는 자리점이 너무 적어 미리 걸어 볼 수 없습니다."
+                        mot = "이 길에는 그린 분의 걸음과 몸 방향 기록이 없어 미리 걸어 볼 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다."   // 다음 판(261201)
                         Sori.mal(mot)
                     } else {
                         gil = g; madi = md; georum = -1

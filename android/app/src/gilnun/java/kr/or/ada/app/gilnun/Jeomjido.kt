@@ -29,7 +29,11 @@ import kotlin.math.sin
 data class JeomJeom(val lat: Double, val lon: Double, val acc: Double?, val h: Double?, val t: Double?,
                     val m: String? = null,
                     val st: Double? = null,
-                    val cad: Double? = null)   // 다음 판(자봉 5단계) 그린 이의 걸음 빠르기(1초에 몇 걸음) — 빠르기에 맞는 보폭으로 거리를 셈. 2.35.0 (261010-A23, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
+                    val cad: Double? = null,
+                    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음) 그린 분 몸이 돈 각도의 누계(자이로, 시계 방향 +)
+                    val dg: Double? = null,
+                    // 걸음 좌표로 바꾼 뒤에도 남겨 두는 원래 위성 자리(차를 타는 구간의 내릴 곳·여정 목적지에만 씀). 없으면 0
+                    val wonLat: Double = 0.0, val wonLon: Double = 0.0)   // 다음 판(자봉 5단계) 그린 이의 걸음 빠르기(1초에 몇 걸음) — 빠르기에 맞는 보폭으로 거리를 셈. 2.35.0 (261010-A23, 이사장님 승인 2026-10-10) 그린 이의 걸음 자리 — 점지도 거리를 걸음으로 셈   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 자봉이 탈것을 타고 가는 동안 찍힌 점(지하철·버스·에스컬레이터) — 걸음으로 안내하지 않음
 
 /** 점지도의 표시 하나(계단, 건널목, 꺾임 등) */
 data class JeomPyo(
@@ -43,7 +47,16 @@ data class JeomPyo(
     var acc: Double?,
     var dist: Double?,
     var st: Int? = null,      // 2.23.0 그린 이의 걸음 자리
-    var sori: String? = null  // 2.23.0 자봉 목소리 토막(점검을 거친 mp3, 나스 sori/ 아래 자리)
+    var sori: String? = null, // 2.23.0 자봉 목소리 토막(점검을 거친 mp3, 나스 sori/ 아래 자리)
+    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 자봉 2.500.0에 맞춤) 자봉이 새로 남기는 값
+    var garae: List<JeomGarae>? = null,   // 점자블록 갈림의 갈래(몇 시 쪽에 무엇)
+    var mukeum: List<Int>? = null,        // 이어진 계단 칸 수 묶음(쉼터마다 한 수)
+    var up: String? = null,               // 계단·에스컬레이터 오르내림(오르막·내리막)
+    var jjalbeun: Boolean = false,        // 짧은 계단(끝 표시 없음, cnt 가 칸 수)
+    var hwaginPilyo: Boolean = false,     // 자봉이 확인 필요로 남긴 표시(센서와 그린 분 말이 어긋남 등)
+    var bangmyeon: String? = null,        // 승강장 문 번호 표지의 방면
+    var wonLat: Double? = null,           // 다음 판(261201) 걸음 좌표로 바꾼 뒤에도 남겨 두는 원래 위성 자리(차 내릴 곳에만 씀)
+    var wonLon: Double? = null
 ) {
     val ireum: String
         get() {
@@ -53,6 +66,12 @@ data class JeomPyo(
             return if (k.isEmpty()) "표시" else k
         }
 }
+
+/** 다음 판(261201) 점자블록 갈림의 갈래 하나 — si 는 그린 분이 그 자리에서 바라본 시계 방향 */
+data class JeomGarae(val si: Int, val gal: String, val mal: String? = null)
+
+/** 다음 판(261201) 지하철역 안 길(자봉 6단계) — 역 이름·호선·도착 문 */
+data class JeomYeok(val ireum: String, val hoseon: String, val chulbal: String, val dochak: String)
 
 /** 점지도 한 길 */
 data class JeomGil(
@@ -73,8 +92,65 @@ data class JeomGil(
     val deunggeup: String = "",
     val gochilSt: List<Int> = emptyList(),
     /** 다음 판(자봉 5단계) 그린 이가 세 번 잰 보폭 [빠르기, 보폭] — 협회 서버 bopok_gochim.jeom */
-    val bopokJeom: List<DoubleArray>? = null
+    val bopokJeom: List<DoubleArray>? = null,
+    /** 다음 판(261201) 지하철역 안 길이면 역 정보(아니면 null) */
+    val yeok: JeomYeok? = null,
+    /** 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 점이 걸음 좌표(그린 분 걸음 × 보폭과 몸이 돈 각도로 이은 자리)인가 */
+    val georeumJwa: Boolean = false,
+    /** 다음 판(261201) 길의 처음·끝 원래 위성 자리(여정 목적지 이름표에만 씀, 걷는 안내에는 쓰지 않음) */
+    val wonSijak: Pair<Double, Double>? = null,
+    val wonKkeut: Pair<Double, Double>? = null
 ) {
+    /** 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음)
+     *  점지도의 점을 위성 자리 대신 「그린 분 걸음 × 보폭」과 「그린 분 몸이 돈 각도(자이로)」로만 이어 다시 그림.
+     *  위성은 건물 사이·지하에서 수십 미터씩 튀어(12-01 약수역 기록 가운데값 48미터) 꺾이는 곳·거리·표시 자리를 틀리게 만들기 때문.
+     *  그린 분 처음 방향을 위쪽(0도)으로 둔 걸음 좌표 — 땅 위 실제 방위가 아니라 길의 모양만 담음.
+     *  걸음 자리(st)·각도(dg)·보폭이 모자라면 null(위성 없이 안내할 수 없는 길) */
+    fun georeumJwapyo(): JeomGil? {
+        if (georeumJwa) return this
+        val sb = stride ?: return null
+        if (pts.size < 3) return null
+        if (pts.count { it.st != null && it.dg != null } < pts.size * 8 / 10) return null
+        val jin = pts.filter { it.lat != 0.0 && it.lon != 0.0 }
+        val la0 = jin.firstOrNull()?.lat ?: 37.5665
+        val lo0 = jin.firstOrNull()?.lon ?: 126.978
+        val dg0 = pts.mapNotNull { it.dg }.take(5).let { if (it.isEmpty()) 0.0 else it.average() }
+        val kosin = Math.cos(la0 * Math.PI / 180).let { if (it < 0.2) 0.2 else it }
+        var x = 0.0; var y = 0.0
+        var apSt: Double? = null; var apDg: Double? = null
+        val out = ArrayList<JeomJeom>()
+        for (p in pts) {
+            val st = p.st; val dg = p.dg ?: apDg
+            if (st != null && apSt != null && dg != null && p.m == null) {
+                val c = p.cad
+                val bj = bopokJeom
+                val bo = if (bj != null && c != null) bopokBbareugi(bj, c, sb) else sb
+                val d = Math.abs(st - apSt) * bo
+                val th = (dg - dg0) * Math.PI / 180
+                x += d * Math.sin(th); y += d * Math.cos(th)
+            }
+            if (st != null) apSt = st
+            if (dg != null) apDg = dg
+            out.add(p.copy(lat = la0 + y / 111320.0, lon = lo0 + x / (111320.0 * kosin), acc = 0.0, wonLat = p.lat, wonLon = p.lon))
+        }
+        // 표시는 그린 분 걸음 자리(st)로 걸음 좌표 위에 놓음. 걸음 자리가 없는 옛 표시는 원래 위성 자리에서 가장 가까운 점으로
+        val ma = ArrayList<JeomPyo>()
+        for (m in marks) {
+            var k = -1
+            val mst = m.st
+            if (mst != null) { var bd = 1e9; for ((i, q) in pts.withIndex()) { val s0 = q.st ?: continue; val d = Math.abs(s0 - mst); if (d < bd) { bd = d; k = i } } }
+            if (k < 0) {
+                val la = m.lat; val lo = m.lon
+                if (la != null && lo != null && la != 0.0) { var bd = 1e9; for ((i, q) in pts.withIndex()) { if (q.lat == 0.0) continue; val d = Wichi.geori(la, lo, q.lat, q.lon); if (d < bd) { bd = d; k = i } } }
+            }
+            if (k < 0) continue
+            val x2 = m.copy(); x2.wonLat = m.lat; x2.wonLon = m.lon; x2.lat = out[k].lat; x2.lon = out[k].lon
+            ma.add(x2)
+        }
+        return copy(pts = out, marks = ma, georeumJwa = true,
+            wonSijak = jin.firstOrNull()?.let { it.lat to it.lon }, wonKkeut = jin.lastOrNull()?.let { it.lat to it.lon })
+    }
+
     /** 2.7.0 아이폰 JSONEncoder(JeomGil Codable)와 같은 꼴 — 맡기기(잠가 보냄)와 폰 안 담기에 씀. 없는 값은 넣지 않음 */
     fun json(): JSONObject {
         val o = JSONObject()
@@ -87,10 +163,14 @@ data class JeomGil(
             p.acc?.let { d.put("acc", it) }; p.h?.let { d.put("h", it) }; p.t?.let { d.put("t", it) }
             p.m?.let { d.put("m", it) }   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09)
             p.st?.let { d.put("st", it) }   // 2.35.0
+            p.cad?.let { d.put("cad", it) }; p.dg?.let { d.put("dg", it) }   // 다음 판(261201) 걸음 좌표에 씀
             pa.put(d)
         }
         o.put("pts", pa)
         stride?.let { o.put("stride", it) }   // 2.35.0
+        // 다음 판(261201) 폰 안에 담은 길도 걸음 좌표로 걸을 수 있게 보폭 세 번 잰 것·등급을 함께 담음
+        bopokJeom?.let { bj -> o.put("bopok_gochim", JSONObject().put("jeom", JSONArray().apply { bj.forEach { put(JSONArray().put(it[0]).put(it[1])) } })) }
+        if (deunggeup.isNotEmpty()) o.put("deunggeup", deunggeup)
         val ma = JSONArray()
         for (m in marks) {
             val d = JSONObject()
@@ -100,9 +180,17 @@ data class JeomGil(
             m.t?.let { d.put("t", it) }; m.acc?.let { d.put("acc", it) }; m.dist?.let { d.put("dist", it) }
             // 2.30.0 (점검) 걸음 자리와 목소리 토막도 담음 — 예전엔 빠져 나만의 점지도·맡긴 길에서 목소리 토막이 사라졌음(아이폰은 담고 있었음)
             m.st?.let { d.put("st", it) }; m.sori?.let { d.put("sori", it) }
+            // 다음 판(261201) 자봉 새 값 — 폰 안에 담은 길에서도 사라지지 않게
+            m.garae?.let { ga -> d.put("garaeMok", JSONArray().apply { ga.forEach { x -> put(JSONObject().put("si", x.si).put("gal", x.gal).apply { x.mal?.let { put("mal", it) } }) } }) }
+            m.mukeum?.let { mk -> d.put("mukeum", JSONArray().apply { mk.forEach { put(it) } }) }
+            m.up?.let { d.put("up", it) }
+            if (m.jjalbeun) d.put("jjalbeun", true)
+            if (m.hwaginPilyo) d.put("hwaginPilyo", true)
+            m.bangmyeon?.let { d.put("bangmyeon", it) }
             ma.put(d)
         }
         o.put("marks", ma)
+        yeok?.let { y -> o.put("yeok", JSONObject().put("ireum", y.ireum).put("hoseon", y.hoseon)) }   // 다음 판(261201)
         o.put("nae", nae); o.put("matgim", matgim); o.put("ollim", ollim)
         return o
     }
@@ -115,10 +203,17 @@ data class JeomGil(
             x.sori = null   // 2.23.0 되돌아가는 길에서는 목소리 토막을 들려 드리지 않음(방향이 거꾸로라서)
             m.name?.let { x.name = DWIT[it] ?: it }
             m.kind?.let { x.kind = DWIT[it] ?: it }
+            // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 거꾸로 걸으면 — 갈래는 바라보는 쪽이 반대라 6시간 돌림, 짧은 계단은 오르내림이 뒤바뀜
+            x.garae = m.garae?.map { g -> g.copy(si = (g.si + 5) % 12 + 1) }   // 12시→6시, 3시→9시, 6시→12시
+            if (m.jjalbeun) x.up = upDwit(m.up)
             out.add(x)
         }
+        // 다음 판(261201) 표시가 모두 그린 이 걸음 자리(st)를 가졌으면 짝 찾기를 걸음 자리 차례로 — 역 안처럼 위성이 수십 미터 흔들리는 곳에서
+        //   위성 자리로 짝을 찾으면 다른 계단 끝과 짝지을 수 있음
+        val stDa = marks.isNotEmpty() && marks.all { it.st != null }
         // 2.12.0(아이폰) 계단과 건널목은 시작과 끝을 짝지어 바꿈 — 거꾸로 걸으면 끝이 시작이 됨
         fun jari(m: JeomPyo): Int {
+            if (stDa) return m.st ?: -1
             val la = m.lat
             val lo = m.lon
             if (la == null || lo == null || la == 0.0) return -1
@@ -137,19 +232,22 @@ data class JeomGil(
         //   거꾸로 걸을 때 먼저 닿는 원래 내림 자리에서 "에스컬레이터 내림", 원래 타던 자리에서 "내려감"으로 거꾸로 알렸음.
         //   이제 원래 내림 자리가 타는 곳(방향을 뒤집어 "에스컬레이터 내려감/올라감"), 원래 타던 자리가 "에스컬레이터 내림"
         fun eseu(n: String) = n.contains("에스컬레이터")
-        fun kkeutIn(n: String) = if (eseu(n)) n.contains("내림") else n.contains("끝")
+        fun elli(n: String) = n == "엘리베이터 탐" || n == "엘리베이터 내림"   // 다음 판(261201) 자봉 역 안 엘리베이터 짝
+        fun kkeutIn(n: String) = if (eseu(n) || elli(n)) n.contains("내림") else n.contains("끝")
         val sseun = HashSet<Int>()
         for ((n, m) in marks.withIndex()) {
             val nm = m.ireum
             val gy = gyedan(nm)
             val gn = geonneol(nm)
             val es = eseu(nm)
-            if (!(gy || gn || es) || kkeutIn(nm) || ix[n] < 0) continue
+            val el = elli(nm)
+            // 다음 판(261201) 짧은 계단(「계단 3칸」)은 끝 표시가 없음 — 뒤에 오는 다른 계단의 끝과 짝짓지 않음
+            if (!(gy || gn || es || el) || m.jjalbeun || kkeutIn(nm) || ix[n] < 0) continue
             var e: Int? = null
             for ((k, q) in marks.withIndex()) {
-                if (k == n || sseun.contains(k) || ix[k] < ix[n] || !kkeutIn(q.ireum)) continue
+                if (k == n || sseun.contains(k) || ix[k] < ix[n] || !kkeutIn(q.ireum) || q.jjalbeun) continue
                 val qn = q.ireum
-                if (!(if (es) eseu(qn) else if (gy) gyedan(qn) else geonneol(qn))) continue
+                if (!(if (es) eseu(qn) else if (el) elli(qn) else if (gy) gyedan(qn) else geonneol(qn))) continue
                 val ee = e
                 if (ee == null || ix[k] < ix[ee]) e = k
             }
@@ -158,13 +256,24 @@ data class JeomGil(
             if (es) {
                 out[ek].name = DWIT[nm] ?: nm
                 out[ek].kind = m.kind?.let { DWIT[it] ?: it }
+                out[ek].up = upDwit(m.up)
                 out[n].name = marks[ek].ireum
                 out[n].kind = marks[ek].kind
+                out[n].up = null
+            } else if (el) {
+                out[ek].name = "엘리베이터 탐"
+                out[n].name = "엘리베이터 내림"
             } else if (gy) {
                 out[ek].name = DWIT[nm] ?: nm
                 out[ek].cnt = m.cnt
+                // 다음 판(261201) 이어진 계단 묶음은 차례를 거꾸로, 오르내림은 뒤집음, 확인 필요와 그린 분 말은 시작 쪽으로 옮김
+                out[ek].mukeum = m.mukeum?.reversed()
+                out[ek].up = upDwit(m.up)
+                out[ek].hwaginPilyo = m.hwaginPilyo
+                if (out[ek].mal.isNullOrEmpty()) out[ek].mal = m.mal
                 out[n].name = "계단 끝"
                 out[n].cnt = null
+                out[n].mukeum = null; out[n].up = null; out[n].hwaginPilyo = false; out[n].mal = null
             } else {
                 out[ek].name = nm
                 out[ek].dist = m.dist
@@ -194,11 +303,29 @@ data class JeomGil(
             if (sseun.contains(n) || !geonneol(m.ireum) || !m.ireum.contains("끝")) continue
             out[n].name = m.ireum.replace("끝", "시작")
         }
-        return copy(pts = pts.reversed(), marks = out.reversed(), from = to, to = from)
+        return copy(pts = pts.reversed(), marks = out.reversed(), from = to, to = from, wonSijak = wonKkeut, wonKkeut = wonSijak)
     }
 
     companion object {
+        /** 다음 판(자봉 5단계) 빠르기(1초에 걸음) → 보폭, 세 번 잰 점 사이를 이음(JeomEngine 과 같은 셈 — 걸음 좌표 만들 때 씀) */
+        fun bopokBbareugi(d: List<DoubleArray>, cad: Double, gibon: Double): Double {
+            val s = d.filter { it.size == 2 }.sortedBy { it[0] }
+            if (s.size < 2 || cad <= 0) return gibon
+            if (cad <= s[0][0]) return s[0][1]
+            if (cad >= s[s.size - 1][0]) return s[s.size - 1][1]
+            for (i in 0 until s.size - 1) if (cad >= s[i][0] && cad <= s[i + 1][0]) {
+                val p = s[i + 1][0] - s[i][0]
+                return s[i][1] + (if (p > 0) (cad - s[i][0]) / p else 0.0) * (s[i + 1][1] - s[i][1])
+            }
+            return gibon
+        }
+
+        /** 다음 판(261201) 거꾸로 걸으면 오르막은 내리막 */
+        fun upDwit(u: String?): String? = when (u) { "오르막" -> "내리막"; "내리막" -> "오르막"; else -> u }
+
         val DWIT: Map<String, String> = mapOf(
+            // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 유턴 — 거꾸로 걸으면 도는 쪽이 거울처럼(3시 ↔ 9시)
+            "3시 방향으로 유턴" to "9시 방향으로 유턴", "9시 방향으로 유턴" to "3시 방향으로 유턴",
             "왼쪽으로 꺾임" to "3시 방향으로 꺾임", "오른쪽으로 꺾임" to "9시 방향으로 꺾임",
         // 2.21.0 시계 방향 꺾임 — 거꾸로 걸으면 거울처럼(2시 ↔ 10시)
         "1시 방향으로 꺾임" to "11시 방향으로 꺾임", "2시 방향으로 꺾임" to "10시 방향으로 꺾임", "3시 방향으로 꺾임" to "9시 방향으로 꺾임",
@@ -224,11 +351,13 @@ data class JeomGil(
             val pa: JSONArray? = o.optJSONArray("pts")
             if (pa != null) for (i in 0 until pa.length()) {
                 val p = pa.optJSONObject(i) ?: continue
-                val la = Jeomjido.su(p, "lat") ?: continue
-                val lo = Jeomjido.su(p, "lon") ?: continue
-                if (la == 0.0 || lo == 0.0) continue
+                val st = Jeomjido.su(p, "st"); val dg = Jeomjido.su(p, "dg")
+                // 다음 판(261201) 위성 자리가 없는 점(역 안·지하)도 걸음 자리와 각도가 있으면 버리지 않음 — 걸음 좌표로 이음
+                val la = Jeomjido.su(p, "lat") ?: (if (st != null && dg != null) 0.0 else null) ?: continue
+                val lo = Jeomjido.su(p, "lon") ?: (if (st != null && dg != null) 0.0 else null) ?: continue
+                if ((la == 0.0 || lo == 0.0) && (st == null || dg == null)) continue
                 val tm = if (p.isNull("m")) "" else p.optString("m", "")
-                pts.add(JeomJeom(la, lo, Jeomjido.su(p, "acc"), Jeomjido.su(p, "h"), Jeomjido.su(p, "t"), tm.ifEmpty { null }, Jeomjido.su(p, "st"), Jeomjido.su(p, "cad")))
+                pts.add(JeomJeom(la, lo, Jeomjido.su(p, "acc"), Jeomjido.su(p, "h"), Jeomjido.su(p, "t"), tm.ifEmpty { null }, st, Jeomjido.su(p, "cad"), dg))
             }
             // 2.30.0 (점검 — 자봉 앱과 잇기) 자봉은 위성이 흐린 자리(지하·실내)의 표시를 위치 없이 올림. 예전엔 그런 표시를 버려
             // 지하 계단·문 표시가 사라졌음 — 같은 걸음 자리(st), 없으면 가까운 때(t)의 위치 있는 점으로 채움(아이폰과 같음)
@@ -263,6 +392,18 @@ data class JeomGil(
                 // 2.30.0 폰 안에 담아 둔 길(json())은 목소리 토막을 표시 안에 담음
                 val ms = m.optString("sori", "")
                 if (ms.endsWith(".mp3")) marks.last().sori = ms
+                // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 자봉 2.500.0 새 값
+                marks.last().apply {
+                    garae = m.optJSONArray("garaeMok")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                        .mapNotNull { x -> val si = x.optInt("si", 0); val gal = x.optString("gal", "").trim()
+                            if (si in 1..12 && gal.isNotEmpty()) JeomGarae(si, gal, x.optString("mal", "").trim().ifEmpty { null }) else null }
+                        .takeIf { it.isNotEmpty() } }
+                    mukeum = m.optJSONArray("mukeum")?.let { a -> (0 until a.length()).map { a.optInt(it, 0) }.filter { it in 1..200 }.takeIf { it.size >= 2 } }
+                    up = Jeomjido.geulOrNull(m, "up")?.takeIf { it == "오르막" || it == "내리막" }
+                    jjalbeun = m.optBoolean("jjalbeun", false)
+                    hwaginPilyo = m.optBoolean("hwaginPilyo", false)
+                    bangmyeon = Jeomjido.geulOrNull(m, "bangmyeon")?.trim()?.ifEmpty { null }
+                }
             }
             // 2.23.0 목소리 따라 걷기 — 받아쓰기·mp3 를 거친 토막만, 같은 걸음 자리의 표시에 붙임(이사장님 확정 방식)
             val sa: JSONArray? = o.optJSONArray("sori")
@@ -299,7 +440,12 @@ data class JeomGil(
                 Jeomjido.su(o, "stride")?.takeIf { it > 0.3 && it < 1.2 },
                 Jeomjido.gul(o, "deunggeup"),
                 o.optJSONArray("gochil_st")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList(),
-                bopokJeom
+                bopokJeom,
+                // 다음 판(261201) 지하철역 안 길 — 출발·도착 이름은 자봉이 정한 from·to(「3호선 약수역 5번 출구」·「… 승강장 문 4-2 앞」)
+                o.optJSONObject("yeok")?.let { y ->
+                    val ir = y.optString("ireum", "").trim()
+                    if (ir.isEmpty()) null else JeomYeok(ir, y.optString("hoseon", "").trim(), Jeomjido.gul(o, "from"), Jeomjido.gul(o, "to"))
+                }
             )
         }
     }
@@ -584,13 +730,17 @@ object Jeomjido {
     fun olligi(g: JeomGil, kkeut: (Boolean, String) -> Unit) {
         val e = g.pts.lastOrNull()
         if (g.pts.size < 5 || e == null) { kkeut(false, "자리가 적어 올릴 수 없습니다."); return }
-        jimyeong(e.lat, e.lon) { k0 ->
+        // 다음 판(261201) 끝 이름표(지명)는 위성 자리가 있는 마지막 점으로 — 없으면 이름 없이(걷는 안내에는 위성을 쓰지 않음)
+        val ew = g.pts.lastOrNull { it.lat != 0.0 && it.lon != 0.0 }
+        val jm: ((String) -> Unit) -> Unit = { f -> if (ew != null) jimyeong(ew.lat, ew.lon, f) else f("") }
+        jm { k0 ->
             val nm = if (g.title.isEmpty()) "내 길" else g.title
             val kk = if (k0.isEmpty()) "$nm 끝" else k0
             val pts = JSONArray()
             for (p in g.pts) {
                 val d = JSONObject().put("lat", p.lat).put("lon", p.lon)
                 p.acc?.let { d.put("acc", it) }; p.h?.let { d.put("h", it) }; p.t?.let { d.put("t", it) }
+                p.st?.let { d.put("st", it) }; p.dg?.let { d.put("dg", it) }; p.cad?.let { d.put("cad", it) }   // 다음 판(261201) 걸음 좌표
                 pts.put(d)
             }
             val marks = JSONArray()
@@ -598,10 +748,11 @@ object Jeomjido {
                 val d = JSONObject().put("name", m.name ?: m.ireum).put("mal", m.mal ?: "")
                 m.lat?.let { d.put("lat", it) }; m.lon?.let { d.put("lon", it) }
                 m.t?.let { d.put("t", it) }; m.acc?.let { d.put("acc", it) }
+                m.st?.let { d.put("st", it) }   // 다음 판(261201)
                 marks.put(d)
             }
             val body = JSONObject().put("title", "$nm 에서 $kk 까지").put("from", nm).put("to", kk).put("who", "본인")
-                .put("who_kind", "sigak").put("dist", g.dist.toInt()).put("secs", 0).put("steps", 0).put("stride", 0)
+                .put("who_kind", "sigak").put("dist", g.dist.toInt()).put("secs", 0).put("steps", (g.pts.lastOrNull()?.st ?: 0.0).toInt()).put("stride", g.stride ?: 0)
                 .put("pts", pts).put("marks", marks)
             postJson("jeom.php", mapOf("a" to "save"), body) { o ->
                 if (o == null) { kkeut(false, "보내지 못했습니다. 잠시 뒤 다시 눌러 주십시오."); return@postJson }

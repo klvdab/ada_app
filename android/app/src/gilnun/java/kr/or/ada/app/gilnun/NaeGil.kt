@@ -51,6 +51,11 @@ object JeomSeol {
     var hwaksinEum: Boolean
         get() = g?.getBoolean("hwaksinEum", true) ?: true
         set(v) { g?.edit()?.putBoolean("hwaksinEum", v)?.apply() }
+    /** 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 그린 분이 남긴 말 듣는 법 — 0 길눈 목소리와 그린 분 목소리 둘 다(처음값), 1 길눈 목소리만, 2 그린 분 목소리만 */
+    var mokSoriBangsik: Int
+        get() { val v = d?.getInt("mokSoriBangsik", 0) ?: 0; return if (v in 0..2) v else 0 }
+        set(v) { d?.edit()?.putInt("mokSoriBangsik", if (v in 0..2) v else 0)?.apply() }
+    val MOKSORI_IREUM = listOf("길눈 목소리와 그린 분 목소리 둘 다", "길눈 목소리만", "그린 분 목소리만")
     /** "제대로 가고 있습니다" 간격(5·10·20미터, 처음 10) */
     var hwaksinGan: Int
         get() { val v = d?.getInt("hwaksinGan", 10) ?: 10; return if (v == 5 || v == 10 || v == 20) v else 10 }
@@ -107,6 +112,8 @@ object NaeGil {
     private val main = Handler(Looper.getMainLooper())
     private val mok = ArrayList<JeomGil>()
     private var yeolsoeCache: Pair<String, ByteArray>? = null
+
+    fun ctxOrNull(): Context? = ctx   // 다음 판(261201) 나만의 점지도 그리기에서 몸 센서를 켤 때
 
     /** 담은 길(새 것이 앞) */
     val mokrok: List<JeomGil> get() = ArrayList(mok)
@@ -315,47 +322,69 @@ object NaeGeurigi {
     private var t0 = 0L
     private var majimak = 0L
     private var deutgiDoem = false
+    // 다음 판(261201, 이사장님 승인 2026-12-01 「1」 — 걷는 동안 위성을 쓰지 않음) 나만의 점지도도 걸음 수와 몸이 돈 각도(자이로)로 그림.
+    //   1초마다 몸 센서의 걸음 수·각도를 점으로 남기고, 폰이 아는 위성 자리는 이름표(지명)용으로만 곁에 적음(없으면 0). 따라 걸을 때는 걸음 좌표로만 걸음
+    private val tik = Handler(Looper.getMainLooper())
+    private var momNaega = false
+    private var st0 = 0
 
     val gilLen: Double
         get() {
-            var d = 0.0
-            for (i in 1 until pts0.size) d += Wichi.geori(pts0[i - 1].lat, pts0[i - 1].lon, pts0[i].lat, pts0[i].lon)
-            return d
+            val a = pts0.firstOrNull()?.st ?: return 0.0
+            val b = pts0.lastOrNull()?.st ?: return 0.0
+            return Math.abs(b - a) * bopok
         }
+    private val bopok: Double get() { val b = Seoljeong.bopok; return if (b > 0.3 && b < 1.2) b else 0.7 }
 
-    private fun batda(w: Jari) {
-        if (!geurineun || w.georeumChu) return
-        val now = System.currentTimeMillis()
-        if (now - majimak < 900) return
-        majimak = now
-        pts0.add(JeomJeom(w.lat, w.lon, Math.round(w.ochae * 10) / 10.0, if (w.banghyang >= 0) w.banghyang else 0.0,
-            Math.round((now - t0) / 1000.0).toDouble()))
+    private val jjikgi = object : Runnable {
+        override fun run() {
+            if (!geurineun) return
+            val now = System.currentTimeMillis()
+            if (MomSensor.dollyeo) {
+                val w = Wichi.jigeum?.takeIf { now - it.ttae < 15000 && !it.georeumChu }
+                val st = (MomSensor.georeumSu - st0).toDouble()
+                val ap = pts0.getOrNull(pts0.size - 4)
+                val tt = Math.round((now - t0) / 1000.0).toDouble()
+                val cad = if (ap?.st != null && ap.t != null && tt > ap.t) Math.round((st - ap.st) / (tt - ap.t) * 100) / 100.0 else null
+                pts0.add(JeomJeom(w?.lat ?: 0.0, w?.lon ?: 0.0, w?.let { Math.round(it.ochae * 10) / 10.0 }, null, tt,
+                    null, st, cad, Math.round(MomSensor.nujeokDol * 10) / 10.0))
+            }
+            tik.postDelayed(this, 1000)
+        }
     }
 
-    fun sijak() {
+    fun sijak(c: Context? = null) {
         pts0.clear(); marks0.clear(); t0 = System.currentTimeMillis(); majimak = 0L
-        if (!deutgiDoem) { deutgiDoem = true; Wichi.deutgi { batda(it) } }
-        Wichi.wiseongDolligi()
+        val cx = c ?: NaeGil.ctxOrNull()
+        if (!MomSensor.dollyeo && cx != null) { MomSensor.kyeogi(cx); momNaega = true }
+        st0 = MomSensor.georeumSu
         geurineun = true
         damgilGeot = false
-        Sori.mal("그리기 시작했습니다. 평소대로 걸으십시오.")
+        tik.removeCallbacks(jjikgi); tik.postDelayed(jjikgi, 1000)
+        if (!MomSensor.dollyeo) {
+            Sori.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 나만의 점지도를 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
+            geurineun = false; return
+        }
+        Sori.mal("그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 걸음과 몸이 도는 방향으로 그립니다.")
     }
 
     fun kkeut() {
         geurineun = false
+        tik.removeCallbacks(jjikgi)
+        if (momNaega && !JeomEngine.georeoJung) { MomSensor.kkeugi(); momNaega = false }
         damgilGeot = pts0.size >= 3
         Sori.mal(if (pts0.size < 3) "점이 너무 적어 담을 수 없습니다. 다시 걸어 주십시오."
             else "걷기를 마쳤습니다. ${Jeomjido.bannol(gilLen).toInt()}미터, 표시 ${marks0.size}개입니다. 이 길을 어떻게 할까요. 이름을 적고 나만 쓰기나 모두가 쓰도록 점지도에 올리기를 고르십시오.")
     }
 
     fun sangtae() {
-        val p = pts0.lastOrNull() ?: run { Sori.mal("아직 그리지 않았습니다."); return }
-        Sori.mal("지금까지 ${Jeomjido.bannol(gilLen).toInt()}미터, 점 ${pts0.size}개, 표시 ${marks0.size}개입니다. 위치 오차는 ${Jeomjido.bannol(p.acc ?: 0.0).toInt()}미터입니다.")
+        if (pts0.isEmpty()) { Sori.mal("아직 그리지 않았습니다."); return }
+        Sori.mal("지금까지 ${Jeomjido.bannol(gilLen).toInt()}미터, 점 ${pts0.size}개, 표시 ${marks0.size}개입니다.")
     }
 
     fun pyo(nm: String, mal: String = "") {
-        val p = pts0.lastOrNull() ?: run { Sori.mal("지금 자리를 잡는 중입니다. 잠시만 기다려 주십시오."); return }
-        marks0.add(JeomPyo(p.lat, p.lon, nm, null, null, mal, p.t, p.acc, null))
+        val p = pts0.lastOrNull() ?: run { Sori.mal("걷기 시작 뒤 한두 걸음 걸으신 다음 눌러 주십시오."); return }
+        marks0.add(JeomPyo(p.lat, p.lon, nm, null, null, mal, p.t, p.acc, null, p.st?.toInt()))
         Sori.mal(nm + (if (mal.isEmpty()) "" else ", $mal") + " 남겼습니다. 모두 ${marks0.size}개입니다.")
     }
 
@@ -364,7 +393,7 @@ object NaeGeurigi {
         val now = Date()
         val id = "nae_" + SimpleDateFormat("yyyyMMddHHmmss", Locale.KOREA).format(now)
         val nm = if (ireum.isEmpty()) "내 길 " + f.format(now) else ireum
-        return JeomGil(id, nm, nm, "", "본인", f.format(now), Jeomjido.bannol(gilLen), pts, marks, nae = true)
+        return JeomGil(id, nm, nm, "", "본인", f.format(now), Jeomjido.bannol(gilLen), pts, marks, nae = true, stride = bopok)
     }
 
     fun biugi() { damgilGeot = false }
