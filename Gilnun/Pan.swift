@@ -12,15 +12,15 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.150.0" }
-    static let bild = "261130-I100"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.500.0" }
+    static let bild = "261201-I101"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
-        Gochim(pan: "2.150.0", bild: "261130-I100", nal: "2026-11-30", naeyong: [
-            "★판 번호를 길눈·자봉, 아이폰·안드로이드 모두 2.150.0으로 맞춤(이사장님 결정 2026-11-30 「1」) — 같은 번호로 앱스토어·플레이 함께 심사",
+        Gochim(pan: "2.500.0", bild: "261201-I101", nal: "2026-12-01", naeyong: [
+            "★판 번호를 길눈·자봉, 아이폰·안드로이드 모두 2.500.0으로 맞춤(이사장님 뜻 「2.5」는 2.500 — 2026-12-01 바로잡음) — 같은 번호로 앱스토어·플레이 함께 심사",
             "점지도를 그린 분의 걸음 빠르기에 맞는 보폭으로 점지도 거리를 셈 — 그린 분과 걷는 분 걸음 차이로 생기던 거리 오차를 줄임(자봉 5단계, 이사장님 11-29)",
             "협회가 골라 둔, 점지도를 그린 분의 말 기록을 그 자리에서 읽어 드림(자봉 5단계, 이사장님 11-29)",
             "남아 있던 「6시 방향」을 「뒤로」로, 워치 「저절로 이어집니다」를 「연결됩니다」로(이사장님 11-26·11-30 말씀)"
