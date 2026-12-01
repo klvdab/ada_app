@@ -386,13 +386,16 @@ final class JeomGeurigi: ObservableObject {
     }
 
     func garaeNeoki(_ si: Int, _ gal: String, mal: String? = nil) {
-        guard let g = gil, garaeIdx >= 0, garaeIdx < g.marks.count, (1...12).contains(si) else { return }
+        // 다시 점검(앱-짓기 #389) — gil 을 고치는 동안 gil 을 또 읽으면(garaeIdx·garaeMal) 겹친 접근으로 멈추므로 자리와 값을 먼저 꺼내 고침
+        let gi = garaeIdx
+        guard var g = gil, gi >= 0, gi < g.marks.count, (1...12).contains(si) else { return }
         let gl = String(gal.trimmingCharacters(in: .whitespaces).prefix(40))
         guard !gl.isEmpty else { return }
-        var a = g.marks[garaeIdx].garaeMok ?? []
+        var a = g.marks[gi].garaeMok ?? []
         a.append(GrGarae(si: si, gal: gl, mal: mal.map { String($0.prefix(80)) }))
-        gil?.marks[garaeIdx].garaeMok = a
-        gil?.marks[garaeIdx].garae = garaeMal()   // 협회 창고·역 점검 화면은 글 한 줄로 봄
+        g.marks[gi].garaeMok = a
+        g.marks[gi].garae = a.map { "\($0.si)시 쪽 \($0.gal)" }.joined(separator: ", ")   // 협회 창고·역 점검 화면은 글 한 줄로 봄
+        gil = g
         jeojang()
         garaeSi = 0
         SoriEngine.shared.sori(.dingdong); Jindong.hagi("short")
@@ -402,8 +405,9 @@ final class JeomGeurigi: ObservableObject {
     }
 
     func garaeBbaegi() {
-        guard let g = gil, garaeIdx >= 0, garaeIdx < g.marks.count, var a = g.marks[garaeIdx].garaeMok, !a.isEmpty else { return }
-        a.removeLast(); gil?.marks[garaeIdx].garaeMok = a; gil?.marks[garaeIdx].garae = garaeMal(); jeojang()
+        let gi = garaeIdx
+        guard var g = gil, gi >= 0, gi < g.marks.count, var a = g.marks[gi].garaeMok, !a.isEmpty else { return }
+        a.removeLast(); g.marks[gi].garaeMok = a; g.marks[gi].garae = a.map { "\($0.si)시 쪽 \($0.gal)" }.joined(separator: ", "); gil = g; jeojang()
         SoriEngine.shared.sori(.dingdong); Jindong.hagi("long")
         allim = "방금 넣은 갈래를 뺐습니다."
     }
@@ -1509,7 +1513,8 @@ final class JeomGeurigi: ObservableObject {
         jgMa = now
         Girok.shared.namgi("jb_jari_jeomgeom", ["d1": d1, "d2": d2])
         // 다음 판 — 봉사자에게 말하지 않고 기록에만 「걸음 점검 필요」(협회 점검 때 봄)
-        gil?.georeumJeomgeom = (gil?.georeumJeomgeom ?? 0) + 1
+        let jg = (gil?.georeumJeomgeom ?? 0) + 1   // 다시 점검(앱-짓기 #389) — 겹친 접근 막음
+        gil?.georeumJeomgeom = jg
         allim = mal
     }
 
