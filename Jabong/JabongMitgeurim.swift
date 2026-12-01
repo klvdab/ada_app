@@ -144,7 +144,7 @@ enum JbMitgeurim {
             guard let near = ps.min(by: { WichiEngine.geori($0.lat!, $0.lon!, k.lat, k.lon) < WichiEngine.geori($1.lat!, $1.lon!, k.lat, k.lon) }),
                   WichiEngine.geori(near.lat!, near.lon!, k.lat, k.lon) <= 15 else { continue }
             let itda = g.marks.contains { mk in
-                guard mk.name.hasSuffix("꺾임") || mk.name == "되돌아가는 곳" else { return false }
+                guard mk.name.hasSuffix("꺾임") || mk.name.hasSuffix("유턴") || mk.name == "되돌아가는 곳" || mk.name == "막다른 길" else { return false }
                 if abs(mk.st - near.st) <= 12 { return true }
                 if let a = mk.lat, let o = mk.lon, WichiEngine.geori(a, o, k.lat, k.lon) <= 20 { return true }
                 return false
