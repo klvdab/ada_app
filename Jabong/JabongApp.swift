@@ -18,6 +18,10 @@ struct JabongApp: App {
 final class JabongAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        JabongYeongsang.shared.olligi()   // 다음 판 — 못 올린 역 안 동영상(와이파이에서만, 와이파이에 이어지면 저절로)
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { JeomGeurigi.shared.motOllinOlligi(); JabongYeongsang.shared.olligi() }   // 다음 판 — 못 올린 길·동영상 저절로
+        }
         JabongBonche.shared.sijak()
         return true
     }
