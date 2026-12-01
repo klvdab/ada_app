@@ -16,7 +16,7 @@ WON = os.environ.get("WON_BUNDLE", "kr.or.ada.app")
 DAE = os.environ.get("DAE_BUNDLE", "kr.or.ada.jabong")
 MOIM = os.environ.get("MOIM", "자봉 공개 시험")
 SOGAE = os.environ.get("SOGAE", "길눈 자봉은 자원봉사자가 길을 걸으며 시각장애인 보행 안내용 점지도를 그려 올리는 앱입니다.")
-MUEOT = os.environ.get("MUEOT", "점지도 그리기 시험판입니다. 길을 걸으며 점지도를 그려 올려 보시고, 불편한 점이나 고칠 점을 알려 주십시오.")
+MUEOT = os.environ.get("MUEOT") or "점지도 그리기 시험판입니다. 길을 걸으며 점지도를 그려 올려 보시고, 불편한 점이나 고칠 점을 알려 주십시오."   # 261201 앱마다 따로 적을 수 있게(빈 값이면 자봉 글)
 
 
 def allim(jul):
@@ -115,6 +115,15 @@ if not any(x["attributes"].get("whatsNew") for x in bl):
 # 4. 바깥 시험 모임(공개 링크)
 moim = bureugi("apps/%s/betaGroups" % dae_id, {"limit": "50"}).get("data", [])
 g = next((x for x in moim if x["attributes"].get("name") == MOIM), None)
+# 261201 이름이 맞는 모임이 없으면, 이미 공개 링크가 켜진 바깥 모임이 하나뿐일 때 그 모임을 씀(손으로 만든 길눈 모임 — 새 링크를 또 만들지 않게)
+if g is None:
+    kyeon = [x for x in moim if x["attributes"].get("publicLinkEnabled") and not x["attributes"].get("isInternalGroup")]
+    if len(kyeon) == 1:
+        g = kyeon[0]; MOIM = g["attributes"].get("name") or MOIM
+        allim("이름이 맞는 모임은 없어, 공개 링크가 켜진 하나뿐인 모임 「%s」을 씀" % MOIM)
+    elif len(kyeon) > 1:
+        allim("이름이 맞는 모임이 없고 공개 링크가 켜진 모임이 여럿이라 멈춤: " + ", ".join(x["attributes"].get("name") or "" for x in kyeon))
+        raise SystemExit(1)
 if g is None:
     g = bureugi("betaGroups", bon={"data": {"type": "betaGroups",
                                             "attributes": {"name": MOIM, "publicLinkEnabled": True, "publicLinkLimitEnabled": False, "feedbackEnabled": True},
