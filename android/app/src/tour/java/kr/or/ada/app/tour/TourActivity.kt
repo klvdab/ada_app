@@ -79,7 +79,7 @@ sealed class Hw {
 
 class TourActivity : Activity() {
     companion object {
-        const val PAN = "1.4.5"; const val BILDEU = "261126-T10"
+        const val PAN = "1.4.6"; const val BILDEU = "261201-T11"
         const val WEB_JUSO = "https://lvd.ada.or.kr/lvdts/lvdts.html"
         const val PAN_IREUM = "LVD투어스튜디오 ${PAN}판 (빌드 ${BILDEU})"
         const val SAJIN = 71; const val HEORAK_KAMERA = 72; const val HEORAK_JARI = 73; const val HEORAK_MIC = 74; const val SAJIN_GAJYEO = 75; const val HEORAK_GEOLEUM = 76
@@ -565,6 +565,7 @@ class TourActivity : Activity() {
         walkSection(k)
     }
 
+    internal var jijeomGochiPyeol = false   // 261201 지점 한 화면의 순서·지우기는 펼쳐야 나옴
     internal fun spotHwamyeon(id: String) {
         val k = kos ?: return kosEopseum()
         val s = k.spot(id) ?: return kosEopseum()
@@ -575,7 +576,8 @@ class TourActivity : Activity() {
         geul("어디까지: " + s.s("to").trim().ifEmpty { "아직 적지 않음 (아래 어디까지 칸에 적으십시오)" })
         val sigan = geul("시간: " + k.spotMinTxt(s))
         allimJul()
-        danchu("웹에서 이 지점 이어서 고치기 (컴퓨터로)") { webIeoseo(k, s.id) }
+        k.spotPrev(s)?.let { p -> danchu("앞 지점 — " + k.spotFull(p)) { olgim(p.id) } }   // 261201 단추 자리: 옮기기를 맨 앞으로
+        k.spotNext(s)?.let { n -> danchu("다음 지점 — " + k.spotFull(n)) { olgim(n.id) } }
         geul("경계와 시간", jemok = true)
         if (s.kind.isEmpty()) kan("지점 이름", s.name, yeoreo = false) { s.name = it }.isEnabled = !ro
         kan(k.spotToName(s), s.s("to")) { s.d.put("to", it) }.isEnabled = !ro
@@ -608,15 +610,14 @@ class TourActivity : Activity() {
         jangMok("sj", shots.withIndex().toList()) { (i, o) -> sajinJul(k.id, i + 1, o).apply { setOnClickListener { go(Hw.Sajin(s.id, i)) } } }
         geul("현장 메모", jemok = true)
         danchu("담긴 메모 ${s.d.optJSONArray("memos")?.length() ?: 0}개 보기와 듣기") { jang.remove("mm"); go(Hw.Memos(s.id)) }
-        geul("옮기기", jemok = true)
-        k.spotPrev(s)?.let { p -> danchu("앞 지점 — " + k.spotFull(p)) { olgim(p.id) } }
-        k.spotNext(s)?.let { n -> danchu("다음 지점 — " + k.spotFull(n)) { olgim(n.id) } }
-        if (s.kind.isEmpty() && !ro) {
+        danchu("지금 저장") { save(false) }
+        danchu("웹에서 이 지점 이어서 고치기 (컴퓨터로)") { webIeoseo(k, s.id) }
+        if (s.kind.isEmpty() && !ro) danchu("이 지점 고치기 (순서·지우기) — " + if (jijeomGochiPyeol) "접기" else "펼치기") { jijeomGochiPyeol = !jijeomGochiPyeol; draw() }
+        if (s.kind.isEmpty() && !ro && jijeomGochiPyeol) {
             danchu("이 지점을 한 칸 앞으로") { if (k.moveSpot(s, -1)) { bakkwim(); malhagi(k.spotFull(s) + "이 되었습니다."); draw() } }
             danchu("이 지점을 한 칸 뒤로") { if (k.moveSpot(s, 1)) { bakkwim(); malhagi(k.spotFull(s) + "이 되었습니다."); draw() } }
         }
-        danchu("지금 저장") { save(false) }
-        if (s.kind.isEmpty() && !ro) {
+        if (s.kind.isEmpty() && !ro && jijeomGochiPyeol) {
             danchu("이 지점 지우기") {
                 mutgi(s.name + "을(를) 지울까요? 담은 사진 기록도 함께 지워집니다.", "지우기") {
                     val pv = k.spotPrev(s); deleteSpot(s)
@@ -654,6 +655,8 @@ class TourActivity : Activity() {
     }
 
     // ── 답사 ──
+    /** 261201 새방클(이사장님 지시) 단추 자리: 지금 할 일이 맨 앞 — 지점 이름 → 앞·다음 지점 → 사진 찍기 → 경계 적기 → 현장 메모 → 담긴 사진 → (펼치기) 새 지점 넣기 */
+    internal var saeJijeomPyeol = false
     internal fun dapsa() {
         gyeonggye(); allimJul()
         val k = kos ?: return kosEopseum()
@@ -661,15 +664,9 @@ class TourActivity : Activity() {
         val t0 = geul(k.spotFull(s), jemok = true); t0.tag = "meori"
         geul("어디서부터: " + k.spotFrom(s))
         geul("사진 ${s.shots.length()}장" + if (s.lat != null) ", 자리 적힘" else ", 자리 아직 없음")
+        k.spotPrev(s)?.let { p -> danchu("앞 지점 — " + k.spotFull(p)) { curId = p.id; draw(); cheotJul(body.findViewWithTag<View>("meori")) } }
+        k.spotNext(s)?.let { n -> danchu("다음 지점 보기 — " + k.spotFull(n) + " (경계는 적지 않음)") { curId = n.id; draw(); cheotJul(body.findViewWithTag<View>("meori")) } }
         if (!k.isGyobon) {
-            geul("경계 적기", jemok = true)
-            val nx = k.spotNext(s)
-            if (nx != null) danchu("여기서부터 " + k.spotFull(nx) + " 시작", keun = true) { boundGo(); jaegiGyeonggye() }
-            else geul("클로징 지점이 마지막입니다. 해산하는 자리를 아래 어디까지 칸에 적으십시오.")
-            kan(k.spotLab(s) + " " + k.spotToName(s), s.s("to")) { s.d.put("to", it) }
-            val ir = EditText(this).apply { hint = "새 지점 이름 (없어도 됩니다)"; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-            body.addView(ir, lp(4))
-            danchu("여기서부터 새 지점 시작 (" + (if (s.kind == "close") "클로징 지점 바로 앞에" else k.spotLab(s) + " 바로 뒤에") + " 넣기)") { addHere(ir.text.toString().trim()); jaegiGyeonggye() }
             geul("사진 찍기 — 시계 방향으로 네 쪽", jemok = true)
             geul("정지 현장영상해설 자리에 서서 참여자가 바라볼 쪽을 12시로 두고 찍으십시오. 첫 사진을 찍을 때 이 지점의 자리가 적히고, 앞 지점에서 걸어온 거리로 이동 시간을 잡습니다.", jakge = true)
             val jjigeun = (0 until s.shots.length()).map { s.shots.optJSONObject(it)?.geul("dir") ?: "" }.toSet()
@@ -679,14 +676,22 @@ class TourActivity : Activity() {
             bangeumSajin(k)
             kamera120(k)
             danchu130(k)
+            geul("경계 적기", jemok = true)
+            val nx = k.spotNext(s)
+            if (nx != null) danchu("여기서부터 " + k.spotFull(nx) + " 시작", keun = true) { boundGo(); jaegiGyeonggye() }
+            else geul("클로징 지점이 마지막입니다. 해산하는 자리를 아래 어디까지 칸에 적으십시오.")
+            kan(k.spotLab(s) + " " + k.spotToName(s), s.s("to")) { s.d.put("to", it) }
+            memoSection(k, s)
             geul("담긴 사진 보기 — ${s.shots.length()}장 (두드리면 크게 보기·지우기·다시 찍기)", jemok = true)
             val shots = (0 until s.shots.length()).mapNotNull { s.shots.optJSONObject(it) }
             jangMok("dsj", shots.withIndex().toList()) { (i, o) -> sajinJul(k.id, i + 1, o).apply { setOnClickListener { go(Hw.Sajin(s.id, i)) } } }
-            memoSection(k, s)
+            danchu("새 지점 넣기 — " + if (saeJijeomPyeol) "접기" else "펼치기") { saeJijeomPyeol = !saeJijeomPyeol; draw() }
+            if (saeJijeomPyeol) {
+                val ir = EditText(this).apply { hint = "새 지점 이름 (없어도 됩니다)"; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+                body.addView(ir, lp(4))
+                danchu("여기서부터 새 지점 시작 (" + (if (s.kind == "close") "클로징 지점 바로 앞에" else k.spotLab(s) + " 바로 뒤에") + " 넣기)") { addHere(ir.text.toString().trim()); saeJijeomPyeol = false; jaegiGyeonggye() }
+            }
         }
-        geul("지점 옮겨 보기", jemok = true)
-        k.spotPrev(s)?.let { p -> danchu("앞 지점 — " + k.spotFull(p)) { curId = p.id; draw(); cheotJul(body.findViewWithTag<View>("meori")) } }
-        k.spotNext(s)?.let { n -> danchu("다음 지점 보기 — " + k.spotFull(n) + " (경계는 적지 않음)") { curId = n.id; draw(); cheotJul(body.findViewWithTag<View>("meori")) } }
     }
     internal fun nowIso(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     internal fun r6(x: Double) = Math.round(x * 1e6) / 1e6
@@ -1469,7 +1474,8 @@ val DOUM: List<Pair<String, String>> = listOf(
     "코스 열기와 새 코스" to "코스 탭의 코스 목록에서 코스 이름을 두드리면 열립니다. 목록은 다섯 줄씩 보이고 더 보기와 이전 보기로 넘깁니다. 새 코스는 맨 아래 새 코스 만들기에서 이름과 장소를 적고 만듭니다. 새 코스에는 오프닝 지점과 클로징 지점이 들어 있습니다.",
     "교본" to "교본은 읽기만 됩니다. 코스 탭의 교본을 내 코스로 복사를 누르면 내 코스가 되어 고칠 수 있습니다.",
     "답사 — 여기서부터 다음 지점 시작" to "현장에서 앞 지점의 현장영상해설을 마치고 출발하는 자리에 서면 답사 탭의 여기서부터 다음 지점 시작을 누르십시오. 앞 지점의 끝과 다음 지점의 시작이 이 자리와 이 시각으로 적힙니다. 앞 지점의 어디까지 칸에 그 자리를 말로 적어 두십시오.",
-    "답사 — 여기서부터 새 지점 시작" to "아직 없는 지점을 현장에서 만들 때 씁니다. 지금 지점 바로 뒤에 새 지점이 들어가고, 이 자리가 앞 지점의 끝이자 새 지점의 시작이 됩니다.",
+    "답사 화면 차례 (단추 자리)" to "답사 탭은 지금 할 일 차례로 나옵니다. 지금 지점 이름, 앞 지점·다음 지점, 사진 찍기(네 방향과 카메라 묶음), 경계 적기(여기서부터 다음 지점 시작과 어디까지 칸), 현장 메모, 담긴 사진 보기, 맨 아래에 새 지점 넣기(펼치기)입니다. 지점 이름을 듣고 바로 사진을 찍고, 떠날 자리에서 경계를 적는 현장 순서와 같습니다. 지점 탭의 지점 한 화면도 맨 앞에 앞 지점·다음 지점이 있고, 지금 저장과 웹에서 이어서 고치기는 아래에, 이 지점 순서 바꾸기와 지우기는 맨 아래 「이 지점 고치기」를 펼치면 나옵니다.",
+    "답사 — 여기서부터 새 지점 시작" to "새 지점 넣기는 답사 탭 맨 아래 「새 지점 넣기 — 펼치기」를 열면 나옵니다. 아직 없는 지점을 현장에서 만들 때 씁니다. 지금 지점 바로 뒤에 새 지점이 들어가고, 이 자리가 앞 지점의 끝이자 새 지점의 시작이 됩니다.",
     "답사 — 사진 찍기" to "정지 현장영상해설 자리에서 참여자가 바라볼 쪽을 12시로 두고, 12시, 3시, 6시, 9시 방향 차례로 찍습니다. 한 장을 올리면 다음 방향을 알려 드립니다. 첫 사진 때 지점 자리가 적히고, 앞 지점에서 걸어온 거리로 이동 시간을 잡습니다.",
     "지점 한 화면" to "지점 탭에서 지점을 두드리면 그 지점의 어디서부터, 어디까지, 시간, 이동 구간 안내, 만져 볼 수 있는 것, 조심할 것, 현장영상해설사 위치, 대본을 한 화면에서 고칩니다. 대본 칸 아래 한 줄이 글자 수, 읽는 시간, 방향을 짚었는지, 상대 방향 표현, 금지어, 머무는 시간 안에 드는지를 바로 알려 줍니다. 맨 아래에 앞 지점, 다음 지점, 한 칸 앞으로, 한 칸 뒤로, 지금 저장이 있습니다.",
     "오프닝 지점과 클로징 지점의 대본" to "오프닝 지점의 대본은 웹 4단계의 오프닝 칸과 같은 글이고, 클로징 지점의 대본은 클로징 칸과 같은 글입니다. 정지 현장영상해설 시간을 0으로 두면 대본 읽는 시간으로 셉니다.",

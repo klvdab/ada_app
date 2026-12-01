@@ -3,6 +3,7 @@
 import SwiftUI
 import UIKit
 
+/// 261201 새방클(이사장님 지시) 단추 자리: 지금 할 일이 맨 앞 — 지점 이름 → 앞·다음 지점 → 사진 찍기 → 경계 적기 → 현장 메모 → 담긴 사진 → (펼치기) 새 지점 넣기
 struct DapsaTab: View {
     @EnvironmentObject var store: TourStore
     @State private var saeIreum = ""
@@ -21,24 +22,11 @@ struct DapsaTab: View {
                     Text("어디서부터: " + k.spotFrom(s)).fixedSize(horizontal: false, vertical: true)
                     Text("사진 \(s.shots.count)장" + (s.lat != nil ? ", 자리 적힘" : ", 자리 아직 없음"))
                 }
+                Section("지점 옮겨 보기") {
+                    if let p = k.spotPrev(s) { Button("앞 지점 — " + k.spotFull(p)) { store.go(p); jjik() } }
+                    if let n = k.spotNext(s) { Button("다음 지점 보기 — " + k.spotFull(n) + " (경계는 적지 않음)") { store.go(n); jjik() } }
+                }
                 if !k.isGyobon {
-                    Section("경계 적기") {
-                        if let nx = k.spotNext(s) {
-                            Button("여기서부터 " + k.spotFull(nx) + " 시작") { store.boundGo(); jaegiJeoljeoro(); jjik() }
-                                .font(.headline)
-                        } else {
-                            Text("클로징 지점이 마지막입니다. 해산하는 자리를 아래 어디까지 칸에 적으십시오.")
-                        }
-                        VStack(alignment: .leading) {
-                            Text(k.spotToName(s)).font(.footnote).accessibilityHidden(true)
-                            TextField(k.spotToName(s), text: Binding(get: { s.s("to") }, set: { s.d["to"] = $0; store.bakkwim() }), axis: .vertical)
-                                .accessibilityLabel(k.spotLab(s) + " " + k.spotToName(s))
-                        }
-                        TextField("새 지점 이름 (없어도 됩니다)", text: $saeIreum)
-                        Button("여기서부터 새 지점 시작 (" + (s.kind == "close" ? "클로징 지점 바로 앞에" : k.spotLab(s) + " 바로 뒤에") + " 넣기)") {
-                            store.addHere(name: saeIreum.trimmingCharacters(in: .whitespaces)); saeIreum = ""; jaegiJeoljeoro(); jjik()
-                        }
-                    }
                     Section("사진 찍기 — 시계 방향으로 네 쪽") {
                         Text("아래 카메라 묶음의 저절로 찍기는 나침반으로 네 방향을 차례로 담습니다. 여기서는 아이폰 기본 카메라로 한 장씩 찍습니다. 정지 현장영상해설 자리에 서서 참여자가 바라볼 쪽을 12시로 두고 찍으십시오. 첫 사진을 찍을 때 이 지점의 자리가 적히고, 앞 지점에서 걸어온 거리로 이동 시간을 잡습니다.")
                             .font(.footnote)
@@ -57,12 +45,29 @@ struct DapsaTab: View {
                     Kamera120Section()
                     Danchu130Section()
                     BangeumSajin()
-                    Section("담긴 사진 보기 — \(s.shots.count)장 (두드리면 크게 보기·지우기·다시 찍기)") { SajinMokrok(s: s) }
+                    Section("경계 적기") {
+                        if let nx = k.spotNext(s) {
+                            Button("여기서부터 " + k.spotFull(nx) + " 시작") { store.boundGo(); jaegiJeoljeoro(); jjik() }
+                                .font(.headline)
+                        } else {
+                            Text("클로징 지점이 마지막입니다. 해산하는 자리를 아래 어디까지 칸에 적으십시오.")
+                        }
+                        VStack(alignment: .leading) {
+                            Text(k.spotToName(s)).font(.footnote).accessibilityHidden(true)
+                            TextField(k.spotToName(s), text: Binding(get: { s.s("to") }, set: { s.d["to"] = $0; store.bakkwim() }), axis: .vertical)
+                                .accessibilityLabel(k.spotLab(s) + " " + k.spotToName(s))
+                        }
+                    }
                     MemoSection()
-                }
-                Section("지점 옮겨 보기") {
-                    if let p = k.spotPrev(s) { Button("앞 지점 — " + k.spotFull(p)) { store.go(p); jjik() } }
-                    if let n = k.spotNext(s) { Button("다음 지점 보기 — " + k.spotFull(n) + " (경계는 적지 않음)") { store.go(n); jjik() } }
+                    Section("담긴 사진 보기 — \(s.shots.count)장 (두드리면 크게 보기·지우기·다시 찍기)") { SajinMokrok(s: s) }
+                    Section {
+                        DisclosureGroup("새 지점 넣기") {
+                            TextField("새 지점 이름 (없어도 됩니다)", text: $saeIreum)
+                            Button("여기서부터 새 지점 시작 (" + (s.kind == "close" ? "클로징 지점 바로 앞에" : k.spotLab(s) + " 바로 뒤에") + " 넣기)") {
+                                store.addHere(name: saeIreum.trimmingCharacters(in: .whitespaces)); saeIreum = ""; jaegiJeoljeoro(); jjik()
+                            }
+                        }
+                    }
                 }
             } else { KosEopseum() }
         }

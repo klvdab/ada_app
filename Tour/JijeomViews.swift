@@ -65,7 +65,10 @@ struct SpotView: View {
                     Text("어디서부터: " + k.spotFrom(s)).fixedSize(horizontal: false, vertical: true)
                     Text("어디까지: " + (s.s("to").trimmingCharacters(in: .whitespaces).isEmpty ? "아직 적지 않음 (아래 어디까지 칸에 적으십시오)" : s.s("to")))
                     Text("시간: " + k.spotMinTxt(s))
-                    NavigationLink("웹에서 이 지점 이어서 고치기 (컴퓨터로)") { WebIeoseoView(spotId: s.id).dwiro() }   // 1.4.3
+                }
+                Section {   // 261201 새방클 단추 자리: 옮기기를 맨 앞으로
+                    if let p = k.spotPrev(s) { Button("앞 지점 — " + k.spotFull(p)) { olgim(p.id) } }
+                    if let n = k.spotNext(s) { Button("다음 지점 — " + k.spotFull(n)) { olgim(n.id) } }
                 }
                 Section("경계와 시간") {
                     if s.kind.isEmpty { kan(s, "name", "지점 이름", false) }
@@ -101,15 +104,14 @@ struct SpotView: View {
                     NavigationLink("담긴 메모 \(((s.d["memos"] as? [[String: Any]]) ?? []).count)개 보기와 듣기") { MemoMokrokView(spotId: s.id).dwiro() }
                 }
                 Section {
-                    if let p = k.spotPrev(s) { Button("앞 지점 — " + k.spotFull(p)) { olgim(p.id) } }
-                    if let n = k.spotNext(s) { Button("다음 지점 — " + k.spotFull(n)) { olgim(n.id) } }
-                    if s.kind.isEmpty && !k.isGyobon {
-                        Button("이 지점을 한 칸 앞으로") { if k.moveSpot(s, by: -1) { store.bakkwim(); store.say(k.spotFull(s) + "이 되었습니다.") } }
-                        Button("이 지점을 한 칸 뒤로") { if k.moveSpot(s, by: 1) { store.bakkwim(); store.say(k.spotFull(s) + "이 되었습니다.") } }
-                    }
                     Button("지금 저장") { Task { await store.save(quiet: false) } }
+                    NavigationLink("웹에서 이 지점 이어서 고치기 (컴퓨터로)") { WebIeoseoView(spotId: s.id).dwiro() }   // 1.4.3
                     if s.kind.isEmpty && !k.isGyobon {
-                        Button("이 지점 지우기", role: .destructive) { jiulkka = true }
+                        DisclosureGroup("이 지점 고치기 (순서·지우기)") {   // 261201 펼쳐야 나옴
+                            Button("이 지점을 한 칸 앞으로") { if k.moveSpot(s, by: -1) { store.bakkwim(); store.say(k.spotFull(s) + "이 되었습니다.") } }
+                            Button("이 지점을 한 칸 뒤로") { if k.moveSpot(s, by: 1) { store.bakkwim(); store.say(k.spotFull(s) + "이 되었습니다.") } }
+                            Button("이 지점 지우기", role: .destructive) { jiulkka = true }
+                        }
                     }
                 }
                 .alert(s.name + "을(를) 지울까요? 담은 사진 기록도 함께 지워집니다.", isPresented: $jiulkka) {
