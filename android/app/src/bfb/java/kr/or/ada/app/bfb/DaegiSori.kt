@@ -19,6 +19,7 @@ class DaegiSori(private val c: Context, private val dolgo: () -> Boolean, privat
     private var daegiJung = false
     private var silpae = 0
     private var batneun = 0L
+    private var jamjamAllim = false   // 2.16.0
 
     private fun swigi(ms: Long) { try { Thread.sleep(ms) } catch (_: InterruptedException) { } }
 
@@ -110,8 +111,11 @@ class DaegiSori(private val c: Context, private val dolgo: () -> Boolean, privat
                     }
                 } else if (Deut.galMok.isNotEmpty() || Deut.mjQ.isNotEmpty()) { Deut.galMok = emptyList(); Deut.mjQ = ""; Deut.allyeo() }
                 if (keu == null) { if (++silpae >= 4 && daegiJung) kkeugi(false) } else silpae = 0
-                if (keu == false) {
-                    val mv = Deut.KG[Deut.kgM].toFloat()
+                if (keu == true && jamjamAllim) { jamjamAllim = false; Deut.jeoljeoloSijak = false; Deut.bakkum("행사장 현장영상해설이 시작되었습니다.", true) }   // 2.16.0
+                if (keu == false && Deut.jeoljeoloSijak && !daegiJung) {   // 2.16.0 저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만 짧게
+                    if (!jamjamAllim) { jamjamAllim = true; Deut.bakkum("행사장 방송이 아직 시작되지 않았습니다. 시작되면 알려 드립니다.", true) }
+                } else if (keu == false) {
+                    val mv = Deut.KG[Deut.kgM].toFloat() * Deut.manjimGyesu()
                     try { eumak?.setVolume(0.45f * mv, 0.45f * mv); ment?.setVolume(mv, mv) } catch (_: Exception) { }
                     val sae = batneun == 0L
                     if (!daegiJung) {

@@ -50,6 +50,9 @@ object Deut {
     @Volatile var jeomgeom = false   // 2.10.0 점검 듣기 — 송출 시작 전에도 해설 소리를 들음(직원용)
     @Volatile var keugi = 1   // 2.6.1 (261026-L10) 현장영상해설 소리 더 크게 — 1 보통, 2 두 배, 4 네 배(BYOD 방송에 적용)
     @Volatile var kyeojim = false         // 듣기 일꾼이 도는가
+    @Volatile var jeoljeoloSijak = false   // 2.16.0 (261202 새방클, 이사장님 승인 「1」) 앱을 켤 때 저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만 짧게
+    @Volatile var manjimTtae = 0L          // 2.16.0 톡백으로 화면을 만진 때 — 6초 동안 대기 소리를 아주 작게
+    fun manjimGyesu(): Float = if (System.currentTimeMillis() - manjimTtae < 6000L) 0.12f else 1f
     @Volatile var deullim = false         // 지금 소리가 나오는가
     @Volatile var jemok = ""              // 행사 이름
     @Volatile var sangtae = "듣기가 꺼져 있습니다."
@@ -195,6 +198,7 @@ class DeutService : Service() {
     override fun onDestroy() {
         inetDaegiKkeugi()   // 2.11.1
         Deut.flintBium = false; Deut.keuEopseumTtae = 0L   // 2.11.1
+        Deut.jeoljeoloSijak = false   // 2.16.0
         dolgo = false
         Deut.kyeojim = false
         Deut.deullim = false
@@ -302,6 +306,7 @@ class DeutService : Service() {
                 val s = inteonetGoreugi()
                 if (s != null) { inetDaegiKkeugi(); inteonetTeulgi(s); continue }
                 if (inetBium) inetDaegiKyeogi() else inetDaegiKkeugi()   // 2.11.1 지금 나가는 방송이 없으면 대기 음악
+                inetEumak?.let { m -> val v = (0.35 * Deut.KG[Deut.kgM]).toFloat() * Deut.manjimGyesu(); try { m.setVolume(v, v) } catch (_: Exception) { } }   // 2.16.0 만지면 작게
                 swigiGoreum(if (kkeunGidari) 2_000 else 10_000); continue   // 2.11.1 같은 방송의 새 방을 기다리는 동안은 2초마다
             }
             // 2.11.1 플에 송출이 없어 인터넷 방송을 듣는 중 — 플에 송출이 들어왔으면 현장으로, 아니면 인터넷 방송을 이어 감(끝났으면 플로)
@@ -522,7 +527,7 @@ class DeutService : Service() {
     private var kkeunGidari = false
     private var inetEumak: MediaPlayer? = null
     private fun inetDaegiKyeogi() {
-        if (inetEumak != null || !dolgo) return
+        if (inetEumak != null || !dolgo || Deut.jeoljeoloSijak) return   // 2.16.0 저절로 들은 것이면 대기 음악 없음
         try {
             val mp = MediaPlayer()
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())

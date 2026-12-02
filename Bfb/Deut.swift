@@ -94,6 +94,12 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     private var daegiMent: AVAudioPlayer?
     private var daegiJung = false
     private var mentTtae = Date.distantPast
+    /// 2.16.0 (261202 새방클, 이사장님 승인 「1」) 앱을 켤 때 저절로 들은 것이면 대기 음악·되풀이 안내를 틀지 않고 한 번만 짧게 알림
+    var jeoljeoloSijak = false
+    private var jamjamAllim = false
+    /// 2.16.0 보이스오버로 화면을 만지면 6초 동안 대기 음악·안내를 아주 작게
+    private var manjimTtae = Date.distantPast
+    private var manjimGyesu: Float { Date().timeIntervalSince(manjimTtae) < 6 ? 0.12 : 1 }
     private var mutneunJung = false
     private var sojaeBatneun = false
     private var eumakData: Data?
@@ -143,6 +149,15 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(kkeunkim(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         nc.addObserver(self, selector: #selector(gilBakkwim(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
+        nc.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)   // 2.16.0
+    }
+
+    /// 2.16.0 보이스오버가 다른 항목으로 옮기면 대기 소리를 곧바로 줄임(6초 뒤 1초마다 다시 키움)
+    @objc private func manjim(_ n: Notification) {
+        manjimTtae = Date()
+        daegiEumak?.volume = 0.45 * Deut.KG[Deut.kgM] * manjimGyesu
+        daegiMent?.volume = Deut.KG[Deut.kgM] * manjimGyesu
+        inetEumak?.volume = 0.35 * Deut.KG[Deut.kgM] * manjimGyesu
     }
 
     private func bakkum(_ t: String, malhal: Bool) {
@@ -200,6 +215,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         if son { sonMeomchum = true }
         kyeojim = false
         flintBium = false; keuEopseumTtae = nil; kkeunBang = nil   // 2.12.1
+        jeoljeoloSijak = false; jamjamAllim = false   // 2.16.0
         inetDaegiKkeugi()   // 2.12.1
         dasiTimer?.invalidate(); dasiTimer = nil
         chucheomTimer?.invalidate(); chucheomTimer = nil   // 2.8.0
@@ -303,19 +319,23 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
                     s.jyTtae = Date()
                     Hyeonjang.mutgi("/jiyeon?i=" + Chucheom.jid + "&d=\(600 + Int(Date().timeIntervalSince(tt0) * 500))", ttae: 1.5) { _ in }
                 }
-                s.daegiEumak?.volume = 0.45 * Deut.KG[Deut.kgM]
-                s.daegiMent?.volume = Deut.KG[Deut.kgM]
+                s.daegiEumak?.volume = 0.45 * Deut.KG[Deut.kgM] * s.manjimGyesu   // 2.16.0
+                s.daegiMent?.volume = Deut.KG[Deut.kgM] * s.manjimGyesu
+                s.inetEumak?.volume = 0.35 * Deut.KG[Deut.kgM] * s.manjimGyesu
                 if s.jamsi || s.bogiJung || Hyeonjang.jeomgeom {
                     if s.daegiJung { s.daegiKkeugi() }
                     return
                 }
                 if keu {
+                    if s.jamjamAllim { s.jamjamAllim = false; s.jeoljeoloSijak = false; s.bakkum("행사장 현장영상해설이 시작되었습니다.", malhal: true) }   // 2.16.0
                     if s.daegiJung {
                         s.daegiEumak?.setVolume(0, fadeDuration: 1)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak s] in s?.daegiKkeugi() }
                         s.daegiJung = false
                         s.bakkum("해설이 시작되었습니다.", malhal: true)
                     }
+                } else if s.jeoljeoloSijak {   // 2.16.0 저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만 짧게
+                    if !s.jamjamAllim { s.jamjamAllim = true; s.bakkum("행사장 방송이 아직 시작되지 않았습니다. 시작되면 알려 드립니다.", malhal: true) }
                 } else if !s.daegiJung {
                     if s.eumakData == nil && s.mentData == nil { s.sojaeBatgi { if s.eumakData != nil || s.mentData != nil { s.daegiSijak() } } } else { s.daegiSijak() }
                 } else if Date().timeIntervalSince(s.mentTtae) >= (s.daegiEumak != nil ? 60 : 25) {
@@ -640,7 +660,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
 
     /// 2.12.1 인터넷으로 들을 때 지금 나가는 방송이 없으면 대기 음악 — 방송이 열리면 끔
     private func inetDaegiKyeogi() {
-        guard kyeojim, !jamsi, !bogiJung, gil == .eopseum, inetEumak == nil else { return }
+        guard kyeojim, !jamsi, !bogiJung, gil == .eopseum, inetEumak == nil, !jeoljeoloSijak else { return }   // 2.16.0 저절로 들은 것이면 대기 음악 없음
         guard let d = inetEumakData else {
             guard !inetEumakBatneun, let u = URL(string: Deut.INET_EUMAK) else { return }
             inetEumakBatneun = true
@@ -658,7 +678,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         }
         guard let p = try? AVAudioPlayer(data: d) else { return }
         p.numberOfLoops = -1
-        p.volume = 0.35 * Deut.KG[Deut.kgM]
+        p.volume = 0.35 * Deut.KG[Deut.kgM] * manjimGyesu
         inetEumak = p
         p.play()
     }
