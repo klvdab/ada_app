@@ -83,6 +83,8 @@ class BangsongActivity : Activity() {
     private var apeul = false       // 2.11.3 이 화면이 앞에 있는가
     private var malsoriDanchu: Button? = null
     private var jeoljeoloDanchu: Button? = null
+    private var radioMeomDanchu: Button? = null   // 2.15.0
+    private var radioDoraDanchu: Button? = null   // 2.15.0
     private lateinit var beonhoDanchu: Button      // 2.8.0 내 입장 번호
     private lateinit var beonhoAn: LinearLayout
 
@@ -185,6 +187,7 @@ class BangsongActivity : Activity() {
         }
         akkaGochigi()
         Deut.gwanchal.add(gwan)
+        AppRadio.gwanchal.add(gwan)   // 2.15.0
         sangtaeGochigi()
         h.post(tik)
         Ollim.dorawatda(this)
@@ -193,6 +196,7 @@ class BangsongActivity : Activity() {
     override fun onPause() {
         apeul = false
         Deut.gwanchal.remove(gwan)
+        AppRadio.gwanchal.remove(gwan)   // 2.15.0
         h.removeCallbacks(tik)
         super.onPause()
     }
@@ -301,6 +305,9 @@ class BangsongActivity : Activity() {
         mom.addView(danchu("TV해설방송 듣기") { webYeolgi("TV해설방송 듣기", "https://lvd.ada.or.kr/lvds/haeseol_deutgi.html") })
         // 2.13.0 (261126 새방클, 이사장님 지시 「웹과 앱을 동일하게」) 라디오와 화면해설방송 — 웹과 같은 화면. 앱 듣기와 소리가 겹치지 않게 먼저 멈춤
         mom.addView(danchu("라디오와 화면해설방송 듣기") { radioYeolgi("") })
+        radioMeomDanchu = danchu("") { AppRadio.meomchum(this); allim("라디오를 멈추었습니다.") }   // 2.15.0 앱이 트는 라디오 멈추기
+        radioMeomDanchu?.visibility = View.GONE
+        mom.addView(radioMeomDanchu)
         mom.addView(danchu("TV방송 보기") { webYeolgi("TV방송 보기", BAEP + "chae.html?kind=tv") })   // 2.14.0 (261128 새방클, 이사장님 승인 「1」) 첫 화면에도 TV방송 — 아이폰·웹과 같게
         val ak = danchu("아까 듣던 방송 다시 듣기") { radioYeolgi(pref.getString("akka_id", "") ?: "") }
         ak.visibility = View.GONE
@@ -363,6 +370,12 @@ class BangsongActivity : Activity() {
         gitaAn.addView(danchu("TV방송") { webYeolgi("TV방송", BAEP + "chae.html?kind=tv") })
         gitaAn.addView(danchu("라디오방송") { webYeolgi("라디오방송", BAEP + "chae.html?kind=radio") })
         deoAn.addView(gitaAn)
+        radioDoraDanchu = danchu(radioDoraMal()) {   // 2.15.0 해설이 끝나면 듣던 라디오로 돌아가기
+            AppRadio.doragagiBakkugi(this, !AppRadio.doragagi(this))
+            radioDoraDanchu?.text = radioDoraMal()
+            allim(if (AppRadio.doragagi(this)) "해설 방송이 끝나면 듣던 라디오로 돌아갑니다." else "해설 방송이 끝나도 라디오로 돌아가지 않습니다.")
+        }
+        deoAn.addView(radioDoraDanchu)
         jeoljeoloDanchu = danchu(jeoljeoloMal()) { jeoljeoloBakkugi() }
         deoAn.addView(jeoljeoloDanchu)
         keugiDanchu = danchu(keugiMal()) { keugiBakkugi() }   // 2.6.1 소리 더 크게
@@ -474,6 +487,9 @@ class BangsongActivity : Activity() {
     }
 
     private fun sangtaeGochigi() {
+        radioMeomDanchu?.let { b ->   // 2.15.0 앱 라디오 듣는 중이면 첫 화면에 멈춤 단추
+            if (AppRadio.jigeumId.isNotEmpty()) { b.text = "지금 " + AppRadio.jigeumIreum + " 듣는 중 — 누르면 라디오 멈춤"; b.visibility = View.VISIBLE } else b.visibility = View.GONE
+        }
         if (doumalYeollim || !::sangtae.isInitialized) return
         galGochigi(); mjGochigi()   // 2.11.0
         akkaGochigi()   // 2.13.0
@@ -669,6 +685,8 @@ class BangsongActivity : Activity() {
 
     // ───── 더 보기 ─────
     private fun jeoljeoloMal() = if (jeoljeoloOn) "행사장에 들어서면 저절로 듣기: 켜짐. 누르면 끕니다" else "행사장에 들어서면 저절로 듣기: 꺼짐. 누르면 켭니다"
+
+    private fun radioDoraMal() = if (AppRadio.doragagi(this)) "해설이 끝나면 듣던 라디오로 돌아가기: 켜짐. 누르면 끕니다" else "해설이 끝나면 듣던 라디오로 돌아가기: 꺼짐. 누르면 켭니다"
 
     private fun jeoljeoloBakkugi() {
         pref.edit().putBoolean("jeoljeolo_deutgi", !jeoljeoloOn).apply()

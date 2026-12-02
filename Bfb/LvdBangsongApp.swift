@@ -106,6 +106,8 @@ enum Hwamyeon: Equatable { case cheot, doumal, web(String, String), bogi(String,
 
 struct CheotHwamyeon: View {
     @ObservedObject private var deut = Deut.shared
+    @ObservedObject private var radio = AppRadio.shared   // 2.16.0
+    @State private var radioDoragagi = AppRadio.doragagi   // 2.16.0
     @ObservedObject private var ollim = BfbOllim.shared
     @State private var hwamyeon: Hwamyeon = {
         #if DEBUG
@@ -148,6 +150,7 @@ struct CheotHwamyeon: View {
         }
         .onAppear {
             Deut.shared.mal = { m in allim(m) }
+            AppRadio.shared.mal = { m in allim(m) }   // 2.16.0
             hyeonjangSalpigi(baro: false)
         }
         .onReceive(tik) { _ in
@@ -220,6 +223,9 @@ struct CheotHwamyeon: View {
                 Danchu("TV해설방송 듣기") { hwamyeon = .web("TV해설방송 듣기", "https://lvd.ada.or.kr/lvds/haeseol_deutgi.html") }
                 // 2.14.0 (261126 새방클, 이사장님 지시 「웹과 앱을 동일하게」) 라디오와 화면해설방송 — 웹과 같은 화면. 앱 듣기와 소리가 겹치지 않게 앱 듣기를 먼저 멈춤
                 Danchu("라디오와 화면해설방송 듣기") { radioYeolgi("") }
+                if !radio.jigeumId.isEmpty {   // 2.16.0 앱이 트는 라디오 — 화면을 꺼도 계속 나옴
+                    Danchu("지금 " + radio.jigeumIreum + " 듣는 중 — 누르면 라디오 멈춤") { radio.meomchum(); allim("라디오를 멈추었습니다.") }
+                }
                 // 2.15.0 (261128 새방클, 이사장님 승인 「1」) TV방송 — 웹·안드로이드와 같은 화면(지상파·교육·공공·홈쇼핑·종교 분류)
                 Danchu("TV방송 보기") { tvYeolgi() }
                 if !akkaId.isEmpty && !deut.kyeojim {
@@ -268,6 +274,10 @@ struct CheotHwamyeon: View {
                         }
                     }
                     // 261109 「그 밖에 들을 거리 — TV방송과 라디오방송」은 앱스토어 지침(방송사 허락)으로 뺌. 방송사 허락서를 받으면 되살림
+                    Danchu(radioDoragagi ? "해설이 끝나면 듣던 라디오로 돌아가기: 켜짐. 누르면 끕니다" : "해설이 끝나면 듣던 라디오로 돌아가기: 꺼짐. 누르면 켭니다") {   // 2.16.0
+                        radioDoragagi.toggle(); AppRadio.doragagi = radioDoragagi
+                        allim(radioDoragagi ? "해설 방송이 끝나면 듣던 라디오로 돌아갑니다." : "해설 방송이 끝나도 라디오로 돌아가지 않습니다.")
+                    }
                     Danchu(jeoljeolo ? "행사장에 들어서면 저절로 듣기: 켜짐. 누르면 끕니다" : "행사장에 들어서면 저절로 듣기: 꺼짐. 누르면 켭니다") {
                         jeoljeolo.toggle()
                         UserDefaults.standard.set(jeoljeolo, forKey: "jeoljeolo_deutgi")

@@ -105,6 +105,7 @@ class DeutService : Service() {
         const val SONGCHUL = "kr.or.ada.songchul.SANGTAE"   // LVD 송출이 방송을 켜고 끌 때 보내는 알림(같은 협회 서명만 받음)
 
         fun kyeogi(c: Context) {
+            if (AppRadio.jigeumId.isNotEmpty()) AppRadio.meomchum(c)   // 2.15.0 해설을 들으면 앱 라디오는 멈춤(겹치지 않게)
             val i = Intent(c, DeutService::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         }

@@ -43,6 +43,7 @@ struct WebPan: UIViewRepresentable {
         // 화면을 잠가도 다시 듣기가 계속되게(뒤에서 소리). 전화가 오면 아이폰이 소리를 끊어 멈춤
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [])
         let c = WKWebViewConfiguration()
+        c.userContentController.add(RadioDari(), name: "lvdRadio")   // 2.16.0 라디오 화면이 「틀기·멈춤」을 앱 소리 장치에 넘김(화면을 꺼도 계속)
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
         c.applicationNameForUserAgent = "LVDBangsong/2.3.0"
@@ -66,6 +67,17 @@ struct WebPan: UIViewRepresentable {
 }
 
 /// 내려받기 — 첨부(attachment)로 오는 파일은 물어본 뒤 받아 공유 창(「파일에 저장」)을 띄움
+/// 2.16.0 (261202 새방클, 이사장님 승인 「1」) 라디오 화면(chae.html)과 앱 라디오(AppRadio)를 잇는 다리 — {cmd:"teulgi", id, ireum} 또는 {cmd:"meomchum"}
+final class RadioDari: NSObject, WKScriptMessageHandler {
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let b = m.body as? [String: Any], let cmd = b["cmd"] as? String else { return }
+        DispatchQueue.main.async {
+            if cmd == "teulgi" { AppRadio.shared.teulgi(id: b["id"] as? String ?? "", ireum: b["ireum"] as? String ?? "") }
+            else if cmd == "meomchum" { AppRadio.shared.meomchum() }
+        }
+    }
+}
+
 final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     weak var web: WKWebView?
     private var dst: URL?

@@ -71,6 +71,11 @@
             android:name="kr.or.ada.app.bfb.DeutService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- 2.15.0 (261202) 라디오를 앱 재생기로 — 화면을 꺼도 계속 -->
+        <service
+            android:name="kr.or.ada.app.bfb.RadioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <receiver
             android:name="kr.or.ada.app.bfb.DochakReceiver"
             android:exported="false">

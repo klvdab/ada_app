@@ -173,6 +173,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
 
     func kyeogi() {
         guard !kyeojim else { return }
+        if !AppRadio.shared.jigeumId.isEmpty { AppRadio.shared.meomchum() }   // 2.16.0 해설을 들으면 앱 라디오는 멈춤(겹치지 않게)
         sonMeomchum = false
         kyeojim = true
         jamsi = false
@@ -552,7 +553,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     }
 
     /// 2.12.1 지금 나가는(마지막 자료가 30초 안인) 인터넷 방송이 하나라도 있는가 — 인터넷에 닿지 않으면 없음
-    private func inteonetInna(_ kkeut: @escaping (Bool) -> Void) {
+    func inteonetInna(_ kkeut: @escaping (Bool) -> Void) {   // 2.16.0 AppRadio 도 씀
         mutgi("/moklok") { j in
             let rows = ((j?["rows"] as? [[String: Any]]) ?? []).filter { ["live", "bangsong"].contains($0["jong"] as? String ?? "") && Deut.majiCho($0) <= 30 && !($0["sid"] as? String ?? "").isEmpty }
             kkeut(!rows.isEmpty)

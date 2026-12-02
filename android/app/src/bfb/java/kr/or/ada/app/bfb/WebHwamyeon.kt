@@ -170,6 +170,7 @@ class WebHwamyeon : Activity() {
                 }
             }
             webChromeClient = WebChromeClient()
+            addJavascriptInterface(RadioDari(applicationContext), "LvdRadio")   // 2.15.0 라디오는 앱 재생기로(화면을 꺼도 계속)
             setDownloadListener { url, _, cd, mime, n -> mutgoBatgi(url, cd, mime, n) }
         }
         mom.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -194,5 +195,20 @@ class WebHwamyeon : Activity() {
         hd.removeCallbacksAndMessages(null)
         try { web.destroy() } catch (_: Exception) { }
         super.onDestroy()
+    }
+}
+
+/** 2.15.0 (261202 새방클) 라디오 고르는 웹 화면(chae.html)이 「틀기·멈춤」을 앱에 넘기는 다리 */
+class RadioDari(private val c: android.content.Context) {
+    @android.webkit.JavascriptInterface
+    fun bonaegi(json: String) {
+        try {
+            val j = org.json.JSONObject(json)
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            when (j.optString("cmd")) {
+                "teulgi" -> h.post { AppRadio.teulgi(c, j.optString("id"), j.optString("ireum")) }
+                "meomchum" -> h.post { AppRadio.meomchum(c) }
+            }
+        } catch (_: Exception) { }
     }
 }
