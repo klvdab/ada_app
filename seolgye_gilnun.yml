@@ -82,7 +82,7 @@ targets:
     info:
       path: Jabong/Info.plist
       properties:
-        CFBundleDisplayName: 자봉
+        CFBundleDisplayName: 길눈 점지도   # 261202 이사장님 결정 「3」(폰에 「자봉」만 나와 무슨 앱인지 모름) — 이전 자봉
         CFBundleDevelopmentRegion: ko
         CFBundleLocalizations: [ko]
         CFBundleName: JabongApp
