@@ -10,7 +10,7 @@ import Speech
 import SwiftUI
 
 enum MalDaebon {
-    static let KAN: [(String, String)] = [("text", "대본"), ("access", "이동 구간 안내"), ("touch", "만져 볼 것"), ("safe", "조심할 것"), ("gpos", "현장영상해설사 위치")]
+    static let KAN: [(String, String)] = [("text", "대본"), ("access", "이동 구간 안내"), ("touch", "만져 볼 것"), ("safe", "조심할 것"), ("gpos", "현장영상해설사 위치"), ("nanugi", "저절로 나누기")]   // 1.5.0 저절로 나누기 — Gyuchik150
     static func ireum(_ k: String) -> String { KAN.first { $0.0 == k }?.1 ?? "대본" }
     /// 말로 하는 숫자 → 시계 숫자 (긴 말부터)
     static let SU: [(String, Int)] = [("열두", 12), ("열하나", 11), ("열한", 11), ("열", 10), ("아홉", 9), ("여덟", 8), ("일곱", 7), ("여섯", 6),
@@ -197,6 +197,7 @@ final class MalSseugi: ObservableObject {
 
     private func neoki(_ k: Kos, _ s: Spot, _ kn: String, _ t: String, _ kkalm: String = "") {
         let st = TourStore.shared
+        if kn == "nanugi" { G150Sangtae.shared.batgi(s, t); return }   // 1.5.0 저절로 나누기 — 바로 붙이지 않고 칸 나누기를 먼저 알림
         if kn == "text" { k.setSpotText(s, MalDaebon.ipgi(k.spotText(s), t)) }
         else { s.d[kn] = MalDaebon.ipgi(s.s(kn), t) }
         st.bakkwim()

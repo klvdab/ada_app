@@ -95,6 +95,7 @@ struct SpotView: View {
                     Text(Wonchik.textFb(k, t, roomMin: s.kind.isEmpty ? (s.n("stay") ?? 0) : 0, wantDir: s.kind.isEmpty)).font(.footnote)
                 }
                 if !k.isGyobon { MalDaebonSection(s: s) }
+                if !k.isGyobon { Gyuchik150Section(k: k, s: s) }   // 1.5.0 말로 지점 채우기·메모 정리·규칙으로 고치기
                 if Wonchik.isTheme(k) { TtSection(s: s) }
                 DirSection(k: k, s: s)
                 Section("사진 \(s.shots.count)장 (두드리면 크게 보기·지우기·다시 찍기)") {
