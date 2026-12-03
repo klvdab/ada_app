@@ -96,8 +96,11 @@ enum Hyeonjang {
     /// 2.16.1 (261203-LI29, 새방클, 이사장님 지시 261203 「한 번 누르면 와이파이 잡고 방송 연결」) 「현장영상해설 방송 연결」 단추 —
     /// 이미 행사장 와이파이(플 주소대)면 곧바로 true. 아니면 아이폰이 「연결하시겠습니까」를 한 번 묻고, 붙으면 주소를 받을 때까지(8초까지) 기다려 true.
     /// 설정 앱으로 보내지 않음. 붙지 못하면 false(그때는 인터넷으로 들을 방송을 찾음)
+    /// 2.17.0 지금 행사장 와이파이(플 주소대)에 붙어 있는가 — 근처 저절로 연결도 씀
+    static func peulInna() -> Bool { guard let a = MangWae.wifiJuso() else { return false }; return ["192.168.8.", "192.168.9.", "192.168.10.", "192.168.11."].contains { a.hasPrefix($0) } }
+
     static func yeongyeol(_ kkeut: @escaping (Bool) -> Void) {
-        func peul() -> Bool { guard let a = MangWae.wifiJuso() else { return false }; return ["192.168.8.", "192.168.9.", "192.168.10.", "192.168.11."].contains { a.hasPrefix($0) } }
+        func peul() -> Bool { peulInna() }
         if peul() { kkeut(true); return }
         let c = NEHotspotConfiguration(ssid: SSID)
         c.joinOnce = false

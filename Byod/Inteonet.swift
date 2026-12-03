@@ -329,6 +329,7 @@ final class InteonetBonaegi {
 /// https 요청 하나 — 연결·보내기·받기·풀기를 한 곳에서, 10초 넘으면 그만둠
 final class HttpsHana {
     private let m: String, gil: String, mom: Data?, cell: Bool
+    private let port: UInt16   // 1.21.0 행사장 자리 알리기는 나스(443)로 — 처음값은 인터넷 방송 중계(2053)
     private let q: DispatchQueue
     private let kkeut: (Int, Data?) -> Void
     private var c: NWConnection?
@@ -336,8 +337,8 @@ final class HttpsHana {
     private var kkeutnam = false
     private var nama: HttpsHana?   // 끝날 때까지 스스로를 붙잡아 둠
 
-    init(m: String, gil: String, mom: Data?, cell: Bool, q: DispatchQueue, kkeut: @escaping (Int, Data?) -> Void) {
-        self.m = m; self.gil = gil; self.mom = mom; self.cell = cell; self.q = q; self.kkeut = kkeut
+    init(m: String, gil: String, mom: Data?, cell: Bool, port: UInt16 = InteonetBonaegi.PORT, q: DispatchQueue, kkeut: @escaping (Int, Data?) -> Void) {
+        self.m = m; self.gil = gil; self.mom = mom; self.cell = cell; self.port = port; self.q = q; self.kkeut = kkeut
     }
 
     func sijak() {
@@ -346,7 +347,7 @@ final class HttpsHana {
         sec_protocol_options_set_tls_server_name(tls.securityProtocolOptions, InteonetBonaegi.HOST)
         let p = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
         if cell { p.requiredInterfaceType = .cellular }
-        let c = NWConnection(host: NWEndpoint.Host(InteonetBonaegi.HOST), port: NWEndpoint.Port(rawValue: InteonetBonaegi.PORT)!, using: p)
+        let c = NWConnection(host: NWEndpoint.Host(InteonetBonaegi.HOST), port: NWEndpoint.Port(rawValue: port)!, using: p)
         self.c = c
         c.stateUpdateHandler = { [weak self] st in
             guard let s = self else { return }
@@ -362,7 +363,7 @@ final class HttpsHana {
 
     private func bonaegi() {
         guard let c = c else { return }
-        var h = "\(m) \(gil) HTTP/1.1\r\nHost: \(InteonetBonaegi.HOST):\(InteonetBonaegi.PORT)\r\nUser-Agent: Mozilla/5.0 (iPhone) LVDsongchul/\(Bang.PAN)\r\nAccept: */*\r\nConnection: close\r\n"
+        var h = "\(m) \(gil) HTTP/1.1\r\nHost: \(InteonetBonaegi.HOST)\(port == 443 ? "" : ":\(port)")\r\nUser-Agent: Mozilla/5.0 (iPhone) LVDsongchul/\(Bang.PAN)\r\nAccept: */*\r\nConnection: close\r\n"
         if let b = mom { h += "Content-Type: application/octet-stream\r\nContent-Length: \(b.count)\r\n" }
         h += "\r\n"
         var out = Data(h.utf8)

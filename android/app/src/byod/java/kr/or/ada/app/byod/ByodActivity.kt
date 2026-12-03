@@ -130,6 +130,7 @@ class ByodActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Girok.sijak(applicationContext)   // 1.8.0 이용 기록
+        HyeonjangJari.sijak(this)   // 1.19.0 BYOD 현장 방송 동안 행사장 자리 알리기
         title = "LVD 송출"
         window.statusBarColor = Saek.bada
         window.navigationBarColor = Saek.bada

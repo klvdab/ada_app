@@ -19,7 +19,7 @@ struct ByodApp: App {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
-                .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak() }   // 1.8.0 이용 기록
+                .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak(); HyeonjangJari.shared.sijak() }   // 1.8.0 이용 기록. 1.21.0 행사장 자리 알리기
         }
     }
 }

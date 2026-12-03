@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- 행사장 와이파이를 「저절로 붙을 와이파이」로 등록 -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- 행사장 와이파이에 붙은 것을 안드로이드가 이 앱에 알려 주려면 위치 허락이 필요(위치는 쓰지도 남기지도 않음) -->
+    <!-- 행사장 와이파이에 붙은 것을 안드로이드가 이 앱에 알려 주려면 위치 허락이 필요. 2.16.0 행사장 근처인지 폰 안에서 견주는 데도 씀(어디에도 보내거나 남기지 않음) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -25,7 +25,8 @@
     <uses-permission android:name="kr.or.ada.permission.SONGCHUL" />
 
     <!-- 길눈 갈래의 허락 가운데 듣는 앱에 쓰지 않는 것은 뺍니다 -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <!-- 2.16.0 (261203-L27) 행사장 근처 저절로 연결 — 안드로이드 12부터는 정밀 위치를 대략 위치와 함께 물어야 하므로 대략 위치도 둠(위치는 폰 안에서만 씀) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" tools:node="remove" />
