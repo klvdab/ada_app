@@ -36,11 +36,11 @@ enum MangWae {
     /// 어디서 막혔는지 — (기록용 낱말, 들려 드릴 말). 끝나면 큐 밖 메인에서 알림
     static func salpigi(_ kkeut: @escaping (String, String) -> Void) {
         guard let j = wifiJuso() else {
-            DispatchQueue.main.async { kkeut("wifi_eopseum", "아이폰이 어느 와이파이에도 붙어 있지 않습니다. 와이파이 \(SSID) 에 붙여 주십시오.") }
+            DispatchQueue.main.async { kkeut("wifi_eopseum", "아이폰이 어느 와이파이에도 붙어 있지 않습니다. 와이파이 다시 붙기를 누르시면 아이폰이 연결을 묻습니다. 연결을 한 번 누르십시오.") }
             return
         }
         guard peulJuso(j) else {
-            DispatchQueue.main.async { kkeut("dareun_wifi", "아이폰이 방송이 아닌 다른 와이파이에 붙어 있습니다. 와이파이 \(SSID) 에 붙여 주십시오.") }
+            DispatchQueue.main.async { kkeut("dareun_wifi", "아이폰이 방송이 아닌 다른 와이파이에 붙어 있습니다. 와이파이 다시 붙기를 누르시면 아이폰이 연결을 묻습니다. 연결을 한 번 누르십시오.") }
             return
         }
         let q = DispatchQueue(label: "mang.salpim")

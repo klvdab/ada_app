@@ -240,6 +240,7 @@ struct CheotView: View {
     @State private var gigiBoim = false
     @State private var gongyugiGeul = ""      // 1.9.0 공유기 확인 창
     @State private var gongyugiBoim = false
+    @State private var gongyugiWae = ""       // 1.20.2 로컬 네트워크 허용만 설정 앱에서 켤 수 있음 — 그때만 설정 열기
     @State private var salpineunJung = false
     @AppStorage("yeongsang_nokhwa") private var yeongsangOn = false   // 1.9.0 (261024-BI11) 무대 영상 녹화
     @State private var yeongsangJul = ""
@@ -413,7 +414,12 @@ struct CheotView: View {
         .alert("공유기 확인", isPresented: $gongyugiBoim) {   // 1.9.0
             Button("닫기", role: .cancel) { }
             Button("다시 살피기") { gongyugiSalpigo() }   // 1.14.0 공유기 없이는 시작하지 않음
-            Button("설정 열기") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            // 1.20.2 (261203-BI35, 새방클, 이사장님 지시 261203 「설정화면으로 가고 오고 하는 일 없게」) 와이파이는 앱이 붙음 — 설정 앱은 로컬 네트워크 허용 때만
+            if gongyugiWae == "local_geobu" {
+                Button("설정 열기") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            } else {
+                Button("와이파이 다시 붙기") { wifiHaebon = .distantPast; gongyugiSalpigo() }
+            }
         } message: {
             Text(gongyugiGeul)
         }
@@ -523,7 +529,8 @@ struct CheotView: View {
                 MangWae.salpigi { wae, mal in
                     ByodGirok.shared.namgi("flint_mot_chatgi", ["wae": wae, "mal": mal])
                     ByodGirok.shared.jeojang()
-                    if (wae == "wifi_eopseum" || wae == "dareun_wifi") && Date().timeIntervalSince(wifiHaebon) > 60 {
+                    gongyugiWae = wae
+                    if (wae == "wifi_eopseum" || wae == "dareun_wifi") && Date().timeIntervalSince(wifiHaebon) > 15 {   // 1.20.2 누를 때마다 붙어 봄(되풀이만 15초 막음)
                         wifiHaebon = Date()
                         let t = "와이파이 \(Flint.SSID) 에 붙어 봅니다. 아이폰이 연결할지 물으면 연결을 누르십시오."
                         allyeo(t); malhagi(t)

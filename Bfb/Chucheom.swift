@@ -12,8 +12,11 @@ import UIKit
 
 enum Chucheom {
     private static let D = UserDefaults.standard
-    static var beonho: String { D.string(forKey: "ipjang_beonho") ?? "" }
-    static var guyeok: String { D.string(forKey: "ipjang_guyeok") ?? "" }
+    // 2.16.1 (261203-LI29, 새방클, 이사장님 지적 261203 「입장번호가 왜 5번으로 첫 화면에 박혀 있니」) 입장 번호는 받은 그날 그 행사에서만 —
+    // 날이 바뀌면 저절로 지워 「없음」으로(11월 14일 경동시장에서 받은 5번이 계속 보이던 것)
+    static var oneulKeot: Bool { (D.string(forKey: "ipjang_nal") ?? "") == oneul }
+    static var beonho: String { oneulKeot ? (D.string(forKey: "ipjang_beonho") ?? "") : "" }
+    static var guyeok: String { oneulKeot ? (D.string(forKey: "ipjang_guyeok") ?? "") : "" }
 
     /// 번호 다듬기 — 숫자 1~4자리가 아니면 nil, 빈 글이면 빈 글(지우기)
     static func dadeum(_ t: String) -> String? {

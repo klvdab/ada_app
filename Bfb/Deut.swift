@@ -98,8 +98,8 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     var jeoljeoloSijak = false
     private var jamjamAllim = false
     /// 2.16.0 보이스오버로 화면을 만지면 6초 동안 대기 음악·안내를 아주 작게
-    private var manjimTtae = Date.distantPast
-    private var manjimGyesu: Float { Date().timeIntervalSince(manjimTtae) < 6 ? 0.12 : 1 }
+    private(set) var manjimTtae = Date.distantPast
+    private var manjimGyesu: Float { Date().timeIntervalSince(manjimTtae) < 6 ? 0.1 : 1 }   // 2.16.1 이사장님 원칙 「무조건 10퍼센트」
     private var mutneunJung = false
     private var sojaeBatneun = false
     private var eumakData: Data?
@@ -206,6 +206,13 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         daegiTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.daegiSalpigi() }
         chucheomTimer?.invalidate()   // 2.8.0
         chucheomTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if let s = self, s.gil == .hyeonjang { Chucheom.salpigi() } }
+    }
+
+    /// 2.16.1 (261203 새방클, 이사장님 승인) 앱으로 돌아오거나 행사장 와이파이에 막 붙었을 때 — 10초를 기다리지 않고 곧바로 다시 찾음(행사장이 먼저)
+    func dasiChatgi() {
+        guard kyeojim else { return }
+        salpinTtae = .distantPast
+        if !butneunJung { butgi() }
     }
 
     /// 2.8.0 행운권 당첨 — 상태 줄에 두고 한 번 말함
@@ -553,9 +560,9 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     }
 
     /// 2.12.1 지금 나가는(마지막 자료가 30초 안인) 인터넷 방송이 하나라도 있는가 — 인터넷에 닿지 않으면 없음
-    func inteonetInna(_ kkeut: @escaping (Bool) -> Void) {   // 2.16.0 AppRadio 도 씀
+    func inteonetInna(maji: Int = 30, _ kkeut: @escaping (Bool) -> Void) {   // 2.16.0 AppRadio 도 씀. 2.16.1 돌아가기 판단은 10초로
         mutgi("/moklok") { j in
-            let rows = ((j?["rows"] as? [[String: Any]]) ?? []).filter { ["live", "bangsong"].contains($0["jong"] as? String ?? "") && Deut.majiCho($0) <= 30 && !($0["sid"] as? String ?? "").isEmpty }
+            let rows = ((j?["rows"] as? [[String: Any]]) ?? []).filter { ["live", "bangsong"].contains($0["jong"] as? String ?? "") && Deut.majiCho($0) <= maji && !($0["sid"] as? String ?? "").isEmpty }
             kkeut(!rows.isEmpty)
         }
     }

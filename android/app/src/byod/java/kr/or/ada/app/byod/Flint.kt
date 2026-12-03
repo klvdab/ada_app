@@ -72,10 +72,10 @@ object Flint {
             for (n in cm.allNetworks) {
                 val nc = cm.getNetworkCapabilities(n) ?: continue
                 if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
-                    return "dareun_wifi" to "이 기기가 방송 공유기가 아닌 다른 와이파이나 랜에 붙어 있습니다. 와이파이 " + SSID + " 에 붙이십시오."
+                    return "dareun_wifi" to "이 기기가 방송 공유기가 아닌 다른 와이파이나 랜에 붙어 있습니다. 와이파이 다시 붙기를 누르시면 앱이 " + SSID + " 에 붙습니다. 폰이 연결을 물으면 연결을 누르십시오."
             }
         } catch (_: Exception) { }
-        return "wifi_eopseum" to "이 기기가 어느 공유기에도 붙어 있지 않습니다. 플린트 2가 켜져 있는지 보시고, 와이파이 " + SSID + " 에 붙이십시오."
+        return "wifi_eopseum" to "이 기기가 어느 공유기에도 붙어 있지 않습니다. 플린트 2가 켜져 있는지 보시고, 와이파이 다시 붙기를 누르십시오. 폰이 연결을 물으면 연결을 누르십시오."
     }
 
     private var wifiCb: ConnectivityManager.NetworkCallback? = null

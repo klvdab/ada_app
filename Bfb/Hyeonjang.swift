@@ -86,10 +86,35 @@ enum Hyeonjang {
         c.joinOnce = false
         NEHotspotConfigurationManager.shared.apply(c) { e in
             if let e = e as NSError?, !(e.domain == NEHotspotConfigurationErrorDomain && e.code == NEHotspotConfigurationError.alreadyAssociated.rawValue) {
-                deutgi("\(w) 와이파이에 저절로 붙지 못했습니다. 설정의 와이파이에서 \(w)에 붙여 주십시오. 붙으면 바로 들려 드립니다.")
+                deutgi("\(w) 와이파이에 붙지 못했습니다. 첫 화면의 현장영상해설 방송 연결을 누르시면 다시 붙어 봅니다. 그동안 인터넷으로 들을 수 있는 방송을 찾습니다.")   // 2.16.1 설정 앱으로 보내지 않음
             } else {
                 deutgi("\(w) 와이파이에 붙었습니다. 현장영상해설을 찾아 들려 드립니다.")
             }
+        }
+    }
+
+    /// 2.16.1 (261203-LI29, 새방클, 이사장님 지시 261203 「한 번 누르면 와이파이 잡고 방송 연결」) 「현장영상해설 방송 연결」 단추 —
+    /// 이미 행사장 와이파이(플 주소대)면 곧바로 true. 아니면 아이폰이 「연결하시겠습니까」를 한 번 묻고, 붙으면 주소를 받을 때까지(8초까지) 기다려 true.
+    /// 설정 앱으로 보내지 않음. 붙지 못하면 false(그때는 인터넷으로 들을 방송을 찾음)
+    static func yeongyeol(_ kkeut: @escaping (Bool) -> Void) {
+        func peul() -> Bool { guard let a = MangWae.wifiJuso() else { return false }; return ["192.168.8.", "192.168.9.", "192.168.10.", "192.168.11."].contains { a.hasPrefix($0) } }
+        if peul() { kkeut(true); return }
+        let c = NEHotspotConfiguration(ssid: SSID)
+        c.joinOnce = false
+        NEHotspotConfigurationManager.shared.apply(c) { e in
+            let ne = e as NSError?
+            let ok = ne == nil || (ne?.domain == NEHotspotConfigurationErrorDomain && ne?.code == NEHotspotConfigurationError.alreadyAssociated.rawValue)
+            BfbGirok.shared.namgi("wifi_yeongyeol", ["ok": ok ? "1" : "0", "e": ne.map { "\($0.code)" } ?? ""])
+            guard ok else { DispatchQueue.main.async { kkeut(false) }; return }
+            if ne == nil { deungrokDoem = true }
+            var n = 0
+            func gidarim() {
+                if peul() { kkeut(true); return }
+                n += 1
+                if n > 16 { kkeut(false); return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { gidarim() }
+            }
+            DispatchQueue.main.async { gidarim() }
         }
     }
 
@@ -111,7 +136,7 @@ enum Hyeonjang {
                         kkeut("등록하지 않았습니다. 더 보기의 행사장 와이파이 저절로 붙기 다시 하기로 언제든 다시 하실 수 있습니다.")
                     } else {
                         deungrokDoem = false
-                        kkeut("행사장 와이파이를 등록하지 못했습니다. 행사장에서 아이폰 설정의 와이파이를 열어 " + SSID + " 를 한 번 골라 주십시오. 그 뒤로는 저절로 붙습니다." + (ne == nil ? "" : " 오류 번호 \(ne?.code ?? 0)."))
+                        kkeut("행사장 와이파이를 등록하지 못했습니다. 행사장에서 첫 화면의 현장영상해설 방송 연결을 한 번 누르시면 붙습니다. 그 뒤로는 저절로 붙습니다." + (ne == nil ? "" : " 오류 번호 \(ne?.code ?? 0)."))
                     }
                 }
             }

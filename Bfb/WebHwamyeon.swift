@@ -80,6 +80,23 @@ final class RadioDari: NSObject, WKScriptMessageHandler {
 
 final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     weak var web: WKWebView?
+
+    // 2.16.1 (261203-LI29, 새방클, 이사장님 승인 261203) 보이스오버로 화면을 만지면 TV·라디오(웹) 소리를 줄임 —
+    // 아이폰은 웹 영상의 소리 크기를 앱이 낮추지 못하게 막아 두어, 만지는 동안은 소리를 끄고 6초 동안 만지지 않으면 되살림
+    private var manjimTtae = Date.distantPast
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)
+    }
+    @objc private func manjim(_ n: Notification) {
+        guard let w = web, w.window != nil else { return }
+        manjimTtae = Date()
+        w.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(m){if(!m.muted){m.muted=true;m.dataset.lvdm='1';}});", completionHandler: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { [weak self] in
+            guard let s = self, let w = s.web, Date().timeIntervalSince(s.manjimTtae) >= 6 else { return }
+            w.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(m){if(m.dataset.lvdm==='1'){m.muted=false;delete m.dataset.lvdm;}});", completionHandler: nil)
+        }
+    }
     private var dst: URL?
     private var irum = "파일"
 
@@ -98,8 +115,9 @@ final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate {
         decisionHandler(.cancel)
         let id = q.first(where: { $0.name == "akka" })?.value ?? ""
         let nm = q.first(where: { $0.name == "akkanm" })?.value ?? ""
-        if !id.isEmpty { UserDefaults.standard.set(id, forKey: "bfb_akka_id"); UserDefaults.standard.set(nm, forKey: "bfb_akka_nm") }
-        DispatchQueue.main.async { NotificationCenter.default.post(name: .init("lvdHaeseolYeollim"), object: nil) }
+        let jong = q.first(where: { $0.name == "akkakind" })?.value ?? "radio"   // 2.16.1 TV인지 라디오인지
+        if !id.isEmpty { UserDefaults.standard.set(id, forKey: "bfb_akka_id"); UserDefaults.standard.set(nm, forKey: "bfb_akka_nm"); UserDefaults.standard.set(jong, forKey: "bfb_akka_jong") }
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .init("lvdHaeseolYeollim"), object: nil, userInfo: ["id": id, "nm": nm, "jong": jong]) }
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         guard let h = navigationResponse.response as? HTTPURLResponse,

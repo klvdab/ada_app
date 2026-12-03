@@ -52,7 +52,7 @@ object Deut {
     @Volatile var kyeojim = false         // 듣기 일꾼이 도는가
     @Volatile var jeoljeoloSijak = false   // 2.16.0 (261202 새방클, 이사장님 승인 「1」) 앱을 켤 때 저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만 짧게
     @Volatile var manjimTtae = 0L          // 2.16.0 톡백으로 화면을 만진 때 — 6초 동안 대기 소리를 아주 작게
-    fun manjimGyesu(): Float = if (System.currentTimeMillis() - manjimTtae < 6000L) 0.12f else 1f
+    fun manjimGyesu(): Float = if (System.currentTimeMillis() - manjimTtae < 6000L) 0.1f else 1f   // 2.15.1 이사장님 원칙 「무조건 10퍼센트」
     @Volatile var deullim = false         // 지금 소리가 나오는가
     @Volatile var jemok = ""              // 행사 이름
     @Volatile var sangtae = "듣기가 꺼져 있습니다."

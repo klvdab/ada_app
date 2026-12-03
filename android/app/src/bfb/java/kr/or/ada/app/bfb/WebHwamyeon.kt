@@ -44,6 +44,7 @@ class WebHwamyeon : Activity() {
         var haeseolYeollim = false
         var akkaId = ""
         var akkaNm = ""
+        var akkaJong = "radio"   // 2.15.1 TV인지 라디오인지
         // 누리집 화면이 스스로 붙이는 뒤로·첫 화면 단추(누리집 대문으로 감)를 감춤 — 낭독기에도 안 읽힘
         // 2.5.0 앱 안에서는 누리집의 「앱으로 더 편하게 듣기」(#btnAp·#apBox)도 감춤 — 이미 앱이므로
         const val GAMCHUGI = "(function(){var s=document.createElement('style');s.textContent='.dwiro-btn,#btnDwi1,#btnDwi2,#homeBtn,#btnAp,#apBox{display:none!important}';(document.head||document.documentElement).appendChild(s);})();"
@@ -162,6 +163,7 @@ class WebHwamyeon : Activity() {
                     if ((u.path ?: "").endsWith("/bfb/bfb.html") && u.getQueryParameter("lvdgo") == "deut") {
                         akkaId = u.getQueryParameter("akka") ?: ""
                         akkaNm = u.getQueryParameter("akkanm") ?: ""
+                        akkaJong = u.getQueryParameter("akkakind") ?: "radio"
                         haeseolYeollim = true
                         finish()
                         return true
@@ -174,6 +176,14 @@ class WebHwamyeon : Activity() {
             setDownloadListener { url, _, cd, mime, n -> mutgoBatgi(url, cd, mime, n) }
         }
         mom.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // 2.15.1 (261203-L26, 새방클, 이사장님 지적 261203) 톡백으로 화면을 만지면 TV·라디오(웹) 소리를 10퍼센트로, 6초 동안 만지지 않으면 되돌림
+        mom.accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {
+            override fun onRequestSendAccessibilityEvent(host: android.view.ViewGroup, child: android.view.View, event: android.view.accessibility.AccessibilityEvent): Boolean {
+                if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) Deut.manjimTtae = System.currentTimeMillis()
+                return super.onRequestSendAccessibilityEvent(host, child, event)
+            }
+        }
+        hd.post(manjimIl)
         mom.addView(dwiroDanchu(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(mom)
         try { web.clearCache(false) } catch (_: Exception) { }   // 2.11.2 (261116) 폰 저장본 말고 늘 새 화면
@@ -189,6 +199,18 @@ class WebHwamyeon : Activity() {
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    private var manjimJeon = 1f
+    private val manjimIl: Runnable = object : Runnable {
+        override fun run() {
+            val g = Deut.manjimGyesu()
+            if (g != manjimJeon) {
+                manjimJeon = g
+                try { web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(m){m.volume=" + g + ";});", null) } catch (_: Exception) { }
+            }
+            hd.postDelayed(this, 400L)
+        }
     }
 
     override fun onDestroy() {

@@ -640,7 +640,7 @@ class ByodActivity : Activity() {
                 val wae = Flint.wae(this)
                 try { Girok.namgi("flint_mot_chatgi", mapOf("wae" to wae.first, "mal" to wae.second, "juso" to ByodService.jusoChatgi())); Girok.jeojang() } catch (_: Exception) { }
                 val now = System.currentTimeMillis()
-                if ((wae.first == "wifi_eopseum" || wae.first == "dareun_wifi") && now - wifiHaebon > 60_000 && Flint.wifiButgi(this)) {
+                if ((wae.first == "wifi_eopseum" || wae.first == "dareun_wifi") && now - wifiHaebon > 15_000 && Flint.wifiButgi(this)) {
                     wifiHaebon = now
                     bangDanchu.isEnabled = false
                     val m = "와이파이 " + Flint.SSID + " 에 붙어 봅니다. 폰이 연결할지 물으면 연결을 누르십시오."
@@ -657,7 +657,8 @@ class ByodActivity : Activity() {
                 val munje = wae.second
                 malhagi(munje)
                 val dlg = android.app.AlertDialog.Builder(this).setTitle("공유기 확인").setMessage(munje)
-                    .setPositiveButton("와이파이 설정 열기") { _, _ -> try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } catch (_: Exception) { } }
+                    // 1.18.2 (261203-B37, 새방클, 이사장님 지시 261203 「설정화면으로 가고 오고 하는 일 없게」) 와이파이는 앱이 붙음
+                    .setPositiveButton("와이파이 다시 붙기") { _, _ -> wifiHaebon = 0L; gongyugiSalpigo() }
                     .setNeutralButton("닫기", null)
                 // 1.13.0 플 주소대에서 서버가 답하지 않으면 소리가 어디로도 안 나가므로 「그래도 시작」 대신 다시 살피기
                 dlg.setNegativeButton("다시 살피기") { _, _ -> gongyugiSalpigo() }   // 1.14.0 공유기 없이는 시작하지 않음

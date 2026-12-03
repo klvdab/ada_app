@@ -61,7 +61,7 @@ enum FlintJunbiIl {
                     }
                 }
             } catch { if !kkeut { throw error } }   // 공유기가 다시 켜지며 끊기는 것은 괜찮음
-            if kkeut { await mal("플린트 2 준비를 마쳤습니다. 공유기가 다시 켜집니다. 1분쯤 뒤 아이폰 설정의 와이파이에서 \(Flint.SSID) 에 붙이십시오.") }
+            if kkeut { await mal("플린트 2 준비를 마쳤습니다. 공유기가 다시 켜집니다. 1분쯤 뒤 현장 방송 시작을 누르시면 앱이 \(Flint.SSID) 와이파이에 붙습니다. 아이폰이 연결을 물으면 연결을 누르십시오.") }
             else { await mal("준비를 끝까지 마치지 못했습니다. 위의 마지막 안내를 보시고 다시 눌러 주십시오.") }
         } catch {
             let m = String(describing: error)

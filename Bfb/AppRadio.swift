@@ -5,9 +5,15 @@
 // ③ 끊기면 3초 뒤 새 주소를 받아 다시 틂(소리 없이), 세 번째부터 「다시 연결합니다」를 한 번 알림
 // ④ 라디오를 듣는 동안 10초마다 현장영상해설(인터넷 방송·행사장 BYOD 방송)이 열렸는지 봄 — 열리면 라디오를 줄여 끄고 해설로 바꿈
 // ⑤ 해설이 끝나 20초 넘게 아무 방송이 없으면 듣던 라디오로 돌아감(더 보기에서 끌 수 있음)
+// 2.16.1 (261203-LI29, 새방클, 이사장님 승인 261203 「그래」) 이사장님 시험 뒤 고침 —
+//   ⑥ TV방송(웹 화면)을 보다 해설로 바뀐 때도 해설이 끝나면 그 TV 채널 화면으로 돌아감(akkaJong = "tv")
+//   ⑦ 5초마다 살피고, 끝난 방송은 마지막 자료가 10초 넘게 끊기면 끝으로 봄, 15초 기다려 돌아감 — 바뀌기·돌아가기 30초 안
+//   ⑧ 보이스오버로 화면을 만지면 라디오를 지금 소리의 10퍼센트로, 6초 동안 만지지 않으면 되돌림
+//   ⑨ 틀기·멈춤·바꾸기·돌아가기를 이용 기록에 남김(시험 때 기계로 확인)
 import Foundation
 import AVFoundation
 import MediaPlayer
+import UIKit
 
 final class AppRadio: NSObject, ObservableObject {
     static let shared = AppRadio()
@@ -16,6 +22,7 @@ final class AppRadio: NSObject, ObservableObject {
     /// 해설 때문에 멈춘 라디오(해설이 끝나면 돌아갈 곳)
     private(set) var akkaId = ""
     private(set) var akkaIreum = ""
+    private(set) var akkaJong = "radio"   // 2.16.1 radio 또는 tv
     static var doragagi: Bool {
         get { UserDefaults.standard.object(forKey: "radio_doragagi") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "radio_doragagi") }
@@ -29,16 +36,34 @@ final class AppRadio: NSObject, ObservableObject {
     private var eopseumTtae: Date?
     private var bon = 0   // 틀 때마다 늘림 — 늦게 온 답이 새 방송을 덮지 않게
 
-    private override init() { super.init() }
+    private override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)   // 2.16.1
+    }
+
+    /// 2.16.1 화면을 만지면 10퍼센트로, 6초 동안 만지지 않으면 되돌림
+    private var manjimTtae = Date.distantPast
+    @objc private func manjim(_ n: Notification) {
+        manjimTtae = Date()
+        guard !jigeumId.isEmpty else { return }
+        player.volume = 0.1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { [weak self] in
+            guard let s = self, Date().timeIntervalSince(s.manjimTtae) >= 6, !s.jigeumId.isEmpty else { return }
+            s.player.volume = 1
+        }
+    }
+
+    private func girok(_ il: String, _ id: String, _ nm: String) { BfbGirok.shared.namgi("radio", ["il": il, "id": id, "ireum": nm]) }   // 2.16.1
 
     // MARK: 틀기·멈춤
 
     func teulgi(id: String, ireum: String) {
         guard !id.isEmpty else { return }
         if Deut.shared.kyeojim { Deut.shared.kkeugi(son: true) }   // 해설 듣기 중이면 멈추고 라디오로
-        akkaId = ""; akkaIreum = ""
+        akkaId = ""; akkaIreum = ""; akkaJong = "radio"
         jigeumId = id; jigeumIreum = ireum
         dasiSu = 0
+        girok("teulgi", id, ireum)
         sesyeon()
         jusoBatgo(id) { [weak self] u in
             guard let s = self, s.jigeumId == id else { return }
@@ -50,11 +75,12 @@ final class AppRadio: NSObject, ObservableObject {
 
     /// 손으로 멈춤 — 돌아갈 곳도 지움
     func meomchum() {
+        if !jigeumId.isEmpty || !akkaId.isEmpty { girok("meomchum", jigeumId, jigeumIreum) }
         bon += 1
         player.pause()
         player.replaceCurrentItem(with: nil)
         jigeumId = ""; jigeumIreum = ""
-        akkaId = ""; akkaIreum = ""
+        akkaId = ""; akkaIreum = ""; akkaJong = "radio"
         salpimTimer?.invalidate(); salpimTimer = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
@@ -79,7 +105,7 @@ final class AppRadio: NSObject, ObservableObject {
             }
         ]
         player.automaticallyWaitsToMinimizeStalling = true
-        player.volume = 1
+        player.volume = Date().timeIntervalSince(manjimTtae) < 6 ? 0.1 : 1
         player.replaceCurrentItem(with: it)
         player.play()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: jigeumIreum, MPMediaItemPropertyArtist: "LVD 방송 라디오", MPNowPlayingInfoPropertyIsLiveStream: true]
@@ -90,6 +116,7 @@ final class AppRadio: NSObject, ObservableObject {
         guard !jigeumId.isEmpty else { return }
         dasiSu += 1
         if dasiSu == 3 { mal?(jigeumIreum + " 연결이 끊겨 다시 연결합니다.") }
+        girok("kkeunkim", jigeumId, jigeumIreum)
         let id = jigeumId, b = bon
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let s = self, s.jigeumId == id, s.bon == b else { return }
@@ -140,16 +167,26 @@ final class AppRadio: NSObject, ObservableObject {
     private func salpimSijak() {
         salpimTimer?.invalidate()
         eopseumTtae = nil
-        salpimTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
+        salpimTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.salpigi() }   // 2.16.1 10초 → 5초
+    }
+
+    /// 2.16.1 TV방송(웹 화면)을 보다가 해설로 바뀐 때 — 듣던 채널을 기억해 두고, 해설이 끝나면 그 화면으로 돌아감
+    func haeseolRoBakkwim(id: String, ireum: String, jong: String) {
+        guard !id.isEmpty else { return }
+        if !jigeumId.isEmpty { bon += 1; player.pause(); player.replaceCurrentItem(with: nil); jigeumId = ""; jigeumIreum = "" }
+        akkaId = id; akkaIreum = ireum; akkaJong = jong == "tv" ? "tv" : "radio"
+        girok("haeseol_ro", id, ireum + "(" + akkaJong + ")")
+        salpimSijak()
     }
 
     private func salpigi() {
-        haeseolInna { [weak self] inna in
+        haeseolInna(maji: jigeumId.isEmpty ? 10 : 30) { [weak self] inna in
             guard let s = self else { return }
             if !s.jigeumId.isEmpty {
                 guard inna else { return }
                 // 라디오 → 해설
-                s.akkaId = s.jigeumId; s.akkaIreum = s.jigeumIreum
+                s.akkaId = s.jigeumId; s.akkaIreum = s.jigeumIreum; s.akkaJong = "radio"
+                s.girok("haeseol_ro", s.jigeumId, s.jigeumIreum)
                 s.bon += 1
                 s.player.volume = 0.3
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -166,21 +203,30 @@ final class AppRadio: NSObject, ObservableObject {
             // 해설을 듣는 중 — 끝나면 듣던 라디오로
             guard !s.akkaId.isEmpty else { s.salpimTimer?.invalidate(); s.salpimTimer = nil; return }
             if !Deut.shared.kyeojim {   // 손으로 멈추셨으면 돌아가지 않음
+                s.girok("son_meomchum", s.akkaId, s.akkaIreum)
                 s.akkaId = ""; s.akkaIreum = ""; s.salpimTimer?.invalidate(); s.salpimTimer = nil; return
             }
             if inna { s.eopseumTtae = nil; return }
             if s.eopseumTtae == nil { s.eopseumTtae = Date(); return }
-            guard AppRadio.doragagi, Date().timeIntervalSince(s.eopseumTtae!) >= 20 else { return }
-            let id = s.akkaId, nm = s.akkaIreum
+            guard AppRadio.doragagi, Date().timeIntervalSince(s.eopseumTtae!) >= 15 else { return }   // 2.16.1 20초 → 15초(끝 판단을 10초로 당겨 모두 30초 안)
+            let id = s.akkaId, nm = s.akkaIreum, jong = s.akkaJong
             Deut.shared.kkeugi(son: false)
+            s.girok("doragam", id, nm + "(" + jong + ")")
+            if jong == "tv" {   // 2.16.1 TV는 화면이 틀어야 하므로 첫 화면에 알려 그 채널 화면을 엶
+                s.akkaId = ""; s.akkaIreum = ""; s.akkaJong = "radio"
+                s.salpimTimer?.invalidate(); s.salpimTimer = nil
+                s.mal?("현장영상해설 방송이 끝났습니다. 보던 " + nm + "(으)로 돌아갑니다.")
+                NotificationCenter.default.post(name: .init("lvdTvDoragagi"), object: nil, userInfo: ["id": id, "nm": nm])
+                return
+            }
             s.mal?("현장영상해설 방송이 끝났습니다. 듣던 " + nm + "(으)로 돌아갑니다.")
             s.teulgi(id: id, ireum: nm)
         }
     }
 
     /// 인터넷 방송이 나가거나, 행사장 방송에 해설이 실제로 나가고 있는가
-    private func haeseolInna(_ kkeut: @escaping (Bool) -> Void) {
-        Deut.shared.inteonetInna { inet in
+    private func haeseolInna(maji: Int, _ kkeut: @escaping (Bool) -> Void) {
+        Deut.shared.inteonetInna(maji: maji) { inet in
             if inet { DispatchQueue.main.async { kkeut(true) }; return }
             Hyeonjang.salpigi { jm in
                 guard jm != nil else { kkeut(false); return }

@@ -159,7 +159,8 @@ final class BangIl {
             if sae != b.juso { b.juso = sae }
         } else if !tteoreojim {
             tteoreojim = true
-            b.jalmot = "공유기에서 떨어졌습니다. 이 아이폰이 와이파이를 떠나 듣는 분이 방송을 찾지 못합니다. 설정의 와이파이에서 행사장 공유기에 다시 붙이십시오. 휴대폰 데이터를 꺼 두면 가장 확실합니다."
+            b.jalmot = "공유기에서 떨어졌습니다. 이 아이폰이 와이파이를 떠나 듣는 분이 방송을 찾지 못합니다. 앱이 다시 붙어 봅니다. 아이폰이 연결을 물으면 연결을 누르십시오."   // 1.20.2 설정 앱으로 보내지 않고 앱이 다시 붙음
+            Flint.wifiButgi { _ in }
             allyeo(b.jalmot)
             for k in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(k) * 0.8) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) } }
             ByodGirok.shared.namgi("gongyugi_tteoreojim", ["juso": b.juso])

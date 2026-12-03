@@ -35,9 +35,11 @@ object Chucheom {
     private fun pref(c: Context) = c.getSharedPreferences("lvd_bangsong", Context.MODE_PRIVATE)
 
     /** 내 입장 번호(숫자 1~4자리, 앞 0 뺌) — 없으면 빈 글 */
-    fun beonho(c: Context): String = pref(c).getString("ipjang_beonho", "") ?: ""
+    // 2.15.1 (261203-L26, 새방클, 이사장님 지적 261203) 입장 번호는 받은 그날만 — 날이 바뀌면 「없음」
+    private fun oneulKeot(c: Context) = (pref(c).getString("ipjang_nal", "") ?: "") == oneul()
+    fun beonho(c: Context): String = if (oneulKeot(c)) (pref(c).getString("ipjang_beonho", "") ?: "") else ""
     /** 구역(번호 카드에 구역이 있을 때만, 10자 안) */
-    fun guyeok(c: Context): String = pref(c).getString("ipjang_guyeok", "") ?: ""
+    fun guyeok(c: Context): String = if (oneulKeot(c)) (pref(c).getString("ipjang_guyeok", "") ?: "") else ""
 
     /** 번호를 다듬음 — 숫자 1~4자리가 아니면 null, 빈 글이면 빈 글(지우기) */
     fun dadeum(t: String): String? {
