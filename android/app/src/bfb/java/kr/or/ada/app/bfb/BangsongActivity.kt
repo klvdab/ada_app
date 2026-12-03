@@ -743,7 +743,7 @@ class BangsongActivity : Activity() {
     /** 2.15.1 TV방송 화면 — 채널을 주면 그 채널로 곧바로. 앱 듣기와 소리가 겹치지 않게 먼저 멈춤 */
     private fun tvYeolgi(id: String) {
         if (Deut.kyeojim) DeutService.kkeugi(this)
-        webYeolgi("TV방송 보기", BAEP + "chae.html?kind=tv" + (if (id.isEmpty()) "" else "&auto=1&id=" + java.net.URLEncoder.encode(id, "UTF-8"))   // auto=1 그 채널을 곧바로 틂(chae.html 3.10))
+        webYeolgi("TV방송 보기", BAEP + "chae.html?kind=tv" + (if (id.isEmpty()) "" else "&auto=1&id=" + java.net.URLEncoder.encode(id, "UTF-8")))   // auto=1 그 채널을 곧바로 틂(chae.html 3.10)
     }
 
     /** 2.15.1 「현장영상해설 방송 연결」 — 이미 행사장 와이파이면 곧바로 듣기, 아니면 폰이 「연결할까요」를 한 번 묻고 붙은 뒤 듣기. 설정 앱으로 보내지 않음 */
