@@ -390,6 +390,7 @@ class DongyeongActivity : AppCompatActivity() {
         gjId = id
         gjKkeut = false
         if (id != null) Gangjwa.damunGeot(this)
+        if (id != null) Gangjwa.teulneun = java.lang.ref.WeakReference(this)   // 2.502.0 말로 하기 「그만」·「다음 편」·「다시」
         val p = id?.let { Gangjwa.chatgi(it) }
         jemokG.text = p?.title ?: ""
         jemokG.visibility = if (p != null) View.VISIBLE else View.GONE
@@ -423,8 +424,18 @@ class DongyeongActivity : AppCompatActivity() {
         teulgi(n.url)
     }
 
+    /** 2.502.0 (261205, 이사장님 발안·승인 「1」) 말로 하기가 보낸 말 — geuman(그만)·daeum(다음 편)·dasi(처음부터) */
+    fun malMyeong(m: String) {
+        when (m) {
+            "geuman" -> finish()
+            "daeum" -> if (gjId != null && Gangjwa.daeum(gjId!!) != null) daeumPyeon() else Sori.mal("마지막 편입니다.")
+            "dasi" -> { player?.seekTo(0); player?.play() }
+        }
+    }
+
     override fun onDestroy() {
         gangjwaDatgi()   // 2.69.0
+        if (Gangjwa.teulneun?.get() === this) Gangjwa.teulneun = null   // 2.502.0
         JeonhwaGamsi.deullim.remove(jeonhwaDeullim)   // 2.30.0
         pv.player = null
         player?.release()

@@ -95,6 +95,54 @@ object Gangjwa {
             "src" to "app", "cho" to cho.toString(), "pan" to apPan, "os" to "a")) { }
     }
 
+    // MARK: 2.502.0 (261205, 이사장님 발안·승인 「1」, 아이폰과 같음) 말로 하기 「음향신호기 사용법 알려 줘」·「동영상 보기」 → 사용법 동영상
+
+    /** 강의 한 편을 틀고 있는 재생기 — 말로 하기 「그만」·「다음 편」·「다시」를 보냄 */
+    @Volatile var teulneun: java.lang.ref.WeakReference<DongyeongActivity>? = null
+    val teulneunJung: Boolean get() = teulneun?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
+
+    fun malMyeong(m: String) {
+        val a = teulneun?.get() ?: return
+        a.runOnUiThread { a.malMyeong(m) }
+    }
+
+    private fun ttuk(t: String): String = t.filter { " \t\n.,!?~·'\"-—".indexOf(it) < 0 }
+
+    /** 사용법·동영상을 묻는 말인지 — 길 안내 중에는 「사용법」「동영상」「강의」가 든 말만 */
+    fun mutneunMal(z: String, annaeJung: Boolean): Boolean {
+        if (z.contains("영상통화")) return false
+        if (Regex("(사용법|사용방법|사용하는법|사용하는방법|쓰는법|쓰는방법|동영상|강의|강좌)").containsMatchIn(z)) return true
+        if (annaeJung) return false
+        return z.length <= 24 && Regex("어떻게(사용|써|쓰|해|하)").containsMatchIn(z)
+    }
+
+    /** 말에서 기능 이름만 남김 — 「음향신호기사용법알려줘」 → 「음향신호기」 */
+    fun gineungMal(z0: String): String {
+        var s = ttuk(z0)
+        for (p in listOf("사용하는방법", "사용하는법", "사용방법", "사용법", "쓰는방법", "쓰는법", "동영상", "강의", "강좌",
+                "알려주세요", "알려주십시오", "알려줘", "알려", "가르쳐주세요", "가르쳐줘", "보여주세요", "보여줘", "틀어주세요", "틀어줘",
+                "보기", "볼래", "보자", "어떻게", "사용해", "사용하", "써요", "써", "쓰는거야", "쓰니", "해야되니", "해야돼", "해야",
+                "하는거야", "하는거", "하니", "되니", "돼", "뭐야", "뭐예요", "좀", "길눈", "자봉")) s = s.replace(p, "")
+        return s.replace(Regex("(은|는|이|가|을|를|의|요|해|하|줘|에)+$"), "")
+    }
+
+    /** 기능 이름에 맞는 편 — 편마다 붙은 찾을 낱말(gin)과 편 이름으로, 가장 길게 맞는 편 */
+    fun malChatgi(g: String): Pyeon? {
+        if (g.length < 2) return null
+        var bestN = 0
+        var best: Pyeon? = null
+        for (p in pyeon) {
+            var n = 0
+            for (k in p.gin) {
+                val kk = ttuk(k)
+                if (kk.length >= 2 && (g.contains(kk) || kk.contains(g))) n = maxOf(n, minOf(kk.length, g.length))
+            }
+            if (n == 0 && ttuk(p.title).contains(g)) n = g.length
+            if (n > bestN) { bestN = n; best = p }
+        }
+        return best
+    }
+
     /** 한 편 틀기 — 폰의 동영상 틀기 재생기로(워치로 보내지 않음) */
     fun teulgi(c: Context, p: Pyeon) {
         try {

@@ -72,6 +72,55 @@ final class Gangjwa: ObservableObject {
                                               ("src", "app"), ("cho", String(cho)), ("pan", pan), ("os", "i")])
         }
     }
+
+    // MARK: 2.502.0 (261205, 이사장님 발안·승인 「1」) 말로 하기 「음향신호기 사용법 알려 줘」·「동영상 보기」·「어떻게 하는 거야」 → 사용법 동영상
+
+    /// 말로 하기가 틀어 달라고 한 편 — RootView 가 온 화면으로 틂
+    @Published var malTeul: GangjwaPyeon?
+    /// 틀고 있는 동안 말로 하기가 보낸 말 — geuman(그만)·daeum(다음 편)·dasi(처음부터)
+    @Published var malMyeong: String?
+    /// 강의 한 편을 틀고 있는지(온 화면이 열려 있는 동안)
+    @Published var teulneunJung = false
+
+    private static func ttuk(_ t: String) -> String {
+        String(t.filter { !" \t\n.,!?~·'\"-—".contains($0) })
+    }
+
+    /// 사용법·동영상을 묻는 말인지 — 길 안내 중에는 「사용법」「동영상」「강의」가 든 말만(「어떻게 가야 돼?」는 길을 묻는 말)
+    static func mutneunMal(_ z: String, annaeJung: Bool) -> Bool {
+        if z.contains("영상통화") { return false }
+        if z.range(of: "(사용법|사용방법|사용하는법|사용하는방법|쓰는법|쓰는방법|동영상|강의|강좌)", options: .regularExpression) != nil { return true }
+        if annaeJung { return false }
+        return z.count <= 24 && z.range(of: "어떻게(사용|써|쓰|해|하)", options: .regularExpression) != nil
+    }
+
+    /// 말에서 기능 이름만 남김 — 「음향신호기사용법알려줘」 → 「음향신호기」
+    static func gineungMal(_ z0: String) -> String {
+        var s = ttuk(z0)
+        for p in ["사용하는방법", "사용하는법", "사용방법", "사용법", "쓰는방법", "쓰는법", "동영상", "강의", "강좌",
+                  "알려주세요", "알려주십시오", "알려줘", "알려", "가르쳐주세요", "가르쳐줘", "보여주세요", "보여줘", "틀어주세요", "틀어줘",
+                  "보기", "볼래", "보자", "어떻게", "사용해", "사용하", "써요", "써", "쓰는거야", "쓰니", "해야되니", "해야돼", "해야",
+                  "하는거야", "하는거", "하니", "되니", "돼", "뭐야", "뭐예요", "좀", "길눈", "자봉"] {
+            s = s.replacingOccurrences(of: p, with: "")
+        }
+        return s.replacingOccurrences(of: "(은|는|이|가|을|를|의|요|해|하|줘|에)+$", with: "", options: .regularExpression)
+    }
+
+    /// 기능 이름에 맞는 편 — 편마다 붙은 찾을 낱말(gin)과 편 이름으로, 가장 길게 맞는 편
+    func malChatgi(_ g: String) -> GangjwaPyeon? {
+        guard g.count >= 2 else { return nil }
+        var best: (Int, GangjwaPyeon)? = nil
+        for p in pyeon {
+            var n = 0
+            for k in p.gin {
+                let kk = Gangjwa.ttuk(k)
+                if kk.count >= 2 && (g.contains(kk) || kk.contains(g)) { n = max(n, min(kk.count, g.count)) }
+            }
+            if n == 0 && Gangjwa.ttuk(p.title).contains(g) { n = g.count }
+            if n > 0 && (best == nil || n > best!.0) { best = (n, p) }
+        }
+        return best?.1
+    }
 }
 
 // MARK: 동영상 강의 차례 — 다섯 편씩
@@ -143,9 +192,25 @@ struct GangjwaJaesaengView: View {
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
             try? AVAudioSession.sharedInstance().setActive(true)
             teulgi(cheot)
+            Gangjwa.shared.teulneunJung = true   // 2.502.0
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { chojeom = true }
         }
-        .onDisappear { geuman() }
+        .onDisappear { geuman(); Gangjwa.shared.teulneunJung = false }
+        // 2.502.0 말로 하기 「그만」·「다음 편」·「다시」
+        .onReceive(Gangjwa.shared.$malMyeong) { m in
+            guard let m = m else { return }
+            DispatchQueue.main.async { Gangjwa.shared.malMyeong = nil }
+            switch m {
+            case "geuman": datgi()
+            case "daeum":
+                if let a = p, let n = Gangjwa.shared.daeum(a) { teulgi(n) } else { SoriEngine.shared.mal("마지막 편입니다.") }
+            case "dasi":
+                player?.seek(to: .zero)
+                player?.play()
+                naoneunJung = true
+            default: break
+            }
+        }
         // 전화가 오거나 걸면 강의도 멈춤(저절로 다시 틀지 않음 — 재생 단추로)
         .onReceive(JeonhwaGamsi.shared.$jeonhwaJung) { j in if j { player?.pause(); naoneunJung = false } }
         .accessibilityAction(.escape) { datgi() }

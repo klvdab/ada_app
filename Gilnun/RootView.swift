@@ -5,6 +5,7 @@ struct RootView: View {
     @ObservedObject private var tabGil = TabGil.shared   // 2.7.0 둘러보기에서 고른 곳으로 가면 길 찾기 탭으로
     @ObservedObject private var dongyeong = Dongyeong.shared   // 2.34.0 동영상 받아 틀기
     @ObservedObject private var heorak = HeorakAllim.shared   // 2.110.0 위치 허락 알림
+    @ObservedObject private var gangjwa = Gangjwa.shared   // 2.502.0 말로 하기가 청한 사용법 동영상
 
     var body: some View {
         // 2.103.0 (261021-I57, 이사장님 승인 2026-10-21 「그래」) 탭 바에서 탭을 고르시면 그 탭의 맨 위 첫 줄로 커서를 보냄 — 같은 탭을 다시 고르셔도.
@@ -37,6 +38,8 @@ struct RootView: View {
         // 2.34.0 다른 앱에서 "공유 → 길눈"으로 넘긴 동영상 — 워치가 있으면 워치로, 없으면 여기서 온 화면으로 틂
         .onOpenURL { u in Dongyeong.shared.batda(u) }
         .fullScreenCover(item: $dongyeong.ponJaesaeng) { g in DongyeongJaesaengView(url: g.url) }
+        // 2.502.0 (261205, 이사장님 발안·승인 「1」) 「음향신호기 사용법 알려 줘」처럼 말로 청하신 사용법 동영상
+        .fullScreenCover(item: $gangjwa.malTeul) { p in GangjwaJaesaengView(cheot: p) }
         // 2.110.0 (261025-I64, 이사장님 승인 2026-10-25) 위치 허락이 모자라면 처음과 나빠졌을 때 한 번 알리고 설정을 바로 여는 단추
         .alert("위치 허락", isPresented: Binding(get: { heorak.allimGeul != nil }, set: { if !$0 { heorak.allimGeul = nil } })) {
             // 2.111.0 아이폰 위치 서비스가 꺼졌을 때는 길눈 화면을 열어도 소용없어 「알겠습니다」 하나만

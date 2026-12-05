@@ -809,6 +809,22 @@ object MalHagi {
         if (now - mureumTtae > 60000) mutneunJung = false   // 여쭌 지 1분이 지나면 잊음(아니라고 듣고 걷기 시작하지 않게)
         Girok.namgi("malhagi", mapOf("gil" to z.length))
 
+        // 0-SG. 2.502.0 (261205, 이사장님 발안·승인 「1」, 아이폰과 같음) 사용법 동영상을 트는 동안 「그만」·「다음 편」·「다시」
+        if (Gangjwa.teulneunJung && z.length <= 10) {
+            val m = when {
+                listOf("그만", "닫아", "닫기", "꺼", "멈춰", "끝", "나가").any { z.startsWith(it) } -> "geuman"
+                z.startsWith("다음") -> "daeum"
+                z.startsWith("다시") || z.startsWith("처음부터") -> "dasi"
+                else -> null
+            }
+            if (m != null) {
+                hwaginBiugi()
+                Girok.namgi("sayong_mal_son", mapOf("m" to m))
+                Gangjwa.malMyeong(m)
+                dap("", false)
+                return
+            }
+        }
         // 0. 하던 일 멈추기 — 따라 걷기·신호기 찾기·묻던 말을 모두 멈춤
         if (s.itda(alts, "hadeon_meomchum") && z.length <= 10) {
             dap("", false)
@@ -856,6 +872,52 @@ object MalHagi {
                 mureumChoGihwa()
                 dap("네, $ho, 어디로 안내해 드릴까요? 가실 곳을 말씀해 주십시오. 보기를 들면 약수역으로 가자처럼 말씀하시면 됩니다.", true)
             }
+            return
+        }
+        // 0-SY. 2.502.0 (261205, 이사장님 발안·승인 「1」, 아이폰과 같음) 사용법 동영상 — 「음향신호기 사용법 알려 줘」·「동영상 보기」·「어떻게 하는 거야」
+        //   기능 이름이 있으면 그 편을 찾아 「틀어 드릴까요?」, 없으면 어느 기능인지 여쭘. 길 안내 중에는 「사용법·동영상·강의」가 든 말만
+        if (now - sayongTtae > 120000) { sayongDaegi = null; sayongGoreum = false }
+        val sd = sayongDaegi
+        if (sd != null) {
+            if (GeonuiEngine.ne(z)) { sayongDaegi = null; hwaginBiugi(); sayongTeulgi(sd, dap); return }
+            if (GeonuiEngine.aniyo(z)) { sayongDaegi = null; hwaginBiugi(); dap("알겠습니다.", false); return }
+        }
+        if (sayongGoreum) {
+            val p0 = if (z.startsWith("처음")) Gangjwa.pyeon.firstOrNull() else Gangjwa.malChatgi(Gangjwa.gineungMal(z))
+            if (p0 != null) { sayongGoreum = false; hwaginBiugi(); sayongTeulgi(p0, dap); return }
+            if (z.length <= 12 && !GeonuiEngine.aniyo(z)) {
+                sayongTtae = now
+                Girok.namgi("sayong_mot", mapOf("mal" to z.take(20)))
+                dap("그 기능의 동영상을 찾지 못했습니다. 다른 이름으로 말씀해 주시거나, 처음부터 보시려면 처음이라고 하십시오.", true)
+                return
+            }
+            sayongGoreum = false
+        }
+        val annaeJung0 = DoeEngine.sangtae == DoeEngine.Sangtae.ANNAE || YeojeongEngine.jigeum != null
+        if (Gangjwa.mutneunMal(z, annaeJung0) && (!annaeJung0 || Regex("(사용법|동영상|강의)").containsMatchIn(z))) {
+            hwaginBiugi()
+            Girok.namgi("sayong_mal", mapOf("mal" to z.take(30)))
+            val c = ctx
+            if (Gangjwa.pyeon.isEmpty() && c != null) Gangjwa.damunGeot(c)
+            if (Gangjwa.pyeon.isEmpty()) {
+                if (c != null) Gangjwa.batgi(c) {}
+                dap("사용법 동영상 차례를 받는 중입니다. 잠시 뒤 다시 말씀해 주십시오.", false)
+                return
+            }
+            val p = Gangjwa.malChatgi(Gangjwa.gineungMal(z))
+            if (p != null) {
+                mureumChoGihwa()
+                sayongDaegi = p
+                sayongTtae = now
+                mureumTtae = now
+                dap("${p.title}, 이 사용법 동영상을 틀어 드릴까요?", true)
+                return
+            }
+            mureumChoGihwa()
+            sayongGoreum = true
+            sayongTtae = now
+            mureumTtae = now
+            dap("어느 기능의 사용법이 궁금하십니까? 길 찾기, 음향신호기, 말로 그린 길처럼 말씀해 주십시오. 처음부터 보시려면 처음이라고 하십시오.", true)
             return
         }
         // 0-Y. 2.73.0 (261024-A61, 이사장님 지시 2026-10-24) 타신 역과 지금 역 — 「약수역에서 탔어」, 「여기는 삼각지역이야」, 타신 역을 여쭌 뒤의 대답.
@@ -2003,8 +2065,22 @@ object MalHagi {
         hwalseong?.get()?.cheotHwamyeonEuro(null)
     }
 
+    /** 2.502.0 (261205, 이사장님 발안·승인 「1」, 아이폰과 같음) 사용법 동영상 — 「틀어 드릴까요?」라고 여쭌 편, 어느 기능인지 여쭌 때 */
+    private var sayongDaegi: Gangjwa.Pyeon? = null
+    private var sayongGoreum = false
+    private var sayongTtae = 0L
+
+    private fun sayongTeulgi(p: Gangjwa.Pyeon, dap: (String, Boolean) -> Unit) {
+        Girok.namgi("sayong_teulgi", mapOf("v" to p.id))
+        dap("${p.title} 동영상을 틀어 드립니다. 다 보시면 다음 편, 그만이라고 말씀하실 수 있습니다.", false)
+        val c = ctx ?: return
+        main.postDelayed({ Gangjwa.teulgi(c, p) }, 4000)
+    }
+
     private fun mureumChoGihwa() {
         chulguDaean = null
+        sayongDaegi = null   // 2.502.0
+        sayongGoreum = false
         mokjeokDaegi = null
         kolDaegi = null
         mutneunJung = false
@@ -2525,7 +2601,7 @@ object MalHagi {
     private fun kkajiTo(w: String) = if (w.endsWith("까지")) "" else "까지"
 
     /** 말로 하는 도움말 — 안드로이드 길눈에서 되는 말만. 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소를 더함 */
-    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 새로고침."
+    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 새로고침."
 }
 
 // MARK: 받아쓰기 — 안드로이드 자체 SpeechRecognizer(아이폰 MalDeutgi)

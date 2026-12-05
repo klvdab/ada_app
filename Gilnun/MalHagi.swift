@@ -36,7 +36,9 @@ final class MalHagi: ObservableObject {
     @Published private(set) var dapMal = ""
 
     // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) neomgilkka — 긴급통화 「자원봉사자와 현장영상해설사에게 요청할까요?」
-    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek }
+    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum }
+    /// 2.502.0 「○○ 사용법 동영상을 틀어 드릴까요?」라고 여쭌 편
+    private var sayongDaegi: GangjwaPyeon?
     /// 2.142.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」) 「○○ 가는 길 알려 줘」처럼 길을 물으신 때 — 2분 안에 정한 곳은 가까워도 여정 계획을 짬
     private var gilMureumTtae = Date.distantPast
     /// 2.60.0 "○○에 전화할까요?"라고 여쭌 콜
@@ -1132,6 +1134,20 @@ final class MalHagi: ObservableObject {
         let sumyeong: TimeInterval = (mureum == .jeom || mureum == .hoching) ? 60 : 120
         if Date().timeIntervalSince(mureumTtae) > sumyeong { mureum = .eopseum; kolDaegi = nil }
 
+        // 0-SG. 2.502.0 (261205, 이사장님 발안·승인 「1」) 사용법 동영상을 트는 동안 「그만」·「다음 편」·「다시」
+        if Gangjwa.shared.teulneunJung && z.count <= 10 {
+            var m: String? = nil
+            if ["그만", "닫아", "닫기", "꺼", "멈춰", "끝", "나가"].contains(where: { z.hasPrefix($0) }) { m = "geuman" }
+            else if z.hasPrefix("다음") { m = "daeum" }
+            else if z.hasPrefix("다시") || z.hasPrefix("처음부터") { m = "dasi" }
+            if let m = m {
+                hwaginBiugi()
+                Girok.shared.namgi("sayong_mal_son", ["m": m])
+                Gangjwa.shared.malMyeong = m
+                dap("", false)
+                return
+            }
+        }
         // 0. 2.12.6 하던 일 멈추기 — 안내·따라 걷기·묻던 말을 모두 멈춤(음악·방송은 그대로)
         if sajeon.itda(alts, "hadeon_meomchum") && z.count <= 10 {
             dap("", false)
@@ -1187,6 +1203,66 @@ final class MalHagi: ObservableObject {
                 mureumTtae = Date()
                 dap("네, \(ho), 어디로 안내해 드릴까요? 가실 곳을 말씀해 주십시오. 보기를 들면 약수역으로 가자처럼 말씀하시면 됩니다.", true)
             }
+            return
+        }
+        // 0-SY. 2.502.0 (261205, 이사장님 발안·승인 「1」) 사용법 동영상 — 「음향신호기 사용법 알려 줘」·「동영상 보기」·「어떻게 하는 거야」
+        //   기능 이름이 있으면 그 편을 찾아 「틀어 드릴까요?」, 없으면 어느 기능인지 여쭘. 길 안내 중에는 「사용법·동영상·강의」가 든 말만
+        if mureum == .sayong, let p = sayongDaegi {
+            if GeonuiEngine.ne(z) {
+                mureum = .eopseum; sayongDaegi = nil
+                hwaginBiugi()
+                MalHagi.sayongTeulgi(p, dap)
+                return
+            }
+            if GeonuiEngine.aniyo(z) {
+                mureum = .eopseum; sayongDaegi = nil
+                hwaginBiugi()
+                dap("알겠습니다.", false)
+                return
+            }
+        }
+        if mureum == .sayongGoreum {
+            let gj = Gangjwa.shared
+            if z.hasPrefix("처음"), let p = gj.pyeon.first {
+                mureum = .eopseum
+                hwaginBiugi()
+                MalHagi.sayongTeulgi(p, dap)
+                return
+            }
+            if let p = gj.malChatgi(Gangjwa.gineungMal(z)) {
+                mureum = .eopseum
+                hwaginBiugi()
+                MalHagi.sayongTeulgi(p, dap)
+                return
+            }
+            if z.count <= 12 && !GeonuiEngine.aniyo(z) {
+                mureumTtae = Date()
+                Girok.shared.namgi("sayong_mot", ["mal": String(z.prefix(20))])
+                dap("그 기능의 동영상을 찾지 못했습니다. 다른 이름으로 말씀해 주시거나, 처음부터 보시려면 처음이라고 하십시오.", true)
+                return
+            }
+            mureum = .eopseum
+        }
+        if Gangjwa.mutneunMal(z, annaeJung: DoeEngine.shared.sangtae == .annae || y != nil)
+            && (mureum == .eopseum || z.range(of: "(사용법|동영상|강의)", options: .regularExpression) != nil) {
+            hwaginBiugi()
+            Girok.shared.namgi("sayong_mal", ["mal": String(z.prefix(30))])
+            let gj = Gangjwa.shared
+            if gj.pyeon.isEmpty {
+                Task { await gj.batgi() }
+                dap("사용법 동영상 차례를 받는 중입니다. 잠시 뒤 다시 말씀해 주십시오.", false)
+                return
+            }
+            if let p = gj.malChatgi(Gangjwa.gineungMal(z)) {
+                sayongDaegi = p
+                mureum = .sayong
+                mureumTtae = Date()
+                dap("\(p.title), 이 사용법 동영상을 틀어 드릴까요?", true)
+                return
+            }
+            mureum = .sayongGoreum
+            mureumTtae = Date()
+            dap("어느 기능의 사용법이 궁금하십니까? 길 찾기, 음향신호기, 말로 그린 길처럼 말씀해 주십시오. 처음부터 보시려면 처음이라고 하십시오.", true)
             return
         }
         // 0-Y. 2.105.0 (261024-I59, 이사장님 지시 2026-10-24) 타신 역과 지금 역 — 「약수역에서 탔어」, 「여기는 삼각지역이야」, 타신 역을 여쭌 뒤의 대답.
@@ -1648,7 +1724,7 @@ final class MalHagi: ObservableObject {
                 dap("알겠습니다. \(ho), 걸어서, 차로, 지하철로, 버스로 가운데 어떻게 가실까요?", true)
                 return
             }
-        case .mokjeok, .eopseum, .jeom:
+        case .mokjeok, .eopseum, .jeom, .sayong, .sayongGoreum:   // 2.502.0 사용법 동영상 물음은 위(0-SY)에서 받음
             break
         }
 
@@ -3367,7 +3443,7 @@ final class MalHagi: ObservableObject {
     }
 
     // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 안드로이드 도움말과 같은 차례로 채움(아이폰이 알아듣는 말만)
-    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 버전. 도움말."
+    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 버전. 도움말."
 
     /// 2.29.0 인공지능이 풀어 본 때(거듭 묻지 않으려고)
     private var aiTtae = Date.distantPast
@@ -3622,6 +3698,12 @@ final class MalHagi: ObservableObject {
     static func eul(_ w: String) -> String { batchim(w).0 ? "을" : "를" }
     /// 2.501.0 「쓰레기장으로」·「집으로」·「사무실로」
     static func euro(_ w: String) -> String { let b = batchim(w); return (b.0 && !b.1) ? "으로" : "로" }
+    /// 2.502.0 사용법 동영상 한 편을 알리고 틂 — 말이 끝날 즈음 온 화면으로
+    static func sayongTeulgi(_ p: GangjwaPyeon, _ dap: (String, Bool) -> Void) {
+        Girok.shared.namgi("sayong_teulgi", ["v": p.id])
+        dap("\(p.title) 동영상을 틀어 드립니다. 다 보시면 다음 편, 그만이라고 말씀하실 수 있습니다.", false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { Gangjwa.shared.malTeul = p }
+    }
     /// 2.26.0 "약수역 5번 출구", "약수역 5번출구" → 5
     static func chulguBeon(_ t: String) -> Int? {
         guard let r = t.range(of: "([0-9]{1,2})\\s*번\\s*(출구|출입구)", options: .regularExpression) else { return nil }
