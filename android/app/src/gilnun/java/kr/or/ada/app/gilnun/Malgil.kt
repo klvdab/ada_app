@@ -48,6 +48,13 @@ object MalgilEngine : SensorEventListener {
     /** 2.106.0 (261126, 이사장님 「사무실에서 집으로 갔으면 자동으로 집에서 사무실이 되어야」, 아이폰 2.141.0과 같음)
      *  마지막으로 끝까지 걸은 길과 방향 — 다음에는 그 거꾸로(되돌아가는 길)를 먼저 */
     private var jigeumGil: Pair<String, Boolean>? = null
+    /** 2.501.0 (261205, 이사장님 건의 13:57 「말로 그리는 그 지도에도 항상 현재 위치부터 시작할 수 있도록」·승인 18:05 「1」, 아이폰과 같음)
+     *  ① 시작할 때 「지금 어디 계십니까?」 ② 걷는 중 「지금 ○○이야」·「다음」·「이전 단계」 ③ 걸음 수 없는 대목은 방향을 바꾸시거나 여덟 걸음 ④ 중간에 그만둔 길은 「이어서 갈까요?」 */
+    var jariMutneun = false
+        private set
+    private var jariMutTtae = 0L
+    private var ieoseoSi: Int? = null
+    private var meomBang: Double? = null
     private fun majimak(): Pair<String, Boolean>? {
         val p = ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE) ?: return null
         val id = p.getString("majimak_id", null) ?: return null
@@ -187,8 +194,30 @@ object MalgilEngine : SensorEventListener {
             umjikKyeogi()
             jigeumGil = m.id to ogi
             Girok.namgi("malgil", mapOf("id" to m.id, "ogi" to ogi))
-            Sori.mal("$jemok, 모두 ${S.size}단계로 안내합니다. 이제 손대실 일이 없습니다. 다시라고 하시면 지금 안내를 다시 들려 드립니다.")
-            main.postDelayed({ dangye(0) }, 1500)
+            si = -1   // 2.501.0 지금 자리를 여쭙는 동안 걸음이 앞 길 단계에 붙지 않게
+            ieoseoSi = null
+            val p = ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)
+            if (p != null && p.getString("jungdan_id", null) == m.id && p.getBoolean("jungdan_ogi", false) == ogi) {
+                val jsi = p.getInt("jungdan_si", -1)
+                if (jsi > 0 && jsi < S.size && System.currentTimeMillis() - p.getLong("jungdan_t", 0L) < 12 * 3600_000L) ieoseoSi = jsi
+            }
+            jariMutneun = true
+            jariMutTtae = System.currentTimeMillis()
+            val jsi = ieoseoSi
+            val q = if (jsi != null)
+                "$jemok, 모두 ${S.size}단계입니다. 지난번 ${jsi + 1}단계, ${yoyak(jsi)}에서 멈추셨습니다. 이어서 가시려면 네, 처음부터는 처음, 다른 곳이면 지금 계신 곳을 말씀해 주십시오."
+            else "$jemok, 모두 ${S.size}단계입니다. 지금 어디 계십니까? 계신 곳을 말씀해 주시면 거기서부터 안내합니다. 처음 자리시면 처음이라고 하십시오."
+            Girok.namgi("malgil_jari_mureum", mapOf("ieoseo" to ((jsi ?: -1) + 1)))
+            MalHagi.malgilJariMutgi(q)
+            val ttae = jariMutTtae
+            main.postDelayed({
+                if (jariMutneun && jariMutTtae == ttae && geotneun) {
+                    jariMutneun = false
+                    Girok.namgi("malgil_jari_dap", mapOf("dap" to "eopseum", "i" to 1))
+                    mal("대답이 없어 처음부터 안내합니다. 걷다가 지금 계신 곳을 말씀하시면 그 단계로 맞춥니다.")
+                    main.postDelayed({ dangye(0) }, 4000)
+                }
+            }, 25000)
             byeonhwa?.invoke()
         }
     }
@@ -196,6 +225,12 @@ object MalgilEngine : SensorEventListener {
     fun geuman(malHagi: Boolean = true) {
         if (!geotneun) return
         Girok.namgi("malgil_geuman", mapOf("i" to si + 1, "geol" to geol))
+        val g = jigeumGil
+        if (g != null && si > 0 && si < S.size - 1) {   // 2.501.0 중간에 그만둔 자리를 남김 — 다음에 「이어서 갈까요?」
+            ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)?.edit()?.putString("jungdan_id", g.first)?.putBoolean("jungdan_ogi", g.second)
+                ?.putInt("jungdan_si", si)?.putLong("jungdan_t", System.currentTimeMillis())?.apply()
+        }
+        jariMutneun = false
         umjikKkeugi()
         geotneun = false
         si = -1
@@ -206,6 +241,122 @@ object MalgilEngine : SensorEventListener {
 
     fun dasiDeutgi() {
         Sori.mal(if (majimak.isEmpty()) "들려 드릴 안내가 없습니다." else majimak)
+    }
+
+    // MARK: 2.501.0 지금 자리 맞추기(말로, 아이폰과 같음)
+
+    private fun yoyak(i: Int): String {
+        if (i < 0 || i >= S.size) return ""
+        return S[i].mal.split(",")[0].split(".")[0].take(30)
+    }
+
+    private fun ttuk(t: String): String = t.filter { " \t\n.,!?~·'\"".indexOf(it) < 0 }
+
+    /** 말씀에서 곳 이름만 남김 — 「지금 엘리베이터 앞이야」 → 「엘리베이터앞」 */
+    private fun gotMal(z0: String): String {
+        var z = ttuk(z0)
+        for (a in listOf("지금은", "지금", "여기는", "여기가", "여기", "저는", "나는", "제가", "내가")) if (z.startsWith(a)) { z = z.substring(a.length); break }
+        for (b in listOf("에도착했어", "도착했어", "에도착", "에왔어", "왔어", "에있어", "있어", "이에요", "예요", "입니다", "이야", "야", "이요", "요", "에서", "에"))
+            if (z.endsWith(b) && z.length > b.length + 1) { z = z.substring(0, z.length - b.length); break }
+        return z
+    }
+
+    /** 두 글에 함께 든 가장 긴 이어진 글자 수 */
+    private fun gatEun(a: String, b: String): Int {
+        if (a.isEmpty() || b.isEmpty()) return 0
+        var best = 0
+        var prev = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            for (j in 1..b.length) if (a[i - 1] == b[j - 1]) { cur[j] = prev[j - 1] + 1; if (cur[j] > best) best = cur[j] }
+            prev = cur
+        }
+        return best
+    }
+
+    /** 말씀하신 곳이 든 단계 — 걷는 중이면 지금 단계와 가까운 쪽을 먼저 */
+    private fun danggyeChatgi(z: String): Int? {
+        val g = gotMal(z)
+        if (g.length < 2) return null
+        val pilyo = if (g.length <= 3) g.length else 3
+        var bestN = 0
+        var bestI = -1
+        for (i in S.indices) {
+            val n = gatEun(g, ttuk(S[i].juui + S[i].mal))
+            if (n < pilyo) continue
+            val geori = if (si >= 0) abs(i - si) else i
+            val bg = if (si >= 0) abs(bestI - si) else bestI
+            if (bestI < 0 || n > bestN || (n == bestN && geori < bg)) { bestN = n; bestI = i }
+        }
+        return if (bestI >= 0) bestI else null
+    }
+
+    /** 말로 하기가 이 길에 대한 말이면 받아 처리하고 참 — 「지금 어디 계십니까」의 대답, 걷는 중의 「다음」·「이전 단계」·「지금 ○○이야」 */
+    fun malBatgi(z0: String): Boolean {
+        val z = ttuk(z0)
+        if (jariMutneun && geotneun) {
+            if (System.currentTimeMillis() - jariMutTtae > 120000) { jariMutneun = false; return false }
+            val ne = z in listOf("네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예") || ((z.startsWith("네") || z.startsWith("예")) && z.length <= 4) || z.startsWith("이어서")
+            if (z.contains("처음") && z.length <= 8) {
+                jariMutneun = false
+                Girok.namgi("malgil_jari_dap", mapOf("dap" to "cheoeum", "i" to 1))
+                mal("처음부터 안내합니다.")
+                main.postDelayed({ dangye(0) }, 1500)
+                return true
+            }
+            val jsi = ieoseoSi
+            if (ne && jsi != null) {
+                jariMutneun = false
+                Girok.namgi("malgil_jari_dap", mapOf("dap" to "ieoseo", "i" to jsi + 1))
+                mal("${jsi + 1}단계부터 이어서 안내합니다.")
+                main.postDelayed({ dangye(jsi) }, 1500)
+                return true
+            }
+            val i = danggyeChatgi(z)
+            if (i != null) {
+                jariMutneun = false
+                Girok.namgi("malgil_jari_dap", mapOf("dap" to "mal", "i" to i + 1, "mal" to z.take(30)))
+                mal("${i + 1}단계부터 안내합니다.")
+                main.postDelayed({ dangye(i) }, 1500)
+                return true
+            }
+            if (ne || (z.startsWith("아니") && z.length <= 6)) {
+                jariMutneun = false
+                Girok.namgi("malgil_jari_dap", mapOf("dap" to "cheoeum", "i" to 1))
+                mal("처음부터 안내합니다.")
+                main.postDelayed({ dangye(0) }, 1500)
+                return true
+            }
+            if (z.length <= 20) {
+                Girok.namgi("malgil_jari_dap", mapOf("dap" to "mot", "mal" to z.take(30)))
+                mal("그곳을 이 길에서 찾지 못했습니다. 다른 말로 말씀해 주시거나, 처음이라고 하십시오.")
+                jariMutTtae = System.currentTimeMillis()
+                MalHagi.malgilJariMutgi("")
+                return true
+            }
+            return false
+        }
+        if (!geotneun || si < 0) return false
+        if (z.length <= 8 && listOf("다음", "다음단계", "앞으로", "넘어가", "건너뛰").any { z.startsWith(it) }) {
+            Girok.namgi("malgil_son", mapOf("mal" to "daeum", "i" to si + 1, "geol" to geol))
+            daeum()
+            return true
+        }
+        if (z.length <= 8 && listOf("이전단계", "전단계", "앞단계", "이전").any { z.startsWith(it) }) {
+            Girok.namgi("malgil_son", mapOf("mal" to "ijeon", "i" to si + 1, "geol" to geol))
+            if (si > 0) dangye(si - 1) else mal("첫 단계입니다. " + (S.firstOrNull()?.mal ?: ""))
+            return true
+        }
+        if ((z.startsWith("지금") || z.startsWith("여기")) && z.length <= 24) {
+            val i = danggyeChatgi(z)
+            if (i != null) {
+                Girok.namgi("malgil_son", mapOf("mal" to "jari", "i" to si + 1, "dan" to i + 1, "geol" to geol))
+                mal("알겠습니다. ${i + 1}단계로 맞춥니다.")
+                main.postDelayed({ dangye(i) }, 1500)
+                return true
+            }
+        }
+        return false
     }
 
     // MARK: 단계 풀기(웹과 같은 규칙)
@@ -255,6 +406,7 @@ object MalgilEngine : SensorEventListener {
         if (g != null && h >= 0) gidaeHeading = (h + g + 360) % 360
         else if (g == null) gidaeHeading = null
         if (k.jong == "dochak") { kkeutnaegi(); return }
+        meomBang = if (k.jong == "meomchum" && h >= 0) h else null   // 2.501.0 걸음 수 없는 대목 — 방향을 바꾸시면 넘어감
         meomchumSijak = null
         // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 걷는 동안 단계마다 화면을 다시 그리고 커서를 옮기지 않음 — 톡백이 안내 말과 겹쳐 같은 말을 두 번 하던 일. 다시 그림은 시작·그만·끝에만
     }
@@ -266,6 +418,7 @@ object MalgilEngine : SensorEventListener {
         geotneun = false
         jul = ""
         Girok.namgi("malgil_kkeut")
+        ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)?.edit()?.remove("jungdan_id")?.apply()   // 2.501.0 끝까지 걸었으면 이어서 갈 자리는 지움
         jigeumGil?.let { g -> ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)?.edit()?.putString("majimak_id", g.first)?.putBoolean("majimak_ogi", g.second)?.apply() }
         main.postDelayed({ Sori.mal("닿으셨습니다. 말로 그린 길 안내를 마칩니다.") }, 2500)
         byeonhwa?.invoke()
@@ -302,7 +455,16 @@ object MalgilEngine : SensorEventListener {
                 mal("예상보다 많이 걸으셨습니다. 멈추고 확인하십시오.")
             }
         } else if (k.jong == "meomchum") {
-            if (geol >= 4) daeum()
+            // 2.501.0 (261205) 네 걸음이면 넘기던 것을 — 방향을 50도 넘게 바꾸시면(두 걸음 뒤부터), 아니면 여덟 걸음에 넘어감. 「다음」이라고 하셔도 넘어감
+            val h = Wichi.hapBang
+            val mb = meomBang
+            if (mb != null && h >= 0 && geol >= 2 && abs(DoeEngine.chai(h, mb)) > 50) {
+                Girok.namgi("malgil_meomchum_neomeo", mapOf("i" to si + 1, "geol" to geol, "iyu" to "bang"))
+                daeum()
+            } else if (geol >= 8) {
+                Girok.namgi("malgil_meomchum_neomeo", mapOf("i" to si + 1, "geol" to geol, "iyu" to "geol"))
+                daeum()
+            }
         }
     }
 
@@ -395,7 +557,7 @@ class MalgilHwamyeon : Hwamyeon("말로 그린 길") {
             }
         }
         t.danchu(if (pyeol) "알아 두실 것 접기" else "알아 두실 것 펼치기") { pyeol = !pyeol; t.dasiGeurigi() }
-        if (pyeol) t.geul("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 멈췄다가 다시 걷기 시작하시면 내리신 것으로 봅니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
+        if (pyeol) t.geul("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 멈췄다가 다시 걷기 시작하시면 내리신 것으로 봅니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 길을 시작하면 길눈이 지금 어디 계신지 여쭙습니다. 사무실 문 앞, 엘리베이터 앞처럼 말씀하시면 그곳이 든 단계부터 안내하고, 처음이라고 하시면 처음부터 안내합니다. 걷다가 안내가 실제 자리와 어긋나면 지금 엘리베이터 앞이야처럼 말씀하십시오. 그 단계로 바로 맞춥니다. 다음이라고 하시면 다음 단계로, 이전 단계라고 하시면 앞 단계로 갑니다. 문처럼 걸음 수가 없는 대목은 방향을 바꾸시거나 여덟 걸음을 걸으시면 다음으로 넘어갑니다. 중간에 그만두신 길은 다음에 시작할 때 이어서 갈지 여쭙습니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
     }
 
     override fun boilttae(t: GilnunActivity) {
