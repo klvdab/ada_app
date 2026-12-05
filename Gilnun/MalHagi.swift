@@ -324,6 +324,26 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.501.0 (261205, 이사장님 승인 「1」) 말로 그린 길 — 「지금 어디 계십니까?」를 여쭙고 마이크를 한 번 엶(q가 비면 하던 말이 끝난 뒤 엶)
+    func malgilJariMutgi(_ q: String) {
+        hwaginBiugi()
+        mureum = .eopseum
+        mureumTtae = Date()
+        if !q.isEmpty { SoriEngine.shared.mal(q, .annae) }
+        let yeolgi = { [weak self] in
+            guard let self = self, self.sijakham, MalgilEngine.shared.jariMutneun, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
+                  !self.pyeonjipJung, !JeonhwaGamsi.shared.jeonhwaJung, MalDeutgi.heorakItda else { return }
+            self.dasiHanbeon = false
+            self.jadongYeolim = 1
+            self.myeongryeongYeolgi(sori: true)
+        }
+        if Seoljeong.shared.malKyeojim {
+            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
+        }
+    }
+
     /// 2.105.0 타신 역을 여쭌 지 2분 안인가
     var tanYeokMutneunJung: Bool { mureum == .tanYeok && Date().timeIntervalSince(mureumTtae) < 120 }
 
@@ -1123,6 +1143,50 @@ final class MalHagi: ObservableObject {
             hwaginBiugi()
             dap("", false)
             AnnaeEngine.shared.doedolligi()
+            return
+        }
+        // 0-MG. 2.501.0 (261205, 이사장님 건의·승인 「1」) 말로 그린 길 — 「지금 어디 계십니까」의 대답, 걷는 중 「다음」·「이전 단계」·「지금 ○○이야」
+        if (MalgilEngine.shared.jariMutneun || MalgilEngine.shared.geotneun) && MalgilEngine.shared.malBatgi(t) {
+            dap("", false)
+            return
+        }
+        // 0-JD. 2.501.0 (261205, 이사장님 승인 「순서대로하자」) 「여기를 쓰레기장으로 담아 줘」 — 지도에 없는 나만의 곳을 말로 즐겨찾기에 담음
+        if let r = z.range(of: "^(지금여기|지금자리|여기|이곳|이자리)(를|을|는)?(.{1,12}?)(으로|로|이라고|라고)(즐겨찾기에)?(담아|저장|기억)", options: .regularExpression) {
+            let nm0 = String(z[r]).replacingOccurrences(of: "^(지금여기|지금자리|여기|이곳|이자리)(를|을|는)?", with: "", options: .regularExpression)
+                .replacingOccurrences(of: "(으로|로|이라고|라고)(즐겨찾기에)?(담아|저장|기억)$", with: "", options: .regularExpression)
+            let nm = nm0.trimmingCharacters(in: .whitespaces)
+            if !nm.isEmpty && nm != "길" {
+                hwaginBiugi()
+                Girok.shared.namgi("jeulgyeo_mal", ["ireum": String(nm.prefix(12))])
+                guard let w = WichiEngine.shared.jigeum else { dap("아직 지금 자리를 잡는 중입니다. 잠시 뒤 다시 말씀해 주십시오.", false); return }
+                if w.ochae > 30 { dap("지금은 위성이 흐려 자리가 \(Int(w.ochae))미터쯤 어긋날 수 있습니다. 밖으로 나가 다시 말씀해 주십시오.", false); return }
+                Task {
+                    let juso = await Chatgi.juso(w.lat, w.lon) ?? ""
+                    await MainActor.run {
+                        if Jeulgyeo.shared.damgi(Jangso(ireum: nm, juso: juso, lat: w.lat, lon: w.lon)) {
+                            dap("지금 자리를 \(nm)\(MalHagi.eul(nm)) 즐겨찾기에 담았습니다. 다음부터 \(nm)\(MalHagi.euro(nm)) 가자라고 말씀하시면 됩니다.", false)
+                        } else {
+                            dap("같은 이름이나 같은 자리가 이미 즐겨찾기에 담겨 있습니다.", false)
+                        }
+                    }
+                }
+                return
+            }
+        }
+        // 0-AN. 2.501.0 (261205, 이사장님 승인 「순서대로하자」) 「안내해 주세요」·「다시 안내해 주세요」 — 가실 곳 없이 안내만 청하신 말
+        //   (12-05 처음 쓰신 안드로이드 한 분이 네 번 말씀하셨는데 길눈이 알아듣지 못한 일) 안내 중이면 마지막 안내를 다시, 아니면 가실 곳을 여쭘
+        if z.range(of: "^(네|예|응|어|내)?(다시|좀|길)?안내(를|좀)*(해|하)?(주세요|주십시오|주실래요|줘|줄래|부탁[가-힣]*|세요|해주세요|시작해?|해)?요?$", options: .regularExpression) != nil {
+            hwaginBiugi()
+            Girok.shared.namgi("annae_man", ["mal": String(z.prefix(20))])
+            if DoeEngine.shared.sangtae == .annae || YeojeongEngine.shared.jigeum != nil {
+                dap(ijeonMal.isEmpty ? "지금 들려 드릴 안내가 없습니다. 가실 곳을 말씀해 주십시오." : ijeonMal, false)
+            } else {
+                mok = nil
+                talgeotDaegi = nil
+                mureum = .mokjeok
+                mureumTtae = Date()
+                dap("네, \(ho), 어디로 안내해 드릴까요? 가실 곳을 말씀해 주십시오. 보기를 들면 약수역으로 가자처럼 말씀하시면 됩니다.", true)
+            }
             return
         }
         // 0-Y. 2.105.0 (261024-I59, 이사장님 지시 2026-10-24) 타신 역과 지금 역 — 「약수역에서 탔어」, 「여기는 삼각지역이야」, 타신 역을 여쭌 뒤의 대답.
@@ -3303,7 +3367,7 @@ final class MalHagi: ObservableObject {
     }
 
     // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 안드로이드 도움말과 같은 차례로 채움(아이폰이 알아듣는 말만)
-    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 버전. 도움말."
+    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 버전. 도움말."
 
     /// 2.29.0 인공지능이 풀어 본 때(거듭 묻지 않으려고)
     private var aiTtae = Date.distantPast
@@ -3329,7 +3393,7 @@ final class MalHagi: ObservableObject {
                         let ap2 = "\(q)\(MalHagi.eul(q)) 찾지 못했습니다. 비슷한 곳으로 "
                         self.huboAnnae({ m, b in dap(ap2 + (m.hasPrefix("네, ") ? String(m.dropFirst(3)) : m), b) }, hwagin: true)
                     } else {
-                        dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름으로 말씀해 주십시오.", true)
+                        dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
                     }
                 }
             }
@@ -3350,7 +3414,7 @@ final class MalHagi: ObservableObject {
                 }
             }
         } else {
-            dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름으로 말씀해 주십시오.", true)
+            dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
         }
     }
 
@@ -3556,6 +3620,8 @@ final class MalHagi: ObservableObject {
         return (j != 0, j == 8)
     }
     static func eul(_ w: String) -> String { batchim(w).0 ? "을" : "를" }
+    /// 2.501.0 「쓰레기장으로」·「집으로」·「사무실로」
+    static func euro(_ w: String) -> String { let b = batchim(w); return (b.0 && !b.1) ? "으로" : "로" }
     /// 2.26.0 "약수역 5번 출구", "약수역 5번출구" → 5
     static func chulguBeon(_ t: String) -> Int? {
         guard let r = t.range(of: "([0-9]{1,2})\\s*번\\s*(출구|출입구)", options: .regularExpression) else { return nil }
