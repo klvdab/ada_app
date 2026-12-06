@@ -666,6 +666,13 @@ final class MalDeutgi: NSObject {
                     if kkori.count >= 3 {
                         moreuneunMal = Date()
                         Girok.shared.namgi("hai_moreum", ["mal": kkori])
+                        // 2.502.0 (261206, 이사장님 승인 「그래」) 버스 안처럼 시끄러운 곳에서 「하이 길눈」이 「하이치입」·「하이 치」로만 들려
+                        //   한 시간 가까이 길눈이 대답하지 않던 일 — 말머리가 「하이」·「헤이」로 시작하면 부르신 것으로 받고 「네」로 되물음(「아이」는 아이고·아이디가 흔해 뺌)
+                        if final, !jegaMalham, z.hasPrefix("하이") || z.hasPrefix("헤이"),
+                           !["하이라이트", "하이브리드", "하이패스", "하이마트", "하이닉스", "하이킹"].contains(where: { z.hasPrefix($0) }) {
+                            bureumBadeum("hai_bisut")
+                            return
+                        }
                     }
                 }
             }

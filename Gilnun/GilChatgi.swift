@@ -85,6 +85,7 @@ struct GilChatgiView: View {
     @State private var mal = ""
     @State private var geuBakkPyeol = false   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 그 밖에 펼치기·접기 — 안드로이드처럼 글자가 바뀜
     @AccessibilityFocusState private var meoriChojeom: Bool
+    @State private var meomchumHwaginTtae = Date.distantPast   // 2.502.0 길 안내 중 「하던 일 멈추기」는 한 번 더 눌러야 멈춤
     // 2.60.0 (261009-I14, 이사장님 승인 2026-10-09 남산) 편집창에 글자를 넣으시는 동안 화면을 굳혀 둠 —
     //   위아래 줄이 새로 생기거나 사라지지 않고, 편집창이 여정 칸으로 바뀌지 않으며, 마이크 듣기도 쉼
     @FocusState private var pyeonjip: Bool
@@ -117,6 +118,16 @@ struct GilChatgiView: View {
                 // 2.12.6 하던 일 멈추기 — 접지 않고 맨 위에(이사장님 승인 1)
                 // 2.52.0 무엇이 진행 중이든 아니든 늘 맨 위에(이사장님 승인 2026-10-06 — 문 찾기 중에 줄이 사라졌던 일)
                 Button("하던 일 멈추기 — 안내를 모두 멈추고 새 목적지 찾기") {
+                    // 2.502.0 (261206, 이사장님 승인 「그래」) 버스 정류장에서 길게 읽는 소리를 멈추려 화면을 만지시다 이 단추가 눌려
+                    //   버스 안내가 꺼진 일 — 길 안내·버스 안내 중이면 처음 누르실 때 여쭙고, 10초 안에 한 번 더 누르셔야 멈춤
+                    let ilJung = YeojeongEngine.shared.jigeum != nil || BeoseuTagi.shared.sangtae != .eopseum
+                    if ilJung && Date().timeIntervalSince(meomchumHwaginTtae) > 10 {
+                        meomchumHwaginTtae = Date()
+                        Girok.shared.namgi("meomchum_hwagin", [:])
+                        SoriEngine.shared.mal("길 안내 중입니다. 정말 멈추시려면 한 번 더 누르십시오.", .gyeonggo)
+                        return
+                    }
+                    meomchumHwaginTtae = .distantPast
                     AnnaeEngine.shared.haneunIlMeomchum()
                     meoriChojeom = false   // 멈춘 뒤 커서를 목적지 적는 칸으로
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { meoriChojeom = true }

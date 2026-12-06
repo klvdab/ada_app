@@ -44,6 +44,8 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
     companion object {
         /** 2.44.0 하던 일 멈추기 뒤 한 번 — 커서를 「어디로 가실까요」 칸으로(아이폰과 같음) */
         var kanEuro = false
+        /** 2.502.0 하던 일 멈추기 첫 누름 때 — 10초 안에 한 번 더 누르셔야 멈춤 */
+        var meomchumHwaginTtae = 0L
     }
     private var mal = ""
     private var yeojeongPyeol = false
@@ -77,7 +79,19 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         }
         // ③ 하던 일 멈추기 — 접지 않고(이사장님 승인 1)
         // 2.20.0 무엇이 진행 중이든 아니든 늘 맨 위에(이사장님 승인 2026-10-06, 아이폰 2.52.0과 같음)
-        t.danchu("하던 일 멈추기 — 안내를 모두 멈추고 새 목적지 찾기") { AnnaeEngine.haneunIlMeomchum() }
+        // 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 길 안내·버스 안내 중이면 처음 누르실 때 여쭙고, 10초 안에 한 번 더 누르셔야 멈춤
+        t.danchu("하던 일 멈추기 — 안내를 모두 멈추고 새 목적지 찾기") {
+            val ilJung = YeojeongEngine.jigeum != null || BeoseuTagi.sangtae != BeoseuTagi.Sangtae.EOPSEUM
+            val now = System.currentTimeMillis()
+            if (ilJung && now - meomchumHwaginTtae > 10000) {
+                meomchumHwaginTtae = now
+                Girok.namgi("meomchum_hwagin")
+                Sori.mal("길 안내 중입니다. 정말 멈추시려면 한 번 더 누르십시오.", MalGeup.GYEONGGO)
+            } else {
+                meomchumHwaginTtae = 0L
+                AnnaeEngine.haneunIlMeomchum()
+            }
+        }
         if (!Seoljeong.bopokJaem && !Seoljeong.cheotAnnae) {
             // 2.20.0 처음 안내는 첫 화면을 바꾸지 않고 한 줄로
             t.danchu("처음 안내 — 흰지팡이 당부와 보폭 재기, 처음 한 번") { t.yeolgi(CheotAnnaeHwamyeon()) }

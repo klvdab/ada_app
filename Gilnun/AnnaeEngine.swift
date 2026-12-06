@@ -134,6 +134,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 2.12.6 하던 일 멈추기 — 안내, 따라 걷기, 묻던 말, 신호기 찾기, 길눈의 말을 모두 멈추고 첫 화면으로(음악·방송은 그대로)
     func haneunIlMeomchum() {
+        BeoseuTagi.shared.kkeut()   // 2.502.0 버스 지켜보기·버스 안 안내도 멈춤
         if DoeEngine.shared.sangtae == .annae { DoeEngine.shared.annaeGeuman() }   // 2.13.0 되짚어 나가기 안내도 멈춤(기억한 길은 그대로)
         JeomEngine.shared.yeojeongKkeut()
         JihacheolEngine.shared.meomchugi()
@@ -1633,11 +1634,12 @@ final class AnnaeEngine: ObservableObject {
         b.dochak = true
         yj.beoseuNoki(b)
         let jr = b.jeongryujang
-        malHagi("\(jr.ireum) 정류장입니다. 버스에 타시면 저절로 버스 안 안내로 바뀝니다.")
         Girok.shared.namgi("beoseu_jeongryujang", [:])
-        Task {
-            let m = await Beoseu.douchak(jr)
-            await MainActor.run { self.malHagi(m, .jeongbo) }
+        // 2.502.0 (261206, 이사장님 승인 「그래」) 오는 버스를 모두 길게 읽지 않고, 타실 버스 번호를 여쭈어 그 버스만 지켜봄
+        if let mk = yj.jigeum?.mokjeok {
+            BeoseuTagi.shared.jeongryujangDochak(jr, mokLat: mk.lat, mokLon: mk.lon, mokIreum: mk.ireum)
+        } else {
+            malHagi("\(jr.ireum) 정류장입니다.")
         }
     }
 

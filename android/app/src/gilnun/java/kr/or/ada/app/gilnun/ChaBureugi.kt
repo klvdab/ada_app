@@ -260,6 +260,9 @@ internal object ChaBureugi {
         }
     }
 
+    /** 2.502.0 (261206, 이사장님 승인 「그래」) 역무원(역 고객안내센터) 전화 — 콜과 같은 길로 겁니다 */
+    fun beonhoGeolgi(beonho: String) = jeonhwaGeolgi(beonho)
+
     @android.annotation.SuppressLint("MissingPermission")
     private fun jeonhwaGeolgi(beonho: String) {
         val a = hwalseong?.get()?.takeIf { !it.isFinishing }

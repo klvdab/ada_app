@@ -229,6 +229,10 @@ object HaiGilnun {
         if (kind == null && !Sori.jegaBureumMal && u.length <= 5 && listOf("하이에나", "하이힐", "하이에", "헤이에").any { u.startsWith(it) }) kind = "hai"
         // 2.104.0 (261125 20시 48분 시험, 아이폰 2.139.0과 같음) 라디오가 나오는 동안에만 말머리 「하이」·「아이」·「헤이」 + ㄱ·ㅋ·ㄴ·ㄹ 첫소리 글자면 부름
         if (kind == null && !Sori.jegaBureumMal && Bangsong.itda && radioBureum(u)) kind = "hai"
+        // 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 버스 안처럼 시끄러운 곳에서 「하이 길눈」이 「하이치입」처럼 「하이」만 들리던 일 —
+        //   다 들은 말의 말머리가 「하이」·「헤이」(3~8자)면 부르신 것으로 받고 「네」로 되물음. 「아이」는 아이고·아이디가 흔해 뺌
+        if (kind == null && kkeut && !Sori.jegaBureumMal && u.length in 3..8 && (u.startsWith("하이") || u.startsWith("헤이")) &&
+            listOf("하이라이트", "하이브리드", "하이패스", "하이마트", "하이닉스", "하이킹").none { u.startsWith(it) }) kind = "hai_bisut"
         if (kind == null && gilnunHanmadi(u)) {
             if (kkeut) {
                 kind = "gilnun"
