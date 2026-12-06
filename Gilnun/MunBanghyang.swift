@@ -1,0 +1,102 @@
+// 2.502.0 (261206, 이사장님 발안·승인 「1」) 지하철에서 내리는 문 방향 —
+//   ① 열차가 가는 쪽을 12시로 보면 3시 쪽 문인지 9시 쪽 문인지
+//   ② 타신 쪽 문과 같은 쪽인지 반대쪽인지(서 계신 방향과 상관없이, 나침반 없이)
+//   ③ 내리실 때 폰 움직임을 기록해 실제로 열린 문 쪽을 맞춰 보고 자료를 바로잡는 데 씀(시험 기록)
+// 근거: 서울교통공사_역사심도정보_20241104(서울 열린데이터광장 OA-13305)의 승강장 형식(섬식·상대식) 256개 역,
+//   통행 방향은 서울시 「좌측통행이냐 우측통행이냐」(2004) — 1호선 서울역~청량리 좌측통행, 그 밖의 서울교통공사 구간 우측통행.
+//   우측통행: 섬식이면 9시 쪽(왼쪽), 상대식이면 3시 쪽(오른쪽). 좌측통행은 거꾸로.
+//   섬식(복합)·단선, 종착역, 6호선 응암 순환 구간, 서울교통공사 밖(코레일·9호선·신분당선 등)은 모른다고 말씀드림 — 짐작하지 않음.
+import Foundation
+import CoreMotion
+
+enum MunBanghyang {
+    /// "호선번호+역이름" → S(섬식) / D(상대식)
+    private static let pyo: [String: Character] = {
+        var d: [String: Character] = [:]
+        for e in "1서울:S;1시청:D;1종각:D;1종로3가:D;1종로5가:D;1동대문:D;1동묘앞:D;1신설동:D;1제기동:D;1청량리:S;2시청:S;2을지로입구:D;2을지3가:D;2을지4가:D;2동대문역사문화공원:D;2신당:D;2상왕십리:D;2왕십리:D;2한양대:D;2뚝섬:D;2건대입구:D;2구의:D;2강변:D;2잠실나루:D;2잠실:D;2잠실새내:D;2종합운동장:D;2삼성:S;2선릉:D;2역삼:D;2강남:D;2교대:D;2서초:D;2방배:D;2사당:D;2낙성대:D;2서울대입구:S;2봉천:S;2신림:S;2신대방:D;2구로디지털단지:D;2대림:D;2신도림:S;2문래:D;2영등포구청:D;2당산:D;2합정:D;2홍대입구:S;2신촌:D;2이대:S;2아현:D;2충정로:S;2용두:D;2신답:D;2용답:D;2도림천:D;2양천구청:D;2신정네거리:D;3지축:S;3구파발:S;3연신내:S;3불광:D;3녹번:S;3홍제:S;3무악재:D;3독립문:S;3경복궁:S;3안국:S;3종로3가:S;3을지로3가:S;3충무로:S;3동대입구:S;3약수:S;3금호:S;3옥수:D;3압구정:D;3신사:D;3잠원:D;3고속터미널:D;3교대:S;3남부터미널:D;3양재:D;3매봉:D;3도곡:D;3대치:S;3학여울:D;3대청:D;3일원:D;3수서:D;3가락시장:D;3경찰병원:D;4당고개:D;4상계:D;4노원:D;4창동:D;4쌍문:D;4수유:D;4미아:D;4미아사거리:D;4길음:S;4성신여대입구:D;4한성대입구:S;4혜화:D;4동대문:S;4동대문역사문화공원:S;4충무로:D;4명동:S;4회현:S;4서울:S;4숙대입구:D;4삼각지:D;4신용산:D;4이촌:D;4동작:D;4총신대입구:D;4사당:S;4남태령:S;5개화산:D;5김포공항:D;5송정:D;5마곡:D;5발산:D;5우장산:D;5화곡:S;5까치산:D;5신정:D;5목동:D;5오목교:D;5양평:D;5영등포구청:D;5영등포시장:D;5신길:D;5여의도:D;5여의나루:S;5마포:S;5공덕:S;5애오게:D;5충정로:S;5서대문:S;5광화문:S;5종로3가:S;5을지로4가:S;5동대문역사문화공원:S;5청구:S;5신금호:S;5행당:D;5왕십리:D;5마장:D;5답십리:D;5장한평:S;5군자:S;5아차산:D;5광나루:D;5천호:D;5길동:D;5굽은다리:D;5명일:D;5고덕:D;5둔촌:D;5올림픽공원:D;5방이:D;5오금:D;5개롱:D;5거여:D;5강일:D;5미사:D;5하남풍산:D;5하남시청:D;6새절:S;6증산:D;6디지털미디어시티:D;6월드컵경기장:D;6마포구청:D;6망원:D;6합정:D;6상수:S;6광흥창:S;6대흥:S;6공덕:D;6효창공원앞:S;6삼각지:S;6녹사평:S;6이태원:S;6한강진:D;6버티고개:D;6약수:D;6청구:D;6신당:S;6동묘앞:S;6창신:S;6보문:S;6안암:D;6고려대:D;6월곡:D;6상월곡:S;6돌곶이:D;6석계:D;6태릉입구:D;6화랑대:D;6봉화산:S;7도봉산:D;7마들:S;7노원:S;7중계:S;7하계:S;7공릉:D;7태릉입구:D;7먹골:D;7중화:D;7상봉:D;7면목:D;7사가정:D;7용마산:D;7중곡:D;7군자:D;7어린이대공원:D;7건대입구:D;7뚝섬유원지:D;7청담:S;7강남구청:D;7학동:D;7논현:D;7반포:D;7고속터미널:D;7내방:D;7이수:D;7남성:D;7숭실대:D;7상도:D;7장승배기:D;7신대방:D;7보라매:S;7신풍:D;7대림:D;7남구로:D;7가산디지털단지:D;7철산:D;7천왕:D;8암사:D;8천호:D;8강동구청:D;8몽촌토성:D;8잠실:D;8석촌:D;8송파:D;8가락시장:D;8문정:D;8장지:D;8복정:S;8남위례:D;8산성:D;8남한산성입구:D;8단대오거리:D;8신흥:D;8수진:D;8암사역사공원:D".split(separator: ";") {
+            let p = e.split(separator: ":")
+            if p.count == 2, let c = p[1].first { d[String(p[0])] = c }
+        }
+        return d
+    }()
+
+    /// 「3호선」 → "3" (서울교통공사 1~8호선만)
+    static func hoBeonho(_ hoseon: String) -> String? {
+        let t = hoseon.replacingOccurrences(of: " ", with: "")
+        guard t.hasSuffix("호선") else { return nil }
+        let n = String(t.dropLast(2))
+        return ["1", "2", "3", "4", "5", "6", "7", "8"].contains(n) ? n : nil
+    }
+
+    private static func bon(_ yeok: String) -> String {
+        var n = yeok.replacingOccurrences(of: " ", with: "")
+        if let i = n.firstIndex(of: "(") { n = String(n[..<i]) }
+        if n.hasSuffix("역") && n.count > 2 { n = String(n.dropLast()) }
+        return n
+    }
+
+    /// 열차가 가는 쪽을 12시로 볼 때 열리는 문 — 3 또는 9, 모르면 nil
+    static func si(_ hoseon: String, _ yeok: String) -> Int? {
+        guard let h = hoBeonho(hoseon), let k = pyo[h + bon(yeok)] else { return nil }
+        let ujeuk = h != "1"
+        let oreun = (k == "D") == ujeuk
+        return oreun ? 3 : 9
+    }
+
+    /// 다음 역(내리시거나 갈아타실 역) 문 안내 — tanSi: 타신 역에서 열린 문(모르면 nil)
+    static func mal(_ yeok: String, _ hoseon: String, tanSi: Int?) -> String {
+        guard let s = si(hoseon, yeok) else { return " \(yeok)역은 내리는 문이 어느 쪽인지 모릅니다." }
+        var m = " \(yeok)역은 열차가 가는 쪽을 12시로 보면 \(s)시 쪽 문이 열립니다."
+        if let t = tanSi { m += t == s ? " 타신 쪽과 같은 쪽입니다." : " 타신 쪽 반대쪽입니다." }
+        return m
+    }
+}
+
+/// ③ 내리실 때 폰 움직임 기록 — 서기 전 브레이크(열차가 가는 쪽)와 내리신 뒤 첫걸음 쪽을 같은 틀(나침반 없이 회전 감지기 기준)에서 재어 기록.
+///   판정은 실제 승차 기록을 모아 맞는지 살핀 뒤에 씀 — 지금은 기록만 하고 말로 알려 드리지 않음
+final class MunHwagin {
+    static let shared = MunHwagin()
+    private let mm = CMMotionManager()
+    private var gil: [String] = []
+    private var sijak = Date()
+    private var yeok = ""
+    private var yesang = 0
+    private var dolgo = false
+
+    /// 내리실 역 한 정거장 전부터 기록 시작
+    func sijakHagi(_ yeok: String, yesang: Int?) {
+        guard mm.isDeviceMotionAvailable, !dolgo else { return }
+        dolgo = true
+        self.yeok = yeok
+        self.yesang = yesang ?? 0
+        gil = []
+        sijak = Date()
+        mm.deviceMotionUpdateInterval = 0.2
+        mm.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] m, _ in
+            guard let self = self, let m = m else { return }
+            let r = m.attitude.rotationMatrix
+            let a = m.userAcceleration
+            // 폰 틀의 가속을 땅 기준 틀(z 위, x·y 수평, 북쪽 모름)로 돌림
+            let x = r.m11 * a.x + r.m21 * a.y + r.m31 * a.z
+            let y = r.m12 * a.x + r.m22 * a.y + r.m32 * a.z
+            let t = Date().timeIntervalSince(self.sijak)
+            self.gil.append(String(format: "%.1f,%.2f,%.2f,%.0f", t, x, y, m.attitude.yaw * 180 / .pi))
+            if t > 300 || self.gil.count > 1500 { self.kkeut() }
+        }
+    }
+
+    /// 역에 서서 내리신 뒤 25초 더 재고 기록을 남김
+    func dochak() {
+        guard dolgo else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.kkeut() }
+    }
+
+    func kkeut() {
+        guard dolgo else { return }
+        dolgo = false
+        mm.stopDeviceMotionUpdates()
+        let n = gil.count
+        Girok.shared.namgi("mun_hwagin", ["yeok": yeok, "yesang": yesang, "n": n, "d": gil.suffix(400).joined(separator: ";")])
+        gil = []
+    }
+}

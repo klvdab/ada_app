@@ -47,6 +47,8 @@ object JihacheolEngine : SensorEventListener {
     private var majimak = System.currentTimeMillis()
     private var hwanJa: List<Int> = emptyList()
     private var hoseon = ""
+    /** 2.502.0 (261206, 이사장님 발안·승인) 타신 역에서 열린 문 — 열차가 가는 쪽을 12시로 3 또는 9, 모르면 null */
+    private var tanSi: Int? = null
     private var kkeut = ""
     private var from = ""
     var dolgo = false
@@ -413,6 +415,7 @@ object JihacheolEngine : SensorEventListener {
         main.removeCallbacks(poller)
         main.removeCallbacks(ticker)
         gasokKkeugi()
+        MunHwagin.dochak()   // 2.502.0 내릴 때 기록은 25초 뒤 마침
     }
 
     private fun junbi(g: JihaGil) {
@@ -431,6 +434,7 @@ object JihacheolEngine : SensorEventListener {
         hoseon = if (gu in g.gugan.indices) g.gugan[gu].hoseon else (g.gugan.firstOrNull()?.hoseon ?: "")
         kkeut = if (gu in g.gugan.indices) g.gugan[gu].bangmyeon else ""
         from = if (g.i >= 0 && g.i < g.jina.size) ireum(g.jina[g.i]) else g.from
+        tanSi = if (g.i < 0) MunBanghyang.si(hoseon, from) else null   // 2.502.0 가는 중에 이어 맡은 때는 타신 문을 모름
         yeolcha = ""
         silsiJal = false
         silsiMot = 0
@@ -472,20 +476,28 @@ object JihacheolEngine : SensorEventListener {
             hoseon = dg.hoseon
             kkeut = dg.bangmyeon
             from = ji
+            tanSi = MunBanghyang.si(dg.hoseon, ji)   // 2.502.0 갈아타신 역에서 탈 문
+            MunHwagin.dochak()
             yeolcha = ""
             silsiJal = false
             majimak = System.currentTimeMillis() + 180000   // 갈아타는 3분 동안은 세지 않음
             val bang = if (dg.bangmyeon.isEmpty()) "으로" else " ${dg.bangmyeon} 방면으로"
             mal = "${ji}역입니다. 여기서 내리셔서 ${dg.hoseon}$bang 갈아타십시오. 갈아탄 뒤에도 지나는 역을 이어서 알려 드립니다. 내리실 역까지 $nam 정거장 남았습니다."
         } else if (hj2 >= 0 && nam > 1 && hj2 + 1 < g0.gugan.size) {
-            mal = "${ji}역입니다. 다음 ${ireum(g0.jina[i + 1])}역에서 내려 ${g0.gugan[hj2 + 1].hoseon}으로 갈아타십니다. 내리실 준비를 하십시오."
+            val dn = ireum(g0.jina[i + 1])
+            mal = "${ji}역입니다. 다음 ${dn}역에서 내려 ${g0.gugan[hj2 + 1].hoseon}으로 갈아타십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
+            MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
         } else if (nam <= 0) {
             kkeutnam = true
             mal = "${ji}역입니다. 내리십시오."
+            MunBanghyang.si(hoseon, ji)?.let { mal += " 열차가 가는 쪽을 12시로 보면 ${it}시 쪽 문입니다." }
+            MunHwagin.dochak()
             if (g0.naeril.isNotEmpty()) mal += " 내리셔서 ${g0.naeril}로 나가시면 목적지가 가장 가깝습니다."
             mal += " 밖으로 나오시면 남은 길을 걸어서 안내합니다."
         } else if (nam == 1) {
-            mal = "${ji}역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오."
+            val dn = ireum(g0.jina[i + 1])
+            mal = "${ji}역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
+            MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
         } else if (nam == 2) {
             mal = "${ji}역입니다. 두 역 뒤에 내리십니다."
         } else {
