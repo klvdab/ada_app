@@ -106,6 +106,11 @@ final class TalgeotGamji: ObservableObject {
                 bakkugi(.georeum, "걷기 15초")
             }
             jihaHwagin()
+        } else if a.automotive && !a.stationary && seukeolInga(now) {
+            // 2.502.0 (261206) 에스컬레이터 — 12-06 12시 5분 불광역에서 내려 에스컬레이터로 올라가시는데 「탈것 20초, 역 근처에서 탐」으로
+            //   지하철을 다시 타신 것으로 보던 일(이사장님 「에스컬레이터 탄 거 감지 안 돼」). 걸음 없이 기압이 고르게 오르내리면 에스컬레이터로 보고 탈것으로 세지 않음
+            chaSijak = nil
+            georeumSijak = nil
         } else if a.automotive && !a.stationary {
             jigeumUmjigim = "탈것"
             majimakTalgeot = now
@@ -238,6 +243,29 @@ final class TalgeotGamji: ObservableObject {
     private func bakkugi(_ t: Talgeot, _ kkadak: String) {
         chujeong = t
         Girok.shared.namgi("talgeot_gamji", ["talgeot": t.rawValue, "kkadak": kkadak])   // 2.59.0 칸 이름 "t" 가 기록 시각 칸을 덮어써 시각이 지워지던 것 고침
+    }
+
+    /// 2.502.0 (261206) 에스컬레이터를 타고 계신가 — 걸어서 다니시는 중(탈것으로 보지 않은 때)에만,
+    ///   30초 안에 기압 높이가 2.5미터 넘게 한쪽으로 고르게 바뀌고 빠르기가 초속 0.08~0.7미터(에스컬레이터·무빙워크 오르막)일 때.
+    ///   승강기(초속 1미터 넘음)와 계단(걸음이 있음)은 여기 오지 않음. 처음 알아챈 때 한 번 「에스컬레이터로 올라가고 계십니다」
+    private var seukeolMalTtae = Date.distantPast
+    private func seukeolInga(_ now: Date) -> Bool {
+        guard chujeong == .georeum, YeojeongEngine.shared.jigeum?.danggye != .taneunJung else { return false }
+        let c = gido.filter { now.timeIntervalSince($0.0) <= 30 }
+        guard c.count >= 4, let a = c.first, let b = c.last else { return false }
+        let dt = b.0.timeIntervalSince(a.0)
+        let dh = b.1 - a.1
+        guard dt >= 8, abs(dh) >= 2.5 else { return false }
+        let pok = (c.map { $0.1 }.max() ?? 0) - (c.map { $0.1 }.min() ?? 0)
+        let ppareugi = abs(dh) / dt
+        guard pok <= abs(dh) + 1.0, ppareugi >= 0.08, ppareugi <= 0.7 else { return false }
+        jigeumUmjigim = "에스컬레이터"
+        if now.timeIntervalSince(seukeolMalTtae) > 90 {
+            seukeolMalTtae = now
+            Girok.shared.namgi("seukeol", ["dh": Int(dh * 10), "cm": Int(ppareugi * 100)])
+            SoriEngine.shared.mal(dh > 0 ? "에스컬레이터로 올라가고 계십니다." : "에스컬레이터로 내려가고 계십니다.")
+        }
+        return true
     }
 
     // MARK: 기압 — 땅속으로 내려감·올라옴

@@ -177,12 +177,23 @@ final class SoriGirok: NSObject, MXMetricManagerSubscriber {
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for p in payloads {
             for c in p.crashDiagnostics ?? [] {
-                Girok.shared.namgi("gojang_bogo", ["jong": "meomchum",
-                                                   "pan": c.metaData.applicationBuildVersion,
-                                                   "kkadak": c.terminationReason ?? "",
-                                                   "yeoe": c.exceptionType?.intValue ?? -1,
-                                                   "sinho": c.signal?.intValue ?? -1,
-                                                   "ttae": "\(p.timeStampBegin)"])
+                // 2.502.0 (261206) 12-06 지하철 안내 중 두 번 꺼진 일(SIGABRT)의 까닭을 알 수 없었음 —
+                //   오류 이름·문구(iOS 17부터)와 꺼질 때 돌던 자리(콜스택)를 함께 남겨 다음에는 까닭을 바로 찾게 함
+                var d: [String: Any] = ["jong": "meomchum",
+                                        "pan": c.metaData.applicationBuildVersion,
+                                        "kkadak": c.terminationReason ?? "",
+                                        "yeoe": c.exceptionType?.intValue ?? -1,
+                                        "sinho": c.signal?.intValue ?? -1,
+                                        "ttae": "\(p.timeStampBegin)"]
+                if #available(iOS 17.0, *), let r = c.exceptionReason {
+                    d["oryu"] = r.exceptionName
+                    d["oryuMal"] = String(r.composedMessage.prefix(600))
+                    d["oryuJong"] = r.className
+                }
+                if let j = String(data: c.callStackTree.jsonRepresentation(), encoding: .utf8) {
+                    d["seutaek"] = String(j.prefix(6000))
+                }
+                Girok.shared.namgi("gojang_bogo", d)
             }
             for h in p.hangDiagnostics ?? [] {
                 Girok.shared.namgi("gojang_bogo", ["jong": "eoreum", "gil": "\(h.hangDuration)", "ttae": "\(p.timeStampBegin)"])

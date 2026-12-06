@@ -148,6 +148,9 @@ object TalgeotGamji : SensorEventListener {
                 bakkugi(Talgeot.GEOREUM, "걷기 15초")
             }
             jihaHwagin()
+        } else if (georeum20 <= 3 && (ppareum || heundeulimCha) && seukeolInga(now)) {
+            // 2.502.0 (261206, 아이폰과 같음) 에스컬레이터 — 12-06 불광역에서 내려 에스컬레이터로 올라가시는데 지하철을 다시 타신 것으로 보던 일
+            chaSijak = 0L; georeumSijak = 0L
         } else if (georeum20 <= 3 && (ppareum || heundeulimCha)) {
             jigeumUmjigim = "탈것"
             majimakTalgeot = now
@@ -165,6 +168,27 @@ object TalgeotGamji : SensorEventListener {
             if (chaSijak > 0 && meomchumSijak > 0 && now - meomchumSijak > 60000 && chujeong == Talgeot.GEOREUM) chaSijak = 0L
             if ((chujeong != Talgeot.GEOREUM || chaSijak > 0) && meomchumSijak == 0L) meomchumSijak = now
         }
+    }
+
+    /** 2.502.0 (261206, 아이폰과 같음) 에스컬레이터를 타고 계신가 — 걸어서 다니시는 중에만, 30초 안에 기압 높이가 2.5미터 넘게 고르게 바뀌고 초속 0.08~0.7미터일 때 */
+    private var seukeolMalTtae = 0L
+    private fun seukeolInga(now: Long): Boolean {
+        if (chujeong != Talgeot.GEOREUM || YeojeongEngine.jigeum?.danggye == Danggye.TANEUN_JUNG) return false
+        val c = gido.filter { now - it.first <= 30000 }
+        if (c.size < 4) return false
+        val dt = (c.last().first - c.first().first) / 1000.0
+        val dh = c.last().second - c.first().second
+        if (dt < 8 || kotlin.math.abs(dh) < 2.5) return false
+        val pok = c.maxOf { it.second } - c.minOf { it.second }
+        val ppareugi = kotlin.math.abs(dh) / dt
+        if (pok > kotlin.math.abs(dh) + 1.0 || ppareugi < 0.08 || ppareugi > 0.7) return false
+        jigeumUmjigim = "에스컬레이터"
+        if (now - seukeolMalTtae > 90000) {
+            seukeolMalTtae = now
+            Girok.namgi("seukeol", mapOf("dh" to (dh * 10).toInt(), "cm" to (ppareugi * 100).toInt()))
+            Sori.mal(if (dh > 0) "에스컬레이터로 올라가고 계십니다." else "에스컬레이터로 내려가고 계십니다.")
+        }
+        return true
     }
 
     private fun meomchumKkeut(t: Double) {
