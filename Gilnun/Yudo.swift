@@ -51,6 +51,8 @@ struct YudoView: View {
                         }
                         .font(.title3)
                     }
+                    // 2.502.0 (261206, 이사장님 승인 2026-12-06) 이 역 역무원에게 전화 — 여쭙고 네면 겁니다
+                    Button("\(g.ireum)역 역무원에게 전화") { MalHagi.shared.yeokMutgi("\(g.ireum)역 \(g.ho)호선") }.buttonStyle(KeunDanchu())
                     Button("다른 역 고르기") { goreun = nil; yeokMal = ""; chojeomOmgigi() }.buttonStyle(KeunDanchu())
                 } else if sangtae == 0 {
                     Text("가까운 역을 찾고 있습니다.").font(.title3)

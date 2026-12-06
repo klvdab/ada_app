@@ -236,6 +236,8 @@ internal object ChaBureugi {
 
     /** 상담원께 말할 것을 들려 드린 뒤 전화를 겁니다. 말로 하기에서 부르면 dap 으로 말로 하기를 마침 */
     fun geolgi(k: NnKol.Kol, jeonggi: Boolean = false, dap: ((String, Boolean) -> Unit)? = null) {
+        // 2.502.0 (261206, 이사장님 승인 2026-12-06) 역무원·공항·터미널 번호는 차 부르기 기록에 넣지 않고 따로 겁니다
+        if (YeokJeonhwa.geolgiInga(k)) { yeokGeolgi(k, dap); return }
         val j = KolJiyeok.jiyeok(NnKol.jaryo)
         val h = KolGirokHang(UUID.randomUUID().toString(), System.currentTimeMillis(), k.ireum, k.jeonhwa,
             j?.first ?: "", j?.second?.firstOrNull() ?: "", jeonggi)
@@ -260,8 +262,19 @@ internal object ChaBureugi {
         }
     }
 
-    /** 2.502.0 (261206, 이사장님 승인 「그래」) 역무원(역 고객안내센터) 전화 — 콜과 같은 길로 겁니다 */
-    fun beonhoGeolgi(beonho: String) = jeonhwaGeolgi(beonho)
+    /** 2.502.0 (261206) 역무원·공항·터미널 — 할 말을 들려 드린 뒤 한 번만 겁니다 */
+    private fun yeokGeolgi(k: NnKol.Kol, dap: ((String, Boolean) -> Unit)?) {
+        dap?.invoke("", false)   // 말로 하기는 여기서 마침(대답 뒤 마이크가 다시 열리지 않게)
+        val hal = YeokJeonhwa.halMal(k)
+        val c = ctx
+        val baro = c != null && barohalsuMal(c)
+        val t = "${k.ireum}에 겁니다. " + (if (hal.isEmpty()) "" else "연결되면 이렇게 말씀하시면 됩니다. $hal") +
+            (if (baro) " 말이 끝나면 바로 전화가 걸립니다." else " 전화 화면이 열리면 통화 단추를 누르십시오.")
+        var han = false
+        val g: () -> Unit = { if (!han) { han = true; jeonhwaGeolgi(k.jeonhwa.replace("-", "")) } }
+        Sori.mal(t, MalGeup.ANNAE) { g() }
+        main.postDelayed({ g() }, (2000 + t.length * 200L).coerceAtMost(40_000L))
+    }
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun jeonhwaGeolgi(beonho: String) {

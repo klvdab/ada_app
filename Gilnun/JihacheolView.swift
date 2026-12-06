@@ -30,6 +30,9 @@ struct JihacheolGilView: View {
                     // 2.92.0 (261017-I46, 이사장님 승인 2026-10-17) 다음 열차가 몇 분 뒤에 오는지(웹 길눈에서 옮김)
                     Button(daeumYeolcha.isEmpty ? "다음 열차 알아보기" : "\(daeumYeolcha) 다시 알아보기") { yeolchaBoda(g, malHagi: true) }
                         .buttonStyle(KeunDanchu())
+                    // 2.502.0 (261206, 이사장님 승인 2026-12-06) 가까운 역 역무원에게 전화 — 여쭙고 네면 겁니다
+                    Button("가까운 역 역무원에게 전화") { MalHagi.shared.yeokMutgi() }
+                        .buttonStyle(KeunDanchu())
                 } else {
                     Button("\(kkadak) — 걸어가기로 안내 시작") {
                         AnnaeEngine.shared.georeoGagi(mok)

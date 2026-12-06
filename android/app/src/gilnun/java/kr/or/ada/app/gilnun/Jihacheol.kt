@@ -745,6 +745,8 @@ class JihacheolGilHwamyeon(private val mok: Jangso) : Hwamyeon("지하철로 가
                     Sori.mal(m ?: "지금은 열차 도착 정보를 받지 못했습니다. 서울 지하철만 알려 드릴 수 있습니다.")
                 }
             }
+            // 2.502.0 (261206, 이사장님 승인 2026-12-06, 아이폰과 같음) 가까운 역 역무원에게 전화 — 여쭙고 네면 겁니다
+            t.danchu("가까운 역 역무원에게 전화") { MalHagi.yeokMutgi() }
         } else {
             cheot = t.danchu("$kkadak — 걸어가기로 안내 시작") {
                 AnnaeEngine.georeoGagi(mok)

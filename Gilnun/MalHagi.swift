@@ -36,7 +36,7 @@ final class MalHagi: ObservableObject {
     @Published private(set) var dapMal = ""
 
     // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) neomgilkka — 긴급통화 「자원봉사자와 현장영상해설사에게 요청할까요?」
-    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum, beoseuBeonho, yeokJeonhwa }
+    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum, beoseuBeonho }
     /// 2.502.0 「○○ 사용법 동영상을 틀어 드릴까요?」라고 여쭌 편
     private var sayongDaegi: GangjwaPyeon?
     /// 2.142.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」) 「○○ 가는 길 알려 줘」처럼 길을 물으신 때 — 2분 안에 정한 곳은 가까워도 여정 계획을 짬
@@ -52,7 +52,6 @@ final class MalHagi: ObservableObject {
     }
     /// 2.502.0 (261206, 이사장님 승인 「그래」) 버스 정류장에 닿으면 「몇 번 버스를 타십니까?」 — 대답(번호)을 받으려고 마이크를 엶
     /// 2.502.0 (261206) 「○○역 고객안내센터에 전화할까요?」라고 여쭌 번호
-    private var yeokDaegi: (ireum: String, jeonhwa: String)?
     func beoseuBeonhoMutgi(_ q: String) {
         DispatchQueue.main.async {
             self.mureum = .beoseuBeonho
@@ -321,9 +320,9 @@ final class MalHagi: ObservableObject {
     }
     /// 2.77.0 (261015-I31, 이사장님 승인 2026-10-15 「1」) 차 부르기 단추 — 바로 걸지 않고 「○○에 전화할까요?」를 여쭙고 마이크를 엶. 네면 길눈이 겁니다.
     ///   마이크를 쓸 수 없으면(허락 없음·통화 중·긴급통화 중) 예전처럼 곧장 겁니다
-    func kolMutgi(_ k: KolBeonho) {
+    func kolMutgi(_ k: KolBeonho, q q0: String? = nil) {
         guard sijakham, MalDeutgi.heorakItda, !JeonhwaGamsi.shared.jeonhwaJung, GinGeup.shared.sangtae == .eopseum else {
-            ChaBureugi.shared.geolgi(k)
+            if YeokJeonhwa.geolgiInga(k) { YeokJeonhwa.shared.geolgi(k, dap: nil) } else { ChaBureugi.shared.geolgi(k) }   // 2.502.0
             return
         }
         hwaginBiugi()
@@ -331,7 +330,7 @@ final class MalHagi: ObservableObject {
         mureum = .kolHwagin
         mureumTtae = Date()
         Girok.shared.namgi("kol_mureum", ["ireum": k.ireum])
-        let q = "\(k.ireum)에 전화할까요? 네 하시면 길눈이 겁니다."
+        let q = (q0 ?? "\(k.ireum)에 전화할까요?") + " 네 하시면 길눈이 겁니다."
         SoriEngine.shared.mal(q, .annae)
         let yeolgi = { [weak self] in
             guard let self = self, self.sijakham, self.mureum == .kolHwagin, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
@@ -344,6 +343,19 @@ final class MalHagi: ObservableObject {
             SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
+        }
+    }
+
+    /// 2.502.0 (261206, 이사장님 승인 2026-12-06) 「역무원에게 전화」 단추 — 가까운 역(이름을 주면 그 역)을 찾아 「○○역 역무실에 전화할까요?」를 여쭙고 마이크를 엶
+    func yeokMutgi(_ yeokIreum: String? = nil) {
+        let w = WichiEngine.shared.jigeum
+        let mal = yeokIreum.map { $0.contains("역") ? $0 : $0 + "역" } ?? ""
+        switch YeokJeonhwa.shared.chatgi(mal, w.map { ($0.lat, $0.lon) }) {
+        case .geolgi(let k, let q):
+            Girok.shared.namgi("yeok_jeonhwa_danchu", ["ireum": k.ireum])
+            kolMutgi(k, q: q)
+        case .malman(let m):
+            SoriEngine.shared.mal(m, .annae)
         }
     }
 
@@ -1251,49 +1263,6 @@ final class MalHagi: ObservableObject {
             }
             return
         }
-        // 0-YJ. 2.502.0 (261206, 이사장님 승인 「그래」) 「역무원에게 전화해줘」 — 12-06 9시 16분 세 번 말씀하셨으나 길눈에 이 기능이 없던 일.
-        //   가장 가까운 역(서울교통공사 자료)의 고객안내센터 번호를 찾아 「○○역에 전화할까요?」, 네면 겁니다. 번호가 없으면 서울교통공사 고객센터
-        if mureum == .yeokJeonhwa, let yd = yeokDaegi {
-            if GeonuiEngine.ne(z) || z.contains("전화") || z.contains("걸어") {
-                mureum = .eopseum; yeokDaegi = nil
-                hwaginBiugi()
-                Girok.shared.namgi("yeok_jeonhwa_geom", ["yeok": yd.ireum])
-                dap("", false)
-                if let u = URL(string: "tel:" + yd.jeonhwa.filter { $0.isNumber }) { DispatchQueue.main.async { UIApplication.shared.open(u) } }
-                return
-            }
-            if GeonuiEngine.aniyo(z) {
-                mureum = .eopseum; yeokDaegi = nil
-                hwaginBiugi()
-                dap("알겠습니다. 걸지 않겠습니다.", false)
-                return
-            }
-        }
-        if (z.contains("역무원") || z.contains("영무원") || z.contains("역에전화") || z.contains("역사무실")) && (z.contains("전화") || z.contains("걸어") || z.contains("연결")) {
-            hwaginBiugi()
-            Girok.shared.namgi("yeok_jeonhwa", ["mal": String(z.prefix(20))])
-            Task {
-                var yeok = ""
-                if let w = await MainActor.run(body: { WichiEngine.shared.jigeum }),
-                   let u = BangsongEngine.juso("/jeom/yudo.php", [("a", "gakkaun"), ("la", String(format: "%.6f", w.lat)), ("lo", String(format: "%.6f", w.lon))]),
-                   let d = try? await URLSession.shared.data(from: u),
-                   let o = (try? JSONSerialization.jsonObject(with: d.0)) as? [String: Any],
-                   let l = o["list"] as? [[String: Any]], let nm = l.first?["ireum"] as? String { yeok = nm }
-                var ireum = "서울교통공사 고객센터", beonho = "1577-1234"
-                if !yeok.isEmpty, let o = await Chatgi.json("yeokjeonhwa.php", ["nm": yeok]), (o["ok"] as? Bool) == true,
-                   let ys = o["yeok"] as? [[String: Any]], let y0 = ys.first, let b = y0["jeonhwa"] as? String, !b.isEmpty {
-                    ireum = (y0["ireum"] as? String) ?? (yeok + "역"); beonho = b
-                }
-                await MainActor.run {
-                    self.yeokDaegi = (ireum, beonho)
-                    self.mureum = .yeokJeonhwa
-                    self.mureumTtae = Date()
-                    let ap = (!yeok.isEmpty && ireum.hasPrefix("서울교통공사")) ? "\(yeok)역 번호는 찾지 못했습니다. " : ""
-                    dap(ap + "\(ireum)에 전화할까요?", true)
-                }
-            }
-            return
-        }
         // 0-BS. 2.502.0 (261206, 이사장님 승인 「그래」) 버스 타기 — 정류장에서 여쭌 「몇 번 버스를 타십니까?」의 대답, 언제든 「7212번 탈 거야」·「7212번 기다려」,
         //   「오는 버스 다」(모두 읽기), 「버스 안내 그만」
         if mureum == .beoseuBeonho || BeoseuTagi.shared.sangtae != .eopseum || z.contains("번탈") || z.contains("번기다") || z.contains("번지켜") || z.contains("번버스탈") {
@@ -1846,7 +1815,7 @@ final class MalHagi: ObservableObject {
                 dap("알겠습니다. \(ho), 걸어서, 차로, 지하철로, 버스로 가운데 어떻게 가실까요?", true)
                 return
             }
-        case .mokjeok, .eopseum, .jeom, .sayong, .sayongGoreum, .beoseuBeonho, .yeokJeonhwa:   // 2.502.0 사용법 동영상 물음은 위(0-SY)에서 받음
+        case .mokjeok, .eopseum, .jeom, .sayong, .sayongGoreum, .beoseuBeonho:   // 2.502.0 사용법 동영상 물음은 위(0-SY)에서 받음
             break
         }
 
@@ -2229,6 +2198,23 @@ final class MalHagi: ObservableObject {
             return true
         }
         let y = YeojeongEngine.shared.jigeum
+        // 2.502.0 (261206, 이사장님 승인 2026-12-06 「1」) 역무원·공항·여객선터미널에 전화 — 「역무원에게 전화해 줘」「약수역에 전화해 줘」
+        //   「김포공항에 전화해 줘」「목포 여객선터미널에 전화해 줘」. 묻고 답하기 4번(12-06 역무원에게 전화 걸기가 안 됩니다)
+        if YeokJeonhwa.malInga(z) {
+            let w = WichiEngine.shared.jigeum
+            switch YeokJeonhwa.shared.chatgi(z, w.map { ($0.lat, $0.lon) }) {
+            case .geolgi(let k, let mal):
+                Girok.shared.namgi("yeok_jeonhwa_mureum", ["ireum": k.ireum])
+                kolDaegi = k
+                mureum = .kolHwagin
+                mureumTtae = Date()
+                dap(mal, true)
+            case .malman(let mal):
+                mureum = .eopseum
+                dap(mal, false)
+            }
+            return true
+        }
         // 2.6.0 음향신호기 — "신호기 울려 줘", "신호 알려 줘", "신호기 어디", "신호기 찾아 줘"
         if z.contains("신호기") || z.contains("신호알려") || z.contains("신호안내") || z.contains("신호등") {
             // 2.45.0 "주변에 신호기 있어?", "신호기 살펴 줘", "블루투스 신호기 있나" — 있는지와 블루투스로 울릴 수 있는지(이사장님 승인)
@@ -3516,6 +3502,8 @@ final class MalHagi: ObservableObject {
 
     /// 2.39.0 고른 콜에 바로 걸기(지역 이름을 함께 알려 드림)
     private func kolGeolgiK(_ k: KolBeonho, _ dap: @escaping (String, Bool) -> Void) {
+        // 2.502.0 (261206) 역무원·공항·터미널 번호는 차 부르기 기록에 넣지 않고 따로 겁니다
+        if YeokJeonhwa.geolgiInga(k) { YeokJeonhwa.shared.geolgi(k, dap: dap); return }
         Girok.shared.namgi("malhagi_kol_georeum", ["ireum": k.ireum])
         // 2.58.0 차 부르기 엔진으로 — 기록을 남기고, 상담원께 말할 것을 들려 드린 뒤 겁니다
         ChaBureugi.shared.geolgi(k, dap: dap)
@@ -3591,7 +3579,7 @@ final class MalHagi: ObservableObject {
     }
 
     // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 안드로이드 도움말과 같은 차례로 채움(아이폰이 알아듣는 말만)
-    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 역무원 전화. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 버전. 도움말."
+    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 역무원에게 전화해 줘, 약수역에 전화해 줘, 김포공항에 전화해 줘, 목포 여객선터미널에 전화해 줘. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 버전. 도움말."
 
     /// 2.29.0 인공지능이 풀어 본 때(거듭 묻지 않으려고)
     private var aiTtae = Date.distantPast

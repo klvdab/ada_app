@@ -123,6 +123,8 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
     ///   (10-21 제기동 가는 길: 「네」 뒤 이어 듣기가 곧바로 마이크를 열어 거는 말을 끊고, 통화 확인 창을 읽는 보이스오버 소리를 명령으로 받아 적던 일)
     private(set) var geoneunKkaji: Date?
     var geoneunJung: Bool { if let d = geoneunKkaji { return Date() < d }; return false }
+    /// 2.502.0 (261206) 역무원·공항·터미널에 전화할 때도 거는 중으로 표시(통화 확인 창을 명령으로 듣지 않게)
+    func geoneunPyosi(_ s: TimeInterval) { geoneunKkaji = Date().addingTimeInterval(s) }
     private var telYeollimId: String?
     /// 끊은 뒤 "배차되었습니까"를 여쭌 기록
     @Published private(set) var mureumId: String?

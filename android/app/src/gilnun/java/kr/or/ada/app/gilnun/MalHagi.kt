@@ -251,8 +251,6 @@ object MalHagi {
     /** 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 버스 정류장에서 「몇 번 버스를 타십니까?」 — 대답(번호)을 받으려고 마이크를 한 번 엶 */
     private var beoseuMureumTtae = 0L
     /** 2.502.0 「○○역 고객안내센터에 전화할까요?」라고 여쭌 번호와 때 */
-    private var yeokDaegi: Pair<String, String>? = null
-    private var yeokDaegiTtae = 0L
     fun beoseuBeonhoMutgi(q: String) {
         main.post {
             hwaginBiugi()
@@ -366,7 +364,20 @@ object MalHagi {
 
     /** 2.48.0 (261015-A36, 이사장님 승인 2026-10-15 「1」) 차 부르기 단추 — 바로 걸지 않고 「○○에 전화할까요?」를 여쭙고 마이크를 엶. 네면 길눈이 겁니다.
      *  마이크를 쓸 수 없으면(허락 없음·통화 중·긴급통화 중) 예전처럼 곧장 겁니다(아이폰 2.77.0 kolMutgi 와 같음) */
-    internal fun kolMutgi(k: NnKol.Kol) {
+    /** 2.502.0 (261206, 이사장님 승인 2026-12-06) 「역무원에게 전화」 단추 — 가까운 역(이름을 주면 그 역)을 찾아 「○○역 역무실에 전화할까요?」를 여쭙고 마이크를 엶 */
+    internal fun yeokMutgi(yeokIreum: String? = null) {
+        val w = Wichi.jigeum
+        val mal = yeokIreum?.let { if (it.contains("역")) it else it + "역" } ?: ""
+        when (val r = YeokJeonhwa.chatgi(mal, w?.let { it.lat to it.lon })) {
+            is YeokJeonhwa.Gyeolgwa.Geolgi -> {
+                Girok.namgi("yeok_jeonhwa_danchu", mapOf("ireum" to r.k.ireum))
+                kolMutgi(r.k, r.mal)
+            }
+            is YeokJeonhwa.Gyeolgwa.Malman -> Sori.mal(r.mal, MalGeup.ANNAE)
+        }
+    }
+
+    internal fun kolMutgi(k: NnKol.Kol, q: String? = null) {
         main.post {
             val c = ctx
             if (c == null || !MalDeutgi.heorakItda(c) || JeonhwaGamsi.jeonhwaJung || GinGeup.sangtae != GinGeupSangtae.EOPSEUM) {
@@ -378,7 +389,7 @@ object MalHagi {
             kolDaegiTtae = System.currentTimeMillis()
             val beon = kolDaegiTtae
             Girok.namgi("kol_mureum", mapOf("ireum" to k.ireum))
-            malHuHagi("${k.ireum}에 전화할까요? 네 하시면 길눈이 겁니다.") {
+            malHuHagi((q ?: "${k.ireum}에 전화할까요?") + " 네 하시면 길눈이 겁니다.") {
                 val a = hwalseong?.get()
                 if (kolDaegi != null && kolDaegiTtae == beon && sangtae == MalSangtae.SWIM && GinGeup.sangtae == GinGeupSangtae.EOPSEUM &&
                     !pyeonjipJung && !JeonhwaGamsi.jeonhwaJung && MalDeutgi.heorakItda(c) &&
@@ -844,44 +855,7 @@ object MalHagi {
                 return
             }
         }
-        // 0-YJ. 2.502.0 (261206, 아이폰과 같음) 「역무원에게 전화해줘」 — 가장 가까운 역의 고객안내센터에 「전화할까요?」, 네면 겁니다
         val ydNow = System.currentTimeMillis()
-        val yd = yeokDaegi
-        if (yd != null && ydNow - yeokDaegiTtae < 60000) {
-            if (GeonuiEngine.ne(z) || z.contains("전화") || z.contains("걸어")) {
-                yeokDaegi = null; hwaginBiugi()
-                Girok.namgi("yeok_jeonhwa_geom", mapOf("yeok" to yd.first))
-                dap("", false)
-                ChaBureugi.beonhoGeolgi(yd.second.filter { it.isDigit() })
-                return
-            }
-            if (GeonuiEngine.aniyo(z)) { yeokDaegi = null; hwaginBiugi(); dap("알겠습니다. 걸지 않겠습니다.", false); return }
-        }
-        if ((z.contains("역무원") || z.contains("영무원") || z.contains("역에전화") || z.contains("역사무실")) && (z.contains("전화") || z.contains("걸어") || z.contains("연결"))) {
-            hwaginBiugi()
-            Girok.namgi("yeok_jeonhwa", mapOf("mal" to z.take(20)))
-            val w = Wichi.jigeum
-            val dwi: (String) -> Unit = { yeok ->
-                val bonae: (String, String) -> Unit = { ireum, beonho ->
-                    main.post {
-                        yeokDaegi = Pair(ireum, beonho); yeokDaegiTtae = System.currentTimeMillis()
-                        val ap = if (yeok.isNotEmpty() && ireum.startsWith("서울교통공사")) "${yeok}역 번호는 찾지 못했습니다. " else ""
-                        dap(ap + "${ireum}에 전화할까요?", true)
-                    }
-                }
-                if (yeok.isEmpty()) bonae("서울교통공사 고객센터", "1577-1234")
-                else Tongsin.json("yeokjeonhwa.php", mapOf("nm" to yeok)) { o ->
-                    val y0 = if (o?.optBoolean("ok", false) == true) o.optJSONArray("yeok")?.optJSONObject(0) else null
-                    val b = y0?.optString("jeonhwa").orEmpty()
-                    if (y0 != null && b.isNotEmpty()) bonae(y0.optString("ireum").ifEmpty { "${yeok}역" }, b) else bonae("서울교통공사 고객센터", "1577-1234")
-                }
-            }
-            if (w == null) dwi("")
-            else Tongsin.json("/jeom/yudo.php", mapOf("a" to "gakkaun", "la" to Chatgi.f6(w.lat), "lo" to Chatgi.f6(w.lon)), 20000) { o ->
-                dwi(o?.optJSONArray("list")?.optJSONObject(0)?.optString("ireum").orEmpty())
-            }
-            return
-        }
         // 0-BS. 2.502.0 (261206, 아이폰과 같음) 버스 타기 — 「몇 번 버스를 타십니까?」의 대답, 「7212번 탈 거야」, 「오는 버스 다」, 「버스 안내 그만」
         val bsMureum = ydNow - beoseuMureumTtae < 90000
         if (bsMureum || BeoseuTagi.sangtae != BeoseuTagi.Sangtae.EOPSEUM || listOf("번탈", "번기다", "번지켜", "번버스탈").any { z.contains(it) }) {
@@ -1490,6 +1464,21 @@ object MalHagi {
 
     /** 가실 곳보다 먼저 볼 명령 — "신호기 찾아 줘"가 가실 곳(신호기)으로 새지 않게. 하면 참 */
     private fun meonjeoMyeongryeong(z: String, t: String, dap: (String, Boolean) -> Unit): Boolean {
+        // 2.502.0 (261206, 이사장님 승인 2026-12-06 「1」, 아이폰과 같음) 역무원·공항·여객선터미널에 전화 — 「역무원에게 전화해 줘」「약수역에 전화해 줘」
+        //   「김포공항에 전화해 줘」「목포 여객선터미널에 전화해 줘」. 묻고 답하기 4번(12-06 역무원에게 전화 걸기가 안 됩니다)
+        if (YeokJeonhwa.malInga(z)) {
+            val w = Wichi.jigeum
+            when (val r = YeokJeonhwa.chatgi(z, w?.let { it.lat to it.lon })) {
+                is YeokJeonhwa.Gyeolgwa.Geolgi -> {
+                    Girok.namgi("yeok_jeonhwa_mureum", mapOf("ireum" to r.k.ireum))
+                    kolDaegi = r.k
+                    kolDaegiTtae = System.currentTimeMillis()
+                    dap(r.mal, true)
+                }
+                is YeokJeonhwa.Gyeolgwa.Malman -> dap(r.mal, false)
+            }
+            return true
+        }
         // 음향신호기 — "신호기 울려 줘", "신호 알려 줘", "신호기 어디", "신호기 찾아 줘"(아이폰 2.6.0)
         if (z.contains("신호기") || z.contains("신호알려") || z.contains("신호안내") || z.contains("신호등")) {
             val a = hwalseong?.get()
@@ -2735,7 +2724,7 @@ object MalHagi {
     private fun kkajiTo(w: String) = if (w.endsWith("까지")) "" else "까지"
 
     /** 말로 하는 도움말 — 안드로이드 길눈에서 되는 말만. 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소를 더함 */
-    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 역무원 전화. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 새로고침."
+    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 역무원에게 전화해 줘, 약수역에 전화해 줘, 김포공항에 전화해 줘, 목포 여객선터미널에 전화해 줘. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 새로고침."
 }
 
 // MARK: 받아쓰기 — 안드로이드 자체 SpeechRecognizer(아이폰 MalDeutgi)

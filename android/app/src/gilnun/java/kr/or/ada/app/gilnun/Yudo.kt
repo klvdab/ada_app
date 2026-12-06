@@ -41,6 +41,8 @@ class YudoHwamyeon : Hwamyeon("음성유도기와 승강기") {
             galrae(t, 1, "음성유도기 ${yudo.size}곳", yudo)
             galrae(t, 2, "엘리베이터 ${ev.size}대", ev)
             galrae(t, 3, "에스컬레이터 ${es.size}대", es)
+            // 2.502.0 (261206, 이사장님 승인 2026-12-06, 아이폰과 같음) 이 역 역무원에게 전화 — 여쭙고 네면 겁니다
+            t.danchu("${g.ireum}역 역무원에게 전화") { MalHagi.yeokMutgi("${g.ireum}역 ${g.ho}호선") }
             t.danchu("다른 역 고르기") { goreun = null; yeokMal = ""; pyeolGalrae = 0; chojeomHal = true; t.dasiGeurigi() }
         } else if (sangtae == 0) {
             cheot = t.geul("가까운 역을 찾고 있습니다.")
