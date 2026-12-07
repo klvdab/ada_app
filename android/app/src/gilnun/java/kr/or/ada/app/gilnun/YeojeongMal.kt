@@ -58,6 +58,9 @@ object YeojeongMal {
         Sori.mal(q, MalGeup.ANNAE)
     }
 
+    /** 2.502.0 (261207) 말로 하기 안에서 점지도를 여쭐 때 — 물음만 적어 두고 말은 말로 하기 대답이 함 */
+    fun jeomMureumNoki() { yeoJjum(Mureum.JEOM) }
+
     private fun yeoJjum(m: Mureum) {
         mureum = m
         mureumTtae = System.currentTimeMillis()

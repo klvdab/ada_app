@@ -170,6 +170,14 @@ object TalgeotGamji : SensorEventListener {
         }
     }
 
+    /** 2.502.0 (261207, 아이폰과 같음) 지난 30초 동안 기압 높이가 얼마나 한쪽으로 바뀌었나(미터) — 열차 탄 것 알아채기에서 에스컬레이터를 거름 */
+    fun nopiByeonhwa30(): Double {
+        val now = System.currentTimeMillis()
+        val c = gido.filter { now - it.first <= 30000 }
+        if (c.isEmpty()) return 0.0
+        return kotlin.math.abs(c.last().second - c.first().second)
+    }
+
     /** 2.502.0 (261206, 아이폰과 같음) 에스컬레이터를 타고 계신가 — 걸어서 다니시는 중에만, 30초 안에 기압 높이가 2.5미터 넘게 고르게 바뀌고 초속 0.08~0.7미터일 때 */
     private var seukeolMalTtae = 0L
     private fun seukeolInga(now: Long): Boolean {
@@ -378,7 +386,12 @@ object TalgeotGamji : SensorEventListener {
         val now = System.currentTimeMillis()
         if (wiseongJoeum) { if (wiseongDoraom == 0L) wiseongDoraom = now } else wiseongDoraom = 0L
         val wiseongNaom = wiseongDoraom > 0L && now - wiseongDoraom >= 20_000L && (jihaTtae == 0L || now - jihaTtae >= 30_000L)
-        if (wiseongNaom || (h - jihaMin >= 3.5 && jigeumUmjigim == "걸음")) {
+        // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 지하철을 타러 가거나 타고 가는 중에는 기압과 「걸음」만으로 나왔다고 보지 않고 위성이 다시 잡혀야 나온 것으로 봄
+        //   (12-07 13시 44분 약수→충무로 열차 안에서 「땅 위로 나옴」으로 잘못 보아 지하철을 놓침)
+        val yj = YeojeongEngine.jigeum
+        val jihacheolJung = JihacheolEngine.dolgo ||
+            (yj != null && yj.jiha != null && (yj.danggye == Danggye.TANEUN_GOT_KKAJI || yj.danggye == Danggye.TANEUN_JUNG))
+        if (wiseongNaom || (h - jihaMin >= 3.5 && jigeumUmjigim == "걸음" && !jihacheolJung)) {
             wiseongDoraom = 0L
             jiha = false
             jisangJari = Wichi.jigeum

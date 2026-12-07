@@ -245,6 +245,14 @@ final class TalgeotGamji: ObservableObject {
         Girok.shared.namgi("talgeot_gamji", ["talgeot": t.rawValue, "kkadak": kkadak])   // 2.59.0 칸 이름 "t" 가 기록 시각 칸을 덮어써 시각이 지워지던 것 고침
     }
 
+    /// 2.502.0 (261207) 지난 30초 동안 기압 높이가 얼마나 한쪽으로 바뀌었나(미터) — 열차 탄 것 알아채기에서 에스컬레이터를 거름
+    func nopiByeonhwa30() -> Double {
+        let now = Date()
+        let c = gido.filter { now.timeIntervalSince($0.0) <= 30 }
+        guard let a = c.first, let b = c.last else { return 0 }
+        return abs(b.1 - a.1)
+    }
+
     /// 2.502.0 (261206) 에스컬레이터를 타고 계신가 — 걸어서 다니시는 중(탈것으로 보지 않은 때)에만,
     ///   30초 안에 기압 높이가 2.5미터 넘게 한쪽으로 고르게 바뀌고 빠르기가 초속 0.08~0.7미터(에스컬레이터·무빙워크 오르막)일 때.
     ///   승강기(초속 1미터 넘음)와 계단(걸음이 있음)은 여기 오지 않음. 처음 알아챈 때 한 번 「에스컬레이터로 올라가고 계십니다」
@@ -370,7 +378,11 @@ final class TalgeotGamji: ObservableObject {
         let now = Date()
         if TalgeotGamji.wiseongJoeum { if wiseongDoraom == nil { wiseongDoraom = now } } else { wiseongDoraom = nil }
         let wiseongNaom = (wiseongDoraom.map { now.timeIntervalSince($0) >= 20 } ?? false) && (jihaTtae.map { now.timeIntervalSince($0) >= 30 } ?? true)
-        if wiseongNaom || (ollaom && jigeumUmjigim == "걸음") {
+        // 2.502.0 (261207, 이사장님 승인 「1」) 지하철을 타러 가거나 타고 가는 중에는 기압과 「걸음」만으로 나왔다고 보지 않고 위성이 다시 잡혀야 나온 것으로 봄
+        //   (12-07 13시 44분 약수→충무로 열차 안에서 기압이 3.5미터 넘게 오르고 흔들림을 걸음으로 알아 「땅 위로 나옴」 — 그 뒤 지하철을 놓침)
+        let jihacheolJung = JihacheolEngine.shared.dolgo
+            || (YeojeongEngine.shared.jigeum.map { $0.jiha != nil && ($0.danggye == .taneunGotKkaji || $0.danggye == .taneunJung) } ?? false)
+        if wiseongNaom || (ollaom && jigeumUmjigim == "걸음" && !jihacheolJung) {
             wiseongDoraom = nil
             jiha = false
             jisangJari = WichiEngine.shared.jigeum

@@ -438,7 +438,9 @@ final class MalHagi: ObservableObject {
         if z.contains("역") || hoseonMal(z) != nil {
             if let n = gureum(z, "^(?:지금여기는|지금여기가|여기는|여기가|여기|지금은|지금|이번역은|이번역)(?:\(hoseonPat))?(.+?)역" + kkeut) { return n }
             // 「6호선 용산역이라고」처럼 호선으로 시작해 알려 주시는 말(가자·가줘 같은 말은 받지 않음)
-            return gureum(z, "^\(hoseonPat)(.+?)역(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요)$")
+            if let n = gureum(z, "^\(hoseonPat)(.+?)역(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요)$") { return n }
+            // 2.502.0 (261207, 이사장님 승인 「1」) 「이번 역은 충무로」처럼 끝에 역을 붙이지 않으신 말
+            return gureum(z, "^(?:이번역은|이번역이|이번역)(?:\(hoseonPat))?(.+?)(?:역)?" + kkeut)
         }
         guard jihaAn else { return nil }
         return gureum(z, "^(?:지금여기는|지금여기가|여기는|여기가)(?:\(hoseonPat))?(.+?)" + kkeut)
@@ -1368,8 +1370,9 @@ final class MalHagi: ObservableObject {
         let jihaAn = mureum == .tanYeok || (y?.danggye == .taneunJung && YeojeongEngine.shared.talgeot == .jihacheol)
         if let yeok = MalHagi.yeogiMal(z, jihaAn: jihaAn) {
             hwaginBiugi()
-            if let h = MalHagi.hoseonMal(z) { JihacheolEngine.shared.hoseonHint = h }
-            AnnaeEngine.shared.jariBarojapgi(yeok, dap)
+            let hoMal = MalHagi.hoseonMal(z)
+            if let h = hoMal { JihacheolEngine.shared.hoseonHint = h }
+            AnnaeEngine.shared.jariBarojapgi(yeok, hoseon: hoMal, dap)
             return
         }
         // 0-M. 2.94.0 (261017-I48, 이사장님 승인 2026-10-17) 「집에 가자」·「사무실 가자」 — 말로 그린 길이 있으면 손 없이 바로 안내 시작(웹 길눈 malbuteugi.js 1.9에서 옮김)
@@ -1542,6 +1545,35 @@ final class MalHagi: ObservableObject {
             if z.contains("여기걸렸") {
                 dap("", false)
                 jm.geollimNamgigi()
+                return
+            }
+        }
+        // 2.502.0 (261207, 이사장님 승인 「1」) 「점지도 따라 가자」·「점지도로 가자」(잠지도로 잘못 받아 적힌 말도) —
+        //   가시는 곳이 있으면 그곳까지의 점지도를 찾아 여쭙고, 없으면 가까운 점지도 목록. (12-07 14시 32·38분 못 알아들음)
+        let jeomByeon = ["점지도", "잠지도", "좀지도", "짐지도", "젬지도", "점찌도"]
+        if JeomEngine.shared.muleum == nil, jeomByeon.contains(where: { z.contains($0) }),
+           ["따라", "로가자", "로가줘", "로걸", "로안내"].contains(where: { z.contains($0) }) {
+            var nm = z
+            for w in jeomByeon + ["따라", "가자", "가줘", "걸어", "걷자", "걷기", "안내", "해줘", "으로", "로", "해"] { nm = nm.replacingOccurrences(of: w, with: "") }
+            if nm.count <= 2 {
+                if let y = YeojeongEngine.shared.jigeum {
+                    let j = Jangso(ireum: y.mokjeok.ireum, juso: y.mokjeok.juso, lat: y.mokjeok.lat, lon: y.mokjeok.lon)
+                    Girok.shared.namgi("jeom_ttara_mal", ["mok": String(y.mokjeok.ireum.prefix(20))])
+                    JeomEngine.shared.georeoGagiBoda(j) { [weak self] q in
+                        if let q = q {
+                            self?.mureum = .jeom
+                            self?.mureumTtae = Date()
+                            dap(q, true)
+                        } else {
+                            dap("\(y.mokjeok.ireum)까지 가는 점지도가 아직 없습니다. 위성으로 안내합니다.", false)
+                        }
+                    }
+                } else {
+                    dap("가까운 점지도를 엽니다. 골라서 누르시면 따라 걷습니다.", false)
+                    TabGil.shared.tab = 0
+                    GilGil.shared.cheotHwamyeon()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.jeomMok) }
+                }
                 return
             }
         }
@@ -2124,6 +2156,15 @@ final class MalHagi: ObservableObject {
                     let jj = a.juso.isEmpty ? qA : a.juso
                     rr = [Jangso(ireum: MalHagi.jusoIreum(jj), juso: jj, lat: a.lat, lon: a.lon)]
                     Girok.shared.namgi("juso_mokjeok", ["mal": String(qA.prefix(30)), "ireum": String(a.ireum.prefix(20))])
+                }
+                // 2.502.0 (261207, 이사장님 승인 「1」) 지하철로 가는 중에 같은 곳을 다시 말씀하시면 길을 새로 시작하지 않고 지금 가는 형편을 알려 드림
+                //   (12-07 시청역 3번 출구를 세 번 다시 정하실 때마다 지하철 판단이 지워지고 타는 역을 잘못 잡음)
+                if let y = YeojeongEngine.shared.jigeum, y.jiha != nil, y.danggye == .taneunGotKkaji || y.danggye == .taneunJung,
+                   let a = rr.first, WichiEngine.geori(a.lat, a.lon, y.mokjeok.lat, y.mokjeok.lon) < 150 {
+                    Girok.shared.namgi("gateun_mokjeok", ["mok": String(y.mokjeok.ireum.prefix(20))])
+                    dap("지금 \(y.mokjeok.ireum)\(MalHagi.ro(y.mokjeok.ireum)) 지하철로 가는 중입니다. " + JihacheolEngine.shared.hyeonhwang()
+                        + " 열차를 타셨으면 이번 역 이름을 말씀해 주십시오.", false)
+                    return
                 }
                 self.hubo = rr
                 self.huboI = 0
@@ -3206,7 +3247,8 @@ final class MalHagi: ObservableObject {
     private func doumMal() -> [String] {
         var l = gakkaunYeok
         l += Jeulgyeo.shared.mokrok.prefix(30).map { $0.ireum }
-        l += ["출구", "번 출구", "여기가 어디야", "길 위의 음악", "라디오 틀어 줘", "뉴스 들려줘", "집으로 가자"]
+        l += ["출구", "번 출구", "여기가 어디야", "길 위의 음악", "라디오 틀어 줘", "뉴스 들려줘", "집으로 가자",
+              "점지도 따라 가자", "점지도로 가자", "음성 안내해", "이번 역은", "역에서 탔어", "1호선", "2호선", "3호선", "4호선", "5호선", "6호선", "7호선", "8호선", "9호선"]   // 2.502.0 (261207) 잘못 받아 적힌 말
         return Array(l.prefix(80))
     }
 

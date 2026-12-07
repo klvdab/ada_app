@@ -502,7 +502,28 @@ final class MalDeutgi: NSObject {
         } catch {
             inp.removeTap(onBus: 0)
             Girok.shared.namgi("maldeutgi_mot", ["kkadak": "engine", "code": (error as NSError).code])
-            return false
+            // 2.502.0 (261207, 이사장님 승인 「1」) 엔진이 서지 못하면 소리 자리를 껐다 켜고 엔진을 새로 만들어 한 번 더 —
+            //   (12-07 11시~12시 59분 「하이 길눈」 귀가 27번 모두 열리지 못함, 엔진 오류 2003329396. 묵은 엔진을 그대로 다시 쓰고 있었음)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            guard (try? sesyeon(b, seokgi: true)) != nil else { return false }
+            engine = AVAudioEngine()
+            let inp2 = engine.inputNode
+            let fmt2 = inp2.inputFormat(forBus: 0)
+            guard fmt2.sampleRate > 0, fmt2.channelCount > 0 else {
+                Girok.shared.namgi("maik_saeengine", ["ok": false, "dan": "engine"])
+                return false
+            }
+            inp2.removeTap(onBus: 0)
+            inp2.installTap(onBus: 0, bufferSize: 1024, format: fmt2) { [weak self] buf, _ in self?.tapBatgi(buf) }
+            engine.prepare()
+            do {
+                try engine.start()
+                Girok.shared.namgi("maik_saeengine", ["ok": true, "dan": "engine"])
+            } catch {
+                inp2.removeTap(onBus: 0)
+                Girok.shared.namgi("maik_saeengine", ["ok": false, "dan": "engine", "code": (error as NSError).code])
+                return false
+            }
         }
         yeollyeoya = true
         return true

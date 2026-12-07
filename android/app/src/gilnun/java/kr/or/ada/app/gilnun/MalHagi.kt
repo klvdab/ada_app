@@ -324,6 +324,7 @@ object MalHagi {
     private const val YEOGI_KKEUT = "(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요|이다|다|이거든|거든)?$"
     private val YEOGI_YEOK_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여기|지금은|지금|이번역은|이번역)(?:$HOSEON_PAT)?(.+?)역$YEOGI_KKEUT")
     private val YEOGI_HOSEON_RE = Regex("^$HOSEON_PAT(.+?)역(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요)$")
+    private val IBEON_YEOK_RE = Regex("^(?:이번역은|이번역이|이번역)(?:$HOSEON_PAT)?(.+?)(?:역)?$YEOGI_KKEUT")
     private val YEOGI_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가)(?:$HOSEON_PAT)?(.+?)$YEOGI_KKEUT")
     private val YEOK_BON_RE = Regex("^(?:$HOSEON_PAT)?(.+?)(?:역)?(?:이야|야|이요|요|입니다|이에요|예요|에요|에서탔어|에서탔다|에서탔습니다)?$")
 
@@ -350,7 +351,9 @@ object MalHagi {
         if (z.contains("역") || hoseonMal(z) != null) {
             gureum(z, YEOGI_YEOK_RE)?.let { return it }
             // 「6호선 용산역이라고」처럼 호선으로 시작해 알려 주시는 말(가자·가줘 같은 말은 받지 않음)
-            return gureum(z, YEOGI_HOSEON_RE)
+            gureum(z, YEOGI_HOSEON_RE)?.let { return it }
+            // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 「이번 역은 충무로」처럼 끝에 역을 붙이지 않으신 말
+            return gureum(z, IBEON_YEOK_RE)
         }
         if (!jihaAn) return null
         return gureum(z, YEOGI_RE)
@@ -1013,8 +1016,9 @@ object MalHagi {
         val yeogi0 = yeogiMal(z, jihaAn)
         if (yeogi0 != null) {
             hwaginBiugi()
-            hoseonMal(z)?.let { JihacheolEngine.hoseonHint = it }
-            AnnaeEngine.jariBarojapgi(yeogi0, dap)
+            val hoMal = hoseonMal(z)
+            hoMal?.let { JihacheolEngine.hoseonHint = it }
+            AnnaeEngine.jariBarojapgi(yeogi0, hoMal, dap)
             return
         }
         // 0-M. 2.64.0 (261017-A52, 이사장님 승인 2026-10-17) 「집에 가자」·「사무실 가자」 — 말로 그린 길이 있으면 손 없이 바로 안내 시작(웹 길눈 malbuteugi.js 1.9에서 옮김, 아이폰과 같음)
@@ -1252,6 +1256,28 @@ object MalHagi {
             if (z.contains("정류장") && !z.contains("까지")) { dap("", false); jm.beoseuJeongryujang(); return }
             if (z.contains("다른문")) { dap("", false); jm.dareunMun(); return }
             if (z.contains("여기걸렸")) { dap("", false); jm.geollimNamgigi(); return }
+        }
+        // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 「점지도 따라 가자」·「점지도로 가자」(잠지도로 잘못 받아 적힌 말도) —
+        //   가시는 곳이 있으면 그곳까지의 점지도를 찾아 여쭙고, 없으면 가까운 점지도 목록
+        val jeomByeon = listOf("점지도", "잠지도", "좀지도", "짐지도", "젬지도", "점찌도")
+        if (JeomEngine.muleum == null && jeomByeon.any { z.contains(it) } &&
+            listOf("따라", "로가자", "로가줘", "로걸", "로안내").any { z.contains(it) }) {
+            var nm = z
+            for (w in jeomByeon + listOf("따라", "가자", "가줘", "걸어", "걷자", "걷기", "안내", "해줘", "으로", "로", "해")) nm = nm.replace(w, "")
+            if (nm.length <= 2) {
+                val yy = YeojeongEngine.jigeum
+                if (yy != null) {
+                    Girok.namgi("jeom_ttara_mal", mapOf("mok" to yy.mokjeok.ireum.take(20)))
+                    AnnaeEngine.georeoGagiBoda(yy.mokjeok.jangso) { q ->
+                        if (q != null) { YeojeongMal.jeomMureumNoki(); dap(q, true) }
+                        else dap("${yy.mokjeok.ireum}까지 가는 점지도가 아직 없습니다. 위성으로 안내합니다.", false)
+                    }
+                } else {
+                    dap("가까운 점지도를 엽니다. 골라서 누르시면 따라 걷습니다.", false)
+                    hwalseong?.get()?.cheotHwamyeonEuro(JeomMokrokHwamyeon())
+                }
+                return
+            }
         }
         if (((z.contains("점지도") || listOf("잠지도", "좀지도", "짐지도", "젬지도", "점찌도").any { z.contains(it) }) && (z.contains("가까운") || z.contains("근처") || z.contains("목록") || z.contains("찾아"))) ||
             z.contains("가까운길") || z.contains("근처길")) {
@@ -1908,6 +1934,15 @@ object MalHagi {
             Girok.namgi("juso_mokjeok", mapOf("mal" to q.take(30), "ireum" to j.first.take(20)))
             j = Triple(jusoIreum(jj), j.second, j.third)
         }
+        // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 지하철로 가는 중에 같은 곳을 다시 말씀하시면 길을 새로 시작하지 않고 지금 가는 형편을 알려 드림
+        val yg = YeojeongEngine.jigeum
+        if (yg != null && yg.jiha != null && (yg.danggye == Danggye.TANEUN_GOT_KKAJI || yg.danggye == Danggye.TANEUN_JUNG) &&
+            Wichi.geori(j.second, j.third, yg.mokjeok.lat, yg.mokjeok.lon) < 150) {
+            Girok.namgi("gateun_mokjeok", mapOf("mok" to yg.mokjeok.ireum.take(20)))
+            dap("지금 ${yg.mokjeok.ireum}${Annae.ro(yg.mokjeok.ireum)} 지하철로 가는 중입니다. " + JihacheolEngine.hyeonhwang() +
+                " 열차를 타셨으면 이번 역 이름을 말씀해 주십시오.", false)
+            return
+        }
         val w2 = Wichi.jigeum ?: w
         val d = Wichi.geori(w2.lat, w2.lon, j.second, j.third)
         val jariMal = if (d < 30) "네, ${j.first}${eun(j.first)} 지금 계신 곳 바로 가까이에 있습니다. "
@@ -2005,6 +2040,8 @@ object MalHagi {
         val l = ArrayList(gakkaunYeok)
         l.addAll(Jeulgyeo.mokrok.take(30).map { it.ireum })
         l.addAll(listOf("출구", "번 출구", "여기가 어디야", "길 위의 음악", "라디오 틀어 줘", "뉴스 들려줘", "집으로 가자"))
+        // 2.502.0 (261207, 아이폰과 같음) 잘못 받아 적힌 말 — 「잠지도」, 「약속 삼 호선」
+        l.addAll(listOf("점지도 따라 가자", "점지도로 가자", "음성 안내해", "이번 역은", "역에서 탔어", "1호선", "2호선", "3호선", "4호선", "5호선", "6호선", "7호선", "8호선", "9호선"))
         return l.take(80)
     }
 
@@ -2954,7 +2991,7 @@ object MalSajeon {
         "kol_nabi" to listOf("나비콜", "나비 콜", "바우처택시", "바우처 택시"),
         "tatda" to listOf("탔어", "탔습니다", "차에 탔어", "승차", "타고 있어"),
         "naerim" to listOf("내렸어", "내렸습니다", "하차", "차에서 내렸"),   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 밖으로 나왔어·나왔어는 들어 있음 찾기가 아니라 naoatdaMal 로 받음(아이폰과 같음)
-        "jigeum_gil" to listOf("지금 가는 길", "경로 알려", "남은 길", "어떻게 가야"),
+        "jigeum_gil" to listOf("지금 가는 길", "경로 알려", "남은 길", "어떻게 가야", "음성 안내", "음성으로 안내", "소리로 안내"),   // 2.502.0 (261207) 「음성 안내해」
         "sigan" to listOf("얼마나 걸려", "얼마나 걸리", "얼마나 남았", "언제 도착", "몇 분"),
         "eodi" to listOf("여기가 어디", "지금 어디", "내 위치", "어디쯤", "내 자리"),   // 2.54.0 (261016-A42, 이사장님 승인 2026-10-16 「1」) 내 자리
         "cheoeum" to listOf("처음으로", "처음부터", "다시 시작"),

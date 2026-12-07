@@ -524,11 +524,29 @@ final class AnnaeEngine: ObservableObject {
     }
 
     /// 「여기는 ○○역이야」 — 지하철 안이면 그 역으로 맞추고, 아니면 그 역 자리를 지금 자리로
-    func jariBarojapgi(_ ireum0: String, _ dap: @escaping (String, Bool) -> Void) {
+    func jariBarojapgi(_ ireum0: String, hoseon: String? = nil, _ dap: @escaping (String, Bool) -> Void) {
         let ireum = ireum0.replacingOccurrences(of: " ", with: "")
         if let m = JihacheolEngine.shared.yeokMatchugi(ireum) {
             dap("알겠습니다. " + m, false)
             return
+        }
+        // 2.502.0 (261207, 이사장님 승인 「1」) 지하철 길로 가는 중인데 열차에 탄 것을 아직 알아채지 못했을 때 —
+        //   말씀하신 역이 가는 길에 지나는 역이면 열차에 타신 것으로 보고 그 역부터 역 알림, 가는 길에 없는 역이면 그 역에서 다시 길을 찾음
+        //   (12-07 「이번 역은 충무로」, 「여기는 종각역이야」를 자리만 옮기고 역 알림은 끝내 시작하지 않던 일)
+        if let y = yj.jigeum, y.danggye == .taneunGotKkaji, let g = y.jiha, !JihacheolEngine.shared.dolgo {
+            let n = JihacheolEngine.ireum(ireum)
+            if g.jina.contains(where: { JihacheolEngine.ireum($0) == n }) {
+                Girok.shared.namgi("jari_tam", ["yeok": n])
+                JihacheolEngine.shared.tatda(jadong: false)
+                if let m = JihacheolEngine.shared.yeokMatchugi(ireum) {
+                    dap("알겠습니다. 열차에 타신 것으로 봅니다. " + m, false)
+                    return
+                }
+            } else if JihacheolEngine.ireum(g.from) != n {
+                Girok.shared.namgi("jari_tam", ["yeok": n, "gil_bakk": true])
+                tanYeokDap(ireum, dap)
+                return
+            }
         }
         if let y = yj.jigeum, y.danggye == .taneunJung, yj.talgeot == .jihacheol {
             // 타고 계신 호선(가는 길의 호선, 말씀하신 호선)에 없는 역이면 길을 버리지 않고 다시 여쭘 — 「6호선 용산역」처럼 없는 역으로 길을 바꾸지 않게
@@ -556,14 +574,35 @@ final class AnnaeEngine: ObservableObject {
         Task {
             // 역 이름만 받음(엉뚱한 곳으로 자리를 옮기지 않게)
             var j: Jangso? = nil
-            var n = await JihacheolEngine.yeokIreum(ireum, hoseon: JihacheolEngine.shared.hoseonHint)
+            var n = await JihacheolEngine.yeokIreum(ireum, hoseon: hoseon ?? JihacheolEngine.shared.hoseonHint)
+            // 2.502.0 (261207, 이사장님 승인 「1」) 호선을 말씀하셨는데 그 호선에 없는 역이면 다른 호선의 같은 이름 역으로 옮기지 않고 다시 여쭘
+            //   (12-07 「여기는 3호선 중앙역이야」를 안산 4호선 중앙역으로 옮김)
+            if n == nil, let h = hoseon {
+                await MainActor.run {
+                    Girok.shared.namgi("jari_barojapgi", ["mal": ireum, "eopseum": h])
+                    dap("\(h)에는 \(ireum)역이 없습니다. 역 이름을 다시 말씀해 주십시오.", false)
+                }
+                return
+            }
             if n == nil { n = await JihacheolEngine.yeokIreum(ireum) }
             if let n = n, let l = await Chatgi.jangso(n + "역") {
                 j = l.first(where: { $0.ireum.contains(n) })
             }
+            // 2.502.0 지금 짐작하는 자리에서 30킬로미터 넘게 떨어진 같은 이름 역이면 옮기지 않고 다시 여쭘
+            var meolm: Double? = nil
+            if let jj = j, let w = WichiEngine.shared.jigeum {
+                let d = WichiEngine.geori(w.lat, w.lon, jj.lat, jj.lon)
+                if d > 30000 { meolm = d }
+            }
             let jG = j
+            let meolG = meolm
             await MainActor.run {
                 guard let j = jG else { dap("\(ireum)역을 지하철 역 자료에서 찾지 못했습니다. 역 이름을 다시 말씀해 주십시오.", false); return }
+                if let d = meolG {
+                    Girok.shared.namgi("jari_barojapgi", ["mal": ireum, "ireum": j.ireum, "meolm": Int(d)])
+                    dap("\(JidoAllim.eun(j.ireum)) 지금 계신 곳에서 \(Int(d / 1000))킬로미터 떨어진 역이라 자리를 옮기지 않았습니다. 호선과 역 이름을 함께 말씀해 주십시오.", false)
+                    return
+                }
                 WichiEngine.shared.sonJariNoki(j.lat, j.lon)
                 Girok.shared.namgi("jari_barojapgi", ["mal": ireum, "ireum": j.ireum, "la": j.lat, "lo": j.lon])
                 dap("알겠습니다. 지금 자리를 \(j.ireum)\(MalHagi.ro(j.ireum)) 맞췄습니다. 위성이 다시 잡히면 위성 자리로 이어 갑니다.", false)

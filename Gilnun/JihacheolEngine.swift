@@ -46,6 +46,9 @@ final class JihacheolEngine {
     private var seonTtae: Date?
     private var dallimSijak: Date?
     private var dallimGeoreum = 0
+    /// 2.502.0 (261207, 이사장님 승인 「1」) 흔들린 때의 쪽 기록(때, 흔들린 초, 그때 걸음 수) — 열차가 잠깐 덜 흔들려도 처음부터 다시 세지 않게 45초 안에서 모아 셈
+    private var tabeumChang: [(Date, Double, Int)] = []
+    private var tabeumJeon: Date?
     private var yeolcha = ""
     /// 실시간 열차 위치가 내 열차를 마지막으로 확인해 준 때 — 90초가 지나면 다른 셈이 다시 맡음
     private var silsiHwagin = Date.distantPast
@@ -665,7 +668,29 @@ final class JihacheolEngine {
         if !dolgo && tabeumGamsi && dallim, let ds = dallimSijak, now.timeIntervalSince(ds) >= 30,
            WichiEngine.shared.oneulGeoreum - dallimGeoreum <= 3 {
             tabeumGamsi = false
+            tabeumChang = []
             tatda(jadong: true)
+            return
+        }
+        // 2.502.0 (261207, 이사장님 승인 「1」) 열차가 역 사이에서 잠깐 덜 흔들려도 — 45초 안에 흔들린 때가 모두 30초를 넘고
+        //   그동안 걸음이 3걸음 이하이며 기압 높이가 2.5미터 넘게 바뀌지 않았으면(에스컬레이터가 아님) 열차에 탄 것
+        //   (12-07 약수→충무로: 흔들림이 30초를 이어서 가지 못해 한 번도 알아채지 못함)
+        if !dolgo && tabeumGamsi {
+            let dt = tabeumJeon.map { min(now.timeIntervalSince($0), 0.2) } ?? 0.05
+            tabeumJeon = now
+            if jigeumDallim { tabeumChang.append((now, dt, WichiEngine.shared.oneulGeoreum)) }
+            tabeumChang.removeAll { now.timeIntervalSince($0.0) > 45 }
+            let hapcho = tabeumChang.reduce(0) { $0 + $1.1 }
+            if hapcho >= 30, let cheot = tabeumChang.first,
+               WichiEngine.shared.oneulGeoreum - cheot.2 <= 3,
+               TalgeotGamji.shared.nopiByeonhwa30() < 2.5 {
+                tabeumGamsi = false
+                tabeumChang = []
+                Girok.shared.namgi("jiha_tam_moeum", ["cho": Int(hapcho)])
+                tatda(jadong: true)
+            }
+        } else if !tabeumChang.isEmpty {
+            tabeumChang = []
         }
     }
 }

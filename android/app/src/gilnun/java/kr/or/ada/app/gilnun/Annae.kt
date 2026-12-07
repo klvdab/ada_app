@@ -559,10 +559,27 @@ object AnnaeEngine {
     }
 
     /** 「여기는 ○○역이야」 — 지하철 안이면 그 역으로 맞추고, 아니면 그 역 자리를 지금 자리로 */
-    fun jariBarojapgi(ireum0: String, dap: (String, Boolean) -> Unit) {
+    fun jariBarojapgi(ireum0: String, hoseon: String? = null, dap: (String, Boolean) -> Unit) {
         val ireum = ireum0.replace(" ", "")
         val m = JihacheolEngine.yeokMatchugi(ireum)
         if (m != null) { dap("알겠습니다. $m", false); return }
+        // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 지하철 길로 가는 중인데 열차에 탄 것을 아직 알아채지 못했을 때 —
+        //   말씀하신 역이 가는 길에 지나는 역이면 열차에 타신 것으로 보고 그 역부터 역 알림, 가는 길에 없는 역이면 그 역에서 다시 길을 찾음
+        val yt = yj.jigeum
+        val gt = yt?.jiha
+        if (yt != null && gt != null && yt.danggye == Danggye.TANEUN_GOT_KKAJI && !JihacheolEngine.dolgo) {
+            val n = JihacheolEngine.ireum(ireum)
+            if (gt.jina.any { JihacheolEngine.ireum(it) == n }) {
+                Girok.namgi("jari_tam", mapOf("yeok" to n))
+                JihacheolEngine.tatda(false)
+                val m2 = JihacheolEngine.yeokMatchugi(ireum)
+                if (m2 != null) { dap("알겠습니다. 열차에 타신 것으로 봅니다. $m2", false); return }
+            } else if (JihacheolEngine.ireum(gt.from) != n) {
+                Girok.namgi("jari_tam", mapOf("yeok" to n, "gil_bakk" to true))
+                tanYeokDap(ireum, dap)
+                return
+            }
+        }
         val y = yj.jigeum
         if (y != null && y.danggye == Danggye.TANEUN_JUNG && yj.talgeot == Talgeot.JIHACHEOL) {
             // 타고 계신 호선(가는 길의 호선, 말씀하신 호선)에 없는 역이면 길을 버리지 않고 다시 여쭘 — 「6호선 용산역」처럼 없는 역으로 길을 바꾸지 않게
@@ -595,7 +612,14 @@ object AnnaeEngine {
             if (n == null) motChatgi()
             else Chatgi.jangso(n + "역") { l ->
                 val j = l?.firstOrNull { it.ireum.contains(n) }
+                val w = Wichi.jigeum
+                // 2.502.0 (261207, 아이폰과 같음) 지금 짐작하는 자리에서 30킬로미터 넘게 떨어진 같은 이름 역이면 옮기지 않고 다시 여쭘
+                val d = if (j != null && w != null) Wichi.geori(w.lat, w.lon, j.lat, j.lon) else 0.0
                 if (j == null) motChatgi()
+                else if (d > 30000) {
+                    Girok.namgi("jari_barojapgi", mapOf("mal" to ireum, "ireum" to j.ireum, "meolm" to d.toInt()))
+                    dap("${JidoAllim.eun(j.ireum)} 지금 계신 곳에서 ${(d / 1000).toInt()}킬로미터 떨어진 역이라 자리를 옮기지 않았습니다. 호선과 역 이름을 함께 말씀해 주십시오.", false)
+                }
                 else {
                     Wichi.sonJariNoki(j.lat, j.lon)
                     Girok.namgi("jari_barojapgi", mapOf("mal" to ireum, "ireum" to j.ireum, "la" to j.lat, "lo" to j.lon))
@@ -603,8 +627,12 @@ object AnnaeEngine {
                 }
             }
         }
-        JihacheolEngine.yeokIreum(ireum, JihacheolEngine.hoseonHint) { n0 ->
-            if (n0 == null) JihacheolEngine.yeokIreum(ireum) { n -> ieo(n) } else ieo(n0)
+        JihacheolEngine.yeokIreum(ireum, hoseon ?: JihacheolEngine.hoseonHint) { n0 ->
+            // 2.502.0 (261207, 아이폰과 같음) 호선을 말씀하셨는데 그 호선에 없는 역이면 다른 호선의 같은 이름 역으로 옮기지 않고 다시 여쭘
+            if (n0 == null && hoseon != null) {
+                Girok.namgi("jari_barojapgi", mapOf("mal" to ireum, "eopseum" to hoseon))
+                dap("${hoseon}에는 ${ireum}역이 없습니다. 역 이름을 다시 말씀해 주십시오.", false)
+            } else if (n0 == null) JihacheolEngine.yeokIreum(ireum) { n -> ieo(n) } else ieo(n0)
         }
     }
 

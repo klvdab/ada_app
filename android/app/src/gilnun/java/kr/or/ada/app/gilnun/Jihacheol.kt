@@ -35,6 +35,9 @@ object JihacheolEngine : SensorEventListener {
     private var seonTtae = 0L
     private var dallimSijak = 0L
     private var dallimGeoreum = 0
+    /** 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 흔들린 때의 쪽 기록(때, 흔들린 밀리초, 그때 걸음 수) — 45초 안에서 모아 셈 */
+    private val tabeumChang = ArrayList<Triple<Long, Long, Int>>()
+    private var tabeumJeon = 0L
     private var yeolcha = ""
     /** 2.9.0 실시간이 내 열차를 마지막으로 확인해 준 때 — 90초가 지나면 다른 셈이 다시 맡음 */
     private var silsiHwagin = 0L
@@ -714,8 +717,27 @@ object JihacheolEngine : SensorEventListener {
         if (!dolgo && tabeumGamsi && dallim && dallimSijak > 0 && now - dallimSijak >= 30000 &&
             Wichi.georeumSu - dallimGeoreum <= 3) {
             tabeumGamsi = false
+            tabeumChang.clear()
             tatda(true)
+            return
         }
+        // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 열차가 역 사이에서 잠깐 덜 흔들려도 — 45초 안에 흔들린 때가 모두 30초를 넘고
+        //   걸음이 3걸음 이하, 기압 높이가 2.5미터 넘게 바뀌지 않았으면(에스컬레이터가 아님) 열차에 탄 것
+        if (!dolgo && tabeumGamsi) {
+            val dt = if (tabeumJeon > 0L) minOf(now - tabeumJeon, 200L) else 50L
+            tabeumJeon = now
+            if (jigeumDallim) tabeumChang.add(Triple(now, dt, Wichi.georeumSu))
+            tabeumChang.removeAll { now - it.first > 45000 }
+            val hap = tabeumChang.sumOf { it.second }
+            val cheot = tabeumChang.firstOrNull()
+            if (hap >= 30000 && cheot != null && Wichi.georeumSu - cheot.third <= 3 &&
+                TalgeotGamji.nopiByeonhwa30() < 2.5) {
+                tabeumGamsi = false
+                tabeumChang.clear()
+                Girok.namgi("jiha_tam_moeum", mapOf("cho" to (hap / 1000).toInt()))
+                tatda(true)
+            }
+        } else if (tabeumChang.isNotEmpty()) tabeumChang.clear()
     }
 }
 
