@@ -202,7 +202,8 @@ object YeojeongMal {
             return true
         }
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님, 아이폰과 같음)
-        if (s.itda(alts, "naerim") || s.naoatdaMal(alts)) {
+        // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(아이폰과 같음)
+        if (!MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || s.naoatdaMal(alts))) {
             if (y != null && (y.danggye == Danggye.TANEUN_JUNG || y.danggye == Danggye.TANEUN_GOT_KKAJI)) {
                 dap("", false)
                 AnnaeEngine.naeryeotda()

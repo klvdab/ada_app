@@ -315,7 +315,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
             if (gp.i + 1 < gp.gugan.size) {
                 val n = gp.gugan[gp.i + 1]
                 t.danchu("다음 차례로 넘기기 — ${GilGyehoek.talMal(n.tal)} ${n.mok}까지") {
-                    GilGyehoek.daeum("danchu")?.let { MalHagi.gyehoekGuganSijak(it, "") }
+                    GilGyehoek.daeum("danchu")?.let { MalHagi.gyehoekGuganSijak(it, "다음 차례로 넘어갑니다. 지금 계신 곳에서 이 차례가 시작되는 곳까지 가는 길부터 안내합니다. ") }
                 }
             }
             t.danchu("여정 계획 그만 — 지금 하던 안내는 그대로") {

@@ -757,7 +757,7 @@ struct GyehoekKan: View {
             .buttonStyle(KeunDanchu())
             if g.i + 1 < g.gugan.count {
                 Button("다음 차례로 넘기기 — \(GilGyehoek.talMal(g.gugan[g.i + 1].tal)) \(g.gugan[g.i + 1].mok)까지") {
-                    if let n = GilGyehoek.shared.daeum("danchu") { MalHagi.shared.guganSijak(n, ap: "") }
+                    if let n = GilGyehoek.shared.daeum("danchu") { MalHagi.shared.guganSijak(n, ap: "다음 차례로 넘어갑니다. 지금 계신 곳에서 이 차례가 시작되는 곳까지 가는 길부터 안내합니다. ") }
                 }
                 .buttonStyle(KeunDanchu())
             }

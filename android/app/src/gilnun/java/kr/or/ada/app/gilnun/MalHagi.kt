@@ -143,6 +143,7 @@ object MalHagi {
     private var deureunTtae = 0L
     /** 2.105.0 말벗 대답이 6초를 넘겨 그만둔 것인가(「지금은 대답이 늦습니다」로 말씀드림) */
     private var malbeotNeujeum = false
+    private var malbeotSwim = false
     /** 2.105.0 대답을 기다리는 중인가(말씀을 마치신 뒤 0.6초부터) — 이때도 하이 길눈이 들음 */
     val gidarimJung: Boolean get() = sangtae == MalSangtae.ARABONEUN && System.currentTimeMillis() - deureunTtae > 600
     private val ho: String get() = Seoljeong.ho
@@ -1050,7 +1051,7 @@ object MalHagi {
         val ani = hd == HwaginDap.ANI
         val majimak = majimakMureum(now)
         // 2.107.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」, 아이폰 2.142.0과 같음) 「이 길로 안내할까요?」의 대답
-        if (GilGyehoek.jeanJung != null && gyehoekDap(z, ye, ani, dap)) return
+        if (GilGyehoek.jeanJung != null && gyehoekDap(t, z, ye, ani, dap)) return
         // 2.7.0 묶음 b1 — 여정이 있을 때의 여정 끝·도착, "점지도로 걸을까요"의 대답(아이폰 1번·1-2번·muleum)
         if (YeojeongMal.meonjeo(alts, z, dap, majimak == "jeom", majimak == "cha")) { mureumChoGihwa(); return }
         // 1. 여정 끝·도착 — "도착", "다 왔어"를 가실 곳 이름으로 찾지 않고 따라 걷기를 마침(아이폰 2.12.7)
@@ -1221,7 +1222,7 @@ object MalHagi {
             // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 점지도의 탈것 구간을 지나는 중 「내렸어」 — 내림 자리부터 다시 걸음 안내(아이폰과 같음)
             // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「밖으로 나왔어」「나왔어」도 내림으로(아이폰과 같음)
             //   2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「나왔어」는 말 전체이거나 짧은 말의 끝일 때만, 「안 나왔어」는 받지 않음(아이폰과 같음)
-            if (jm.tagoGaneunJung && (z.contains("내렸") || z.contains("하차") || MalSajeon.naoatdaMal(alts))) {
+            if (jm.tagoGaneunJung && !mureumMal(z) && (z.contains("내렸") || z.contains("하차") || MalSajeon.naoatdaMal(alts))) {
                 dap("", false)
                 jm.naeryeotda()
                 return
@@ -1414,7 +1415,7 @@ object MalHagi {
         if (GilGyehoek.jigeum != null && z.length <= 16) {
             if (z in setOf("다음차례", "다음차례로", "다음차례로가자", "다음차례로넘겨", "다음차례야", "다음으로넘겨")) {
                 val n = GilGyehoek.daeum("malhagi")
-                if (n != null) { dap("", false); gyehoekGuganSijak(n, "") } else dap("마지막 차례였습니다. 여정 계획을 마칩니다.", false)
+                if (n != null) { dap("", false); gyehoekGuganSijak(n, "다음 차례로 넘어갑니다. 지금 계신 곳에서 이 차례가 시작되는 곳까지 가는 길부터 안내합니다. ") } else dap("마지막 차례였습니다. 여정 계획을 마칩니다.", false)
                 return
             }
             if (z.contains("남은차례") || (z.contains("여정계획") && !z.contains("그만") && !z.contains("취소")) || z.contains("계획다시") || z.contains("계획알려")) {
@@ -1428,7 +1429,28 @@ object MalHagi {
             }
         }
         // 5-9. 2.107.0 길을 묻는 말 — 「우도 가는 길 알려 줘」, 「우도 어떻게 가」, 「우도 가려면 뭐 타야 돼」. 가실 곳 말 없이 「교통편 알려 줘」면 지금 가시는 곳으로
+        // 2.503.0 (261207, 이사장님 승인, 아이폰과 같음) 「충무로역에서 갈아탈 때 몇 번 문이 가까워」 — 문 방향과 빠른 하차
+        munMureum(t, z)?.let { m ->
+            Girok.namgi("mun_mureum", mapOf("mal" to t.take(40)))
+            dap(m, false)
+            return
+        }
+        // 2.503.0 여정 계획을 따라가는 중 「어떻게 가」 — 남은 차례를, 걷기·탈것 안내 중이면 지금 형편을
+        GilGyehoek.gilMureum(t)?.let { g0 ->
+            if (MalSajeon.ttuk(g0).length < 2 && !z.contains("교통편") && !z.contains("뭐타")) {
+                if (GilGyehoek.jigeum != null) { dap(GilGyehoek.namEunMal() + "다음 차례로 넘기시려면 다음 차례라고 말씀해 주십시오.", false); return }
+                if (YeojeongEngine.jigeum != null) { dap("", false); AnnaeEngine.hyeonhwang(); return }
+            }
+        }
         var tMok = t
+        // 2.503.0 「수원역으로 바꿔」 — 그곳으로 가자는 말로
+        Regex("\\s*(으로|로)\\s*바꿔(\\s*줘|\\s*주세요)?\\s*$").find(t)?.let { rr ->
+            val p = t.substring(0, rr.range.first).trim()
+            if (MalSajeon.ttuk(p).length >= 2 && listOf("목적지", "탈것", "목소리", "호칭", "말소리", "목소").none { p.contains(it) }) {
+                tMok = "$p 가자"
+                Girok.namgi("bakkwo_mal", mapOf("mok" to p.take(30)))
+            }
+        }
         val gq = GilGyehoek.gilMureum(t)
         if (gq != null) {
             val gz = MalSajeon.ttuk(gq)
@@ -2129,12 +2151,22 @@ object MalHagi {
     }
 
     /** 2.107.0 「이 길로 안내할까요?」의 대답 — 네·다른 길·배로·아니요. 받았으면 true */
-    private fun gyehoekDap(z: String, ye: Boolean, ani: Boolean, dap: (String, Boolean) -> Unit): Boolean {
+    private fun gyehoekDap(t: String, z: String, ye: Boolean, ani: Boolean, dap: (String, Boolean) -> Unit): Boolean {
         val jjalbeun = z.length <= 10
-        if (ye && !ani && jjalbeun) {
+        // 2.503.0 (261207 대전역, 아이폰과 같음) 「출발」, 「가자」, 「안내해」, 「그 길로」도 「네」로 받음
+        val chulbal = !z.contains("다른") && !ani && z.length <= 10 && (z.contains("출발") || z in setOf("가자", "가자고", "가자니까", "그래가자", "그럼가자", "시작", "시작해", "가", "가요", "갑시다")
+            || z.startsWith("안내해") || z.startsWith("그길로") || z.startsWith("이길로"))
+        if ((ye && !ani && jjalbeun) || chulbal) {
             val gu = GilGyehoek.hwakjeong() ?: return false
             dap("", false)
             gyehoekGuganSijak(gu, "네, 이 길로 안내합니다. ")
+            return true
+        }
+        // 2.503.0 「어떻게 가」, 「가는 방법 알려 줘」 — 짜 둔 길을 다시 말씀드리고 그대로 여쭘
+        val gq0 = GilGyehoek.gilMureum(t)
+        val jj = GilGyehoek.jeanJung
+        if (gq0 != null && MalSajeon.ttuk(gq0).length < 2 && jj != null) {
+            dap(GilGyehoek.jeanMal(jj, false).replace("다른 길입니다. ", "") + "이 길로 안내할까요? 네 또는 출발이라고 말씀해 주십시오.", true)
             return true
         }
         if (z.contains("다른길") || z.contains("다른방법") || z.contains("다른거") || z.contains("다른코스")) {
@@ -2434,6 +2466,7 @@ object MalHagi {
             // 2.17.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
             malbeotMutgi(t) { d ->
                 if (d != null) dap(d, false)
+                else if (malbeotSwim) { malbeotSwim = false; dap("지금은 말벗 서버가 쉬고 있어 그 물음에는 대답하지 못합니다. 길 안내와 다른 명령은 그대로 됩니다.", false) }
                 else if (malbeotNeujeum) dap("지금은 대답이 늦습니다. 다시 물어 주십시오.", true)   // 2.105.0 6초가 지나면 기다리기를 끝냄
                 else {
                     val now = System.currentTimeMillis()
@@ -2483,7 +2516,9 @@ object MalHagi {
                 Girok.namgi("malbeot", mapOf("cho" to o.optDouble("cho", 0.0)))
                 kkeut(d)
             } else {
-                Girok.namgi("malbeot_mot")
+                // 2.503.0 (261207, 아이폰과 같음) 나스가 「말벗 서버가 쉼」을 바로 알려 주면 그대로 말씀드림
+                malbeotSwim = o != null && !o.optBoolean("ok", false) && o.has("msg")
+                Girok.namgi("malbeot_mot", mapOf("swim" to malbeotSwim))
                 kkeut(null)
             }
         }
@@ -2762,6 +2797,33 @@ object MalHagi {
 
     /** 말로 하는 도움말 — 안드로이드 길눈에서 되는 말만. 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소를 더함 */
     const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 역무원에게 전화해 줘, 약수역에 전화해 줘, 김포공항에 전화해 줘, 목포 여객선터미널에 전화해 줘. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 새로고침."
+
+    // 2.503.0 (261207, 이사장님 승인, 아이폰과 같음) 묻는 말 가리기·지하철 문 물음
+    fun mureumMal(z: String): Boolean = listOf("어느", "몇번", "몇", "방향", "알려", "어디로", "어떻게", "할때", "릴때", "탈때", "하차시", "환승시", "갈아탈", "나가야", "나가는", "가까운문", "가까워").any { z.contains(it) }
+
+    fun munMureum(t: String, z: String): String? {
+        val ttae = listOf("내릴때", "갈아탈때", "환승할때", "하차할때", "하차시", "환승시", "내리는문", "갈아타는문", "내릴문", "내리면").any { z.contains(it) }
+        val mun = listOf("몇번문", "어느문", "어느쪽", "어느방향", "무슨문", "문이가까", "가까운문", "나가", "방향", "문번호", "몇번째").any { z.contains(it) }
+        if (!ttae || !mun) return null
+        val m = Regex("([가-힣0-9]{1,10})\\s*역").find(t) ?: return "어느 역인지 함께 말씀해 주십시오. 예를 들어 충무로역에서 갈아탈 때 몇 번 문이 가까워라고 말씀하시면 됩니다."
+        var yeok = m.groupValues[1]
+        JihacheolEngine.gil?.let { g ->
+            for (gu in g.gugan) {
+                val names = gu.jina.map { JihacheolEngine.ireum(it) }
+                val k = names.indexOfFirst { it == yeok || it.startsWith(yeok) }
+                if (k > 0) {
+                    yeok = names[k]
+                    var mal = "${yeok}역에서 ${gu.hoseon} 열차를 내리실 때입니다." + MunBanghyang.mal(yeok, gu.hoseon, null)
+                    if (MunBanghyang.hoBeonho(gu.hoseon) != null) { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; Ppareun.malhagi(gu.hoseon, yeok, names[k - 1]) }
+                    return mal
+                }
+            }
+        }
+        val l = (1..8).mapNotNull { h -> MunBanghyang.si("${h}호선", yeok)?.let { "${h}호선은 ${it}시 쪽" } }
+        if (l.isEmpty()) return "${yeok}역은 내리는 문 방향 자료가 없습니다. 서울교통공사 1호선부터 8호선 역만 알려 드릴 수 있습니다."
+        return "${yeok}역에서 내리실 때 열차가 가는 쪽을 12시로 보면, " + l.joinToString(", ") + " 문이 열립니다. 빠른 하차 문 번호는 그 역으로 가는 길을 시작하시면 한 정거장 전에 가시는 방향에 맞추어 알려 드립니다."
+    }
+
 }
 
 // MARK: 받아쓰기 — 안드로이드 자체 SpeechRecognizer(아이폰 MalDeutgi)

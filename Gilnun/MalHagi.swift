@@ -1494,7 +1494,7 @@ final class MalHagi: ObservableObject {
             // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 점지도의 탈것 구간을 지나는 중 「내렸어」 — 내림 자리부터 다시 걸음 안내
             // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「밖으로 나왔어」「나왔어」도 내림으로
             //   2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」는 말 전체이거나 짧은 말의 끝일 때만, 「안 나왔어」는 받지 않음
-            if jm.tagoGaneunJung && (z.contains("내렸") || z.contains("하차") || MalSajeon.naoatdaMal(alts)) {
+            if jm.tagoGaneunJung && !MalHagi.mureumMal(z) && (z.contains("내렸") || z.contains("하차") || MalSajeon.naoatdaMal(alts)) {
                 dap("", false)
                 jm.naeryeotda()
                 return
@@ -1800,9 +1800,18 @@ final class MalHagi: ObservableObject {
         case .gyehoek:
             // 2.142.0 (261126) 「이 길로 안내할까요?」의 대답 — 네·다른 길·배로·아니요
             let gg = GilGyehoek.shared
-            if ye && !ani && jjalbeun, let gu = gg.hwakjeong() {
+            // 2.503.0 (261207 대전역, 이사장님 「출발」에 아무 일도 없던 일) 「출발」, 「가자」, 「안내해」, 「그 길로」도 「네」로 받음
+            let chulbal = !z.contains("다른") && !ani && z.count <= 10 && (z.contains("출발") || ["가자", "가자고", "가자니까", "그래가자", "그럼가자", "시작", "시작해", "가", "가요", "갑시다"].contains(z)
+                || z.hasPrefix("안내해") || z.hasPrefix("그길로") || z.hasPrefix("이길로"))
+            if (ye && !ani && jjalbeun || chulbal), let gu = gg.hwakjeong() {
                 mureum = .eopseum
                 guganSijak(gu, ap: "네, 이 길로 안내합니다. ")
+                return
+            }
+            // 2.503.0 「어떻게 가」, 「가는 방법 알려 줘」 — 짜 둔 길을 다시 말씀드리고 그대로 여쭘(말벗에 넘기지 않음)
+            if let gq = GilGyehoek.gilMureum(t), MalSajeon.ttuk(gq).count < 2, let jj = gg.jeanJung {
+                mureumTtae = Date()
+                dap(GilGyehoek.jeanMal(jj, cheot: false).replacingOccurrences(of: "다른 길입니다. ", with: "") + "이 길로 안내할까요? 네 또는 출발이라고 말씀해 주십시오.", true)
                 return
             }
             if (z.contains("다른곳") || z.contains("다른데")) && hubo.count > huboI + 1 {
@@ -1959,7 +1968,7 @@ final class MalHagi: ObservableObject {
         if GilGyehoek.shared.jigeum != nil && z.count <= 16 {
             if ["다음차례", "다음차례로", "다음차례로가자", "다음차례로넘겨", "다음차례야", "다음으로넘겨"].contains(z) {
                 mureum = .eopseum
-                if let n = GilGyehoek.shared.daeum("malhagi") { guganSijak(n, ap: "") }
+                if let n = GilGyehoek.shared.daeum("malhagi") { guganSijak(n, ap: "다음 차례로 넘어갑니다. 지금 계신 곳에서 이 차례가 시작되는 곳까지 가는 길부터 안내합니다. ") }
                 else { dap("마지막 차례였습니다. 여정 계획을 마칩니다.", false) }
                 return
             }
@@ -1977,7 +1986,36 @@ final class MalHagi: ObservableObject {
         }
         // 5-3-2. 2.142.0 길을 묻는 말 — 「우도 가는 길 알려 줘」, 「우도 어떻게 가」, 「우도 가려면 뭐 타야 돼」, 「우도까지 얼마나 걸려」.
         //   가실 곳 말을 떼어 곳을 찾고(아래 7과 같은 길), 정하시면 여정 계획을 짬. 가실 곳 말 없이 「교통편 알려 줘」면 지금 가시는 곳으로 짬
+        // 2.503.0 (261207, 이사장님 승인) 「충무로역에서 갈아탈 때 몇 번 문이 가까워」, 「서울역 내릴 때 어느 방향으로 나가」 — 문 방향과 빠른 하차
+        if let m = MalHagi.munMureum(t, z) {
+            mureum = .eopseum
+            Girok.shared.namgi("mun_mureum", ["mal": String(t.prefix(40))])
+            dap(m, false)
+            return
+        }
+        // 2.503.0 여정 계획을 따라가는 중 「어떻게 가」, 「가는 방법 알려 줘」 — 남은 차례를, 걷기·탈것 안내 중이면 지금 형편을
+        if let gq = GilGyehoek.gilMureum(t), MalSajeon.ttuk(gq).count < 2, !z.contains("교통편"), !z.contains("뭐타") {
+            if GilGyehoek.shared.jigeum != nil {
+                mureum = .eopseum
+                dap(GilGyehoek.shared.namEunMal() + "다음 차례로 넘기시려면 다음 차례라고 말씀해 주십시오.", false)
+                return
+            }
+            if y != nil {
+                mureum = .eopseum
+                dap("", false)
+                AnnaeEngine.shared.hyeonhwang()
+                return
+            }
+        }
         var tMok = t
+        // 2.503.0 「수원역으로 바꿔」 — 그곳으로 가자는 말로(가시는 곳이 있으면 바꿀지 여쭘)
+        if let rr = t.range(of: "\\s*(으로|로)\\s*바꿔(\\s*줘|\\s*주세요)?\\s*$", options: .regularExpression) {
+            let p = String(t[..<rr.lowerBound]).trimmingCharacters(in: .whitespaces)
+            if MalSajeon.ttuk(p).count >= 2 && !["목적지", "탈것", "목소리", "호칭", "말소리", "목소"].contains(where: { p.contains($0) }) {
+                tMok = p + " 가자"
+                Girok.shared.namgi("bakkwo_mal", ["mok": String(p.prefix(30))])
+            }
+        }
         if let gq = GilGyehoek.gilMureum(t) {
             let gz = MalSajeon.ttuk(gq)
             // 지금 가시는 곳을 두고 묻는 말(「집까지 얼마나 걸려」)은 지금처럼 남은 길로 대답
@@ -2454,7 +2492,8 @@ final class MalHagi: ObservableObject {
             return true
         }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님)
-        if s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts) {
+        // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(그 말로 4.9킬로미터 걷기가 시작된 일)
+        if !MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts)) {
             if let yy = y, yy.danggye == .taneunJung || yy.danggye == .taneunGotKkaji {
                 dap("", false)
                 AnnaeEngine.shared.naeryeotda()
@@ -3660,6 +3699,9 @@ final class MalHagi: ObservableObject {
                 if let d = d {
                     self.mureum = .eopseum
                     dap(d, false)
+                } else if self.malbeotSwim {
+                    self.malbeotSwim = false
+                    dap("지금은 말벗 서버가 쉬고 있어 그 물음에는 대답하지 못합니다. 길 안내와 다른 명령은 그대로 됩니다.", false)
                 } else if self.malbeotNeujeum {
                     // 2.140.0 (261125, 이사장님 승인 「1」) 6초가 지나도 대답이 없으면 기다리기를 끝냄
                     dap("지금은 대답이 늦습니다. 다시 물어 주십시오.", true)
@@ -3675,6 +3717,7 @@ final class MalHagi: ObservableObject {
     /// 2.60.0 말벗 대답을 기다리는 차례 번호(0이면 기다리지 않음)
     private var malbeotBeon = 0
     private var malbeotGidarim = 0
+    private var malbeotSwim = false
 
     /// 2.49.0 말벗 — 명령이 아닌 질문은 협회 리눅스 서버의 인공지능(엑사원)에게. 지금 자리·가는 곳·앞의 대화 넉 마디를 함께 넘김
     private func malbeotMutgi(_ t: String, _ kkeut: @escaping (String?) -> Void) {
@@ -3720,7 +3763,9 @@ final class MalHagi: ObservableObject {
                     Girok.shared.namgi("malbeot", ["cho": Chatgi.su(o["cho"]) ?? 0])
                     kkeut(d)
                 } else {
-                    Girok.shared.namgi("malbeot_mot", [:])
+                    // 2.503.0 (261207) 나스가 「말벗 서버가 쉼」을 바로 알려 주면 기다림 없이 그대로 말씀드림
+                    self.malbeotSwim = (o?["ok"] as? Bool) == false && o?["msg"] != nil
+                    Girok.shared.namgi("malbeot_mot", ["swim": self.malbeotSwim])
                     kkeut(nil)
                 }
             }
@@ -3994,5 +4039,50 @@ enum NyuseuMal {
     static func radioMal(_ z: String) -> Bool {
         let zl = z.lowercased()
         return ["라디오", "방송국", "주파수", "sbs", "에스비에스", "cbs", "씨비에스", "tbn", "티비엔", "국악방송", "경인방송", "ytn", "와이티엔"].contains(where: { zl.contains($0) })
+    }
+}
+
+// MARK: 2.503.0 (261207, 이사장님 승인) 묻는 말 가리기·지하철 문 물음
+extension MalHagi {
+    /// 묻는 말인가 — 「어느」, 「몇」, 「방향」, 「알려」, 「~때」, 「~시 」가 들어 있으면(「서울역 하차 시 어느 방향으로 나가」)
+    static func mureumMal(_ z: String) -> Bool {
+        let k = ["어느", "몇번", "몇", "방향", "알려", "어디로", "어떻게", "할때", "릴때", "탈때", "하차시", "환승시", "갈아탈", "나가야", "나가는", "가까운문", "가까워"]
+        return k.contains { z.contains($0) }
+    }
+
+    /// 「충무로역에서 갈아탈 때 몇 번 문이 가까워」, 「서울역 내릴 때 어느 쪽 문이야」 — 대답 말(아니면 nil). 빠른 하차는 따로 말씀드림
+    static func munMureum(_ t: String, _ z: String) -> String? {
+        let ttae = ["내릴때", "갈아탈때", "환승할때", "하차할때", "하차시", "환승시", "내리는문", "갈아타는문", "내릴문", "내리면"].contains { z.contains($0) }
+        let mun = ["몇번문", "어느문", "어느쪽", "어느방향", "무슨문", "문이가까", "가까운문", "나가", "방향", "문번호", "몇번째"].contains { z.contains($0) }
+        guard ttae && mun else { return nil }
+        // 역 이름 — 「역」 앞 말
+        guard let re = try? NSRegularExpression(pattern: "([가-힣0-9]{1,10})\\s*역"),
+              let m = re.firstMatch(in: t, range: NSRange(location: 0, length: (t as NSString).length)) else {
+            return "어느 역인지 함께 말씀해 주십시오. 예를 들어 충무로역에서 갈아탈 때 몇 번 문이 가까워라고 말씀하시면 됩니다."
+        }
+        var yeok = (t as NSString).substring(with: m.range(at: 1))
+        // 지금 가는 지하철 길에 있는 역이면 그 호선과 앞 역으로
+        if let g = JihacheolEngine.shared.gil {
+            for gu in g.gugan {
+                let names = gu.jina.map { JihacheolEngine.ireum($0) }
+                if let k = names.firstIndex(where: { $0 == yeok || $0.hasPrefix(yeok) }), k > 0 {
+                    yeok = names[k]
+                    let jeon = names[k - 1]
+                    var mal = "\(yeok)역에서 \(gu.hoseon) 열차를 내리실 때입니다." + MunBanghyang.mal(yeok, gu.hoseon, tanSi: nil)
+                    if MunBanghyang.hoBeonho(gu.hoseon) != nil { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; MunBanghyang.ppareun(gu.hoseon, yeok, jeon: jeon) }
+                    return mal
+                }
+            }
+        }
+        // 가는 길에 없는 역 — 호선마다 열리는 문 쪽(가는 방향과 상관없이 같음)
+        var mal: [String] = []
+        for h in 1...8 {
+            let ho = "\(h)호선"
+            if let s = MunBanghyang.si(ho, yeok) { mal.append("\(ho)은 \(s)시 쪽") }
+        }
+        if mal.isEmpty {
+            return "\(yeok)역은 내리는 문 방향 자료가 없습니다. 서울교통공사 1호선부터 8호선 역만 알려 드릴 수 있습니다."
+        }
+        return "\(yeok)역에서 내리실 때 열차가 가는 쪽을 12시로 보면, " + mal.joined(separator: ", ") + " 문이 열립니다. 빠른 하차 문 번호는 그 역으로 가는 길을 시작하시면 한 정거장 전에 가시는 방향에 맞추어 알려 드립니다."
     }
 }
