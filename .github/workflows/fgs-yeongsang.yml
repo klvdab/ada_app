@@ -1,0 +1,61 @@
+# LVD 송출 안드로이드 포그라운드 서비스(카메라·마이크) 선언용 실제 사용 화면 녹화 1.0 (대클 261207 — 이사장님 승인 「그래. 카메라도 만들자」)
+# 안드로이드 흉내 기계(API 34)에 sihum-apk-byod 갈래의 실제 판을 깔아, 무대 영상 녹화를 켜고 방송을 시작한 뒤
+# 홈으로 나가도 알림과 함께 카메라·마이크가 계속 쓰이는 모습을 찍고 영어·한국어 자막을 입힘.
+#   - 앱 코드는 고치지 않음. 결과는 fgs-yeongsang 갈래에, 나스 한 번 쓰는 주소가 있으면 거기에도 보냄.
+name: fgs-yeongsang
+on:
+  workflow_dispatch:
+    inputs:
+      juso:
+        description: "나스 한 번 쓰는 주소(키 포함, 비우면 갈래에만)"
+        default: ""
+permissions:
+  contents: write
+jobs:
+  jjikgi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: 흉내 기계 가속 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 판 받기·도구
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b sihum-apk-byod "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/apk
+          ls -l /tmp/apk
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-cjk >/dev/null
+      - name: 안드로이드 흉내 기계에서 찍기
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 tools/fgs_yeongsang/jjikgi.py /tmp/nae /tmp/apk/byod.apk
+      - name: 자막 입히기
+        run: |
+          cd /tmp/nae && ls -l
+          if [ -f won.mp4 ]; then
+            ffmpeg -y -loglevel error -i won.mp4 -vf "scale=1080:2400,ass=jamak.ass" -c:v libx264 -pix_fmt yuv420p -crf 26 -preset veryfast -an fgs_camera_mic.mp4 && ls -l fgs_camera_mic.mp4
+            ffmpeg -y -loglevel error -ss 30 -i fgs_camera_mic.mp4 -frames:v 1 jamak_30s.png || true
+          fi
+      - name: 갈래에 올리기·나스로 보내기
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JUSO: ${{ github.event.inputs.juso }}
+        run: |
+          cd /tmp/nae && rm -f won.mp4
+          if [ -n "$JUSO" ] && [ -f fgs_camera_mic.mp4 ]; then
+            echo "::add-mask::$JUSO"
+            curl -sS --fail --retry 3 -X POST --data-binary @fgs_camera_mic.mp4 -H 'Content-Type: application/octet-stream' "${JUSO}&a=ollim&i=0"; echo
+          fi
+          git init -q && git checkout -q -b fgs-yeongsang && git add -A
+          git -c user.name=daekeul -c user.email=noreply@anthropic.com commit -qm "포그라운드 서비스 녹화 $(date +%y%m%d%H%M)"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fgs-yeongsang
+          echo "올림: fgs-yeongsang"
