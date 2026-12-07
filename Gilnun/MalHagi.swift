@@ -4086,11 +4086,13 @@ extension MalHagi {
         var yeok = (t as NSString).substring(with: m.range(at: 1))
         // 지금 가는 지하철 길에 있는 역이면 그 호선과 앞 역으로
         if let g = JihacheolEngine.shared.gil {
+            var apYeok = g.from   // jina 에는 타는 역이 빠져 있음 — 첫 역의 앞 역은 탄 역
             for gu in g.gugan {
                 let names = gu.jina.map { JihacheolEngine.ireum($0) }
-                if let k = names.firstIndex(where: { $0 == yeok || $0.hasPrefix(yeok) }), k > 0 {
+                defer { apYeok = names.last ?? apYeok }
+                if let k = names.firstIndex(where: { $0 == yeok || $0.hasPrefix(yeok) }) {
                     yeok = names[k]
-                    let jeon = names[k - 1]
+                    let jeon = k > 0 ? names[k - 1] : apYeok
                     var mal = "\(yeok)역에서 \(gu.hoseon) 열차를 내리실 때, " + (MunBanghyang.si(gu.hoseon, yeok).map { "열차가 가는 쪽을 12시로 보면 \($0)시 쪽 문이 열립니다." } ?? "내리는 문이 어느 쪽인지는 자료가 없습니다.")
                     if MunBanghyang.hoBeonho(gu.hoseon) != nil { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; MunBanghyang.ppareun(gu.hoseon, yeok, jeon: jeon) }
                     return mal

@@ -151,7 +151,7 @@ object YeojeongMiri {
                 val names = s.jina.map { JihacheolEngine.ireum(it) }
                 val naeril = names.lastOrNull() ?: g.to
                 val jeon = if (names.size >= 2) names[names.size - 2] else yeok
-                val jg = maxOf(names.size - 1, 1)
+                val jg = maxOf(names.size, 1)   // jina 에는 타는 역이 빠져 있음
                 var m = if (n == 0) "${yeok}역에서 ${s.hoseon} ${s.bangmyeon} 방면 열차를 타고 ${jg}정거장 가서 ${naeril}역에서 " + (if (n + 1 < g.gugan.size) "내려 갈아타십니다. " else "내리십니다. ")
                         else "${yeok}역에서 ${s.hoseon} ${s.bangmyeon} 방면으로 갈아타고 ${jg}정거장 가서 ${naeril}역에서 " + (if (n + 1 < g.gugan.size) "내려 다시 갈아타십니다. " else "내리십니다. ")
                 MunBanghyang.si(s.hoseon, naeril)?.let { m += "${naeril}역에서는 열차가 가는 쪽을 12시로 보면 ${it}시 쪽 문이 열립니다. " }

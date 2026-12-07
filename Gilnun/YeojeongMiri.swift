@@ -172,7 +172,7 @@ final class YeojeongMiri: ObservableObject {
             let names = s.jina.map { JihacheolEngine.ireum($0) }
             let naeril = names.last ?? g.to
             let jeon = names.count >= 2 ? names[names.count - 2] : yeok
-            let jeonggeojang = max(names.count - 1, 1)
+            let jeonggeojang = max(names.count, 1)   // jina 에는 타는 역이 빠져 있음
             if n == 0 { t += "\(yeok)역에서 \(s.hoseon) \(s.bangmyeon) 방면 열차를 타고 \(jeonggeojang)정거장 가서 \(naeril)역에서 " + (n + 1 < g.gugan.count ? "내려 갈아타십니다. " : "내리십니다. ") }
             else { t += "\(yeok)역에서 \(s.hoseon) \(s.bangmyeon) 방면으로 갈아타고 \(jeonggeojang)정거장 가서 \(naeril)역에서 " + (n + 1 < g.gugan.count ? "내려 다시 갈아타십니다. " : "내리십니다. ") }
             if let si = MunBanghyang.si(s.hoseon, naeril) { t += "\(naeril)역에서는 열차가 가는 쪽을 12시로 보면 \(si)시 쪽 문이 열립니다. " }

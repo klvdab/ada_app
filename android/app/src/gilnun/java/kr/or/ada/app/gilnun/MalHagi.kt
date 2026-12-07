@@ -2829,13 +2829,16 @@ object MalHagi {
         val m = Regex("([가-힣0-9]{1,10})\\s*역").find(t) ?: return "어느 역인지 함께 말씀해 주십시오. 예를 들어 충무로역에서 갈아탈 때 몇 번 문이 가까워라고 말씀하시면 됩니다."
         var yeok = m.groupValues[1]
         JihacheolEngine.gil?.let { g ->
+            var apYeok = g.from   // jina 에는 타는 역이 빠져 있음 — 첫 역의 앞 역은 탄 역
             for (gu in g.gugan) {
                 val names = gu.jina.map { JihacheolEngine.ireum(it) }
                 val k = names.indexOfFirst { it == yeok || it.startsWith(yeok) }
-                if (k > 0) {
+                val jeon0 = if (k > 0) names[k - 1] else apYeok
+                apYeok = names.lastOrNull() ?: apYeok
+                if (k >= 0) {
                     yeok = names[k]
                     var mal = "${yeok}역에서 ${gu.hoseon} 열차를 내리실 때, " + (MunBanghyang.si(gu.hoseon, yeok)?.let { "열차가 가는 쪽을 12시로 보면 ${it}시 쪽 문이 열립니다." } ?: "내리는 문이 어느 쪽인지는 자료가 없습니다.")
-                    if (MunBanghyang.hoBeonho(gu.hoseon) != null) { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; Ppareun.malhagi(gu.hoseon, yeok, names[k - 1]) }
+                    if (MunBanghyang.hoBeonho(gu.hoseon) != null) { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; Ppareun.malhagi(gu.hoseon, yeok, jeon0) }
                     return mal
                 }
             }
