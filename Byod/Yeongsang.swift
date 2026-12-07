@@ -7,6 +7,8 @@
 //   3. 화면이 잠기거나 앱이 뒤로 가면 아이폰이 카메라를 막으므로 깨끗이 멈추고, 화면이 돌아오면 새 조각으로 다시 연결합니다.
 //   4. 카메라가 안 되어도 방송은 절대 멈추지 않습니다. 문제는 한 번만 알립니다.
 //   5. 올리기(YeongsangOlligi)는 소리 다음에, 따로 한 줄기에서 — 소리 올리기를 붙잡지 않습니다.
+//   6. 1.22.0 (261207-BI37, 새방클, 대표님 승인 「1」) 촬영 방향 — 조각마다 폰 자세(JaseGamji, 화면 회전 잠금과 상관없음)로 바로 세움.
+//      yeongsang.json 에 설정(banghyang: auto·garo·sero)과 조각마다 가로인지(garo)를 남겨, 서버 합치기가 그 모양으로 맞춤.
 import Foundation
 import AVFoundation
 import UIKit
@@ -116,11 +118,10 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
     func kyeogi(sid0: String, bangsik: String, jemok: String, haeseolsa: String) {
         if mainKyeojim { return }
         mainKyeojim = true
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        JaseGamji.shared.kyeogi()   // 1.22.0 화면 회전 잠금과 상관없이 폰 자세를 봄
         banghyangGochigi()
         if bomyeon.isEmpty {
             let nc = NotificationCenter.default
-            bomyeon.append(nc.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.banghyangGochigi() })
             bomyeon.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.dwiroGam() })
             bomyeon.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.apeuroOm() }
@@ -145,7 +146,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         HwamyeonKkeumMakgi.kkeugi("mudae")   // 1.20.1 현장 방송 중이면 화면은 계속 켜 둠
         for o in bomyeon { NotificationCenter.default.removeObserver(o) }
         bomyeon.removeAll()
-        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        JaseGamji.shared.kkeugi()   // 1.22.0
         sq.async {
             self.neomgim = false   // 1.17.2
             guard self.hwalseong else { return }
@@ -191,6 +192,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
             }
             g = og
         }
+        g["banghyang"] = JaseGamji.seol   // 1.22.0 촬영 방향 설정 — 서버 합치기가 봄
         jamgeum.lock(); _sid = s; _hapMs = hap; _jogakSijakMs = 0; _jogakSu = (g["jogak"] as? [[String: Any]] ?? []).count; _mal = ""; _majimakAllim = ""; jamgeum.unlock()
         jeojang()
         hwalseong = true
@@ -256,6 +258,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         while fm.fileExists(atPath: d.appendingPathComponent(String(format: "v%04d.mov", n)).path)
                 || fm.fileExists(atPath: d.appendingPathComponent(String(format: "v%04d.mp4", n)).path) { n += 1 }
         let u = d.appendingPathComponent(String(format: "v%04d.mov", n))
+        banghyangGochigi()   // 1.22.0 조각을 열 때마다 지금 폰 자세로
         if let c = out.connection(with: .video), c.isVideoOrientationSupported {
             jamgeum.lock(); let o = _banghyang; jamgeum.unlock()
             c.videoOrientation = o
@@ -360,16 +363,10 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         try? b.write(to: d.appendingPathComponent("yeongsang.json"), options: .atomic)
     }
 
+    /// 1.22.0 화면 방향(UIDevice) 대신 기울기 감지기(JaseGamji) — 화면 회전 잠금이 켜져 있어도 폰 자세대로, 3초 그대로일 때만 바뀜
     private func banghyangGochigi() {
-        let o: AVCaptureVideoOrientation?
-        switch UIDevice.current.orientation {
-        case .landscapeLeft: o = .landscapeRight
-        case .landscapeRight: o = .landscapeLeft
-        case .portrait: o = .portrait
-        case .portraitUpsideDown: o = .portraitUpsideDown
-        default: o = nil   // 눕혀 놓음·모름 — 앞의 값을 그대로
-        }
-        if let o = o { jamgeum.lock(); _banghyang = o; jamgeum.unlock() }
+        let o = JaseGamji.shared.yeongsangBanghyang
+        jamgeum.lock(); _banghyang = o; jamgeum.unlock()
     }
 
     // MARK: 녹화 일꾼의 소식(아무 줄기에서나 옴 — sq 로 넘김)
@@ -379,7 +376,9 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         sq.async {
             self.yeoneunJung = false
             var l = self.g["jogak"] as? [[String: Any]] ?? []
-            l.append(["n": self.jigeumN, "pail": fileURL.lastPathComponent, "sijak": ms, "kkeut": 0])
+            self.jamgeum.lock(); let bo = self._banghyang; self.jamgeum.unlock()
+            l.append(["n": self.jigeumN, "pail": fileURL.lastPathComponent, "sijak": ms, "kkeut": 0,
+                      "garo": bo == .landscapeLeft || bo == .landscapeRight])   // 1.22.0 이 조각이 가로인지
             self.g["jogak"] = l
             self.jeojang()
             self.jamgeum.lock(); self._jogakSijakMs = ms; self._jogakSu = l.count; self._mal = ""; self.jamgeum.unlock()   // 다시 써지면 앞의 문제 글을 지움

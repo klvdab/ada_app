@@ -203,8 +203,11 @@ struct GyoyukPan: UIViewRepresentable {
         c.userContentController.add(GyoyukGirok.shared, name: "lvdGirok")    // 1.16.5 녹화 화면 이용 기록
         c.userContentController.add(SeoljeongYeolgi.shared, name: "lvdSeoljeong")   // 1.17.1 화면의 「설정 열기」 단추
         c.userContentController.addUserScript(WKUserScript(source: GyoyukGirok.JS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // 1.22.0 (261207-BI37, 새방클, 대표님 승인 「1」) 촬영 방향 — 폰 자세와 설정을 화면에 알림(화면 heorak.js 가 영상을 바로 세움)
+        c.userContentController.addUserScript(WKUserScript(source: JaseGamji.shared.jsMal, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: c)
         GyoyukPan.jigeumWeb = w   // 1.19.1
+        JaseGamji.shared.kyeogi(); JaseGamji.shared.webDalgi(w)   // 1.22.0
         w.uiDelegate = context.coordinator
         w.navigationDelegate = GyoyukGirok.shared
         w.isOpaque = false
@@ -212,4 +215,5 @@ struct GyoyukPan: UIViewRepresentable {
         return w
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Dowumi) { JaseGamji.shared.kkeugi() }   // 1.22.0
 }

@@ -5,6 +5,8 @@
 //      2초 조각 mp4(조각 mp4, fMP4)로 만들어 InteonetBonaegi 에 넘깁니다. 「인터넷 방송 시작」와 같은 video/mp4 입니다.
 //   3. 마이크는 한 곳(현장 방송)만 씁니다 — 카메라 세션이 소리 설정(AVAudioSession)을 건드리지 않게 막아 둠.
 //   4. 카메라가 안 되거나, 화면이 꺼져 아이폰이 카메라를 막으면 실패를 알리고, InteonetBonaegi 가 소리만 보내는 길로 돌아갑니다.
+//   5. 1.22.0 (261207-BI37, 새방클, 대표님 승인 「1」) 촬영 방향 — 영상이 폰 자세(JaseGamji)를 따라 바로 섬. 시작 때 자세(또는 가로·세로 고정)로
+//      640x360·360x640 을 정하고, 도중에 폰을 돌리면 모양은 그대로 두고 바로 세워 여백(고정이면 가운데를 잘라)으로 이어 감 — 받는 쪽이 출렁이지 않게.
 import Foundation
 import AVFoundation
 import UIKit
@@ -32,6 +34,9 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     private var aDaeum: CMTime = .invalid         // 다음 소리 덩이의 때
     private var silpaeHam = false
     private var bomyeon: [NSObjectProtocol] = []
+    private var vCon: AVCaptureConnection?        // 1.22.0 촬영 방향을 바꿀 연결
+    private var gamjiKyeom = false                // 1.22.0 JaseGamji 를 켰나
+    private var gamjiSijak = Date.distantPast     // 1.22.0 켠 때 — 자세를 알기 전 1초는 첫 틀을 기다림
 
     private let jamgeum = NSLock()
     private var _bogi: AVCaptureVideoPreviewLayer?
@@ -49,6 +54,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             self.sijakTtae = .invalid; self.aDaeum = .invalid
             self.writer = nil; self.vIn = nil; self.aIn = nil
             guard InteonetYeongsang.heorak else { self.kkeutnae("카메라 허락이 없어 영상은 보내지 못합니다."); return }
+            if !self.gamjiKyeom { self.gamjiKyeom = true; self.gamjiSijak = Date(); JaseGamji.shared.kyeogi() }   // 1.22.0
             guard self.sesyeon() else { return }
             self.ss?.startRunning()
             DispatchQueue.main.async {
@@ -92,7 +98,8 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             vIn?.markAsFinished(); aIn?.markAsFinished()
             w.finishWriting { }
         }
-        writer = nil; vIn = nil; aIn = nil; ss = nil
+        writer = nil; vIn = nil; aIn = nil; ss = nil; vCon = nil
+        if gamjiKyeom { gamjiKyeom = false; JaseGamji.shared.kkeugi() }   // 1.22.0
         jamgeum.lock(); _bogi = nil; jamgeum.unlock()
         let b = bomyeon; bomyeon = []
         DispatchQueue.main.async {
@@ -117,7 +124,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         out.setSampleBufferDelegate(self, queue: q)
         guard s.canAddOutput(out) else { s.commitConfiguration(); kkeutnae("영상 장치를 붙이지 못했습니다."); return false }
         s.addOutput(out)
-        if let c = out.connection(with: .video), c.isVideoOrientationSupported { c.videoOrientation = .landscapeRight }
+        if let c = out.connection(with: .video), c.isVideoOrientationSupported { c.videoOrientation = JaseGamji.shared.yeongsangBanghyang; vCon = c }   // 1.22.0 가로 고정이던 것을 폰 자세 따라
         s.commitConfiguration()
         ss = s
         let pan = AVCaptureVideoPreviewLayer(session: s)
@@ -133,10 +140,14 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         w.preferredOutputSegmentInterval = CMTime(seconds: 2, preferredTimescale: 1)
         w.initialSegmentStartTime = t
         w.delegate = self
+        // 1.22.0 촬영 방향 — 시작 때 모양을 정함(자동은 여백, 고정은 가운데 자르기)
+        let garo = JaseGamji.shared.garoInga
+        let gojeong = JaseGamji.seol != "auto"
+        ByodGirok.shared.namgi("inteonet_yeongsang", ["mal": "촬영 방향 " + (garo ? "가로" : "세로") + (gojeong ? " 고정" : " 자동")])
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: 640, AVVideoHeightKey: 360,
-            AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
+            AVVideoWidthKey: garo ? 640 : 360, AVVideoHeightKey: garo ? 360 : 640,
+            AVVideoScalingModeKey: gojeong ? AVVideoScalingModeResizeAspectFill : AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: bitRate,   // 1.19.2
                 AVVideoMaxKeyFrameIntervalDurationKey: 2,
@@ -162,8 +173,12 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard dolgo else { return }
+        // 1.22.0 폰을 돌려 3초 지나면(JaseGamji) 다음 틀부터 바로 세움
+        let bh = JaseGamji.shared.yeongsangBanghyang
+        if connection.isVideoOrientationSupported && connection.videoOrientation != bh { connection.videoOrientation = bh }
         let t = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         if writer == nil {
+            if !JaseGamji.shared.algo && Date().timeIntervalSince(gamjiSijak) < 1 { return }   // 1.22.0 폰 자세를 안 뒤에 모양을 정함
             guard sseugaeYeolgi(t) else { kkeutnae("영상 만들기를 시작하지 못했습니다."); return }
         }
         guard let w = writer, w.status == .writing else {

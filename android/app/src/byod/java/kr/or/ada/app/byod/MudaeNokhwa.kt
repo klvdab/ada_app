@@ -111,7 +111,8 @@ object MudaeNokhwa {
             munjeDugi("이 기기가 화면을 잠갔을 때 카메라를 쓰도록 허락하지 않아 녹화하지 못합니다. 방송은 그대로 나갑니다. 방송을 멈춘 뒤 다시 시작해 보십시오.")
             return
         }
-        hh.post { kyeogi() }
+        JaseGamji.kyeogi(ctx)   // 1.22.0 촬영 방향 — 폰 자세를 봄(자동 회전과 상관없이)
+        if (JaseGamji.algo) hh.post { kyeogi() } else hh.postDelayed({ kyeogi() }, 700)   // 처음이면 자세를 안 뒤에 카메라를 엶
     }
 
     /** 방송을 멈출 때 — 마지막 조각을 마무리할 때까지 5초까지 기다림 */
@@ -123,6 +124,7 @@ object MudaeNokhwa {
         }
         val hh = h ?: return
         hh.removeCallbacksAndMessages(null)
+        JaseGamji.kkeugi()   // 1.22.0
         val l = CountDownLatch(1)
         hh.post { try { jeongri(true) } catch (_: Exception) { } finally { l.countDown() } }
         try { l.await(5, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
@@ -144,7 +146,7 @@ object MudaeNokhwa {
     // 판을 붙이지 못해도 녹화는 절대 멈추지 않습니다(판 없이 다시 묶음).
     val bogiPyok: Int get() = kiPyok
     val bogiNopi: Int get() = kiNopi
-    fun bogiSero(ctx: Context): Boolean = hoejeonGusagi(ctx, gamjiGak) % 180 != 0
+    fun bogiSero(ctx: Context): Boolean = JaseGamji.hoejeon(gamjiGak) % 180 != 0   // 1.22.0 폰 자세로
 
     fun bogiBuchigi(s: Surface) {
         bogi = s
@@ -200,7 +202,7 @@ object MudaeNokhwa {
             kiPyok = s.width; kiNopi = s.height
             fpsBeomwi = fpsGoreugi(ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))
             gamjiGak = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            hoejeon = hoejeonGusagi(ctx, gamjiGak)
+            hoejeon = JaseGamji.hoejeon(gamjiGak)   // 1.22.0 (261207-B39, 대표님 승인 「1」) 화면 방향 대신 폰 자세 — 자동 회전이 꺼져 있어도 가로로 들면 가로로. 카메라를 열 때마다(화면이 돌아와 다시 열 때도) 그때 자세로
             afYeonsok = (ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)).contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             if (teoJigeum == null || g == null) teoYeolgi()
             val d = teoJigeum ?: throw IllegalStateException("teo")
@@ -456,6 +458,7 @@ object MudaeNokhwa {
             put("jemok", (p.getString("haengsa_jemok", "") ?: "").trim()); put("haeseolsa", (p.getString("haeseolsa", "") ?: "").trim())
             put("sijak", now / 1000.0); put("kkeut", 0); put("sangtae", "jinhaeng")
             put("hwajil", "${kiNopi}p"); put("pok", kiPyok); put("nopi", kiNopi); put("fps", FPS); put("bitrate", BITRATE); put("hoejeon", hoejeon)
+            put("banghyang", JaseGamji.seol(ctx))   // 1.22.0 촬영 방향 설정 — 서버 합치기가 봄
             put("sori", "eopseum"); put("jogak", JSONArray()); put("flint_sid", JSONArray())
             put("pan", "LVD 송출 " + Bang.PAN)
         }
@@ -467,7 +470,7 @@ object MudaeNokhwa {
         val gg = g ?: return
         if (jogakIssum(f.name)) return
         val l = gg.getJSONArray("jogak")
-        l.put(JSONObject().put("n", l.length() + 1).put("pail", f.name).put("sijak", ttae).put("kkeut", 0))
+        l.put(JSONObject().put("n", l.length() + 1).put("pail", f.name).put("sijak", ttae).put("kkeut", 0).put("garo", hoejeon % 180 != gamjiGak % 180))   // 1.22.0 이 조각이 가로인지
         jogakSijakTtae = ttae
         sidChaeugi()
         jeojang()

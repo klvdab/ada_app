@@ -40,6 +40,7 @@ class GyoyukActivity : Activity() {
     }
 
     private lateinit var web: WebView
+    private var jaseAllim: Runnable? = null   // 1.22.0 촬영 방향 알림
     // 1.6.0 녹화 지킴이 — 화면(nokhwa_jikim.js)이 1초마다 알려 주는 녹화 상태
     @Volatile private var nokhwaJung = false
     @Volatile private var meomchumBat = false
@@ -93,7 +94,7 @@ class GyoyukActivity : Activity() {
             settings.databaseEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) { view?.evaluateJavascript(GAMCHUGI, null); view?.evaluateJavascript(GIROK_JS, null) }
+                override fun onPageFinished(view: WebView?, url: String?) { view?.evaluateJavascript(GAMCHUGI, null); view?.evaluateJavascript(GIROK_JS, null); view?.evaluateJavascript(JaseGamji.jsMal(this@GyoyukActivity), null) }   // 1.22.0 촬영 방향
                 override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
                     if (request?.isForMainFrame == true) Girok.namgi("gyoyuk_hwamyeon", mapOf("mal" to "열지 못함: " + (error?.description ?: "")))
                 }
@@ -110,6 +111,10 @@ class GyoyukActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Dari(), "LVDSongchul")   // 1.6.0 녹화 상태 받기
+        // 1.22.0 (261207-B39, 새방클, 대표님 승인 「1」) 촬영 방향 — 폰 자세와 설정을 1초마다 화면에 알림(화면 heorak.js 가 영상을 바로 세움)
+        JaseGamji.kyeogi(this)
+        jaseAllim = object : Runnable { override fun run() { try { web.evaluateJavascript(JaseGamji.jsMal(this@GyoyukActivity), null) } catch (_: Exception) { }; web.postDelayed(this, 1000) } }
+        web.postDelayed(jaseAllim!!, 1000)
         jikim = Jikim(this, {
             nokhwaJung && (meomchumBat || System.currentTimeMillis() - majimak > 8000 || !boinda)
         }) { m -> if (m) runOnUiThread { try { web.announceForAccessibility("녹화가 멈췄을 수 있습니다. 화면을 켜고 녹화를 살펴 주십시오.") } catch (_: Exception) { } } }.also { it.sijak() }
@@ -242,6 +247,7 @@ class GyoyukActivity : Activity() {
     override fun onDestroy() {
         Girok.namgi("gyoyuk_datgi", mapOf("hwamyeon" to jemok))   // 1.16.5
         try { jikim?.meomchugi() } catch (_: Exception) { }
+        try { jaseAllim?.let { web.removeCallbacks(it) }; JaseGamji.kkeugi() } catch (_: Exception) { }   // 1.22.0
         try { web.destroy() } catch (_: Exception) { }
         super.onDestroy()
     }

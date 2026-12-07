@@ -203,6 +203,7 @@ struct CheotView: View {
     @State private var meomchumDaegi = Date.distantPast
     @State private var meomchumMal = false
     @State private var deo = false
+    @State private var bhSeol = JaseGamji.seol   // 1.22.0 촬영 방향(자동·가로 고정·세로 고정)
     @State private var malsoriOn = Malsori.shared.kyeojim
     @State private var flintOn = Flint.flintInga   // 1.2.0
     @State private var songchulOn = false   // 1.14.0
@@ -317,6 +318,10 @@ struct CheotView: View {
                 }
                 if deo {
                     Danchu(geul: yeongsangOn ? "무대 영상 녹화: 켜짐. 누르면 끕니다" : "무대 영상 녹화: 꺼짐. 누르면 켭니다") { yeongsangBakkugi() }   // 1.20.0 첫 화면에서 옮김
+                    Danchu(geul: "촬영 방향: \(JaseGamji.seolMal(bhSeol)). 누르면 \(JaseGamji.seolMal(JaseGamji.daeumSeol(bhSeol)))") {   // 1.22.0 (261207-BI37, 대표님 승인 「1」)
+                        bhSeol = JaseGamji.daeumSeol(bhSeol); JaseGamji.seol = bhSeol
+                        malhagi("촬영 방향을 \(JaseGamji.seolMal(bhSeol))으로 정했습니다. 다음에 시작하는 녹화와 방송부터 맞춥니다.")
+                    }
                     Danchu(geul: "이름과 전화번호 바꾸기") { phoneJamgeum = false; malhagi("이름과 전화번호 칸을 열었습니다. 첫 화면 위에서 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.") }   // 1.20.0
                     if !bang.kyeojim { Danchu(geul: "현장 점검 (방송 전에 미리 살피기)") { hyeonjangJeomgeom() } }   // 1.20.0
                     Danchu(geul: "접속 도구: 엔에프시 태그와 큐알코드") { gagi(.jeopsok) }
@@ -386,7 +391,7 @@ struct CheotView: View {
             if yj != yeongsangJul { yeongsangJul = yj }
             let bp = YeongsangNokhwa.shared.bogiPan ?? InteonetYeongsang.shared.bogiPan   // 1.15.0, 1.17.0 인터넷으로 나가는 영상도 보여 줌
             if bp !== bogiPan { bogiPan = bp }
-            let bb = YeongsangNokhwa.shared.bogiBanghyang
+            let bb = YeongsangNokhwa.shared.bogiPan != nil ? YeongsangNokhwa.shared.bogiBanghyang : JaseGamji.shared.yeongsangBanghyang   // 1.22.0 인터넷 영상도 폰 자세대로 보임
             if bb != bogiBanghyang { bogiBanghyang = bb }
             if Self.tikSu % 60 == 30 && !bang.kyeojim && YeongsangOlligi.nameum { YeongsangOlligi.shared.sijak() }
         }

@@ -309,6 +309,16 @@ class ByodActivity : Activity() {
 
         deoAn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         deoAn.addView(yeongsangDanchu)   // 1.18.0 첫 화면에서 옮김
+        // 1.20.0 (261207-B39, 새방클, 대표님 승인 「1」) 촬영 방향 — 누를 때마다 자동·가로 고정·세로 고정
+        fun bhMal(): String { val s = JaseGamji.seol(this); return "촬영 방향: ${JaseGamji.seolMal(s)}. 누르면 ${JaseGamji.seolMal(JaseGamji.daeumSeol(s))}" }
+        lateinit var bhDanchu: Button
+        bhDanchu = danchu(bhMal()) {
+            val s = JaseGamji.daeumSeol(JaseGamji.seol(this)); JaseGamji.seolDugi(this, s)
+            bhDanchu.text = bhMal()
+            val t = "촬영 방향을 ${JaseGamji.seolMal(s)}으로 정했습니다. 다음에 시작하는 녹화와 방송부터 맞춥니다."
+            bhDanchu.announceForAccessibility(t); malhagi(t)
+        }
+        deoAn.addView(bhDanchu)
         deoAn.addView(danchu("이름과 전화번호 바꾸기") {   // 1.18.0
             pref.edit().putBoolean("haeseolsa_phone_jamgeum", false).apply()
             phoneKanChaeum()
