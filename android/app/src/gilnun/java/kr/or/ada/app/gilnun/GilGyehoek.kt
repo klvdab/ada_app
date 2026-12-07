@@ -76,6 +76,9 @@ object GilGyehoek {
         return hubo[k]
     }
 
+    /** 2.503.0 여정 미리 듣기 중에는 여쭌 길을 2분 넘게 붙들어 둠 */
+    fun jeanGaengsin() { if (jeanTtae != 0L) jeanTtae = System.currentTimeMillis() }
+
     /** 여쭌 길로 정함 — 첫 차례를 돌려줌 */
     fun hwakjeong(): Gugan? {
         val g0 = jeanJung ?: return null

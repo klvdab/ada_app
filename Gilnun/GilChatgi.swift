@@ -286,6 +286,10 @@ struct YeojeongPan: View {
             if let gp = gy.jigeum {
                 GyehoekKan(g: gp)
             }
+            // 2.503.0 (261208, 이사장님 승인 「1」) 여정 미리 듣기
+            if gy.jigeum != nil || gy.jeanJung != nil || YeojeongMiri.shared.hwalseong {
+                MiriDeutgiKan()
+            }
             if let b = yj.beoseu, yj.danggye == .taneunGotKkaji {
                 beoseuDanchu(b)
             } else if let g = yj.jiha, yj.danggye == .taneunGotKkaji || yj.danggye == .taneunJung {
@@ -766,6 +770,28 @@ struct GyehoekKan: View {
                 SoriEngine.shared.mal("여정 계획을 그만둡니다.")
             }
             .buttonStyle(KeunDanchu())
+        }
+    }
+}
+
+/// 2.503.0 (261208, 이사장님 승인 「1」) 여정 미리 듣기 단추 — 짠 계획을 움직이지 않고 차례마다 미리 들음
+struct MiriDeutgiKan: View {
+    @ObservedObject private var mi = YeojeongMiri.shared
+    private let malHagi: (String) -> Void = { SoriEngine.shared.mal($0) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let g = mi.gye {
+                Text("여정 미리 듣기 — \(g.mokjeok)까지 \(g.gugan.count)차례 가운데 \(GilGyehoek.chasu[min(mi.i, 7)]) 차례: \(GilGyehoek.talMal(g.gugan[mi.i].tal)) \(g.gugan[mi.i].mok)까지")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Button("다음 차례 듣기") { mi.daeum(malHagi, danchu: true) }.buttonStyle(KeunDanchu())
+                Button("이전 차례 듣기") { mi.ijeon(malHagi, danchu: true) }.buttonStyle(KeunDanchu())
+                Button("이 차례 다시 듣기") { mi.dasi(malHagi, danchu: true) }.buttonStyle(KeunDanchu())
+                Button(GilGyehoek.shared.jigeum == nil ? "이 길로 출발 — 첫 차례 안내 시작" : "미리 듣기 마치고 하던 안내 이어 가기") { mi.chulbal(malHagi) }.buttonStyle(KeunDanchu())
+                Button("미리 듣기 그만") { mi.geuman(); SoriEngine.shared.mal("미리 듣기를 마칩니다.") }.buttonStyle(KeunDanchu())
+            } else {
+                Button("여정 미리 듣기 — 움직이지 않고 차례마다 미리 들어 보기") { mi.sijak(malHagi, danchu: true) }.buttonStyle(KeunDanchu())
+            }
         }
     }
 }

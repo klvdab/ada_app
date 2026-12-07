@@ -1050,6 +1050,27 @@ object MalHagi {
         val ye = hd == HwaginDap.YE
         val ani = hd == HwaginDap.ANI
         val majimak = majimakMureum(now)
+        // 2.503.0 (261208, 이사장님 승인 「1」, 아이폰과 같음) 여정 미리 듣기 — 다음·이전·다시·출발·그만
+        val miMal: (String) -> Unit = { m -> dap(m, true) }
+        if (z.length <= 14 && (z.contains("미리듣기") || z.contains("미리들어") || z.contains("미리들려") || z.contains("여정미리")) && !z.contains("그만")) {
+            if (YeojeongMiri.sijak(miMal)) return
+            dap("미리 들을 여정 계획이 없습니다. 먼저 부산 시청 가는 길 알려 줘처럼 길을 물어 주십시오.", false)
+            return
+        }
+        if (YeojeongMiri.hwalseong && z.length <= 12) {
+            val mi = YeojeongMiri
+            if (listOf("다음", "다음차례", "다음거", "넘겨", "다음으로", "다음단계").any { z.startsWith(it) }) { mi.daeum(miMal); return }
+            if (listOf("이전", "앞에", "앞차례", "전차례", "이전차례", "뒤로", "이전단계").any { z.startsWith(it) }) { mi.ijeon(miMal); return }
+            if (listOf("다시", "한번더", "다시들려", "다시말해").any { z.startsWith(it) }) { mi.dasi(miMal); return }
+            if (!ani && (z.contains("출발") || listOf("가자", "이길로", "그길로", "안내해", "시작", "네", "응", "좋아").any { z.startsWith(it) })) { dap("", false); mi.chulbal(miMal); return }
+            if (ani || listOf("그만", "끝", "취소", "멈춰", "됐어", "미리듣기그만").any { z.startsWith(it) }) {
+                val jean = GilGyehoek.jeanJung != null && GilGyehoek.jigeum == null
+                if (jean) GilGyehoek.jeanGaengsin()
+                mi.geuman()
+                dap("미리 듣기를 마칩니다." + (if (jean) " 이 길로 안내할까요? 네 또는 출발이라고 말씀해 주십시오." else ""), jean)
+                return
+            }
+        }
         // 2.107.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」, 아이폰 2.142.0과 같음) 「이 길로 안내할까요?」의 대답
         if (GilGyehoek.jeanJung != null && gyehoekDap(t, z, ye, ani, dap)) return
         // 2.7.0 묶음 b1 — 여정이 있을 때의 여정 끝·도착, "점지도로 걸을까요"의 대답(아이폰 1번·1-2번·muleum)

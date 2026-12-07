@@ -1632,6 +1632,26 @@ final class MalHagi: ObservableObject {
         let ye = hd == .ye
         let ani = hd == .ani
         let jjalbeun = z.count <= 10
+        // 2.503.0 (261208, 이사장님 승인 「1」) 여정 미리 듣기 — 짠 계획을 움직이지 않고 차례마다 미리 들음(다음·이전·다시·출발·그만)
+        let mi = YeojeongMiri.shared
+        let miMal: (String) -> Void = { m in dap(m, true) }
+        if z.count <= 14 && (z.contains("미리듣기") || z.contains("미리들어") || z.contains("미리들려") || z.contains("여정미리")) && !z.contains("그만") {
+            if mi.sijak(miMal) { return }
+            dap("미리 들을 여정 계획이 없습니다. 먼저 부산 시청 가는 길 알려 줘처럼 길을 물어 주십시오.", false)
+            return
+        }
+        if mi.hwalseong && z.count <= 12 {
+            if ["다음", "다음차례", "다음거", "넘겨", "다음으로", "다음단계"].contains(where: { z.hasPrefix($0) }) { mi.daeum(miMal); return }
+            if ["이전", "앞에", "앞차례", "전차례", "이전차례", "뒤로", "이전단계"].contains(where: { z.hasPrefix($0) }) { mi.ijeon(miMal); return }
+            if ["다시", "한번더", "다시들려", "다시말해"].contains(where: { z.hasPrefix($0) }) { mi.dasi(miMal); return }
+            if !ani && (z.contains("출발") || ["가자", "이길로", "그길로", "안내해", "시작", "네", "응", "좋아"].contains(where: { z.hasPrefix($0) })) { dap("", false); mi.chulbal(miMal); return }
+            if ["그만", "끝", "취소", "멈춰", "됐어", "미리듣기그만"].contains(where: { z.hasPrefix($0) }) || ani {
+                let jean = GilGyehoek.shared.jeanJung != nil && GilGyehoek.shared.jigeum == nil
+                mi.geuman()
+                dap("미리 듣기를 마칩니다." + (jean ? " 이 길로 안내할까요? 네 또는 출발이라고 말씀해 주십시오." : ""), jean)
+                return
+            }
+        }
         switch mureum {
         case .hoching:
             mureum = .eopseum
@@ -4044,6 +4064,9 @@ enum NyuseuMal {
 
 // MARK: 2.503.0 (261207, 이사장님 승인) 묻는 말 가리기·지하철 문 물음
 extension MalHagi {
+    /// 2.503.0 여정 미리 듣기에서 「출발」로 정했을 때 여쭙던 물음을 비움
+    func mureumBiugi() { mureum = .eopseum }
+
     /// 묻는 말인가 — 「어느」, 「몇」, 「방향」, 「알려」, 「~때」, 「~시 」가 들어 있으면(「서울역 하차 시 어느 방향으로 나가」)
     static func mureumMal(_ z: String) -> Bool {
         let k = ["어느", "몇번", "몇", "방향", "알려", "어디로", "어떻게", "할때", "릴때", "탈때", "하차시", "환승시", "갈아탈", "나가야", "나가는", "가까운문", "가까워"]

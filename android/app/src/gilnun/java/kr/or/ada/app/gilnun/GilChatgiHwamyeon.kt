@@ -77,6 +77,22 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         if (Bangsong.jeonhwaDwi && Bangsong.itda) {
             t.danchu("방송 이어 듣기 — ${Bangsong.jemok.ifEmpty { Bangsong.jong.ireum }}") { Bangsong.ieoDeutgi(); t.dasiGeurigi() }
         }
+        // 2.503.0 (261208, 이사장님 승인 「1」, 아이폰과 같음) 여정 미리 듣기 — 짠 계획을 움직이지 않고 차례마다
+        run {
+            val mi = YeojeongMiri
+            val mh: (String) -> Unit = { Sori.mal(it) }
+            val mg = mi.gye
+            if (mg != null) {
+                val k = minOf(mi.i, mg.gugan.size - 1)
+                t.danchu("여정 미리 듣기 — ${mg.mokjeok}까지 ${mg.gugan.size}차례 가운데 ${GilGyehoek.chasu[minOf(k, 7)]} 차례: ${GilGyehoek.talMal(mg.gugan[k].tal)} ${mg.gugan[k].mok}까지. 누르시면 이 차례를 다시 들려 드립니다") { mi.dasi(mh, true) }
+                t.danchu("다음 차례 듣기") { mi.daeum(mh, true); t.dasiGeurigi() }
+                t.danchu("이전 차례 듣기") { mi.ijeon(mh, true); t.dasiGeurigi() }
+                t.danchu(if (GilGyehoek.jigeum == null) "이 길로 출발 — 첫 차례 안내 시작" else "미리 듣기 마치고 하던 안내 이어 가기") { mi.chulbal(mh); t.dasiGeurigi() }
+                t.danchu("미리 듣기 그만") { mi.geuman(); Sori.mal("미리 듣기를 마칩니다."); t.dasiGeurigi() }
+            } else if (GilGyehoek.jigeum != null || GilGyehoek.jeanJung != null) {
+                t.danchu("여정 미리 듣기 — 움직이지 않고 차례마다 미리 들어 보기") { mi.sijak(mh, true); t.dasiGeurigi() }
+            }
+        }
         // ③ 하던 일 멈추기 — 접지 않고(이사장님 승인 1)
         // 2.20.0 무엇이 진행 중이든 아니든 늘 맨 위에(이사장님 승인 2026-10-06, 아이폰 2.52.0과 같음)
         // 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 길 안내·버스 안내 중이면 처음 누르실 때 여쭙고, 10초 안에 한 번 더 누르셔야 멈춤
