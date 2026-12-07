@@ -1381,7 +1381,7 @@ final class AnnaeEngine: ObservableObject {
     }
 
     /// 걷는 동안 10초마다 자리·방향을 기록(관리자 폰만) — 방향이 어긋난 까닭을 나중에 찾기 위해
-    private func jariGirok(_ w: Wichi, _ lat: Double, _ lon: Double) {
+    private func jariGirok(_ w: Wichi, _ lat: Double, _ lon: Double, won: Wichi? = nil, buchim: Bool = false) {
         guard TeokAllim.boim, Date().timeIntervalSince(jariGirokT) >= 10 else { return }
         jariGirokT = Date()
         var mk = (lat, lon)
@@ -1391,7 +1391,8 @@ final class AnnaeEngine: ObservableObject {
             "oc": Int(w.ochae), "bh": Int(w.banghyang), "nc": Int(WichiEngine.shared.nachimban),
             "sd": (w.sokdo * 10).rounded() / 10, "s": sigye(w, mk.0, mk.1),
             "d": Int(WichiEngine.geori(w.lat, w.lon, mk.0, mk.1)), "gc": w.georeumChu, "ti": ttI,
-            "um": w.umjik, "nm": WichiEngine.shared.nachimbanMideum   // 2.503.0 움직인 방향을 썼는가·나침반이 안정했는가
+            "um": w.umjik, "nm": WichiEngine.shared.nachimbanMideum,   // 2.503.0 움직인 방향을 썼는가·나침반이 안정했는가
+            "bu": buchim, "wla": ((won ?? w).lat * 1_000_000).rounded() / 1_000_000, "wlo": ((won ?? w).lon * 1_000_000).rounded() / 1_000_000   // 2.503.0 걷는 길에 붙였는가·위성 자리
         ])
     }
 
@@ -1645,8 +1646,10 @@ final class AnnaeEngine: ObservableObject {
 
     // MARK: 걷기
 
-    private func georeumAnnae(_ w: Wichi, ireum mok: String, lat: Double, lon: Double, jungan: Bool, _ y: Yeojeong) {
-        jariGirok(w, lat, lon)   // 2.52.0 걷는 자리 기록(관리자 폰만)
+    private func georeumAnnae(_ w0: Wichi, ireum mok: String, lat: Double, lon: Double, jungan: Bool, _ y: Yeojeong) {
+        // 2.503.0 (261207, 이사장님 승인 「1」) 걷는 길 위에 위치를 붙임 — 붙이지 못하면 위성 자리 그대로(GilBuchigi)
+        let (w, buchim) = GilBuchigi.shared.buchigi(w0)
+        jariGirok(w, lat, lon, won: w0, buchim: buchim)   // 2.52.0 걷는 자리 기록(관리자 폰만)
         JidoGeot.shared.wichi(w.lat, w.lon, bang: (w.banghyang >= 0 && w.umjik) ? w.banghyang : nil)   // 2.123.0 걸을 때 지도 알림(시험 중)
         let d = WichiEngine.geori(w.lat, w.lon, lat, lon)
         if !jungan { meoreojimBoda(w, d, mok) }   // 2.67.0 목적지에서 멀어짐

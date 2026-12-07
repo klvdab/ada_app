@@ -1438,7 +1438,7 @@ object AnnaeEngine {
     }
 
     /** 걷는 동안 10초마다 자리·방향을 기록(관리자 폰만) — 방향이 어긋난 까닭을 나중에 찾기 위해 */
-    private fun jariGirok(w: Jari, lat: Double, lon: Double) {
+    private fun jariGirok(w: Jari, lat: Double, lon: Double, won: Jari? = null, buchim: Boolean = false) {
         val now = System.currentTimeMillis()
         if (Yeolsoe.eumakTk().isEmpty() || now - jariGirokT < 10000) return
         jariGirokT = now
@@ -1449,7 +1449,8 @@ object AnnaeEngine {
             "oc" to w.ochae.toInt(), "bh" to w.banghyang.toInt(), "nc" to Wichi.nachimban.toInt(),
             "sd" to Math.round(w.sokdo * 10) / 10.0, "s" to sigye(w, mk.first, mk.second),
             "d" to Wichi.geori(w.lat, w.lon, mk.first, mk.second).toInt(), "gc" to w.georeumChu, "ti" to ttI,
-            "um" to w.umjik, "nm" to Wichi.nachimbanMideum
+            "um" to w.umjik, "nm" to Wichi.nachimbanMideum,
+            "bu" to buchim, "wla" to Math.round((won ?: w).lat * 1_000_000) / 1_000_000.0, "wlo" to Math.round((won ?: w).lon * 1_000_000) / 1_000_000.0
         ))
     }
 
@@ -1659,8 +1660,10 @@ object AnnaeEngine {
         return true
     }
 
-    private fun georeumAnnae(w: Jari, mok: String, lat: Double, lon: Double, jungan: Boolean, y: Yeojeong) {
-        jariGirok(w, lat, lon)   // 2.20.0 걷는 자리 기록(관리자 폰만)
+    private fun georeumAnnae(w0: Jari, mok: String, lat: Double, lon: Double, jungan: Boolean, y: Yeojeong) {
+        // 2.503.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 걷는 길 위에 위치를 붙임 — 붙이지 못하면 위성 자리 그대로(GilBuchigi)
+        val (w, buchim) = GilBuchigi.buchigi(w0)
+        jariGirok(w, lat, lon, w0, buchim)   // 2.20.0 걷는 자리 기록(관리자 폰만)
         JidoGeot.wichi(w.lat, w.lon, if (w.banghyang >= 0 && w.umjik) w.banghyang else null)   // 2.88.0 걸을 때 지도 알림(시험 중)
         val d = Wichi.geori(w.lat, w.lon, lat, lon)
         if (!jungan) meoreojimBoda(w, d, mok)   // 2.39.0 목적지에서 멀어짐
