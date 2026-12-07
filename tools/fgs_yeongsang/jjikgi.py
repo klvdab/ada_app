@@ -25,6 +25,7 @@ def dump():
     return out
 def texts(): return [t or d for t, d, b in dump() if (t or d)]
 def tap(pat, tries=4, scroll=True):
+    dialogs()
     for i in range(tries):
         for t, d, b in dump():
             s = t or d
@@ -33,10 +34,15 @@ def tap(pat, tries=4, scroll=True):
                 adb(f'input tap {x} {y}'); L('누름:', s[:60], x, y); time.sleep(2); return True
         if scroll: adb('input swipe 540 1700 540 800 400'); time.sleep(1.2)
     L('못 찾음:', pat, '| 화면 글자:', texts()[:50]); return False
-def dialogs():
+def dialogs(_k=[0]):
+    if _k[0]: return
+    _k[0] = 1
+    try: _dialogs()
+    finally: _k[0] = 0
+def _dialogs():
     for _ in range(5):
         tx = texts(); hit = None
-        for p in [r'^앱 사용 중에만 허용$', r'^허용$', r'^While using the app$', r'^Allow$', r'^확인$', r'^OK$', r'^계속$', r'^나중에$', r'^닫기$']:
+        for p in [r'^Wait$', r'^기다리기$', r'^앱 사용 중에만 허용$', r'^허용$', r'^While using the app$', r'^Allow$', r'^확인$', r'^OK$', r'^계속$', r'^나중에$', r'^닫기$']:
             if any(re.search(p, s) for s in tx): hit = p; break
         if not hit: return
         L('대화창:', [s for s in tx][:15]); tap(hit, 1, False)
@@ -50,6 +56,7 @@ L(sh(f'adb install -r -g {apk}')[-200:])
 for p in ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'NEARBY_WIFI_DEVICES']:
     adb(f'pm grant {PKG} android.permission.{p}')
 adb(f'dumpsys deviceidle whitelist +{PKG}')
+adb('input keyevent 3'); time.sleep(20); dialogs(); time.sleep(5); dialogs()   # 흉내 기계가 막 켜져 「응답 없음」 창이 뜨는 것을 먼저 치움
 adb(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(8); dialogs()
 chk('cheot'); L('첫 화면:', texts()[:60])
 
@@ -78,6 +85,8 @@ adb('cmd statusbar collapse'); time.sleep(2)
 time.sleep(1)
 cam = adb('dumpsys media.camera')
 L('카메라 사용:', '\n'.join([l for l in cam.splitlines() if re.search(r'Client|Package|PID|open', l, re.I)][:15]))
+if 'kr.or.ada.byod' not in cam:
+    L('실패: 카메라를 송출 앱이 쓰고 있지 않음 — 동영상을 올리지 않음'); open(OUT + '/SILPAE', 'w').write('camera'); sys.exit(1)
 mic = adb('dumpsys audio')
 L('마이크 사용:', '\n'.join([l for l in mic.splitlines() if re.search(r'kr\.or\.ada\.byod|RecordActivityMonitor|rec', l)][:10]))
 jamak('Back to the app: the stage video and audio description kept running', '앱으로 돌아오면 무대 영상과 해설이 그대로 이어짐')
