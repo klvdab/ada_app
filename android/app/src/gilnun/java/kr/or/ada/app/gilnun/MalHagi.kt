@@ -1442,7 +1442,7 @@ object MalHagi {
                 if (YeojeongEngine.jigeum != null) { dap("", false); AnnaeEngine.hyeonhwang(); return }
             }
         }
-        var tMok = t
+        var tMok: String = t
         // 2.503.0 「수원역으로 바꿔」 — 그곳으로 가자는 말로
         Regex("\\s*(으로|로)\\s*바꿔(\\s*줘|\\s*주세요)?\\s*$").find(t)?.let { rr ->
             val p = t.substring(0, rr.range.first).trim()
@@ -2813,7 +2813,7 @@ object MalHagi {
                 val k = names.indexOfFirst { it == yeok || it.startsWith(yeok) }
                 if (k > 0) {
                     yeok = names[k]
-                    var mal = "${yeok}역에서 ${gu.hoseon} 열차를 내리실 때입니다." + MunBanghyang.mal(yeok, gu.hoseon, null)
+                    var mal = "${yeok}역에서 ${gu.hoseon} 열차를 내리실 때, " + (MunBanghyang.si(gu.hoseon, yeok)?.let { "열차가 가는 쪽을 12시로 보면 ${it}시 쪽 문이 열립니다." } ?: "내리는 문이 어느 쪽인지는 자료가 없습니다.")
                     if (MunBanghyang.hoBeonho(gu.hoseon) != null) { mal += " 빠른 하차 정보를 이어서 알려 드리겠습니다."; Ppareun.malhagi(gu.hoseon, yeok, names[k - 1]) }
                     return mal
                 }
