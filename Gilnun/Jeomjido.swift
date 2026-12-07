@@ -470,13 +470,17 @@ enum Jeomjido {
         var l: [(JeomHubo, Double)] = []
         var bon = Set<String>()
         for m in rr {
-            let eo = m.near >= 0 ? m.near : WichiEngine.geori(me.lat, me.lon, m.slat, m.slon)
-            guard eo <= 50 else { continue }
+            // 2.502.0 (261207, 이사장님 지적 「점지도가 우선이라 해도 위성을 먼저 잡았다」) 바로 걷는 길은 출발점 가까이,
+            //   되돌아가는 길은 도착점 가까이 계셔야 함 — 전에는 출발점과의 거리만 보아, 도착점 앞에 서 계셔도 되돌아가는 점지도를 빼먹음
+            //   (12-07 14시 38분 서울시의회 앞: 「서울특별시의회 본관 → 정동 5-5」 점지도의 도착점 8미터 앞에서 위성 안내로 감)
+            let eoS = m.slat != 0 ? WichiEngine.geori(me.lat, me.lon, m.slat, m.slon) : (m.near >= 0 ? m.near : 1e9)
+            let eoE = m.elat != 0 ? WichiEngine.geori(me.lat, me.lon, m.elat, m.elon) : 1e9
+            guard min(eoS, eoE) <= 50 else { continue }
             let ap = WichiEngine.geori(mok.lat, mok.lon, m.elat, m.elon)
             let dw = WichiEngine.geori(mok.lat, mok.lon, m.slat, m.slon)
             let dwit: Bool
             let kkeut: Double
-            if ap <= 80 && (dw > 80 || ap <= dw) { dwit = false; kkeut = ap } else if dw <= 80 { dwit = true; kkeut = dw } else { continue }
+            if eoS <= 50 && ap <= 80 && (dw > 80 || ap <= dw) { dwit = false; kkeut = ap } else if eoE <= 50 && dw <= 80 { dwit = true; kkeut = dw } else { continue }
             guard !bon.contains(m.id) else { continue }
             bon.insert(m.id)
             let nm = dwit ? "\(m.to)에서 \(m.from)까지 되돌아가는 점지도" : (m.title.isEmpty ? "\(m.from)에서 \(m.to)까지 점지도" : "\(m.title) 점지도")
@@ -508,12 +512,14 @@ enum Jeomjido {
         guard let r = await gakkaun(me.lat, me.lon) else { return nil }
         var best: (JeomMok, Bool, Double)?
         for m in r {
-            let eo = m.near >= 0 ? m.near : WichiEngine.geori(me.lat, me.lon, m.slat, m.slon)
-            guard eo <= 50 else { continue }
+            // 2.502.0 (261207) 바로 걷는 길은 출발점, 되돌아가는 길은 도착점 가까이(50미터 안)
+            let eoS = m.slat != 0 ? WichiEngine.geori(me.lat, me.lon, m.slat, m.slon) : (m.near >= 0 ? m.near : 1e9)
+            let eoE = m.elat != 0 ? WichiEngine.geori(me.lat, me.lon, m.elat, m.elon) : 1e9
+            guard min(eoS, eoE) <= 50 else { continue }
             let ap = WichiEngine.geori(mok.lat, mok.lon, m.elat, m.elon)
             let dw = WichiEngine.geori(mok.lat, mok.lon, m.slat, m.slon)
-            if ap <= 80, best == nil || ap < best!.2 { best = (m, false, ap) }
-            if dw <= 80, best == nil || dw < best!.2 { best = (m, true, dw) }
+            if eoS <= 50, ap <= 80, best == nil || ap < best!.2 { best = (m, false, ap) }
+            if eoE <= 50, dw <= 80, best == nil || dw < best!.2 { best = (m, true, dw) }
         }
         for g in NaeGil.shared.mokrok where g.pts.count >= 3 {
             guard let s = g.pts.first, let e = g.pts.last else { continue }

@@ -578,12 +578,16 @@ object Jeomjido {
                 val bon = HashSet<String>()
                 fun neoki(id: String, title: String, from: String, to: String, dist: Double, deung: String, eo: Double,
                           slat: Double, slon: Double, elat: Double, elon: Double, nae: Boolean) {
-                    if (eo > 50 || bon.contains(id)) return
+                    // 2.502.0 (261207, 이사장님 지적, 아이폰과 같음) 바로 걷는 길은 출발점, 되돌아가는 길은 도착점 가까이(50미터 안) —
+                    //   전에는 출발점과의 거리만 보아 도착점 앞에 서 계셔도 되돌아가는 점지도를 빼먹음(12-07 서울시의회 앞)
+                    val eoS = if (nae) eo else if (slat != 0.0) Wichi.geori(meLa, meLo, slat, slon) else eo
+                    val eoE = if (nae) eo else if (elat != 0.0) Wichi.geori(meLa, meLo, elat, elon) else 1e9
+                    if (minOf(eoS, eoE) > 50 || bon.contains(id)) return
                     val ap = Wichi.geori(mok.lat, mok.lon, elat, elon)
                     val dw = Wichi.geori(mok.lat, mok.lon, slat, slon)
                     val dwit: Boolean
                     val kk: Double
-                    if (ap <= 80 && (dw > 80 || ap <= dw)) { dwit = false; kk = ap } else if (dw <= 80) { dwit = true; kk = dw } else return
+                    if (eoS <= 50 && ap <= 80 && (dw > 80 || ap <= dw)) { dwit = false; kk = ap } else if (eoE <= 50 && dw <= 80) { dwit = true; kk = dw } else return
                     bon.add(id)
                     val naeM = if (nae) "나만의 점지도" else "점지도"
                     val nm = if (dwit) "${to}에서 ${from}까지 되돌아가는 $naeM" else (if (title.isEmpty()) "${from}에서 ${to}까지 $naeM" else "$title $naeM")
@@ -619,12 +623,14 @@ object Jeomjido {
             class Best(val m: JeomMok, val dw: Boolean, val d: Double)
             var best: Best? = null
             for (m in r) {
-                val eo = if (m.near >= 0) m.near else Wichi.geori(meLa, meLo, m.slat, m.slon)
-                if (eo > 50) continue
+                // 2.502.0 (261207) 바로 걷는 길은 출발점, 되돌아가는 길은 도착점 가까이(50미터 안)
+                val eoS = if (m.slat != 0.0) Wichi.geori(meLa, meLo, m.slat, m.slon) else if (m.near >= 0) m.near else 1e9
+                val eoE = if (m.elat != 0.0) Wichi.geori(meLa, meLo, m.elat, m.elon) else 1e9
+                if (minOf(eoS, eoE) > 50) continue
                 val ap = Wichi.geori(mok.lat, mok.lon, m.elat, m.elon)
                 val dw = Wichi.geori(mok.lat, mok.lon, m.slat, m.slon)
-                if (ap <= 80 && (best == null || ap < best.d)) best = Best(m, false, ap)
-                if (dw <= 80 && (best == null || dw < best!!.d)) best = Best(m, true, dw)
+                if (eoS <= 50 && ap <= 80 && (best == null || ap < best.d)) best = Best(m, false, ap)
+                if (eoE <= 50 && dw <= 80 && (best == null || dw < best!!.d)) best = Best(m, true, dw)
             }
             for (g in NaeGil.mokrok) {
                 if (g.pts.size < 3) continue
