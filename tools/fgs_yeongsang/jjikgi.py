@@ -83,7 +83,7 @@ L('마이크 사용:', '\n'.join([l for l in mic.splitlines() if re.search(r'kr\
 jamak('Back to the app: the stage video and audio description kept running', '앱으로 돌아오면 무대 영상과 해설이 그대로 이어짐')
 adb(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(8); dialogs(); chk('dolaom'); L('돌아옴:', texts()[:40])
 jamak('Stop the broadcast: camera and microphone are released', '방송을 마치면 카메라와 마이크를 놓음')
-tap(r'현장 방송 멈추기'); time.sleep(2); tap(r'한 번 더 누르면 방송을 멈춥니다', 2, False); time.sleep(4); dialogs(); time.sleep(3); chk('kkeut'); L('끝:', texts()[:30])
+tap(r'현장 방송 멈추기', 2, False); adb('input tap 540 136'); time.sleep(1); tap(r'한 번 더 누르면|현장 방송 멈추기', 1, False); time.sleep(4); dialogs(); time.sleep(3); chk('kkeut'); L('끝:', texts()[:30])
 time.sleep(2)
 adb('pkill -INT screenrecord'); time.sleep(4); rec.wait(timeout=20)
 L(sh(f'adb pull /sdcard/fgs.mp4 {OUT}/won.mp4'))
@@ -92,7 +92,7 @@ def ts(s):
     s = max(0, s); return '%d:%02d:%02d.%02d' % (s // 3600, (s % 3600) // 60, int(s % 60), int((s * 100) % 100))
 with open(OUT + '/jamak.ass', 'w', encoding='utf-8') as f:
     f.write('[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 2400\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n')
-    f.write('Style: J,Noto Sans CJK KR,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,0,0,0,0,100,100,0,0,3,2,0,2,40,40,120,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n')
+    f.write('Style: J,Noto Sans CJK KR,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,0,0,0,0,100,100,0,0,3,2,0,2,40,40,120,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n')
     for i, (t, en, ko) in enumerate(cap):
         e = cap[i + 1][0] if i + 1 < len(cap) else ln
         f.write(f'Dialogue: 0,{ts(t)},{ts(e)},J,,0,0,0,,{en}\\N{ko}\n')
