@@ -1279,7 +1279,7 @@ final class AnnaeEngine: ObservableObject {
         return d >= 300 ? "약 \(n)걸음, \(Int((d / 10).rounded()) * 10)미터쯤" : "약 \(n)걸음"
     }
 
-    private struct TtGugan { let jong: String; let lat: Double; let lon: Double; let geori: Double; var sijak: Int = -1; var kkeut: Int = -1 }
+    private struct TtGugan { let jong: String; let lat: Double; let lon: Double; let geori: Double; var sijak: Int = -1; var kkeut: Int = -1; var deo: String = "" }
     private var ttGugan: [TtGugan] = []
     private var ttGuganMi: Set<Int> = []
     private var ttGuganAp: Set<Int> = []
@@ -1318,6 +1318,7 @@ final class AnnaeEngine: ObservableObject {
                 Girok.shared.namgi("gugan_miri", ["jong": g.jong, "d": Int(d), "oc": Int(w.ochae)])
                 let josa = (g.jong == "다리" || g.jong == "지하도") ? "가" : "이"
                 var m = "\(gm(d)) 앞에 \(g.jong)\(josa) 있습니다."
+                if !g.deo.isEmpty { m += " " + g.deo }   // 2.503.0 전국 횡단보도 자료
                 if g.jong == "건널목" {
                     m += " 음향신호기를 살펴 드리겠습니다."
                     DispatchQueue.main.asyncAfter(deadline: .now() + 4) { SinhogiEngine.shared.juByeonSalpigi() }
@@ -1540,7 +1541,8 @@ final class AnnaeEngine: ObservableObject {
                 self.ttGugan = ((o["gugan"] as? [[String: Any]]) ?? []).compactMap { g in
                     guard let j = g["jeom"] as? [Double], j.count >= 2, let jong = g["jong"] as? String else { return nil }
                     return TtGugan(jong: jong, lat: j[0], lon: j[1], geori: Chatgi.su(g["geori"]) ?? 0,
-                                   sijak: Int(Chatgi.su(g["sijak"]) ?? -1), kkeut: Int(Chatgi.su(g["kkeut"]) ?? -1))
+                                   sijak: Int(Chatgi.su(g["sijak"]) ?? -1), kkeut: Int(Chatgi.su(g["kkeut"]) ?? -1),
+                                   deo: (g["deo"] as? String) ?? "")   // 2.503.0 전국 횡단보도 자료: 음향신호기·신호등·녹색 신호 시간·교통섬·점자블록
                 }
                 self.ttGuganMi = []
                 self.ttGuganAp = []

@@ -1324,7 +1324,7 @@ object AnnaeEngine {
         return if (d >= 300) "약 ${n}걸음, ${Math.round(d / 10).toInt() * 10}미터쯤" else "약 ${n}걸음"
     }
 
-    private class TtGugan(val jong: String, val lat: Double, val lon: Double, val geori: Double, val sijak: Int = -1, val kkeut: Int = -1)
+    private class TtGugan(val jong: String, val lat: Double, val lon: Double, val geori: Double, val sijak: Int = -1, val kkeut: Int = -1, val deo: String = "")
     private var ttGugan: List<TtGugan> = emptyList()
     private val ttGuganMi = HashSet<Int>()
     private val ttGuganAp = HashSet<Int>()
@@ -1382,6 +1382,7 @@ object AnnaeEngine {
                 Girok.namgi("gugan_miri", mapOf("jong" to g.jong, "d" to d.toInt(), "oc" to w.ochae.toInt()))
                 val josa = if (g.jong == "다리" || g.jong == "지하도") "가" else "이"
                 var m = "${gm(d)} 앞에 ${g.jong}$josa 있습니다."
+                if (g.deo.isNotEmpty()) m += " " + g.deo   // 2.503.0 전국 횡단보도 자료
                 if (g.jong == "건널목") {
                     m += " 음향신호기를 살펴 드리겠습니다."
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SinhogiEngine.juByeonSalpigi() }, 4000)
@@ -1574,7 +1575,7 @@ object AnnaeEngine {
             // 2.20.0 길 종류 구간(건널목·계단·다리·지하도)
             val gg = ArrayList<TtGugan>()
             val ga = o.optJSONArray("gugan")
-            if (ga != null) for (i in 0 until ga.length()) { val x = ga.optJSONObject(i) ?: continue; val j = x.optJSONArray("jeom") ?: continue; if (j.length() >= 2) gg.add(TtGugan(x.optString("jong", ""), j.optDouble(0), j.optDouble(1), x.optDouble("geori", 0.0), x.optInt("sijak", -1), x.optInt("kkeut", -1))) }
+            if (ga != null) for (i in 0 until ga.length()) { val x = ga.optJSONObject(i) ?: continue; val j = x.optJSONArray("jeom") ?: continue; if (j.length() >= 2) gg.add(TtGugan(x.optString("jong", ""), j.optDouble(0), j.optDouble(1), x.optDouble("geori", 0.0), x.optInt("sijak", -1), x.optInt("kkeut", -1), x.optString("deo", ""))) }
             ttGugan = gg; ttGuganMi.clear(); ttGuganAp.clear()
             ttPts = p; ttAn = l; ttI = 1; ttMok = Pair(lat, lon); ttYego = -1; ttBeoseo = 0
             ttMalTtae = System.currentTimeMillis()
