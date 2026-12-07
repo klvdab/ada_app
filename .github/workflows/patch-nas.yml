@@ -1,0 +1,39 @@
+# 나스에 둔 고친 코드 묶음(패치)을 받아 새 갈래로 올리기 (대클 261207 — 새방클 패치를 대표님 「1」로 올림)
+name: patch-nas
+on:
+  workflow_dispatch:
+    inputs:
+      juso:
+        description: "패치 주소(https://lvd.ada.or.kr/...)"
+        required: true
+      gaji:
+        description: "올릴 새 갈래 이름"
+        required: true
+      mal:
+        description: "커밋 글"
+        default: "나스 패치 올림"
+permissions:
+  contents: write
+jobs:
+  ollim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 패치 받아 붙이기
+        env:
+          JUSO: ${{ github.event.inputs.juso }}
+          GAJI: ${{ github.event.inputs.gaji }}
+          MAL: ${{ github.event.inputs.mal }}
+        run: |
+          case "$JUSO" in https://lvd.ada.or.kr/*) ;; *) echo "나스 주소만 받습니다"; exit 1;; esac
+          curl -sS --fail -o /tmp/p.patch "$JUSO"
+          git apply --check /tmp/p.patch
+          git apply /tmp/p.patch
+          git status --short
+          git checkout -b "$GAJI"
+          git add -A
+          git -c user.name=daekeul -c user.email=noreply@ada.or.kr commit -m "$MAL"
+          git push origin "$GAJI"
