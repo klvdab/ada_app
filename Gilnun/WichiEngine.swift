@@ -24,6 +24,8 @@ struct Wichi {
     var sonJari: Bool = false
     /// 2.113.0 (261026-I67) 폰이 빠르기로 재 준 진행 방향(도) — 없으면 -1. banghyang 은 느릴 때 나침반으로 채우므로 차 안 돌기 셈에는 이것만 씀
     var jinhaeng: Double = -1
+    /// 2.503.0 (261207 서울시의회 본관→의원회관, 이사장님 지시) banghyang 이 실제로 움직인 방향인가(거짓이면 폰 나침반)
+    var umjik: Bool = false
 }
 
 final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -40,6 +42,10 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
     private(set) var batunSu = 0
     private(set) var majimakWiseong: Date?
     private(set) var nachimban: Double = -1
+    /// 2.503.0 (261207) 최근 나침반 값들 — 서 계실 때 폰을 돌리거나 흔들면 10초 사이 90도↔310도로 뒤집혀 「7시」「11시」가 번갈아 나오던 일
+    private var nachimbanDeul: [(Double, Date)] = []
+    /// 2.503.0 최근 자리들 — 폰이 진행 방향을 주지 않을 때 움직인 방향을 셈
+    private var umjikJariDeul: [(Double, Double, Date)] = []
 
     private var georeumNujeok = 0     // 앱이 켜진 뒤 센 걸음
     /// 2.13.0 앱이 켜진 뒤 센 걸음(되짚어 나가기가 씀)
@@ -147,6 +153,9 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         nachimban = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        let now = Date()
+        nachimbanDeul.append((nachimban, now))
+        nachimbanDeul.removeAll { now.timeIntervalSince($0.1) > 6 }
         MomSensor.shared.nachimbanNeogi(nachimban)   // 2.32.0 자이로 합성 방향이 나침반 쪽으로 천천히 맞춰지게
     }
 
@@ -180,11 +189,54 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         // 걸음으로 이어 셈하는 중이면 흐린 위성으로 덮지 않음
         if heurim, let j = jigeum, j.georeumChu, Date().timeIntervalSince(j.ttae) < 10 { return }
         if majimakWiseong == nil { majimakWiseong = Date() }
-        let bang = (l.course >= 0 && l.speed > 1.5) ? l.course : nachimban
+        // 2.503.0 (261207 서울시의회 본관→의원회관, 이사장님 지시) 걷는 중에는 실제로 움직인 방향을 씀.
+        //   전에는 초속 1.5미터보다 빨라야 움직인 방향을 써서, 사람 걸음(초속 1미터쯤)에서는 늘 폰 나침반을 썼음 —
+        //   폰을 쥔 방향이 몸 방향과 다르거나 꺾을 때·서 있을 때 나침반이 100~200도 틀어져 반대쪽 시 방향을 말하던 일
+        let ub = umjikBangSem(l)
+        let bang = ub >= 0 ? ub : nachimban
         iegoGijun = georeumNujeok
         naegi(Wichi(lat: l.coordinate.latitude, lon: l.coordinate.longitude, ochae: l.horizontalAccuracy,
                     banghyang: bang, sokdo: max(0, l.speed), ttae: Date(), georeumChu: false, jjimjak: jjimjak, jjimjakWon: jjimjakWon,
-                    jinhaeng: (l.course >= 0 && l.speed > 0) ? l.course : -1))
+                    jinhaeng: (l.course >= 0 && l.speed > 0) ? l.course : -1, umjik: ub >= 0))
+    }
+
+    /// 2.503.0 (261207) 실제로 움직인 방향(도) — 모르면 -1.
+    ///   ① 폰이 재 준 진행 방향: 초속 0.5미터 이상이고 방향 오차가 40도 안이면
+    ///   ② 그것이 없으면 최근 12초 안 자리들로: 10미터 넘게(위치 오차의 0.7배보다 멀리) 움직였으면 그 방향
+    ///   멈추셨으면(초속 0.3미터 아래) 모름 — 서 계실 때는 나침반
+    private func umjikBangSem(_ l: CLLocation) -> Double {
+        let now = Date()
+        let la = l.coordinate.latitude, lo = l.coordinate.longitude
+        if l.horizontalAccuracy <= 25 { umjikJariDeul.append((la, lo, now)) }
+        umjikJariDeul.removeAll { now.timeIntervalSince($0.2) > 12 }
+        if l.speed >= 0 && l.speed < 0.3 { return -1 }
+        if l.course >= 0 && l.speed >= 0.5 && (l.courseAccuracy < 0 || l.courseAccuracy <= 40) { return l.course }
+        if let f = umjikJariDeul.first {
+            let d = WichiEngine.geori(f.0, f.1, la, lo)
+            if d >= max(10, l.horizontalAccuracy * 0.7) { return WichiEngine.bangwi(f.0, f.1, la, lo) }
+        }
+        return -1
+    }
+
+    /// 2.503.0 (261207) 나침반을 믿을 만한가 — 최근 6초 나침반 값이 45도 안에 모여 있으면 참.
+    ///   폰을 돌리거나 흔드시는 중이면 거짓 → 서 계실 때 시 방향을 말하지 않음
+    var nachimbanMideum: Bool {
+        let now = Date()
+        let deul = nachimbanDeul.filter { now.timeIntervalSince($0.1) <= 6 }.map { $0.0 }
+        guard nachimban >= 0 else { return false }
+        guard let c = deul.last else { return true }   // 6초 동안 5도 넘게 바뀐 적이 없음 — 가만히 있음
+        for v in deul {
+            var cha = abs(v - c).truncatingRemainder(dividingBy: 360)
+            if cha > 180 { cha = 360 - cha }
+            if cha > 45 { return false }
+        }
+        return true
+    }
+
+    /// 2.503.0 (261207) 시 방향을 셀 때 쓸 「앞쪽」 — 걷는 중이면 움직인 방향, 서 계시면 나침반(흔들리면 -1: 시 방향을 말하지 않음)
+    func apjjok(_ w: Wichi) -> Double {
+        if w.banghyang >= 0 && w.umjik { return w.banghyang }
+        return nachimbanMideum ? nachimban : -1
     }
 
     /// 2.105.0 (261024-I59) 짐작 자리를 버릴 까닭 — 알려 주신 자리(20분 안)나 위성이 확실히 잡은 자리(3시간 안)에서 사람이 갈 수 없는 거리로 건너뛰었으면 버림

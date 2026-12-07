@@ -104,7 +104,7 @@ final class MunIkkeulgi {
             return
         }
         let bang = WichiEngine.bangwi(w.lat, w.lon, m.lat, m.lon)
-        let apjjok = (w.banghyang >= 0 && w.sokdo > 0.8) ? w.banghyang : WichiEngine.shared.nachimban
+        let apjjok = WichiEngine.shared.apjjok(w)   // 2.503.0 걷는 중이면 움직인 방향
         let s = apjjok >= 0 ? WichiEngine.sigyeBanghyang(jeongmyeon: apjjok, mokpyo: bang) : 0
         // 처음, 거리가 3미터 넘게 바뀌었거나 방향이 바뀌었을 때, 아니면 12초마다
         let bakkwim = majimakD < 0 || abs(d - majimakD) >= 3 || (s != 0 && s != majimakSigye)

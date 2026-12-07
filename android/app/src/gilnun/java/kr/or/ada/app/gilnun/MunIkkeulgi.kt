@@ -105,7 +105,7 @@ object MunIkkeulgi {
             return
         }
         val bang = Jeomjido.bangwi(w.lat, w.lon, m.lat, m.lon)
-        val apjjok = if (w.banghyang >= 0 && w.sokdo > 0.8) w.banghyang else Wichi.hapBang
+        val apjjok = Wichi.apjjok(w)   // 2.503.0 걷는 중이면 움직인 방향
         val s = if (apjjok >= 0) Jeomjido.sigyeBanghyang(apjjok, bang) else 0
         val bakkwim = majimakD < 0 || Math.abs(d - majimakD) >= 3 || (s != 0 && s != majimakSigye)
         if (!bakkwim && now - majimakMalT < 12_000L) return

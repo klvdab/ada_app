@@ -54,7 +54,9 @@ data class Jari(
     /** 2.73.0 이용자가 「여기는 ○○역이야」로 알려 주신 자리 */
     val sonJari: Boolean = false,
     /** 2.78.0 (261026-A66) 폰이 빠르기로 재 준 진행 방향(도) — 없으면 -1. banghyang 은 느릴 때 나침반으로 채우므로 차 안 돌기 셈에는 이것만 씀 */
-    val jinhaeng: Double = -1.0
+    val jinhaeng: Double = -1.0,
+    /** 2.503.0 (261207 서울시의회 본관→의원회관, 이사장님 지시, 아이폰과 같음) banghyang 이 실제로 움직인 방향인가(거짓이면 폰 방향 센서) */
+    val umjik: Boolean = false
 )
 
 object Wichi : SensorEventListener, LocationListener {
@@ -233,10 +235,57 @@ object Wichi : SensorEventListener, LocationListener {
         val j = jigeum
         if (heurim && j != null && j.georeumChu && now - j.ttae < 10000) return
         if (majimakWiseong == 0L) majimakWiseong = now
-        val bang = if (l.hasBearing() && l.speed > 1.5f) l.bearing.toDouble() else hapBang
+        // 2.503.0 (261207 서울시의회 본관→의원회관, 이사장님 지시) 걷는 중에는 실제로 움직인 방향을 씀.
+        //   전에는 초속 1.5미터보다 빨라야 움직인 방향을 써서, 사람 걸음(초속 1미터쯤)에서는 늘 폰 방향 센서를 썼음 —
+        //   폰을 쥔 방향이 몸 방향과 다르거나 꺾을 때·서 있을 때 100~200도 틀어져 반대쪽 시 방향을 말하던 일
+        val ub = umjikBangSem(l, ochae0, now)
+        val bang = if (ub >= 0) ub else hapBang
         iegoGijun = georeumSu
         naegi(Jari(l.latitude, l.longitude, ochae0, bang, l.speed.toDouble(), now, false, jjimjak = jjimjak, jjimjakWon = jjimjakWon,
-            jinhaeng = if (l.hasBearing() && l.speed > 0f) l.bearing.toDouble() else -1.0))
+            jinhaeng = if (l.hasBearing() && l.speed > 0f) l.bearing.toDouble() else -1.0, umjik = ub >= 0))
+    }
+
+    /** 2.503.0 최근 방향 센서 값들과 최근 자리들 */
+    private val nachimbanDeul = ArrayDeque<Pair<Double, Long>>()
+    private val umjikJariDeul = ArrayDeque<Triple<Double, Double, Long>>()
+
+    /** 2.503.0 (261207) 실제로 움직인 방향(도) — 모르면 -1.
+     *  ① 폰이 재 준 진행 방향: 초속 0.5미터 이상이고 방향 오차가 40도 안이면
+     *  ② 그것이 없으면 최근 12초 안 자리들로: 10미터 넘게(위치 오차의 0.7배보다 멀리) 움직였으면 그 방향
+     *  멈추셨으면(초속 0.3미터 아래) 모름 — 서 계실 때는 방향 센서 */
+    private fun umjikBangSem(l: Location, ochae: Double, now: Long): Double {
+        if (ochae <= 25) umjikJariDeul.addLast(Triple(l.latitude, l.longitude, now))
+        while (umjikJariDeul.isNotEmpty() && now - umjikJariDeul.first().third > 12000) umjikJariDeul.removeFirst()
+        if (l.hasSpeed() && l.speed < 0.3f) return -1.0
+        if (l.hasBearing() && l.hasSpeed() && l.speed >= 0.5f) {
+            val ba = if (Build.VERSION.SDK_INT >= 26 && l.hasBearingAccuracy()) l.bearingAccuracyDegrees.toDouble() else -1.0
+            if (ba < 0 || ba <= 40) return l.bearing.toDouble()
+        }
+        val f = umjikJariDeul.firstOrNull() ?: return -1.0
+        val d = geori(f.first, f.second, l.latitude, l.longitude)
+        if (d >= maxOf(10.0, ochae * 0.7)) return Jeomjido.bangwi(f.first, f.second, l.latitude, l.longitude)
+        return -1.0
+    }
+
+    /** 2.503.0 (261207) 방향 센서를 믿을 만한가 — 최근 6초 값이 45도 안에 모여 있으면 참(폰을 돌리거나 흔드시는 중이면 거짓) */
+    val nachimbanMideum: Boolean
+        get() {
+            val now = System.currentTimeMillis()
+            val deul = synchronized(nachimbanDeul) { nachimbanDeul.filter { now - it.second <= 6000 }.map { it.first } }
+            if (nachimban < 0) return false
+            val c = deul.lastOrNull() ?: return true
+            for (v in deul) {
+                var cha = Math.abs(v - c) % 360.0
+                if (cha > 180) cha = 360 - cha
+                if (cha > 45) return false
+            }
+            return true
+        }
+
+    /** 2.503.0 시 방향을 셀 때 쓸 「앞쪽」 — 걷는 중이면 움직인 방향, 서 계시면 방향 센서(흔들리면 -1: 시 방향을 말하지 않음) */
+    fun apjjok(w: Jari): Double {
+        if (w.banghyang >= 0 && w.umjik) return w.banghyang
+        return if (nachimbanMideum) hapBang else -1.0
     }
 
     /** 2.73.0 (261024-A61) 짐작 자리를 버릴 까닭 — 알려 주신 자리(20분 안)나 위성이 확실히 잡은 자리(3시간 안)에서 사람이 갈 수 없는 거리로 건너뛰었으면 버림 */
@@ -319,6 +368,10 @@ object Wichi : SensorEventListener, LocationListener {
         var d = Math.toDegrees(ori[0].toDouble()) + pyeongak
         d = ((d % 360.0) + 360.0) % 360.0
         nachimban = d
+        synchronized(nachimbanDeul) {
+            nachimbanDeul.addLast(Pair(d, now))
+            while (nachimbanDeul.isNotEmpty() && now - nachimbanDeul.first().second > 6000) nachimbanDeul.removeFirst()
+        }
         MomSensor.nachimbanNeogi(d)   // 2.1.0 자이로 합성 방향이 나침반 쪽으로 천천히 맞춰지게
     }
 

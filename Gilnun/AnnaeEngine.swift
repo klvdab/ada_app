@@ -755,7 +755,7 @@ final class AnnaeEngine: ObservableObject {
 
     static func sigyeJ(_ w: Wichi, _ lat: Double, _ lon: Double) -> Int {
         let bang = WichiEngine.bangwi(w.lat, w.lon, lat, lon)
-        let apjjok = (w.banghyang >= 0 && w.sokdo > 0.8) ? w.banghyang : WichiEngine.shared.nachimban
+        let apjjok = WichiEngine.shared.apjjok(w)   // 2.503.0 걷는 중이면 움직인 방향
         return apjjok >= 0 ? WichiEngine.sigyeBanghyang(jeongmyeon: apjjok, mokpyo: bang) : 0
     }
 
@@ -916,6 +916,8 @@ final class AnnaeEngine: ObservableObject {
     private func malHagi(_ t: String, _ g: MalGeup = .annae) {
         SoriEngine.shared.mal(t, g)
         majimakMal = Date()
+        // 2.503.0 (261207) 앱이 실제로 한 말을 남김(관리자 폰만) — 「10시로 돌라」 했는지 나중에 맞대어 볼 수 없던 일
+        if TeokAllim.boim { Girok.shared.namgi("annae_mal", ["m": String(t.prefix(120))]) }
     }
 
     // MARK: 2.67.0 (261013-I21, 이사장님 승인 2026-10-13) 걷는 안내 중 목적지에서 멀어짐 — 10월 13일 약수역까지 걷는 안내가 남은 채
@@ -988,7 +990,7 @@ final class AnnaeEngine: ObservableObject {
 
     private func sigye(_ w: Wichi, _ lat: Double, _ lon: Double) -> Int {
         let bang = WichiEngine.bangwi(w.lat, w.lon, lat, lon)
-        let apjjok = (w.banghyang >= 0 && w.sokdo > 0.8) ? w.banghyang : WichiEngine.shared.nachimban
+        let apjjok = WichiEngine.shared.apjjok(w)   // 2.503.0 걷는 중이면 움직인 방향
         return apjjok >= 0 ? WichiEngine.sigyeBanghyang(jeongmyeon: apjjok, mokpyo: bang) : 0
     }
 
@@ -1277,20 +1279,33 @@ final class AnnaeEngine: ObservableObject {
         return d >= 300 ? "약 \(n)걸음, \(Int((d / 10).rounded()) * 10)미터쯤" : "약 \(n)걸음"
     }
 
-    private struct TtGugan { let jong: String; let lat: Double; let lon: Double; let geori: Double }
+    private struct TtGugan { let jong: String; let lat: Double; let lon: Double; let geori: Double; var sijak: Int = -1; var kkeut: Int = -1 }
     private var ttGugan: [TtGugan] = []
     private var ttGuganMi: Set<Int> = []
     private var ttGuganAp: Set<Int> = []
     private var jariGirokT = Date.distantPast
 
-    /// 서버가 아는 건널목·계단·다리·지하도를 열다섯 미터쯤 앞에서 미리, 닿으면 한 번 더. 건널목이면 음향신호기를 저절로 살핌
+    /// 서버가 아는 건널목·계단·다리·지하도를 앞에서 미리, 닿으면 한 번 더. 건널목이면 음향신호기를 저절로 살핌
+    /// 2.503.0 (261207 서울시의회 본관→대한문, 이사장님 지시) 곧은 거리가 아니라 「길을 따라」 남은 거리로 셈.
+    ///   이미 지나간 것(받은 길 위에서 그 구간 끝을 넘으셨으면)은 말하지 않음. 위성 오차가 크면 더 일찍(20~30미터 앞) 알림
     private func guganAllim(_ w: Wichi) -> String? {
+        let tu = ttTuyeong(w)
         for (i, g) in ttGugan.enumerated() where ["건널목", "계단", "다리", "지하도"].contains(g.jong) {
-            let d = WichiEngine.geori(w.lat, w.lon, g.lat, g.lon)
-            if !ttGuganAp.contains(i) && d <= max(4, min(w.ochae, 8)) {
+            if ttGuganAp.contains(i) { continue }
+            var d = WichiEngine.geori(w.lat, w.lon, g.lat, g.lon)
+            if let tu = tu, g.sijak >= 0, g.kkeut > g.sijak, g.kkeut < ttPts.count, tu.dd <= max(30, w.ochae * 2) {
+                if tu.bi >= g.kkeut && d > 6 {   // 이미 지나감
+                    ttGuganAp.insert(i); ttGuganMi.insert(i)
+                    Girok.shared.namgi("gugan_jinam", ["jong": g.jong])
+                    continue
+                }
+                d = ttGilGeori(tu, g.sijak)
+            }
+            // 2.503.0 위치가 2~3초 늦게 따라오므로 걷는 빠르기만큼(최대 6미터) 앞당김
+            if d <= max(4, min(w.ochae, 8)) + min(6, w.sokdo * 3) {
                 ttGuganAp.insert(i)
                 ttGuganMi.insert(i)
-                Girok.shared.namgi("gugan_ap", ["jong": g.jong])
+                Girok.shared.namgi("gugan_ap", ["jong": g.jong, "d": Int(d), "oc": Int(w.ochae)])
                 switch g.jong {
                 case "건널목": return "건널목 앞입니다. 길이 \(gm(g.geori)). 신호와 차 소리를 확인하신 뒤 건너십시오."
                 case "계단": return "계단 앞입니다. 지팡이로 첫 계단을 확인하십시오. 길이 \(gm(g.geori))."
@@ -1298,8 +1313,9 @@ final class AnnaeEngine: ObservableObject {
                 default: return "지하도 입구입니다. 길이 \(gm(g.geori))."
                 }
             }
-            if !ttGuganMi.contains(i) && d <= 15 {
+            if !ttGuganMi.contains(i) && d <= max(20, min(30, w.ochae + 10)) {
                 ttGuganMi.insert(i)
+                Girok.shared.namgi("gugan_miri", ["jong": g.jong, "d": Int(d), "oc": Int(w.ochae)])
                 let josa = (g.jong == "다리" || g.jong == "지하도") ? "가" : "이"
                 var m = "\(gm(d)) 앞에 \(g.jong)\(josa) 있습니다."
                 if g.jong == "건널목" {
@@ -1310,6 +1326,35 @@ final class AnnaeEngine: ObservableObject {
             }
         }
         return nil
+    }
+
+    /// 2.503.0 받은 길 위에 지금 자리를 내린 곳 — bi: 구간 번호, bt: 구간 안 비율, dd: 길까지 거리(미터)
+    private func ttTuyeong(_ w: Wichi) -> (bi: Int, bt: Double, dd: Double)? {
+        guard ttPts.count >= 2 else { return nil }
+        let kx = 111320 * cos(w.lat * .pi / 180), ky = 110540.0
+        var bi = 0, bt = 0.0, bd = Double.greatestFiniteMagnitude
+        for i in 0..<(ttPts.count - 1) {
+            let ax = (ttPts[i].1 - w.lon) * kx, ay = (ttPts[i].0 - w.lat) * ky
+            let bx = (ttPts[i + 1].1 - w.lon) * kx, by = (ttPts[i + 1].0 - w.lat) * ky
+            let dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy
+            var t = l2 > 0 ? -(ax * dx + ay * dy) / l2 : 0
+            t = max(0, min(1, t))
+            let px = ax + t * dx, py = ay + t * dy
+            let dd = (px * px + py * py).squareRoot()
+            if dd < bd { bd = dd; bi = i; bt = t }
+        }
+        return (bi, bt, bd)
+    }
+
+    /// 2.503.0 내린 곳에서 길을 따라 k번째 점까지 거리(이미 지났으면 0)
+    private func ttGilGeori(_ tu: (bi: Int, bt: Double, dd: Double), _ k: Int) -> Double {
+        guard k > tu.bi, k < ttPts.count else { return 0 }
+        let a = ttPts[tu.bi], b = ttPts[tu.bi + 1]
+        let la = a.0 + (b.0 - a.0) * tu.bt, lo = a.1 + (b.1 - a.1) * tu.bt
+        var d = WichiEngine.geori(la, lo, b.0, b.1)
+        var i = tu.bi + 1
+        while i < k { d += WichiEngine.geori(ttPts[i].0, ttPts[i].1, ttPts[i + 1].0, ttPts[i + 1].1); i += 1 }
+        return d
     }
 
     /// 2.117.0 (261027-I71, 이사장님 승인 2026-10-27 「순서대로 모두 고쳐」) 「횡단보도 어디야」, 「왜 횡단보도 말 안 해」, 「계단 있어」의 대답.
@@ -1344,7 +1389,8 @@ final class AnnaeEngine: ObservableObject {
             "la": (w.lat * 1_000_000).rounded() / 1_000_000, "lo": (w.lon * 1_000_000).rounded() / 1_000_000,
             "oc": Int(w.ochae), "bh": Int(w.banghyang), "nc": Int(WichiEngine.shared.nachimban),
             "sd": (w.sokdo * 10).rounded() / 10, "s": sigye(w, mk.0, mk.1),
-            "d": Int(WichiEngine.geori(w.lat, w.lon, mk.0, mk.1)), "gc": w.georeumChu, "ti": ttI
+            "d": Int(WichiEngine.geori(w.lat, w.lon, mk.0, mk.1)), "gc": w.georeumChu, "ti": ttI,
+            "um": w.umjik, "nm": WichiEngine.shared.nachimbanMideum   // 2.503.0 움직인 방향을 썼는가·나침반이 안정했는가
         ])
     }
 
@@ -1385,6 +1431,19 @@ final class AnnaeEngine: ObservableObject {
 
     private func dolgiSigye(_ sign: Int) -> Int {
         switch sign { case -3, -2, -7: return 9; case 2, 3, 7: return 3; case -1: return 11; case 1: return 1; case -98, 98: return 6; default: return 12 }
+    }
+
+    /// 2.503.0 (261207 서울시의회 별관 앞, 서 계신 4분 동안 폰 나침반이 90도↔310도로 뒤집혀 「7시」「11시」가 번갈아 나온 일)
+    ///   서 계시고 나침반이 흔들려 시 방향을 셀 수 없으면 엉뚱한 방향 대신 이것을 30초에 한 번 말함
+    private var heundeullimMalTtae = Date.distantPast
+    private func bangHeundeullimMal(_ w: Wichi, _ s: Int) -> Bool {
+        guard s == 0, !w.umjik, WichiEngine.shared.nachimban >= 0, !WichiEngine.shared.nachimbanMideum else { return false }
+        Girok.shared.namgi("bang_heundeullim", ["nc": Int(WichiEngine.shared.nachimban)])
+        if Date().timeIntervalSince(heundeullimMalTtae) >= 30 {
+            heundeullimMalTtae = Date()
+            malHagi("폰 방향이 흔들려 시 방향을 잡지 못하고 있습니다. 폰을 몸 앞에 똑바로 드시고 잠시 서 계시거나, 길을 따라 몇 걸음 걸으시면 다시 알려 드리겠습니다.")
+        }
+        return true
     }
 
     /// 지금 자리에서 걷는 길까지 몇 미터 떨어졌는지
@@ -1450,6 +1509,7 @@ final class AnnaeEngine: ObservableObject {
     }
 
     private var ttTongsinMot = 0
+    private var dolagamMok: String?   // 2.503.0 돌아가는 길이라고 알린 목적지(한 번만)
     private func ttBatgi(_ w: Wichi, _ lat: Double, _ lon: Double, apMal: String, joyong: Bool = false) {
         guard !ttBatneun, Date().timeIntervalSince(ttMotTtae) > 20 else { return }
         ttBatneun = true
@@ -1479,7 +1539,8 @@ final class AnnaeEngine: ObservableObject {
                 // 2.52.0 길 종류 구간(건널목·계단·다리·지하도)
                 self.ttGugan = ((o["gugan"] as? [[String: Any]]) ?? []).compactMap { g in
                     guard let j = g["jeom"] as? [Double], j.count >= 2, let jong = g["jong"] as? String else { return nil }
-                    return TtGugan(jong: jong, lat: j[0], lon: j[1], geori: Chatgi.su(g["geori"]) ?? 0)
+                    return TtGugan(jong: jong, lat: j[0], lon: j[1], geori: Chatgi.su(g["geori"]) ?? 0,
+                                   sijak: Int(Chatgi.su(g["sijak"]) ?? -1), kkeut: Int(Chatgi.su(g["kkeut"]) ?? -1))
                 }
                 self.ttGuganMi = []
                 self.ttGuganAp = []
@@ -1490,7 +1551,16 @@ final class AnnaeEngine: ObservableObject {
                 self.ttMalTtae = Date()
                 let jeon = Chatgi.su(o["geori"]) ?? 0
                 guard let w2 = WichiEngine.shared.jigeum else { return }
-                if !joyong { self.malHagi(apMal + "걸을 수 있는 길로 안내합니다. 길 따라 \(self.gm(jeon)). " + self.ttDaeumMal(w2)) }
+                // 2.503.0 (261207 서울시의회 본관→의원회관: 곧은 거리 376미터에 길은 765미터, 80미터 앞에서도 166미터 떨어진 회전교차로로 이끔)
+                //   길이 곧은 거리보다 크게 돌아가면 한 번 알림 — 지도 자료에 가까운 입구·지름길이 빠졌을 수 있음
+                let gok = WichiEngine.geori(w2.lat, w2.lon, lat, lon)
+                var dolMal = ""
+                if jeon > max(gok * 1.8, gok + 150), gok < 1500, self.dolagamMok == nil || self.dolagamMok! != "\(lat),\(lon)" {
+                    self.dolagamMok = "\(lat),\(lon)"
+                    dolMal = "이 길은 곧은 거리 \(Annae.geoMal(gok))보다 많이 돌아가는 길입니다. 지도 자료에 가까운 입구가 빠졌을 수 있습니다. "
+                    Girok.shared.namgi("gil_dolagam", ["m": Int(jeon), "gok": Int(gok)])
+                }
+                if !joyong { self.malHagi(apMal + "걸을 수 있는 길로 안내합니다. 길 따라 \(self.gm(jeon)). " + dolMal + self.ttDaeumMal(w2)) }
                 Girok.shared.namgi("gil_ttara", ["m": Int(jeon), "an": self.ttAn.count])
             }
         }
@@ -1521,6 +1591,7 @@ final class AnnaeEngine: ObservableObject {
                 ttMalTtae = now
                 let q = ttApJeom(w)
                 let s = sigye(w, q.0, q.1)
+                if bangHeundeullimMal(w, s) { return true }
                 if s == 12 || s == 11 || s == 1 {
                     if Seoljeong.shared.hwaksinEum { SoriEngine.shared.sori(.hwaksin) }
                 } else if s != 0 {
@@ -1559,6 +1630,7 @@ final class AnnaeEngine: ObservableObject {
             ttMalTtae = now
             let q = ttApJeom(w)   // 2.143.0 길을 따라 15미터 앞 자리
             let s = sigye(w, q.0, q.1)
+            if bangHeundeullimMal(w, s) { return true }
             if s == 12 || s == 11 || s == 1 {
                 if Seoljeong.shared.hwaksinEum { SoriEngine.shared.sori(.hwaksin) }
             } else if s != 0 {
@@ -1573,7 +1645,7 @@ final class AnnaeEngine: ObservableObject {
 
     private func georeumAnnae(_ w: Wichi, ireum mok: String, lat: Double, lon: Double, jungan: Bool, _ y: Yeojeong) {
         jariGirok(w, lat, lon)   // 2.52.0 걷는 자리 기록(관리자 폰만)
-        JidoGeot.shared.wichi(w.lat, w.lon, bang: (w.banghyang >= 0 && w.sokdo > 0.8) ? w.banghyang : nil)   // 2.123.0 걸을 때 지도 알림(시험 중)
+        JidoGeot.shared.wichi(w.lat, w.lon, bang: (w.banghyang >= 0 && w.umjik) ? w.banghyang : nil)   // 2.123.0 걸을 때 지도 알림(시험 중)
         let d = WichiEngine.geori(w.lat, w.lon, lat, lon)
         if !jungan { meoreojimBoda(w, d, mok) }   // 2.67.0 목적지에서 멀어짐
         let beom = jungan ? max(15, min(w.ochae, 30)) : (bg != nil ? max(5, min(w.ochae, 10)) : max(12, min(w.ochae, 25)))   // 2.48.0 볼거리면 더 가까이
