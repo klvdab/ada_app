@@ -52,6 +52,23 @@ enum MunBanghyang {
     }
 }
 
+extension MunBanghyang {
+    /// 2.502.0 (261207, 이사장님 「받아서 적용해 줘」) 서울교통공사 빠른하차정보 — 내리실 역에서 계단·엘리베이터·에스컬레이터와 가장 가까운 칸-문 번호.
+    ///   나스 jeom/ppareun.php(공공데이터포털 getFstExit, 7일마다 새로 받음). 지난 역(jeon)으로 가는 방향을 가림. 올라가는지 내려가는지는 자료에 없음
+    static func ppareun(_ hoseon: String, _ yeok: String, jeon: String) {
+        guard hoBeonho(hoseon) != nil else { return }
+        Task {
+            let o = await Chatgi.json("ppareun.php", ["ho": hoseon.replacingOccurrences(of: " ", with: ""), "yeok": yeok, "jeon": jeon])
+            guard let m = o?["mal"] as? String, !m.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            await MainActor.run {
+                SoriEngine.shared.mal("\(yeok)역 빠른 하차입니다. " + m)
+                Girok.shared.namgi("ppareun", ["yeok": yeok, "ho": hoseon])
+            }
+        }
+    }
+}
+
 /// ③ 내리실 때 폰 움직임 기록 — 서기 전 브레이크(열차가 가는 쪽)와 내리신 뒤 첫걸음 쪽을 같은 틀(나침반 없이 회전 감지기 기준)에서 재어 기록.
 ///   판정은 실제 승차 기록을 모아 맞는지 살핀 뒤에 씀 — 지금은 기록만 하고 말로 알려 드리지 않음
 final class MunHwagin {

@@ -487,6 +487,7 @@ object JihacheolEngine : SensorEventListener {
             val dn = ireum(g0.jina[i + 1])
             mal = "${ji}역입니다. 다음 ${dn}역에서 내려 ${g0.gugan[hj2 + 1].hoseon}으로 갈아타십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
             MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
+            Ppareun.malhagi(hoseon, dn, ji)
         } else if (nam <= 0) {
             kkeutnam = true
             mal = "${ji}역입니다. 내리십시오."
@@ -498,6 +499,7 @@ object JihacheolEngine : SensorEventListener {
             val dn = ireum(g0.jina[i + 1])
             mal = "${ji}역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
             MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
+            Ppareun.malhagi(hoseon, dn, ji)
         } else if (nam == 2) {
             mal = "${ji}역입니다. 두 역 뒤에 내리십니다."
         } else {

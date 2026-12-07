@@ -454,6 +454,7 @@ final class JihacheolEngine {
             let dn = JihacheolEngine.ireum(g.jina[g.i + 1])
             mal = "\(ji)역입니다. 다음 \(dn)역에서 내려 \(g.gugan[hj2 + 1].hoseon)으로 갈아타십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi: tanSi)
             MunHwagin.shared.sijakHagi(dn, yesang: MunBanghyang.si(hoseon, dn))
+            MunBanghyang.ppareun(hoseon, dn, jeon: ji)
         } else if nam <= 0 {
             g.kkeutnam = true
             mal = "\(ji)역입니다. 내리십시오."
@@ -465,6 +466,7 @@ final class JihacheolEngine {
             let dn = JihacheolEngine.ireum(g.jina[g.i + 1])
             mal = "\(ji)역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi: tanSi)
             MunHwagin.shared.sijakHagi(dn, yesang: MunBanghyang.si(hoseon, dn))
+            MunBanghyang.ppareun(hoseon, dn, jeon: ji)
         } else if nam == 2 {
             mal = "\(ji)역입니다. 두 역 뒤에 내리십니다."
         } else {

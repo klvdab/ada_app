@@ -58,6 +58,21 @@ object MunBanghyang {
     }
 }
 
+/** 2.502.0 (261207, 이사장님 「받아서 적용해 줘」, 아이폰과 같음) 서울교통공사 빠른하차정보 — 내리실 역 계단·엘리베이터·에스컬레이터와 가까운 칸-문 번호(나스 jeom/ppareun.php) */
+object Ppareun {
+    private val main = Handler(Looper.getMainLooper())
+    fun malhagi(hoseon: String, yeok: String, jeon: String) {
+        if (MunBanghyang.hoBeonho(hoseon) == null) return
+        Tongsin.json("ppareun.php", mapOf("ho" to hoseon.replace(" ", ""), "yeok" to yeok, "jeon" to jeon)) { o ->
+            val m = o?.optString("mal", "") ?: ""
+            if (m.isNotEmpty()) main.postDelayed({
+                Sori.mal("${yeok}역 빠른 하차입니다. $m")
+                Girok.namgi("ppareun", mapOf("yeok" to yeok, "ho" to hoseon))
+            }, 4000)
+        }
+    }
+}
+
 /** ③ 내리실 때 폰 움직임 기록 — 나침반 없이 회전 감지기 기준 틀에서 수평 가속과 돈 각도를 기록. 판정은 실제 승차 기록을 모아 살핀 뒤에 씀 */
 object MunHwagin : SensorEventListener {
     private var sm: SensorManager? = null
