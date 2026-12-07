@@ -68,6 +68,14 @@ object JihacheolEngine : SensorEventListener {
     private val yj get() = YeojeongEngine
     val gil: JihaGil? get() = yj.jigeum?.jiha
 
+    /** 2.503.0 「교대역 부산1호선」 → "부산" (부산·대구·대전·광주 도시철도). 서울·수도권이면 null */
+    fun jiyeok(ireum: String): String? {
+        val k = ireum.indexOf("역 ")
+        if (k < 0) return null
+        val dwi = ireum.substring(k + 2)
+        return listOf("부산", "대구", "대전", "광주").firstOrNull { dwi.contains(it) }
+    }
+
     fun ireum(n: String): String = if (n.endsWith("역")) n.dropLast(1) else n
 
     fun sijak(c: Context) {
@@ -237,7 +245,10 @@ object JihacheolEngine : SensorEventListener {
                 if (k >= ssang.size) { machim(null, fromDeul[0], toDeul[0]); return }
                 val (f, t) = ssang[k]
                 bon += 1
-                Tongsin.json("yeok.php", mapOf("a" to "gil", "from" to f.yeok, "to" to t.yeok)) { o ->
+                // 2.503.0 (261208, 아이폰과 같음) 지방 도시철도 — 역 이름 뒤 노선으로 지역을 알려 줌
+                val q = HashMap(mapOf("a" to "gil", "from" to f.yeok, "to" to t.yeok))
+                (jiyeok(f.ireum) ?: jiyeok(t.ireum))?.let { q["jiyeok"] = it }
+                Tongsin.json("yeok.php", q) { o ->
                     if (o != null && o.optBoolean("ok", false)) machim(o, f, t) else dae(k + 1)
                 }
             }

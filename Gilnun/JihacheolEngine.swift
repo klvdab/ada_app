@@ -170,7 +170,10 @@ final class JihacheolEngine {
             for t in toDeul {
                 if f.yeok == t.yeok { continue }
                 bon += 1
-                if let r = await Chatgi.json("yeok.php", ["a": "gil", "from": f.yeok, "to": t.yeok]), (r["ok"] as? Bool) == true {
+                // 2.503.0 (261208, 이사장님 「부산을 비롯한 전국을 대상으로」) 지방 도시철도 — 역 이름 뒤 노선(「교대역 부산1호선」)으로 지역을 알려 줌(서울 교대역과 섞이지 않게)
+                var q = ["a": "gil", "from": f.yeok, "to": t.yeok]
+                if let jy = JihacheolEngine.jiyeok(f.ireum) ?? JihacheolEngine.jiyeok(t.ireum) { q["jiyeok"] = jy }
+                if let r = await Chatgi.json("yeok.php", q), (r["ok"] as? Bool) == true {
                     o = r; from = f; to = t
                     break bakkat
                 }
@@ -203,6 +206,13 @@ final class JihacheolEngine {
     }
 
     private struct Yeok { let yeok: String; let ireum: String; let lat: Double; let lon: Double }
+
+    /// 2.503.0 「교대역 부산1호선」 → "부산" (부산·대구·대전·광주 도시철도). 서울·수도권이면 nil
+    static func jiyeok(_ ireum: String) -> String? {
+        guard let r = ireum.range(of: "역 ") else { return nil }
+        let dwi = String(ireum[r.upperBound...])
+        return ["부산", "대구", "대전", "광주"].first { dwi.contains($0) }
+    }
 
     /// 2.40.0 가장 가까운 역까지의 거리(미터) — 역 근처에서 탄 것인지 볼 때
     static func gakkaunYeokGeori(_ lat: Double, _ lon: Double) async -> Double? {
