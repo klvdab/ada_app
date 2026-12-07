@@ -35,6 +35,29 @@ object JbMalgeotgi {
     private var malJungSori = false
     private var silpae = 0
     private var dasiR: Runnable? = null
+    /** 2.502.0 (261207, 이사장님 승인 「1」) 못 알아들은 때를 셈 — 소리는 났는데 못 알아들음(nomatch)·말이 없어 시간 넘김(sigan)·자봉이 말하는 중이라 버림(beorim).
+     *  12-07 자봉 「음성도 제대로 알아듣지 못할 때가 많다」 — 이 셈이 기록에 없어 몇 번을 놓쳤는지 알 수 없었음 */
+    private var semNomatch = 0
+    private var semSigan = 0
+    private var semBeorim = 0
+    private var semJal = 0
+    private var semGijeok = 0L
+    private val beorimMal = ArrayList<String>()
+
+    private fun semNamgi(dan: String) {
+        if (semNomatch + semBeorim + semJal == 0) return
+        Girok.namgi("jb_malgeotgi_sem", mapOf("dan" to dan, "jal" to semJal, "nomatch" to semNomatch, "sigan" to semSigan,
+            "beorim" to semBeorim, "beorim_mal" to beorimMal.joinToString(" / ").take(200)))
+        semNomatch = 0; semSigan = 0; semBeorim = 0; semJal = 0; beorimMal.clear()
+        semGijeok = System.currentTimeMillis()
+    }
+
+    /** 2.502.0 인터넷이 되는가 — 되면 폰의 구글 받아쓰기(더 잘 알아들음), 안 되면 폰 안 받아쓰기 */
+    private fun inteonet(c: Context): Boolean = try {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val nc = cm.getNetworkCapabilities(cm.activeNetwork)
+        nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (e: Exception) { false }
 
     /** 설정 — 처음값 켬 */
     fun sseunda(c: Context): Boolean = c.getSharedPreferences("jabong", Context.MODE_PRIVATE).getBoolean("jb.malgeotgi", true)
@@ -45,11 +68,13 @@ object JbMalgeotgi {
         if (kyeojim) return
         if (!MalDeutgi.heorakItda(c) || !MalDeutgi.sseulSuItda(c)) { Girok.namgi("jb_malgeotgi", mapOf("ok" to false)); return }
         kyeojim = true; silpae = 0
-        Girok.namgi("jb_malgeotgi", mapOf("ok" to true, "gigi" to gigiAn(c)))
+        semNomatch = 0; semSigan = 0; semBeorim = 0; semJal = 0; beorimMal.clear(); semGijeok = System.currentTimeMillis()
+        Girok.namgi("jb_malgeotgi", mapOf("ok" to true, "gigi" to gigiAn(c), "inteonet" to inteonet(c)))
         dasiYeolgi(600)
     }
 
     fun datgi() {
+        if (kyeojim) semNamgi("kkeut")
         kyeojim = false
         dasiR?.let { main.removeCallbacks(it) }; dasiR = null
         jamgeum()
@@ -85,9 +110,12 @@ object JbMalgeotgi {
         // 자봉이 말하는 동안은 열지 않음 — 끝나면 곧 다시
         if (Sori.malhaneunJung) { dasiYeolgi(400); return }
         jamgeum()
+        // 2.502.0 (261207, 이사장님 승인 「1」) 인터넷이 되면 폰의 구글 받아쓰기를 먼저 — 폰 안 받아쓰기는 지하철처럼 시끄러운 곳에서 잘 놓침
+        val ont = inteonet(c)
         val r = try {
-            if (gigiAn(c)) SpeechRecognizer.createOnDeviceSpeechRecognizer(c) else SpeechRecognizer.createSpeechRecognizer(c)
+            if (!ont && gigiAn(c)) SpeechRecognizer.createOnDeviceSpeechRecognizer(c) else SpeechRecognizer.createSpeechRecognizer(c)
         } catch (e: Exception) { null }
+        if (System.currentTimeMillis() - semGijeok > 300000L) semNamgi("5bun")
         if (r == null) { silpae += 1; dasiYeolgi(minOf(30000L, 2000L * silpae)); return }
         sr = r
         malJari = null; malJungSori = false
@@ -109,7 +137,9 @@ object JbMalgeotgi {
                 val jari = malJari
                 val beorim = malJungSori || Sori.malhaneunJung
                 jamgeum()
+                if (beorim && ls.isNotEmpty()) { semBeorim += 1; if (beorimMal.size < 10) beorimMal.add(ls[0].take(30)) }
                 if (!beorim && ls.isNotEmpty()) {
+                    semJal += 1
                     try { Geurigi.malgeotgiBadeum(ls, jari) } catch (e: Exception) { Girok.namgi("jb_malgeotgi_oryu", mapOf("e" to (e.message ?: "").take(80))) }
                 }
                 dasiYeolgi(250)
@@ -122,6 +152,8 @@ object JbMalgeotgi {
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { kyeojim = false; return }
                     else -> { silpae += 1; minOf(20000L, 1500L * silpae) }
                 }
+                if (error == SpeechRecognizer.ERROR_NO_MATCH) semNomatch += 1
+                if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) semSigan += 1
                 if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) Girok.namgi("jb_malgeotgi_e", mapOf("e" to error))
                 dasiYeolgi(swim)
             }
@@ -130,7 +162,7 @@ object JbMalgeotgi {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !ont)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)

@@ -22,6 +22,17 @@ final class JabongMalgeotgi: ObservableObject {
     private var deutneun = false
     private var yeollinTtae = Date()
     private var silpae = 0
+    /// 2.502.0 (261207, 이사장님 승인 「1」) 못 알아들은 때를 셈 — 빈 대답(bin)·자봉이 말하는 중이라 버림(beorim)·마이크를 못 엶(motyeom)
+    ///   12-07 자봉 「음성도 제대로 알아듣지 못할 때가 많다」 — 이 셈이 기록에 없어 몇 번을 놓쳤는지 알 수 없었음
+    private var semJal = 0, semBin = 0, semBeorim = 0, semMotyeom = 0
+    private var semGijeok = Date()
+    private var beorimMal: [String] = []
+    private func semNamgi(_ dan: String) {
+        guard semJal + semBin + semBeorim + semMotyeom > 0 else { return }
+        Girok.shared.namgi("jb_malgeotgi_sem", ["dan": dan, "jal": semJal, "bin": semBin, "beorim": semBeorim, "motyeom": semMotyeom,
+                                               "beorim_mal": String(beorimMal.joined(separator: " / ").prefix(200))])
+        semJal = 0; semBin = 0; semBeorim = 0; semMotyeom = 0; beorimMal = []; semGijeok = Date()
+    }
 
     func sijak() {
         guard !kyeojim else { return }
@@ -30,12 +41,14 @@ final class JabongMalgeotgi: ObservableObject {
             return
         }
         kyeojim = true; silpae = 0
+        semJal = 0; semBin = 0; semBeorim = 0; semMotyeom = 0; beorimMal = []; semGijeok = Date()
         Girok.shared.namgi("jb_malgeotgi", ["ok": true])
         dasi(0.6)
     }
 
     func datgi() {
         guard kyeojim else { return }
+        semNamgi("kkeut")
         kyeojim = false
         if deutneun { deutneun = false; MalDeutgi.shared.meomchugi() }
     }
@@ -58,13 +71,17 @@ final class JabongMalgeotgi: ObservableObject {
         if SoriEngine.shared.malhaneunJung || JeomGeurigi.shared.malDeutneun { dasi(0.4); return }
         deutneun = true
         yeollinTtae = Date()
+        if Date().timeIntervalSince(semGijeok) > 300 { semNamgi("5bun") }
         let ok = MalDeutgi.shared.myeongryeong(gidarim: 10) { [weak self] alts in
             guard let s = self else { return }
             s.deutneun = false
             MalDeutgi.shared.meomchugi()
             guard s.kyeojim else { return }
             let beorim = SoriEngine.shared.malhaneunJung
+            if alts.isEmpty { s.semBin += 1 }
+            if beorim, !alts.isEmpty { s.semBeorim += 1; if s.beorimMal.count < 10 { s.beorimMal.append(String((alts.first ?? "").prefix(30))) } }
             if !beorim, !alts.isEmpty {
+                s.semJal += 1
                 // 말한 길이 — 글자 수로 어림(한 글자 0.2초, 1초 멈춤 더함), 그만큼 앞의 걸음 자리
                 let gil = Double((alts.first ?? "").count) * 0.2 + 1.0
                 JeomGeurigi.shared.malgeotgiBadeum(alts, apCho: gil)
@@ -73,6 +90,7 @@ final class JabongMalgeotgi: ObservableObject {
             s.dasi(0.25)
         }
         if !ok {
+            semMotyeom += 1
             deutneun = false
             silpae += 1
             dasi(min(20, 1.5 * Double(silpae)))

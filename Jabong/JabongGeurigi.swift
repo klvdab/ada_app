@@ -111,6 +111,8 @@ struct GrGil: Codable, Identifiable {
     var yeok: GrYeok? = nil   // 2.44.0 (자봉 6단계) 지하철역 안 토막 — 역 이름과 출발·도착 자리
     // 2.11.0 올리기 — 협회 창고 번호와 서버 점검에서 나온 손볼 곳
     var seobeoId: String? = nil
+    var bin: Bool? = nil           // 2.502.0 (261207) 걸음이 거의 없어 올리지 않은 빈 길
+    var ireumDaegi: Bool? = nil    // 2.502.0 (261207) 협회 점지도 이름을 아직 못 고침(앱을 다시 열 때 다시)
     var heum: [String]? = nil
     var heumSaek: [String]? = nil   // 2.13.0 고칠 곳의 빛깔(빨강·주황·노랑)
     var butakId: String? = nil      // 2.14.0 길손님 「그려 주세요」 부탁으로 그린 길
@@ -879,7 +881,15 @@ final class JeomGeurigi: ObservableObject {
         alrigi(mal + " " + JeomGeurigi.gilIlgiMal(g), malhagi: true)   // 2.43.0 다 걸은 뒤 남긴 표시를 차례로 읽어 드림
         mitGyeonjugi(g.id)   // 2.20.0
         let oid = g.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.olligi(oid, jadong: true) }   // 다음 판 — 「다 걸었습니다」를 누르면 저절로 올림
+        // 2.502.0 (261207, 이사장님 승인 「1」) 도착지 이름이 없으면 바로 올리지 않고 1분 기다림 — 그사이 「이름 적기」로 적으시면 그 이름으로 올라감
+        //   (12-07 도착지가 주소로 올라가 봉사자가 당황). 늦게 적으셔도 올린 뒤 협회 점지도 이름이 함께 바뀜
+        let ireumEopseum = g.to.isEmpty
+        DispatchQueue.main.asyncAfter(deadline: .now() + (ireumEopseum ? 60 : 1.5)) { self.olligi(oid, jadong: true) }   // 다음 판 — 「다 걸었습니다」를 누르면 저절로 올림
+        if ireumEopseum {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                SoriEngine.shared.mal("도착지 이름이 없습니다. 1분 안에 그린 길 화면의 이름 적기로 도착지 이름을 적으시면 그 이름으로 올립니다. 늦게 적으셔도 협회 점지도 이름이 함께 바뀝니다.", .jeongbo)
+            }
+        }
         // 도착한 자리 주소를 저절로 적음
         // 261019 이사장님 승인 「1」 — 도착지 이름을 넣으셨으면 그 이름을 같은 길로 알림(주소는 이름이 없을 때만)
         let id = g.id
@@ -1857,12 +1867,41 @@ final class JeomGeurigi: ObservableObject {
             if !c.isEmpty { geurinGil[i].from = c }
             if !d.isEmpty { geurinGil[i].to = d }
             mokJeojang()
+            // 2.502.0 (261207, 이사장님 승인 「1」) 이미 협회에 올린 길이면 협회 점지도 이름도 함께 고침
+            if geurinGil[i].olim, geurinGil[i].seobeoId != nil {
+                geurinGil[i].ireumDaegi = true
+                mokJeojang()
+                alrigi("이름을 적었습니다." + (c.isEmpty ? "" : " 출발지 \(c).") + (d.isEmpty ? "" : " 도착지 \(d).") + " 협회 점지도 이름도 고칩니다.")
+                ireumOllim(id, malhagi: true)
+                return
+            }
         } else if gil != nil {
             if !c.isEmpty { gil?.from = c }
             if !d.isEmpty { gil?.to = d }
             jeojang()
         } else { return }
         alrigi("이름을 적었습니다." + (c.isEmpty ? "" : " 출발지 \(c).") + (d.isEmpty ? "" : " 도착지 \(d)."))
+    }
+
+    /// 2.502.0 (261207) 협회 점지도 이름 고치기 — 못 고치면 ireumDaegi 를 남겨 앱을 다시 열 때 또 해 봄
+    private func ireumOllim(_ id: String, malhagi: Bool) {
+        guard let g = geurinGil.first(where: { $0.id == id }), let sid = g.seobeoId else { return }
+        let q = ["a": "ireum", "id": sid, "jabong": JabongNae.shared.beonho, "from": g.from, "to": g.to]
+        Task {
+            let r = await Chatgi.json("jeom.php", q)
+            await MainActor.run {
+                let ok = (r?["ok"] as? Bool) == true
+                let msg = (r?["msg"] as? String) ?? ""
+                Girok.shared.namgi("jb_ireum_ollim", ["seobeo": sid, "ok": ok, "msg": r == nil ? "tongsin" : msg])
+                if ok || msg.contains("올린 봉사자만"), let i = self.geurinGil.firstIndex(where: { $0.id == id }) {
+                    self.geurinGil[i].ireumDaegi = nil
+                    self.mokJeojang()
+                }
+                if malhagi {
+                    self.alrigi(ok ? "협회 점지도 이름도 고쳤습니다." : (r == nil ? "인터넷이 안 되어 협회 점지도 이름은 나중에 저절로 고칩니다." : "협회 점지도 이름은 고치지 못했습니다. \(msg)"))
+                }
+            }
+        }
     }
 
     /// 그린 길 지우기 — 폰 안의 길과 그 길의 목소리 토막만 지움(올린 길은 협회 창고에 남음)
@@ -1882,6 +1921,13 @@ final class JeomGeurigi: ObservableObject {
     func olligi(_ id: String, jadong: Bool = false) {
         guard !olliJung, let g = geurinGil.first(where: { $0.id == id }) else { return }
         if g.olim { if !jadong { alrigi("이미 올린 길입니다. 길눈에 실려 있습니다.") }; return }
+        // 2.502.0 (261207, 이사장님 승인 「1」) 걸음이 10걸음도 안 되는 빈 길은 올리지 않음(12-07 「TEST」 0걸음·4초 0걸음 길이 올라감)
+        if g.georeum < 10 && g.yeok == nil {
+            if let i = geurinGil.firstIndex(where: { $0.id == id }) { geurinGil[i].bin = true; mokJeojang() }
+            Girok.shared.namgi("jb_bin_gil", ["id": id, "georeum": g.georeum])
+            alrigi("걸음이 거의 없는 빈 길이라 협회로 올리지 않았습니다. 폰에는 남겨 두었습니다.")
+            return
+        }
         olliJung = true
         jadongOlli = jadong
         if !jadong { alrigi("길을 협회로 올립니다. 협회 점검까지 잠시 걸립니다.") }
@@ -1894,7 +1940,9 @@ final class JeomGeurigi: ObservableObject {
     /// 다음 판 — 아직 못 올린 길(다 걸은 것만)을 하나씩 조용히 올림 — 앱이 다시 앞으로 올 때 부름
     func motOllinOlligi() {
         guard !olliJung, sangtae == .swim else { return }
-        if let g = geurinGil.first(where: { !$0.olim && !$0.meomchum && $0.kkeut != nil && $0.heum == nil }) { olligi(g.id, jadong: true) }
+        if let g = geurinGil.first(where: { !$0.olim && !$0.meomchum && $0.kkeut != nil && $0.heum == nil && $0.bin != true }) { olligi(g.id, jadong: true); return }
+        // 2.502.0 못 고친 협회 점지도 이름을 다시 고침
+        if let g = geurinGil.first(where: { $0.ireumDaegi == true }) { ireumOllim(g.id, malhagi: false) }
     }
 
     private func olligiDap(_ id: String, _ g: GrGil, _ r: [String: Any]?) {

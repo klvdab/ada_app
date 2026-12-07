@@ -2,12 +2,19 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.500.0"
-    static let bild = "261201-I45"
+    static let pan = "2.502.0"
+    static let bild = "261207-I46"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.502.0", bild: "261207-I46", nal: "2026-12-07", naeyong: [
+            "★봉사자가 당황하던 일 바로잡음(12-07 이다현 선생님 그린 길 9개 전수조사, 이사장님 승인 「1」) — 이미 올린 길도 이름 고치기를 하면 협회 점지도 이름이 함께 바뀜(전에는 폰 안만 바뀜)",
+            "도착지 이름이 없으면 다 걸었습니다 뒤 1분 기다렸다 올림 — 그사이 이름 적기로 적으면 그 이름으로 올라감, 늦게 적어도 협회 이름이 함께 바뀜",
+            "걸음이 10걸음도 안 되는 빈 길은 올리지 않고 폰에만 남김(12-07 「TEST」 0걸음·4초 0걸음 길이 올라간 일)",
+            "말하며 걷기 — 못 알아들은 때·자봉이 말하는 중이라 버린 말을 세어 기록(몇 번 놓쳤는지 알 수 있게), 안드로이드는 인터넷이 되면 폰 구글 받아쓰기를 먼저 씀",
+            "도움말 「그린 길 올리기」·「출발지와 도착지 이름」 고침"
+        ]),
         Gochim(pan: "2.500.0", bild: "261201-I45", nal: "2026-12-01", naeyong: [
             "★이사장님 약수역 시험(2026-12-01) 뒤 결정 — 그리는 동안 조용히: 방향 안내·되묻기 없음, 말하거나 누른 것은 그대로 남기고 진동, 저절로 찾은 것은 말없이 다른 진동, 말하는 때는 시작·여기가 끝·물을 때",
             "역 안 출발 도장 — 지금 선 출구 하나(3호선 약수역 5번 출구)를 찾아 맞습니까 한 번, 도착은 미리 고르지 않고 여기가 끝을 찍은 자리(마지막 표시로 이름)",

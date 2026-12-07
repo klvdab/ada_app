@@ -863,10 +863,13 @@ object Geurigi {
         gil = null
         alrigi(mal + " " + gilIlgiMal(g), malhagi = true)   // 2.44.0 다 걸은 뒤 남긴 표시를 차례로 읽어 드림
         mitGyeonjugi(g.optString("id"))   // 2.21.0
-        val oid = g.optString("id"); main.postDelayed({ olligi(oid, jadong = true) }, 1500)   // 다음 판 — 「다 걸었습니다」를 누르면 저절로 올림
+        // 2.502.0 (261207, 이사장님 승인 「1」) 도착지 이름이 없으면 바로 올리지 않고 1분 기다림 — 그사이 「이름 적기」로 적으시면 그 이름으로 올라감
+        //   (12-07 도착지가 주소로 올라가 봉사자가 당황). 늦게 적으셔도 올린 뒤 협회 점지도 이름이 함께 바뀜
+        val dochak = g.optString("to", "")
+        val oid = g.optString("id"); main.postDelayed({ olligi(oid, jadong = true) }, if (dochak.isEmpty()) 60000L else 1500L)   // 다음 판 — 「다 걸었습니다」를 누르면 저절로 올림
+        if (dochak.isEmpty()) main.postDelayed({ Sori.mal("도착지 이름이 없습니다. 1분 안에 그린 길 화면의 이름 적기로 도착지 이름을 적으시면 그 이름으로 올립니다. 늦게 적으셔도 협회 점지도 이름이 함께 바뀝니다.", MalGeup.JEONGBO) }, 4000L)
         // 도착한 자리 주소를 저절로 적음
         // 261019 이사장님 승인 「1」 — 도착지 이름을 넣으셨으면 그 이름을 알리고 주소는 적지도 말하지도 않음
-        val dochak = g.optString("to", "")
         val w = Wichi.jigeum
         if (dochak.isNotEmpty()) {
             Sori.mal("도착지는 ${dochak}입니다.", MalGeup.JEONGBO)
@@ -1439,6 +1442,14 @@ object Geurigi {
             if (c.isNotEmpty()) o.put("from", c)
             if (d.isNotEmpty()) o.put("to", d)
             mokJeojang()
+            // 2.502.0 (261207, 이사장님 승인 「1」) 이미 협회에 올린 길이면 협회 점지도 이름도 함께 고침
+            //   (12-07 이다현 선생님: 올린 뒤 이름을 적어도 협회 점지도는 주소 그대로라 당황)
+            if (o.optBoolean("olim", false) && o.optString("seobeoId").isNotEmpty()) {
+                o.put("ireumDaegi", true); mokJeojang()
+                alrigi("이름을 적었습니다." + (if (c.isEmpty()) "" else " 출발지 ${c}.") + (if (d.isEmpty()) "" else " 도착지 ${d}.") + " 협회 점지도 이름도 고칩니다.")
+                ireumOllim(o, malhagi = true)
+                return
+            }
         } else {
             val g = gil ?: return
             if (c.isNotEmpty()) g.put("from", c)
@@ -1446,6 +1457,19 @@ object Geurigi {
             jeojang()
         }
         alrigi("이름을 적었습니다." + (if (c.isEmpty()) "" else " 출발지 ${c}.") + (if (d.isEmpty()) "" else " 도착지 ${d}."))
+    }
+
+    /** 2.502.0 (261207) 협회 점지도 이름 고치기 — 못 고치면 ireumDaegi 를 남겨 앱을 다시 열 때 또 해 봄 */
+    private fun ireumOllim(o: JSONObject, malhagi: Boolean) {
+        val sid = o.optString("seobeoId"); if (sid.isEmpty()) return
+        val q = mapOf("a" to "ireum", "id" to sid, "jabong" to JabongNae.beonho, "from" to o.optString("from", ""), "to" to o.optString("to", ""))
+        JbTongsin.getJson("jeom.php", q) { r ->
+            val ok = r?.optBoolean("ok", false) == true
+            Girok.namgi("jb_ireum_ollim", mapOf("seobeo" to sid, "ok" to ok, "msg" to (r?.optString("msg") ?: "tongsin")))
+            if (ok || (r != null && r.optString("msg").contains("올린 봉사자만"))) { o.remove("ireumDaegi"); mokJeojang() }
+            if (malhagi) alrigi(if (ok) "협회 점지도 이름도 고쳤습니다." else if (r == null) "인터넷이 안 되어 협회 점지도 이름은 나중에 저절로 고칩니다." else "협회 점지도 이름은 고치지 못했습니다. ${r.optString("msg")}")
+            bakkwim?.invoke()
+        }
     }
 
     /** 그리는 중인 길의 출발지 이름 */
@@ -1473,6 +1497,13 @@ object Geurigi {
         if (olliJung) return
         val g = gilChatgi(id) ?: return
         if (g.optBoolean("olim", false)) { if (!jadong) alrigi("이미 올린 길입니다. 길눈에 실려 있습니다."); return }
+        // 2.502.0 (261207, 이사장님 승인 「1」) 걸음이 10걸음도 안 되는 빈 길은 올리지 않음(12-07 「TEST」 0걸음·「종로3가역 8-4」 4초 0걸음이 올라감)
+        if (g.optInt("georeum", 0) < 10 && !g.has("yeok")) {
+            g.put("bin", true); mokJeojang()
+            Girok.namgi("jb_bin_gil", mapOf("id" to id, "georeum" to g.optInt("georeum", 0)))
+            alrigi("걸음이 거의 없는 빈 길이라 협회로 올리지 않았습니다. 폰에는 남겨 두었습니다.")
+            return
+        }
         olliJung = true
         jadongOlli = jadong
         if (!jadong) alrigi("길을 협회로 올립니다. 협회 점검까지 잠시 걸립니다.")
@@ -1489,7 +1520,12 @@ object Geurigi {
         if (olliJung || sangtae != Sangtae.SWIM) return
         for (i in 0 until geurinGil.length()) {
             val o = geurinGil.optJSONObject(i) ?: continue
-            if (!o.optBoolean("olim", false) && !o.optBoolean("meomchum", false) && o.has("kkeut") && !o.has("heum")) { olligi(o.optString("id"), jadong = true); return }
+            if (!o.optBoolean("olim", false) && !o.optBoolean("meomchum", false) && !o.optBoolean("bin", false) && o.has("kkeut") && !o.has("heum")) { olligi(o.optString("id"), jadong = true); return }
+        }
+        // 2.502.0 못 고친 협회 점지도 이름을 다시 고침
+        for (i in 0 until geurinGil.length()) {
+            val o = geurinGil.optJSONObject(i) ?: continue
+            if (o.optBoolean("ireumDaegi", false)) { ireumOllim(o, malhagi = false); return }
         }
     }
     fun motOllinSu(): Int = (0 until geurinGil.length()).count { i -> geurinGil.optJSONObject(i)?.let { !it.optBoolean("olim", false) && !it.optBoolean("meomchum", false) && it.has("kkeut") } == true }
