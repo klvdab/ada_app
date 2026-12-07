@@ -44,6 +44,8 @@ T0 = [0.0]; cap = []
 def jamak(en, ko): cap.append((time.time() - T0[0], en, ko)); L('자막', round(time.time() - T0[0], 1), en)
 
 apk = sys.argv[2]
+L('root:', sh('adb root'), sh('adb wait-for-device'))
+time.sleep(3)
 L(sh(f'adb install -r -g {apk}')[-200:])
 for p in ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'NEARBY_WIFI_DEVICES']:
     adb(f'pm grant {PKG} android.permission.{p}')
@@ -62,8 +64,10 @@ tap(r'무대 영상 녹화: 꺼짐'); time.sleep(3); dialogs(); chk('mudae_kyeom
 for _ in range(3):
     if any(re.search('현장 방송 시작', s) for s in texts()): break
     adb('input keyevent 4'); time.sleep(2)
-jamak('Start the live broadcast: microphone + camera start in a foreground service', '현장 방송 시작 — 마이크와 카메라가 포그라운드 서비스로 시작')
-tap(r'현장 방송 시작'); time.sleep(6); dialogs(); time.sleep(6); chk('bangsong'); L('방송 화면:', texts()[:60])
+jamak('Start the live broadcast: microphone + camera run in a foreground service (test device: venue router check skipped)', '현장 방송 시작 — 마이크와 카메라가 포그라운드 서비스로 동작 (시험 기기라 공유기 확인은 건너뜀)')
+# 흉내 기계에는 행사장 공유기(플린트 2)가 없어 화면의 공유기 확인을 지날 수 없음 — 방송 일꾼(ByodService)을 앱이 하는 그대로 직접 시작
+L('일꾼 시작:', adb(f'am start-foreground-service -n {PKG}/kr.or.ada.app.byod.ByodService'))
+time.sleep(10); dialogs(); time.sleep(4); chk('bangsong'); L('방송 화면:', texts()[:60])
 L('서비스:', '\n'.join([l for l in adb(f'dumpsys activity services {PKG}').splitlines() if re.search(r'ServiceRecord|isForeground|foregroundServiceType|types=', l)][:12]))
 time.sleep(8)
 jamak('Leave the app: recording and broadcasting continue in the background', '앱 밖으로 나가도 녹화와 방송은 계속됨')
@@ -71,6 +75,7 @@ adb('input keyevent 3'); time.sleep(6); chk('home')
 jamak('The ongoing notification "LVD 송출 중" shows the user that camera and microphone are in use', '알림 「LVD 송출 중」으로 카메라·마이크 사용을 알림')
 adb('cmd statusbar expand-notifications'); time.sleep(8); chk('allim'); L('알림:', texts()[:30])
 adb('cmd statusbar collapse'); time.sleep(2)
+time.sleep(1)
 cam = adb('dumpsys media.camera')
 L('카메라 사용:', '\n'.join([l for l in cam.splitlines() if re.search(r'Client|Package|PID|open', l, re.I)][:15]))
 mic = adb('dumpsys audio')
@@ -78,7 +83,7 @@ L('마이크 사용:', '\n'.join([l for l in mic.splitlines() if re.search(r'kr\
 jamak('Back to the app: the stage video and audio description kept running', '앱으로 돌아오면 무대 영상과 해설이 그대로 이어짐')
 adb(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(8); dialogs(); chk('dolaom'); L('돌아옴:', texts()[:40])
 jamak('Stop the broadcast: camera and microphone are released', '방송을 마치면 카메라와 마이크를 놓음')
-tap(r'방송 (끝|마치|멈추)|그만'); time.sleep(4); dialogs(); time.sleep(3); chk('kkeut'); L('끝:', texts()[:30])
+tap(r'현장 방송 멈추기'); time.sleep(2); tap(r'한 번 더 누르면 방송을 멈춥니다', 2, False); time.sleep(4); dialogs(); time.sleep(3); chk('kkeut'); L('끝:', texts()[:30])
 time.sleep(2)
 adb('pkill -INT screenrecord'); time.sleep(4); rec.wait(timeout=20)
 L(sh(f'adb pull /sdcard/fgs.mp4 {OUT}/won.mp4'))
