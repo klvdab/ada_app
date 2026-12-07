@@ -1585,7 +1585,7 @@ object AnnaeEngine {
             var dolMal = ""
             if (jeon > max(gok * 1.8, gok + 150) && gok < 1500 && dolagamMok != "$lat,$lon") {
                 dolagamMok = "$lat,$lon"
-                dolMal = "이 길은 곧은 거리 ${geoMal(gok)}보다 많이 돌아가는 길입니다. 지도 자료에 가까운 입구가 빠졌을 수 있습니다. "
+                dolMal = "이 길은 곧은 거리 ${Jeomjido.geoMal(gok)}보다 많이 돌아가는 길입니다. 지도 자료에 가까운 입구가 빠졌을 수 있습니다. "
                 Girok.namgi("gil_dolagam", mapOf("m" to jeon.toInt(), "gok" to gok.toInt()))
             }
             if (!joyong) malHagi(apMal + "걸을 수 있는 길로 안내합니다. 길 따라 ${gm(jeon)}. " + dolMal + ttDaeumMal(w2))
