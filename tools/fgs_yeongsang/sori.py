@@ -11,7 +11,7 @@ cap, gil = sg['cap'], sg['gil']
 N = lambda t: ('N', t); V = lambda t: ('V', t); G = lambda t: ('G', t); K = lambda b=1: ('K', b)
 # 장면 0은 첫 자막 앞(첫 화면), 그다음은 자막 차례와 같음
 DAEBON = [
-    [N('사단법인 한국시각장애인현장영상해설협회의 LVD 송출 앱입니다.')],
+    [N('사단법인 한국시각장애인현장영상해설협회.'), N('LVD 송출 앱입니다.')],
     [N('LVD 송출은 현장영상해설사가 공연장과 행사장에서 시각장애인 관람객에게 해설 방송을 보내는 앱입니다.'),
      N('이 앱이 화면 밖에서도 카메라와 마이크를 쓰는 까닭을 보여 드리겠습니다.')],
     [K(), V('무대 영상 녹화, 꺼짐, 누르면 켭니다, 단추'), K(2),
@@ -28,6 +28,7 @@ DAEBON = [
      N('방송을 멈추면 카메라와 마이크를 곧바로 놓습니다. 사용자가 시작하고 멈추는 동안에만 카메라와 마이크를 씁니다.')],
 ]
 def sori(jul):
+    jul = [(k, t.replace('LVD', '엘 브이 디') if isinstance(t, str) else t) for k, t in jul]
     out = []
     for k, t in jul:
         if k == 'K': out.append(ttak(t)); continue
