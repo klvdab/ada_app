@@ -38,13 +38,27 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: python3 tools/fgs_yeongsang/jjikgi.py /tmp/nae /tmp/apk/byod.apk
-      - name: 자막 입히기
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 목소리 도구(길눈 사용법 동영상과 같은 것)
         run: |
-          cd /tmp/nae && ls -l
-          if [ -f won.mp4 ]; then
-            ffmpeg -y -loglevel error -i won.mp4 -vf "scale=1080:2400,ass=jamak.ass" -c:v libx264 -pix_fmt yuv420p -crf 26 -preset veryfast -an fgs_camera_mic.mp4 && ls -l fgs_camera_mic.mp4
-            ffmpeg -y -loglevel error -ss 30 -i fgs_camera_mic.mp4 -frames:v 1 jamak_30s.png || true
-          fi
+          pip install -q sherpa-onnx==1.13.8 numpy soundfile librosa
+          mkdir -p tts && cd tts
+          curl -sSL -o st.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2
+          tar xjf st.tar.bz2 && rm st.tar.bz2
+          curl -sSL -o sv.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2
+          tar xjf sv.tar.bz2 --wildcards '*/model.int8.onnx' '*/tokens.txt' && rm sv.tar.bz2
+      - name: 목소리·따닥 소리·자막 입히기
+        env:
+          SUPERTONIC: ${{ github.workspace }}/tts/sherpa-onnx-supertonic-tts-int8-2026-03-06/
+          SENSEVOICE: ${{ github.workspace }}/tts/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          cd /tmp/nae && ls -l && cd -
+          python3 tools/fgs_yeongsang/sori.py /tmp/nae /tmp/nae/fgs_camera_mic.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_type -of csv=p=0 /tmp/nae/fgs_camera_mic.mp4
+          ffmpeg -y -loglevel error -ss 40 -i /tmp/nae/fgs_camera_mic.mp4 -frames:v 1 /tmp/nae/jamak_40s.png || true
+          rm -rf /tmp/nae/jo
       - name: 갈래에 올리기·나스로 보내기
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

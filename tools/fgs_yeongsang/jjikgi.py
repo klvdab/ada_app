@@ -96,4 +96,6 @@ with open(OUT + '/jamak.ass', 'w', encoding='utf-8') as f:
     for i, (t, en, ko) in enumerate(cap):
         e = cap[i + 1][0] if i + 1 < len(cap) else ln
         f.write(f'Dialogue: 0,{ts(t)},{ts(e)},J,,0,0,0,,{en}\\N{ko}\n')
+import json
+json.dump({'cap': cap, 'gil': ln}, open(OUT + '/sigan.json', 'w', encoding='utf-8'), ensure_ascii=False)
 L('끝, 길이', round(ln, 1))
