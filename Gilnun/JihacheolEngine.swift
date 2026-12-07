@@ -211,6 +211,7 @@ final class JihacheolEngine {
     static func jiyeok(_ ireum: String) -> String? {
         guard let r = ireum.range(of: "역 ") else { return nil }
         let dwi = String(ireum[r.upperBound...])
+        if dwi.contains("동해선") || dwi.contains("김해") { return "부산" }   // 부산 동해선·부산김해경전철
         return ["부산", "대구", "대전", "광주"].first { dwi.contains($0) }
     }
 

@@ -73,6 +73,7 @@ object JihacheolEngine : SensorEventListener {
         val k = ireum.indexOf("역 ")
         if (k < 0) return null
         val dwi = ireum.substring(k + 2)
+        if (dwi.contains("동해선") || dwi.contains("김해")) return "부산"   // 부산 동해선·부산김해경전철
         return listOf("부산", "대구", "대전", "광주").firstOrNull { dwi.contains(it) }
     }
 
