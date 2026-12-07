@@ -42,7 +42,7 @@ def dialogs(_k=[0]):
 def _dialogs():
     for _ in range(5):
         tx = texts(); hit = None
-        for p in [r'^Wait$', r'^기다리기$', r'^앱 사용 중에만 허용$', r'^허용$', r'^While using the app$', r'^Allow$', r'^확인$', r'^OK$', r'^계속$', r'^나중에$', r'^닫기$']:
+        for p in [r'^Close app$', r'^앱 닫기$', r'^Wait$', r'^앱 사용 중에만 허용$', r'^허용$', r'^While using the app$', r'^Allow$', r'^확인$', r'^OK$', r'^계속$', r'^나중에$', r'^닫기$']:
             if any(re.search(p, s) for s in tx): hit = p; break
         if not hit: return
         L('대화창:', [s for s in tx][:15]); tap(hit, 1, False)
@@ -56,6 +56,7 @@ L(sh(f'adb install -r -g {apk}')[-200:])
 for p in ['CAMERA', 'RECORD_AUDIO', 'POST_NOTIFICATIONS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'NEARBY_WIFI_DEVICES']:
     adb(f'pm grant {PKG} android.permission.{p}')
 adb(f'dumpsys deviceidle whitelist +{PKG}')
+adb('settings put global hide_error_dialogs 1'); adb('settings put global anr_show_background 0')
 adb('input keyevent 3'); time.sleep(20); dialogs(); time.sleep(5); dialogs()   # 흉내 기계가 막 켜져 「응답 없음」 창이 뜨는 것을 먼저 치움
 adb(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1'); time.sleep(8); dialogs()
 chk('cheot'); L('첫 화면:', texts()[:60])
