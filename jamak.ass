@@ -1,0 +1,18 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 2400
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: J,Noto Sans CJK KR,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB0000000,0,0,0,0,100,100,0,0,3,2,0,2,40,40,120,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:02.00,0:00:21.44,J,,0,0,0,,LVD Songchul: live audio description broadcast app for blind audiences\NLVD 송출 — 시각장애인을 위한 현장영상해설 방송 앱
+Dialogue: 0,0:00:21.44,0:00:36.65,J,,0,0,0,,Turn ON "Stage video recording" (back camera records the stage)\N무대 영상 녹화 켜기 — 뒤 카메라로 무대를 녹화
+Dialogue: 0,0:00:36.65,0:01:04.84,J,,0,0,0,,Start the live broadcast: microphone + camera run in a foreground service (test device: venue router check skipped)\N현장 방송 시작 — 마이크와 카메라가 포그라운드 서비스로 동작 (시험 기기라 공유기 확인은 건너뜀)
+Dialogue: 0,0:01:04.84,0:01:11.65,J,,0,0,0,,Leave the app: recording and broadcasting continue in the background\N앱 밖으로 나가도 녹화와 방송은 계속됨
+Dialogue: 0,0:01:11.65,0:01:24.95,J,,0,0,0,,The ongoing notification "LVD 송출 중" shows the user that camera and microphone are in use\N알림 「LVD 송출 중」으로 카메라·마이크 사용을 알림
+Dialogue: 0,0:01:24.95,0:01:39.36,J,,0,0,0,,Back to the app: the stage video and audio description kept running\N앱으로 돌아오면 무대 영상과 해설이 그대로 이어짐
+Dialogue: 0,0:01:39.36,0:02:11.11,J,,0,0,0,,Stop the broadcast: camera and microphone are released\N방송을 마치면 카메라와 마이크를 놓음

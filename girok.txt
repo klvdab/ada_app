@@ -1,0 +1,48 @@
+root: restarting adbd as root
+ 
+Performing Streamed Install
+Success
+
+첫 화면: ['LVD 송출. 주관 사단법인 한국시각장애인현장영상해설협회', '사단법인 한국시각장애인현장영상해설협회 로고, 점자 lvd와 영문 LVD', 'LVD 송출', '주관 사단법인 한국시각장애인현장영상해설협회', '현장영상해설사 이름', '현장영상해설사 전화번호 (인터넷 방송에 꼭 필요합니다)', '번호 다 넣었습니다', '행사 이름 (비워 두면 날짜와 시각)', '현장 방송 시작', 'BYOD 방송이 꺼져 있습니다. 공유기: 플린트 2.', '인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.', '인터넷 방송 시작']
+자막 2.0 LVD Songchul: live audio description broadcast app for blind audiences
+누름: 더 보기 540 2248
+더 보기: ['BYOD 방송이 꺼져 있습니다. 공유기: 플린트 2.', '인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.', '인터넷 방송 시작', 'TV해설방송 하기', '교육 녹화 시작', '더 보기 접기', '무대 영상 녹화: 꺼짐. 누르면 켭니다']
+자막 21.4 Turn ON "Stage video recording" (back camera records the stage)
+누름: 무대 영상 녹화: 꺼짐. 누르면 켭니다 540 2252
+켠 뒤: ['현장 방송 시작', 'BYOD 방송이 꺼져 있습니다. 공유기: 플린트 2.', '인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.', '인터넷 방송 시작', 'TV해설방송 하기', '교육 녹화 시작', '더 보기 접기', '무대 영상 녹화: 켜짐. 누르면 끕니다']
+자막 36.7 Start the live broadcast: microphone + camera run in a foreground service (test device: venue router check skipped)
+일꾼 시작: Starting service: Intent { cmp=kr.or.ada.byod/kr.or.ada.app.byod.ByodService }
+
+방송 화면: ['현장 방송 멈추기', '송출 시작', 'BYOD 방송 중입니다. 듣는 분 0명. 소리 받는 곳: 태블릿 마이크. 공유기: 플린트 2 와이파이(현장영상해설방송)나 랜선에 붙지 않았습니다. 이 기기를 공유기에 붙이십시오.', '무대 영상: 녹화 중, 지금까지 0분', '현장 점검']
+서비스:   * ServiceRecord{ff206fd u0 kr.or.ada.byod/kr.or.ada.app.byod.ByodService}
+    isForeground=true foregroundId=4455 types=000000C0 foregroundNoti=Notification(channel=byod_bangsong shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 vis=PRIVATE)
+자막 64.8 Leave the app: recording and broadcasting continue in the background
+자막 71.7 The ongoing notification "LVD 송출 중" shows the user that camera and microphone are in use
+알림: ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Camera in use', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'Silent', 'LVD 송출', 'Collapse', 'LVD 송출 중', '듣는 분 0명', 'Android System', 'Expand', '2', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'Configure AT Translated Set 2 keyboard', 'Tap to select language and layout', 'Manage', '12:28\u202f', 'Mon, Dec 7', 'Applications are using your camera and microphone.']
+카메라 사용: Active Camera Clients:
+(Camera ID: 0, Cost: 100, PID: 6268, Score: 0, State: 2User Id: 0, Client Package Name: kr.or.ada.byod, Conflicting Client Devices: {})
+  12-07 12:27:55 : CONNECT device 0 client for package kr.or.ada.byod (PID 6268)
+  12-07 12:28:42 : Device 0 is open. Client instance dump:
+    Client priority score: 0 state: 2
+    Client PID: 6268
+    Client package: kr.or.ada.byod
+  CameraDeviceClient[0] (0x7c6ada2ac9b0) dump:
+    Current client UID 10192
+  Device 1 is closed, no client instance
+**********Dumpsys from previous open session**********
+**********End of Dumpsys from previous open session**********
+마이크 사용: Events log: dynamic policy events (logged when command received by AudioService)
+RecordActivityMonitor dump time: 12:28:42 PM
+  session:129 -- source client=VOICE_RECOGNITION, dev=1ch 16000Hz ENCODING_PCM_16BIT -- uid:10192 -- patch:19 -- pack:kr.or.ada.byod -- format client=1ch 16000Hz ENCODING_PCM_16BIT, dev=1ch 16000Hz ENCODING_PCM_16BIT -- silenced:false -- effects client=, dev=
+Events log: recording activity received by AudioService
+12-07 12:27:54:691 rec update riid:119 uid:10192 session:129 src:VOICE_RECOGNITION not silenced pack:kr.or.ada.byod
+Events log: volume changes (logged when command received by AudioService)
+자막 85.0 Back to the app: the stage video and audio description kept running
+돌아옴: ['현장 방송 멈추기', '송출 시작', 'BYOD 방송 중입니다. 듣는 분 0명. 소리 받는 곳: 태블릿 마이크. 공유기: 플린트 2 와이파이(현장영상해설방송)나 랜선에 붙지 않았습니다. 이 기기를 공유기에 붙이십시오.', '무대 영상: 녹화 중, 지금까지 0분', '현장 점검']
+자막 99.4 Stop the broadcast: camera and microphone are released
+누름: 현장 방송 멈추기 540 136
+못 찾음: 한 번 더 누르면|현장 방송 멈추기 | 화면 글자: ['현장 방송 시작', 'BYOD 방송이 꺼져 있습니다. 공유기: 플린트 2. 공유기: 플린트 2 와이파이(현장영상해설방송)나 랜선에 붙지 않았습니다. 이 기기를 공유기에 붙이십시오.', '인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.', '인터넷 방송 시작', 'TV해설방송 하기', '교육 녹화 시작', '더 보기 접기']
+끝: ['현장 방송 시작', 'BYOD 방송이 꺼져 있습니다. 공유기: 플린트 2. 공유기: 플린트 2 와이파이(현장영상해설방송)나 랜선에 붙지 않았습니다. 이 기기를 공유기에 붙이십시오.', '인터넷 방송: 현장영상해설사 전화번호가 비어 있어, 이대로면 BYOD 방송만 나가고 인터넷 방송은 나가지 않습니다. 위 전화번호 칸에 협회 명단의 번호를 넣으십시오.', '인터넷 방송 시작', 'TV해설방송 하기', '교육 녹화 시작', '더 보기 접기']
+/sdcard/fgs.mp4: 1 file pulled, 0 skipped. 213.0 MB/s (6600192 bytes in 0.030s)
+
+끝, 길이 131.1
