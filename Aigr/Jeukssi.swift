@@ -1,4 +1,4 @@
-// AI 안경 시험 아이폰 — 즉시 겹 (0.1.0판, 빌드 261208-AG1, 새방클, 이사장님 승인 2026-12-08)
+// AI 안경 시험 아이폰 — 즉시 겹 (0.1.0판 261208-AG1 새방클 · 0.2.0판 261208-AG2 대클: 아는 얼굴 알아보기·얼굴 등록, 이사장님 승인 2026-12-08)
 // 서버에 가지 않고, 사용료 없이 폰 안에서 곧바로(이사장님 말씀 「사람 눈이 보는 것처럼 비춰지면 바로 말로」):
 // 글자 바로 읽기 — 카메라에 글자가 비치면 곧바로 읽음(협회 현장영상해설 원칙의 즉시 알림). 같은 글은 되풀이하지 않음(원칙 나3·가2)
 // 사람 알림 — 앞에 사람이 나타나면 시계 방향과 거리로 짧게(원칙 다5, 가1). 다른 물체는 모델 조사 뒤 대클 형님과 의논해 넣음
@@ -17,6 +17,8 @@ var saramKyeojim = false
 var banghyang: CGImagePropertyOrientation = .right
 /// 말할 것이 생기면 부름(화면 쪽에서)
 var malhae: ((String) -> Void)?
+/// 얼굴 등록 중이면 장면마다 (얼굴 수, 얼굴이 하나일 때 그 특징)을 넘김
+var deungrok: ((Int, [Float]?) -> Void)?
 
 private var bappeum = false
 private var majimakT = Date.distantPast
@@ -30,7 +32,7 @@ private var malhanSaram = ""
 private var malhanSaramT = Date.distantPast
 
 func jangmyeon(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
-guard geulKyeojim || saramKyeojim, !bappeum, Date().timeIntervalSince(majimakT) > 0.6 else { return }
+guard geulKyeojim || saramKyeojim || deungrok != nil, !bappeum, Date().timeIntervalSince(majimakT) > 0.6 else { return }
 bappeum = true
 majimakT = Date()
 jq.async { self.salpigi(pb, bh); self.bappeum = false } // 카메라 줄을 막지 않게 따로
@@ -39,6 +41,11 @@ jq.async { self.salpigi(pb, bh); self.bappeum = false } // 카메라 줄을 막�
 private let jq = DispatchQueue(label: "aigr.jeukssi")
 
 private func salpigi(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
+if let d = deungrok {
+let e = Eolgul.shared.eolgulDeul(pb, bh)
+DispatchQueue.main.async { d(e.count, e.count == 1 ? e[0].1 : nil) }
+return
+}
 var yocheong: [VNRequest] = []
 let geulR = VNRecognizeTextRequest()
 geulR.recognitionLevel = .accurate // 한국어는 accurate 에서만
@@ -50,7 +57,7 @@ if saramKyeojim { yocheong.append(saramR) }
 let h = VNImageRequestHandler(cvPixelBuffer: pb, orientation: bh, options: [:])
 do { try h.perform(yocheong) } catch { return }
 if geulKyeojim { geul(geulR.results ?? []) }
-if saramKyeojim { saram(saramR.results ?? []) }
+if saramKyeojim { saram(saramR.results ?? [], pb, bh) }
 }
 
 private func geul(_ rs: [VNRecognizedTextObservation]) {
@@ -75,7 +82,11 @@ let mal = "글자. " + String(t.prefix(200))
 DispatchQueue.main.async { self.malhae?(mal) }
 }
 
-private func saram(_ rs: [VNHumanObservation]) {
+private static func sigye(_ x: CGFloat) -> String {
+x < 0.2 ? "10시" : x < 0.4 ? "11시" : x < 0.6 ? "12시" : x < 0.8 ? "1시" : "2시"
+}
+
+private func saram(_ rs: [VNHumanObservation], _ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
 let isseum = rs.filter { $0.confidence >= 0.5 }
 guard !isseum.isEmpty else {
 if !malhanSaram.isEmpty && Date().timeIntervalSince(malhanSaramT) > 3 { malhanSaram = "" }
@@ -84,12 +95,26 @@ return
 // 가장 가까운(큰) 사람 하나로 방향·거리
 let keun = isseum.max { $0.boundingBox.height < $1.boundingBox.height }!
 let x = keun.boundingBox.midX
-let si: String = x < 0.2 ? "10시" : x < 0.4 ? "11시" : x < 0.6 ? "12시" : x < 0.8 ? "1시" : "2시"
+let si = Jeukssi.sigye(x)
 let h = keun.boundingBox.height
 let geori: String = h > 0.6 ? "가까이" : h > 0.3 ? "조금 떨어진 곳" : "멀리"
 let su = isseum.count
-let mal = (su == 1 ? "사람, " : "사람 \(su)명, 가장 가까운 사람 ") + "\(si) \(geori)"
-let yeolsoe = "\(su)-\(si)-\(geori)"
+var mal = (su == 1 ? "사람, " : "사람 \(su)명, 가장 가까운 사람 ") + "\(si) \(geori)"
+var yeolsoe = "\(su)-\(si)-\(geori)"
+// 아는 얼굴 — 등록한 분이 있으면 이름과 자리(확실하지 않으면 「일 수 있습니다」)
+if Eolgul.shared.isseum {
+var ireumMal: [String] = []
+for (bx, tj) in Eolgul.shared.eolgulDeul(pb, bh) {
+guard let r = Eolgul.shared.arabogi(tj) else { continue }
+let s2 = Jeukssi.sigye(bx.midX)
+ireumMal.append(r.1 ? "\(r.0) 님 \(s2)" : "\(r.0) 님일 수 있습니다, \(s2)")
+}
+if !ireumMal.isEmpty {
+mal = (su == 1 ? "사람, " : "사람 \(su)명, ") + ireumMal.joined(separator: ", ") + (su == 1 ? " \(geori)" : "")
+yeolsoe += "-" + ireumMal.joined()
+Girok.shared.namgi("eolgul_arabom", ["su": ireumMal.count])
+}
+}
 // 바뀌었을 때만, 같아도 8초 지나면 한 번 더
 if yeolsoe == malhanSaram && Date().timeIntervalSince(malhanSaramT) < 8 { return }
 malhanSaram = yeolsoe

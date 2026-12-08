@@ -4,6 +4,7 @@
 // 찍힐 때 「땡」 · 해설 기다리기(3초마다, 20분까지, 오면 띠링과 함께 읽음) · 같은 사진으로 이어 묻기 · 다음(더 자세히)
 // 다시 듣기 · 찍은 사진 보기 · 고칠 점 보내기 · 지난 시험 불러오기
 // 앱에서 더한 것(즉시 겹): 글자 바로 읽기, 사람 알림 — 서버 없이 폰 안에서.
+// 0.2.0(261208-AG2, 대클): 아는 얼굴 — 허락받은 분의 얼굴을 등록해 두고 사람 알림 때 이름으로 알려 드림(폰 안에만 둠).
 import SwiftUI
 import UIKit
 import AVFoundation
@@ -31,6 +32,10 @@ static let shared = Sangtae()
 @Published var kameraMakhim = false
 @Published var maikMakhim = false
 @Published var haeseolChokjeom = false
+@Published var eolgulIreum = ""
+@Published var eolgulHeorak = false
+@Published var deungrokJung = false
+@Published var aneunEolgul: [AneunEolgul] = Eolgul.shared.mokrok
 
 private(set) var K: String = UserDefaults.standard.string(forKey: "aigrK") ?? ""
 private var gidarim: Timer?
@@ -287,6 +292,71 @@ private func jeukssiMal(_ t: String) {
 // 해설을 읽는 중이면 끊지 않음(귀를 막지 않게) — 사람 알림만은 끼어듦(원칙 가1)
 if Sori.shared.malhaneunJung && !t.hasPrefix("사람") { return }
 Sori.shared.allim(t)
+}
+
+// MARK: 아는 얼굴 — 등록·지우기
+
+func eolgulDeunggi() {
+let ireum = eolgulIreum.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !ireum.isEmpty else { allim("등록할 분 이름을 먼저 넣어 주십시오."); return }
+guard eolgulHeorak else { allim("등록할 분께 얼굴 등록을 말씀드리고 허락을 받은 뒤, 「허락을 받았습니다」를 켜 주십시오."); return }
+guard !deungrokJung else { return }
+deungrokJung = true
+Jeukssi.shared.banghyang = Kamera.banghyang()
+UIApplication.shared.isIdleTimerDisabled = true
+allim("\(ireum) 님 얼굴이 카메라 가운데 오게 폰을 들어 주십시오. 다섯 번 찍으면 끝납니다.")
+Girok.shared.namgi("eolgul_deungrok_sijak")
+var moeum: [[Float]] = []
+let sijak = Date()
+var majimakMal = Date()
+Kamera.shared.kyeogi { ok in
+guard ok else {
+self.deungrokKkeut()
+self.kameraMakhim = Kamera.heorakSangtae != .authorized
+self.allim("카메라를 열지 못했습니다. 아래 「설정 열기」 단추로 카메라를 허용해 주십시오.")
+return
+}
+Jeukssi.shared.deungrok = { [weak self] su, tj in
+guard let self = self, self.deungrokJung else { return }
+if let tj = tj {
+moeum.append(tj)
+Sori.shared.jan()
+if moeum.count >= 5 {
+Eolgul.shared.deunggi(ireum, moeum)
+self.aneunEolgul = Eolgul.shared.mokrok
+self.deungrokKkeut()
+self.eolgulIreum = ""
+self.eolgulHeorak = false
+Girok.shared.namgi("eolgul_deungrok_ok", ["su": self.aneunEolgul.count])
+self.allim("\(ireum) 님 얼굴을 등록했습니다. 사람 알림을 켜 두면 이분이 앞에 오실 때 이름으로 알려 드립니다.")
+}
+return
+}
+if Date().timeIntervalSince(sijak) > 20 {
+self.deungrokKkeut()
+Girok.shared.namgi("eolgul_deungrok_mot", ["moeum": moeum.count])
+self.allim("20초 동안 얼굴을 다섯 번 찍지 못해 등록을 멈췄습니다. 밝은 곳에서 얼굴 정면을 한 번 더 비춰 주십시오.")
+return
+}
+if Date().timeIntervalSince(majimakMal) > 4 {
+majimakMal = Date()
+Sori.shared.allim(su == 0 ? "얼굴이 잡히지 않습니다. 폰을 조금씩 움직여 주십시오." : "얼굴이 둘 이상입니다. 한 분만 비치게 해 주십시오.")
+}
+}
+}
+}
+
+private func deungrokKkeut() {
+Jeukssi.shared.deungrok = nil
+deungrokJung = false
+UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim
+}
+
+func eolgulJiugi(_ e: AneunEolgul) {
+Eolgul.shared.jiugi(e.id)
+aneunEolgul = Eolgul.shared.mokrok
+Girok.shared.namgi("eolgul_jiugi")
+allim("\(e.ireum) 님 얼굴을 지웠습니다.")
 }
 
 // MARK: 고칠 점·지난 시험

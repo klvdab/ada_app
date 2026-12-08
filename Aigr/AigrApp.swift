@@ -9,8 +9,8 @@ import UIKit
 import AVFoundation
 
 enum Pan {
-static let PAN = "0.1.0" // 0.1.0(261208-AG1) 첫 판 — 웹 시험 화면 1.3.4의 기능 모두와 즉시 겹(글자 바로 읽기·사람 알림)(새방클, 이사장님 승인 2026-12-08 「승인」)
-static let BILD = "261208-AG1"
+static let PAN = "0.2.0" // 0.2.0(261208-AG2) 아는 얼굴(등록한 분을 이름으로 알림), 해설은 제미나이로 몇 초 만에(대클, 이사장님 승인 2026-12-08 「1」) · 0.1.0(261208-AG1) 첫 판(새방클)
+static let BILD = "261208-AG2"
 }
 
 @main
@@ -91,6 +91,7 @@ struct Bburi: View {
 @ObservedObject var s = Sangtae.shared
 @State private var bimil = ""
 @State private var doumal = false
+@State private var jiulEolgul: AneunEolgul? = nil
 @AccessibilityFocusState private var haeseolChokjeom: Bool
 @FocusState private var bimilChokjeom: Bool
 
@@ -133,6 +134,29 @@ Toggle("글자 바로 읽기", isOn: Binding(get: { s.geulKyeojim }, set: { s.ge
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 Toggle("사람 알림", isOn: Binding(get: { s.saramKyeojim }, set: { s.saramBakkugi($0) }))
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+}
+
+Group {
+Meori(geul: "아는 얼굴 (폰 안에만 둠)")
+TextField("등록할 분 이름", text: $s.eolgulIreum)
+.font(.title3).padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+.foregroundStyle(Saek.geom)
+.accessibilityLabel("등록할 분 이름. 받아쓰기로 말하셔도 됩니다")
+Toggle("허락을 받았습니다", isOn: $s.eolgulHeorak)
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+.accessibilityHint("등록할 분께 얼굴 등록을 말씀드리고 허락을 받으셨으면 켜 주십시오")
+Danchu(s.deungrokJung ? "얼굴 찍는 중" : "얼굴 등록하기") { s.eolgulDeunggi() }
+ForEach(s.aneunEolgul) { e in
+HStack {
+Text(e.ireum).font(.title3).foregroundStyle(.white)
+.frame(maxWidth: .infinity, alignment: .leading)
+Button("지우기") { jiulEolgul = e }
+.font(.title3.weight(.bold)).foregroundStyle(Saek.norang)
+.accessibilityLabel("\(e.ireum) 님 얼굴 지우기")
+}
+.padding(.vertical, 4)
+}
 }
 
 Group {
@@ -209,6 +233,10 @@ Text("AI 안경 시험 \(Pan.PAN) (\(Pan.BILD))").font(.footnote).foregroundStyl
 SajinBogi(id: s.sajinBogi ?? "", k: s.K)
 }
 .sheet(isPresented: $doumal) { Doumal() }
+.alert("\(jiulEolgul?.ireum ?? "") 님 얼굴을 지울까요?", isPresented: Binding(get: { jiulEolgul != nil }, set: { if !$0 { jiulEolgul = nil } })) {
+Button("지우기", role: .destructive) { if let e = jiulEolgul { s.eolgulJiugi(e) }; jiulEolgul = nil }
+Button("그대로 두기", role: .cancel) { jiulEolgul = nil }
+}
 }
 }
 
