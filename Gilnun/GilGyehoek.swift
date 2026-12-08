@@ -64,9 +64,13 @@ final class GilGyehoek: ObservableObject {
 
     // MARK: 여쭙기·정하기
 
-    func jeanHagi(_ l: [Gyehoek]) {
+    /// 2.503.0 (261208, 이사장님 승인 「1」) 「거제도에서 서울까지」처럼 떠나는 곳을 말씀하신 미리 알아보기 — 그 곳(이름, 위도, 경도). 보통 계획이면 nil
+    var miriButeo: (String, Double, Double)?
+
+    func jeanHagi(_ l: [Gyehoek], miri: (String, Double, Double)? = nil) {
         hubo = l
         huboI = 0
+        miriButeo = miri
         Girok.shared.namgi("gyehoek_jean", ["mok": String((l.first?.mokjeok ?? "").prefix(30)), "su": l.count,
                                             "gil": l.first.map { GilGyehoek.galraeMal($0) } ?? "", "bun": l.first?.chong ?? 0])
     }
@@ -90,6 +94,7 @@ final class GilGyehoek: ObservableObject {
 
     /// 여쭌 길로 정함 — 첫 차례를 돌려줌
     func hwakjeong() -> Gugan? {
+        guard miriButeo == nil else { return nil }   // 떠나는 곳이 지금 자리가 아닌 미리 알아보기는 바로 안내하지 않음
         guard var g = jeanJung else { return nil }
         g.i = 0
         g.sijak = Date()
@@ -108,6 +113,7 @@ final class GilGyehoek: ObservableObject {
         jigeum = nil
         hubo = []
         huboI = 0
+        miriButeo = nil
         sigye?.invalidate()
         sigye = nil
         UserDefaults.standard.removeObject(forKey: GilGyehoek.KI)

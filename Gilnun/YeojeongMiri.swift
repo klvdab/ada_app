@@ -58,6 +58,10 @@ final class YeojeongMiri: ObservableObject {
     /// 출발 — 여쭙던 계획이면 정하고 첫 차례 안내 시작, 따라가던 계획이면 미리 듣기만 마침
     func chulbal(_ malHagi: @escaping (String) -> Void) {
         let jj = jeongeun
+        if jj, let mb = GilGyehoek.shared.miriButeo {
+            malHagi("이 길은 \(mb.0)에서 떠나는 길이라 지금 자리에서는 안내를 시작하지 않습니다. \(mb.0)에 닿으셔서 가실 곳을 말씀해 주십시오.")
+            return
+        }
         geuman()
         if jj, let gu = GilGyehoek.shared.hwakjeong() {
             MalHagi.shared.mureumBiugi()
@@ -91,7 +95,9 @@ final class YeojeongMiri: ObservableObject {
         let gu = g.gugan[k]
         // 이 차례가 시작되는 자리 — 첫 차례는 지금 자리, 그 뒤는 앞 차례가 닿는 곳
         var sla = 0.0, slo = 0.0
-        if k == 0 || (!jeongeun && k == g.i) {
+        if k == 0, jeongeun, let mb = GilGyehoek.shared.miriButeo {
+            sla = mb.1; slo = mb.2   // 떠나는 곳을 말씀하신 미리 알아보기
+        } else if k == 0 || (!jeongeun && k == g.i) {
             if let w = WichiEngine.shared.jigeum { sla = w.lat; slo = w.lon }
         } else {
             sla = g.gugan[k - 1].lat; slo = g.gugan[k - 1].lon

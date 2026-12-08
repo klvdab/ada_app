@@ -1823,6 +1823,11 @@ final class MalHagi: ObservableObject {
             // 2.503.0 (261207 대전역, 이사장님 「출발」에 아무 일도 없던 일) 「출발」, 「가자」, 「안내해」, 「그 길로」도 「네」로 받음
             let chulbal = !z.contains("다른") && !ani && z.count <= 10 && (z.contains("출발") || ["가자", "가자고", "가자니까", "그래가자", "그럼가자", "시작", "시작해", "가", "가요", "갑시다"].contains(z)
                 || z.hasPrefix("안내해") || z.hasPrefix("그길로") || z.hasPrefix("이길로"))
+            if (ye && !ani && jjalbeun || chulbal), let mb = gg.miriButeo {
+                mureum = .eopseum
+                dap("이 길은 \(mb.0)에서 떠나는 길이라 지금 자리에서는 안내를 시작하지 않습니다. 차례마다 들으시려면 미리 듣기라고 말씀해 주십시오.", true)
+                return
+            }
             if (ye && !ani && jjalbeun || chulbal), let gu = gg.hwakjeong() {
                 mureum = .eopseum
                 guganSijak(gu, ap: "네, 이 길로 안내합니다. ")
@@ -2035,6 +2040,22 @@ final class MalHagi: ObservableObject {
                 tMok = p + " 가자"
                 Girok.shared.namgi("bakkwo_mal", ["mok": String(p.prefix(30))])
             }
+        }
+        // 2.503.0 (261208, 이사장님 승인 「1」 — 12-07 밤 「서울에서 대전 시청까지」, 「거제도에서 서울 가는 길」 건의) 떠나는 곳을 말씀하시면 그곳부터 길을 짬(미리 알아보기)
+        if let (bu, mo) = MalHagi.buteoTteokgi(GilGyehoek.gilMureum(t) ?? t, gilMureum: GilGyehoek.gilMureum(t) != nil) {
+            Girok.shared.namgi("buteo_mureum", ["buteo": String(bu.prefix(30)), "mok": String(mo.prefix(30))])
+            mureum = .eopseum
+            Task {
+                async let a = Chatgi.jangso(bu)
+                async let b = Chatgi.jangso(mo)
+                let (la, lb) = await (a, b)
+                await MainActor.run {
+                    guard let o = la?.first else { dap("\(bu)을 찾지 못했습니다. 떠나실 곳 이름을 다시 말씀해 주십시오.", false); return }
+                    guard let d = lb?.first else { dap("\(mo)을 찾지 못했습니다. 가실 곳 이름을 다시 말씀해 주십시오.", false); return }
+                    self.gyehoekMiriJean(o, d, bu, dap)
+                }
+            }
+            return
         }
         if let gq = GilGyehoek.gilMureum(t) {
             let gz = MalSajeon.ttuk(gq)
@@ -3004,6 +3025,26 @@ final class MalHagi: ObservableObject {
     }
 
     /// 2.142.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」) 여정 계획을 짜서 여쭘 — 짜지 못하면 false
+    /// 2.503.0 (261208) 떠나는 곳을 말씀하신 길 — 그곳에서부터 여정을 짜 들려 드림. 지금 자리가 아니므로 바로 안내하지 않고 미리 듣기를 권함
+    private func gyehoekMiriJean(_ o: Jangso, _ d: Jangso, _ buMal: String, _ dap: @escaping (String, Bool) -> Void) {
+        let l = GilGyehoek.jjagi(o.lat, o.lon, d)
+        guard let cheot = l.first else { dap("\(o.ireum)에서 \(d.ireum)까지 가는 길을 짜지 못했습니다.", false); return }
+        GilGyehoek.shared.jeanHagi(l, miri: (o.ireum, o.lat, o.lon))
+        mureum = .gyehoek   // 「다른 길」, 「미리 듣기」를 받음(「네·출발」은 안내를 시작하지 않고 까닭을 말씀드림)
+        mureumTtae = Date()
+        Task {
+            let c2 = await GilGyehoek.junbiHagi(cheot)
+            await MainActor.run {
+                var l2 = l; l2[0] = c2
+                GilGyehoek.shared.huboGochigi(l2)
+                dap("\(buMal)에서 떠나시는 길로 알아보았습니다. 떠나는 곳은 \(o.ireum)입니다. " + GilGyehoek.jeanMal(c2, cheot: true)
+                    + "지금 계신 곳에서 떠나는 길이 아니어서 바로 안내하지는 않습니다. 차례마다 자세히 들으시려면 미리 듣기라고 말씀해 주십시오."
+                    + (l.count > 1 ? " 다른 길을 원하시면 다른 길이라고 말씀해 주십시오." : "")
+                    + " \(o.ireum)에 닿으셔서 \(d.ireum) 가자고 하시면 그때부터 안내해 드립니다.", true)
+            }
+        }
+    }
+
     private func gyehoekJean(_ j: Jangso, _ dap: @escaping (String, Bool) -> Void, apMal: String) -> Bool {
         guard let w = WichiEngine.shared.jigeum else { return false }
         let l = GilGyehoek.jjagi(w.lat, w.lon, j)
@@ -4066,6 +4107,26 @@ enum NyuseuMal {
 extension MalHagi {
     /// 2.503.0 여정 미리 듣기에서 「출발」로 정했을 때 여쭙던 물음을 비움
     func mureumBiugi() { mureum = .eopseum }
+
+    /// 2.503.0 「거제도에서 서울까지」, 「서울에서 대전 시청까지 가는 길」 — (떠나는 곳, 가는 곳). 「여기서」, 「지금 자리에서」는 nil(보통 길)
+    static func buteoTteokgi(_ s0: String, gilMureum: Bool = true) -> (String, String)? {
+        var s = s0.trimmingCharacters(in: .whitespaces)
+        for a in ["길눈아 ", "길눈 ", "하이 길눈 "] where s.hasPrefix(a) { s = String(s.dropFirst(a.count)) }
+        for b in ["가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면"] where s.hasSuffix(b) {
+            s = String(s.dropLast(b.count)).trimmingCharacters(in: .whitespaces); break
+        }
+        // 길 묻는 말(가는 길·어떻게 가)이 아니면 「○○에서 △△까지」로 끝날 때만(「집에서 가까운 약국」은 아님)
+        if !gilMureum && !s.hasSuffix("까지") { return nil }
+        guard let r = s.range(of: "에서 ") else { return nil }
+        let bu = String(s[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+        var mo = String(s[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+        for p in ["까지는", "까지", "으로", "로"] where mo.hasSuffix(p) && mo.count > p.count + 1 { mo = String(mo.dropLast(p.count)).trimmingCharacters(in: .whitespaces); break }
+        let bz = MalSajeon.ttuk(bu), mz = MalSajeon.ttuk(mo)
+        guard bz.count >= 2, mz.count >= 2, bz.count <= 20, mz.count <= 20 else { return nil }
+        if ["여기", "이곳", "지금", "지금자리", "현재위치", "내자리", "우리집앞", "여기서"].contains(bz) { return nil }
+        if ["어떻게", "뭐", "무엇", "어디"].contains(where: { mz.hasPrefix($0) }) { return nil }
+        return (bu, mo)
+    }
 
     /// 묻는 말인가 — 「어느」, 「몇」, 「방향」, 「알려」, 「~때」, 「~시 」가 들어 있으면(「서울역 하차 시 어느 방향으로 나가」)
     static func mureumMal(_ z: String) -> Bool {

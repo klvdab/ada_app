@@ -1472,6 +1472,20 @@ object MalHagi {
                 Girok.namgi("bakkwo_mal", mapOf("mok" to p.take(30)))
             }
         }
+        // 2.503.0 (261208, 이사장님 승인 「1」, 아이폰과 같음) 떠나는 곳을 말씀하시면 그곳부터 길을 짬(미리 알아보기)
+        buteoTteokgi(GilGyehoek.gilMureum(t) ?: t, GilGyehoek.gilMureum(t) != null)?.let { (bu, mo) ->
+            Girok.namgi("buteo_mureum", mapOf("buteo" to bu.take(30), "mok" to mo.take(30)))
+            Chatgi.jangso(bu) { la ->
+                val o = la?.firstOrNull()
+                if (o == null) { dap("${bu}을 찾지 못했습니다. 떠나실 곳 이름을 다시 말씀해 주십시오.", false); return@jangso }
+                Chatgi.jangso(mo) { lb ->
+                    val d = lb?.firstOrNull()
+                    if (d == null) { dap("${mo}을 찾지 못했습니다. 가실 곳 이름을 다시 말씀해 주십시오.", false); return@jangso }
+                    gyehoekMiriJean(o, d, bu, dap)
+                }
+            }
+            return
+        }
         val gq = GilGyehoek.gilMureum(t)
         if (gq != null) {
             val gz = MalSajeon.ttuk(gq)
@@ -2146,6 +2160,39 @@ object MalHagi {
     }
 
     /** 2.107.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」, 아이폰 2.142.0과 같음) 여정 계획을 짜서 여쭘 — 짜지 못하면 false */
+    /** 2.503.0 (261208) 떠나는 곳을 말씀하신 길 — 그곳에서부터 여정을 짜 들려 드림. 바로 안내하지 않고 미리 듣기를 권함 */
+    private fun gyehoekMiriJean(o: Jangso, d: Jangso, buMal: String, dap: (String, Boolean) -> Unit) {
+        val l = GilGyehoek.jjagi(o.lat, o.lon, d)
+        val cheot = l.firstOrNull()
+        if (cheot == null) { dap("${o.ireum}에서 ${d.ireum}까지 가는 길을 짜지 못했습니다.", false); return }
+        GilGyehoek.jeanHagi(l, Triple(o.ireum, o.lat, o.lon))
+        GilGyehoek.junbiHagi(cheot) { c2 ->
+            GilGyehoek.huboGochigi(c2)
+            dap("${buMal}에서 떠나시는 길로 알아보았습니다. 떠나는 곳은 ${o.ireum}입니다. " + GilGyehoek.jeanMal(c2, true) +
+                "지금 계신 곳에서 떠나는 길이 아니어서 바로 안내하지는 않습니다. 차례마다 자세히 들으시려면 미리 듣기라고 말씀해 주십시오." +
+                (if (l.size > 1) " 다른 길을 원하시면 다른 길이라고 말씀해 주십시오." else "") +
+                " ${o.ireum}에 닿으셔서 ${d.ireum} 가자고 하시면 그때부터 안내해 드립니다.", true)
+        }
+    }
+
+    /** 2.503.0 「거제도에서 서울까지」 — (떠나는 곳, 가는 곳). 「여기서」는 null */
+    fun buteoTteokgi(s0: String, gilMureum: Boolean = true): Pair<String, String>? {
+        var s = s0.trim()
+        for (a in listOf("길눈아 ", "길눈 ", "하이 길눈 ")) if (s.startsWith(a)) s = s.removePrefix(a)
+        for (b in listOf("가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면")) if (s.endsWith(b)) { s = s.removeSuffix(b).trim(); break }
+        if (!gilMureum && !s.endsWith("까지")) return null   // 「집에서 가까운 약국」은 아님
+        val k = s.indexOf("에서 ")
+        if (k < 0) return null
+        val bu = s.substring(0, k).trim()
+        var mo = s.substring(k + 3).trim()
+        for (p in listOf("까지는", "까지", "으로", "로")) if (mo.endsWith(p) && mo.length > p.length + 1) { mo = mo.removeSuffix(p).trim(); break }
+        val bz = MalSajeon.ttuk(bu); val mz = MalSajeon.ttuk(mo)
+        if (bz.length < 2 || mz.length < 2 || bz.length > 20 || mz.length > 20) return null
+        if (bz in setOf("여기", "이곳", "지금", "지금자리", "현재위치", "내자리", "여기서")) return null
+        if (listOf("어떻게", "뭐", "무엇", "어디").any { mz.startsWith(it) }) return null
+        return Pair(bu, mo)
+    }
+
     fun gyehoekJean(j: Jangso, dap: (String, Boolean) -> Unit, apMal: String): Boolean {
         val w = Wichi.jigeum ?: return false
         val l = GilGyehoek.jjagi(w.lat, w.lon, j)
@@ -2177,6 +2224,9 @@ object MalHagi {
         // 2.503.0 (261207 대전역, 아이폰과 같음) 「출발」, 「가자」, 「안내해」, 「그 길로」도 「네」로 받음
         val chulbal = !z.contains("다른") && !ani && z.length <= 10 && (z.contains("출발") || z in setOf("가자", "가자고", "가자니까", "그래가자", "그럼가자", "시작", "시작해", "가", "가요", "갑시다")
             || z.startsWith("안내해") || z.startsWith("그길로") || z.startsWith("이길로"))
+        GilGyehoek.miriButeo?.let { mb ->
+            if ((ye && !ani && jjalbeun) || chulbal) { dap("이 길은 ${mb.first}에서 떠나는 길이라 지금 자리에서는 안내를 시작하지 않습니다. 차례마다 들으시려면 미리 듣기라고 말씀해 주십시오.", true); return true }
+        }
         if ((ye && !ani && jjalbeun) || chulbal) {
             val gu = GilGyehoek.hwakjeong() ?: return false
             dap("", false)

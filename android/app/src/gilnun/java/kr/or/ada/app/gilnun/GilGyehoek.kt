@@ -50,9 +50,13 @@ object GilGyehoek {
 
     // MARK: 여쭙기·정하기
 
-    fun jeanHagi(l: List<Gyehoek>) {
+    /** 2.503.0 (261208, 이사장님 승인 「1」, 아이폰과 같음) 「거제도에서 서울까지」처럼 떠나는 곳을 말씀하신 미리 알아보기 — (이름, 위도, 경도) */
+    var miriButeo: Triple<String, Double, Double>? = null
+
+    fun jeanHagi(l: List<Gyehoek>, miri: Triple<String, Double, Double>? = null) {
         hubo = l
         huboI = 0
+        miriButeo = miri
         jeanTtae = System.currentTimeMillis()
         Girok.namgi("gyehoek_jean", mapOf("mok" to (l.firstOrNull()?.mokjeok ?: "").take(30), "su" to l.size,
             "gil" to (l.firstOrNull()?.let { galraeMal(it) } ?: ""), "bun" to (l.firstOrNull()?.chong ?: 0)))
@@ -81,6 +85,7 @@ object GilGyehoek {
 
     /** 여쭌 길로 정함 — 첫 차례를 돌려줌 */
     fun hwakjeong(): Gugan? {
+        if (miriButeo != null) return null   // 떠나는 곳이 지금 자리가 아닌 미리 알아보기는 바로 안내하지 않음
         val g0 = jeanJung ?: return null
         val g = g0.copy(i = 0, sijak = System.currentTimeMillis())
         jigeum = g
@@ -92,12 +97,13 @@ object GilGyehoek {
         return g.gugan.firstOrNull()
     }
 
-    fun jeanBiugi() { hubo = emptyList(); huboI = 0; jeanTtae = 0L }
+    fun jeanBiugi() { hubo = emptyList(); huboI = 0; jeanTtae = 0L; miriButeo = null }
 
     fun geuman(iyu: String) {
         if (jigeum == null && hubo.isEmpty()) return
         Girok.namgi("gyehoek_geuman", mapOf("iyu" to iyu, "i" to (jigeum?.i ?: -1)))
         jigeum = null
+        miriButeo = null
         jeanBiugi()
         ctx?.getSharedPreferences("gilnun_gyehoek", Context.MODE_PRIVATE)?.edit()?.remove("jigeum")?.apply()
         byeonhwa?.invoke()

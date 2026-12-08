@@ -54,6 +54,7 @@ object YeojeongMiri {
     fun chulbal(malHagi: (String) -> Unit) {
         val jj = jeongeun
         if (jj) GilGyehoek.jeanGaengsin()
+        GilGyehoek.miriButeo?.let { mb -> if (jj) { malHagi("이 길은 ${mb.first}에서 떠나는 길이라 지금 자리에서는 안내를 시작하지 않습니다. ${mb.first}에 닿으셔서 가실 곳을 말씀해 주십시오."); return } }
         geuman()
         val gu = if (jj) GilGyehoek.hwakjeong() else null
         if (gu != null) MalHagi.gyehoekGuganSijak(gu, "네, 이 길로 안내합니다. ")
@@ -79,7 +80,9 @@ object YeojeongMiri {
         batneun.add(k)
         val gu = g.gugan[k]
         var sla = 0.0; var slo = 0.0
-        if (k == 0 || (!jeongeun && k == g.i)) Wichi.jigeum?.let { sla = it.lat; slo = it.lon }
+        val mb = GilGyehoek.miriButeo
+        if (k == 0 && jeongeun && mb != null) { sla = mb.second; slo = mb.third }
+        else if (k == 0 || (!jeongeun && k == g.i)) Wichi.jigeum?.let { sla = it.lat; slo = it.lon }
         else { sla = g.gugan[k - 1].lat; slo = g.gugan[k - 1].lon }
         val gyeMok = g.mokjeok
         chaRyeMal(gu, k, g.gugan.size, sla, slo, gyeMok) { m ->
