@@ -82,6 +82,11 @@ object SinhogiEngine {
     private var dwi = false
     private val lastWichi = HashMap<String, Long>()
     private val lastSinho = HashMap<String, Long>()
+    // 2.503.0 (261208 대클, 이사장님 승인 「3」 23시 22분) 저절로 울리기가 멀리서(세기 -80 언저리) 붙지 못하면 3분 동안 다시 하지 않던 것을 고침 —
+    //   12-07~08 안드로이드 실패 258번 가운데 146번은 4분 안에 다시 울리지 못했음. 실패하면 3분 막음을 풀고,
+    //   10초가 지나고 세기가 5 이상 세졌을 때(더 가까이 왔을 때) 다시 함. 한 신호기에 3분 안에 세 번까지.
+    private class Silpae(val rssi: Int, val ttae: Long, val beon: Int, val cheot: Long)
+    private val silpae = HashMap<String, Silpae>()
     private val gakkaSince = HashMap<String, Long>()
     private val lastBoja = HashMap<String, Long>()
     private val namgin = HashSet<String>()          // 이번에 기록한 기기(앱을 켤 때마다 새로) — 폰 안에만
@@ -319,16 +324,18 @@ object SinhogiEngine {
         } else if (rssi < -72) {
             gakkaSince.remove(id)
         }
-        if (rssi >= -80 && now - (lastWichi[id] ?: 0L) > 180000) {
+        val sp = silpae[id]?.let { if (now - it.cheot > 180000) { silpae.remove(id); null } else it }
+        val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && rssi >= sp.rssi + 5)
+        if (rssi >= -80 && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
             lastWichi[id] = now
-            jadongBonaegi(1, r.device)
+            jadongBonaegi(1, r.device, rssi)
             return
         }
         val since = gakkaSince[id]
         val meomum = since != null && now - since >= 4000
-        if (meomum && now - (lastSinho[id] ?: 0L) > 180000 && now - (lastWichi[id] ?: 0L) > 6000) {
+        if (meomum && dasiDoem && now - (lastSinho[id] ?: 0L) > 180000 && now - (lastWichi[id] ?: 0L) > 6000) {
             lastSinho[id] = now
-            jadongBonaegi(2, r.device)
+            jadongBonaegi(2, r.device, rssi)
         }
     }
 
@@ -439,11 +446,23 @@ object SinhogiEngine {
         return j.sokdo <= 4.2
     }
 
-    private fun jadongBonaegi(cmd: Int, dev: BluetoothDevice) {
+    private fun jadongBonaegi(cmd: Int, dev: BluetoothDevice, rssi: Int) {
         if (pending != null) return
-        pending = Pending(cmd, true) { ok, _ -> if (ok) jindong("short") }
+        val id = dev.address
+        pending = Pending(cmd, true) { ok, _ ->
+            if (ok) {
+                jindong("short")
+                if (id != null) silpae.remove(id)
+            } else if (id != null) {
+                // 붙지 못했으면 3분 막음을 풀고, 더 가까이 왔을 때 다시(위 silpae)
+                val o = silpae[id]
+                val n = System.currentTimeMillis()
+                silpae[id] = Silpae(rssi, n, (o?.beon ?: 0) + 1, o?.cheot ?: n)
+                if (cmd == 1) lastWichi.remove(id) else lastSinho.remove(id)
+            }
+        }
         han(11000) { maechim(false, "음향신호기의 답이 없습니다.") }
-        Girok.namgi("sinhogi_jadong_bonaem", mapOf("cmd" to cmd))
+        Girok.namgi("sinhogi_jadong_bonaem", mapOf("cmd" to cmd, "rssi" to rssi, "dasi" to (silpae[id]?.beon ?: 0)))
         buchimSido = 0
         buchigi(dev)
     }
