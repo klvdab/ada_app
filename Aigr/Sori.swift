@@ -1,0 +1,155 @@
+// AI 안경 시험 아이폰 — 소리 (0.1.0판, 빌드 261208-AG1, 새방클)
+// 말하기(해설·알림), 찍힐 때 작은 잔 부딪는 소리 「땡」(웹 1.3.2와 같은 소리·같은 크기 — 이사장님 말씀 「지금의 3분의 1로」),
+// 해설이 왔을 때 차임(띠링). 소리 자리는 말 듣기와 함께 쓰도록 playAndRecord 하나로(대클 형님 당부, 길눈에서 겪은 대로).
+// 다른 앱 소리를 끊지 못해 소리 자리가 열리지 않으면(!int) 섞어서라도 한 번 더 엶.
+import AVFoundation
+import UIKit
+
+final class Sori: NSObject, AVSpeechSynthesizerDelegate {
+static let shared = Sori()
+
+private let syn = AVSpeechSynthesizer()
+private let engine = AVAudioEngine()
+private let player = AVAudioPlayerNode()
+private var janBuf: AVAudioPCMBuffer?
+private var tiringBuf: AVAudioPCMBuffer?
+private var engineJunbi = false
+/// 말하기가 끝나면 부름(말 듣기를 다시 켜려고)
+var malKkeut: (() -> Void)?
+
+var malhaneunJung: Bool { syn.isSpeaking }
+
+override init() {
+super.init()
+syn.delegate = self
+}
+
+/// 소리 자리를 엶 — 말 듣기·말하기·땡을 함께
+@discardableResult
+func jariYeolgi() -> Bool {
+let s = AVAudioSession.sharedInstance()
+let o: AVAudioSession.CategoryOptions = [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP]
+do {
+try s.setCategory(.playAndRecord, mode: .default, options: o)
+try s.setActive(true)
+return true
+} catch {
+let code = (error as NSError).code
+Girok.shared.namgi("sori_jari_mot", ["code": code])
+// !int(다른 소리를 끊지 못함) 등 — 잠시 뒤 섞어서 한 번 더
+do {
+try s.setActive(false, options: .notifyOthersOnDeactivation)
+try s.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+try s.setActive(true)
+return true
+} catch {
+Girok.shared.namgi("sori_jari_mot2", ["code": (error as NSError).code])
+return false
+}
+}
+}
+
+// MARK: 말하기
+
+func malhagi(_ t: String) {
+let g = t.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !g.isEmpty else { return }
+jariYeolgi()
+syn.stopSpeaking(at: .immediate)
+let u = AVSpeechUtterance(string: g)
+u.voice = AVSpeechSynthesisVoice(language: "ko-KR")
+u.rate = AVSpeechUtteranceDefaultSpeechRate
+MalDeutgi.shared.mukgi(chogi: 1.5 + Double(g.count) * 0.16)
+syn.speak(u)
+}
+
+func meomchugi() { syn.stopSpeaking(at: .immediate) }
+
+func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+DispatchQueue.main.async { MalDeutgi.shared.mukgi(chogi: 0.8); self.malKkeut?() }
+}
+
+func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+DispatchQueue.main.async { MalDeutgi.shared.mukgi(chogi: 0.8) }
+}
+
+/// 짧은 알림 — 보이스오버가 켜져 있으면 보이스오버로, 아니면 말소리로
+func allim(_ t: String) {
+if UIAccessibility.isVoiceOverRunning {
+MalDeutgi.shared.mukgi(chogi: 2 + Double(t.count) * 0.15)
+UIAccessibility.post(notification: .announcement, argument: t)
+} else {
+malhagi(t)
+}
+}
+
+// MARK: 땡·띠링
+
+private func engineYeolgi() -> Bool {
+if engineJunbi && engine.isRunning { return true }
+if !engineJunbi {
+engine.attach(player)
+let fmt = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+engine.connect(player, to: engine.mainMixerNode, format: fmt)
+janBuf = Sori.janMandeulgi(fmt)
+tiringBuf = Sori.tiringMandeulgi(fmt)
+engineJunbi = true
+}
+jariYeolgi()
+do { try engine.start(); return true } catch {
+Girok.shared.namgi("sori_engine_mot", ["code": (error as NSError).code])
+return false
+}
+}
+
+/// 찍힐 때 — 작은 잔 부딪는 소리(맑은 땡 한 번 + 아주 작은 울림), 1초 안에 사라짐
+func jan() {
+guard engineYeolgi(), let b = janBuf else { return }
+player.scheduleBuffer(b, at: nil, options: [], completionHandler: nil)
+if !player.isPlaying { player.play() }
+}
+
+/// 해설이 왔을 때 — 880헤르츠 0.25초
+func tiring() {
+guard engineYeolgi(), let b = tiringBuf else { return }
+player.scheduleBuffer(b, at: nil, options: [], completionHandler: nil)
+if !player.isPlaying { player.play() }
+}
+
+private static func janMandeulgi(_ fmt: AVAudioFormat) -> AVAudioPCMBuffer? {
+let sr = fmt.sampleRate
+let n = AVAudioFrameCount(sr * 0.95)
+guard let b = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: n), let ch = b.floatChannelData?[0] else { return nil }
+b.frameLength = n
+let bubun: [(Double, Double)] = [(2093, 1), (3136, 0.55), (4186, 0.3), (5274, 0.15)]
+let chigi: [(Double, Double, Double)] = [(0, 1, 1), (0.075, 0.45, 1.01)] // (때, 세기, 높이 배수)
+for i in 0..<Int(n) {
+let t = Double(i) / sr
+var v = 0.0
+for (t0, se, bae) in chigi where t >= t0 {
+let tt = t - t0
+for (k, (hz, a)) in bubun.enumerated() {
+let gil = 0.8 - Double(k) * 0.15
+guard tt < gil else { continue }
+let pum = tt < 0.004 ? tt / 0.004 : exp(-6.9 * (tt - 0.004) / gil)
+v += sin(2 * .pi * hz * bae * tt) * a * se * pum
+}
+}
+ch[i] = Float(v * 0.04)
+}
+return b
+}
+
+private static func tiringMandeulgi(_ fmt: AVAudioFormat) -> AVAudioPCMBuffer? {
+let sr = fmt.sampleRate
+let n = AVAudioFrameCount(sr * 0.25)
+guard let b = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: n), let ch = b.floatChannelData?[0] else { return nil }
+b.frameLength = n
+for i in 0..<Int(n) {
+let t = Double(i) / sr
+let pum = min(1, t / 0.005) * min(1, (0.25 - t) / 0.01)
+ch[i] = Float(sin(2 * .pi * 880 * t) * 0.15 * pum)
+}
+return b
+}
+}

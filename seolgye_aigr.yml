@@ -1,0 +1,44 @@
+# 2026-12-08 (261208-AG1, 이사장님 승인, 대클) AI 안경 시험 아이폰 설계도 — 코드는 새방클(Aigr 폴더), 짓기·올리기는 대클.
+# 이사장님만 받는 테스트플라이트 내부 시험 앱. 길눈과 섞지 않고, 시험을 마친 기능만 나중에 길눈으로 옮김.
+# 짓기: build.yml eoneu=aigr → xcodegen generate --spec seolgye_aigr.yml
+name: AdaApp
+include:
+  - seolgye_gongtong.yml
+targets:
+  AigrApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Aigr
+        excludes:
+          - "*.txt"
+    info:
+      path: Aigr/Info.plist
+      properties:
+        CFBundleDisplayName: AI 안경 시험
+        CFBundleName: AigrApp
+        CFBundleDevelopmentRegion: ko
+        CFBundleLocalizations: [ko]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: 카메라에 비친 장면을 찍어 현장영상해설을 받고, 비친 글자를 바로 읽고, 앞에 사람이 있는지 알려 드리려고 카메라를 씁니다.
+        NSMicrophoneUsageDescription: 「찍어」, 「찍기 시작」 같은 말 명령을 들으려고 마이크를 씁니다.
+        NSSpeechRecognitionUsageDescription: 말 명령(찍어, 찍기 시작, 찍기 그만, 다음, 다시 들려줘, 음성 끝)을 알아들으려고 음성 인식을 씁니다.
+        NSPhotoLibraryAddUsageDescription: 찍은 사진을 사진첩에 저장해 해설과 견주어 보시도록 사진첩에 넣습니다.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.or.ada.aigr
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"   # 261208-AG1 첫 판 — 웹 시험 화면 1.3.4 기능 모두와 바로 알림(글자 바로 읽기·사람 알림)(새방클, 이사장님 승인 2026-12-08)
+schemes:
+  AigrApp:
+    build:
+      targets:
+        AigrApp: all
+    archive:
+      config: Release

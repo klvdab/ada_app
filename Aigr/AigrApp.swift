@@ -1,0 +1,251 @@
+// AI 안경 시험 아이폰 — 시작과 화면 (0.1.0판, 빌드 261208-AG1, 새방클, 이사장님 승인 2026-12-08 「승인」, 짓기·올리기는 대클 형님)
+// 이사장님 전용 시험 앱(일반 공개 아님, 테스트플라이트 내부 시험). 나중에 AI 안경이 들어오면 카메라 자리만 안경으로 바꿈.
+// 웹 시험 화면(aigr.ada.or.kr 1.3.4)의 기능을 하나도 빼지 않고 담고, 앱이라 더 할 수 있는 「즉시 겹」(글자 바로 읽기·사람 알림)을 더함.
+// 첫 화면: 협회 로고 머리 → (비밀번호) → 카메라 작은 화면(낭독기는 건너뜀) → 찍고 해설 받기 → 걸으며 저절로 찍기 → 말로 찍기
+// → 바로 알림(글자 바로 읽기·사람 알림) → 지금 상황 → 물어볼 말 → 같은 사진으로 이어 묻기 → 해설 → 다시 듣기 → 찍은 사진 보기
+// → 고칠 점 → 지난 시험 → (설정 열기) → 알림 한 줄 → 도움말 → 판 정보
+import SwiftUI
+import UIKit
+import AVFoundation
+
+enum Pan {
+static let PAN = "0.1.0" // 0.1.0(261208-AG1) 첫 판 — 웹 시험 화면 1.3.4의 기능 모두와 즉시 겹(글자 바로 읽기·사람 알림)(새방클, 이사장님 승인 2026-12-08 「승인」)
+static let BILD = "261208-AG1"
+}
+
+@main
+struct AigrApp: App {
+var body: some Scene {
+WindowGroup {
+Bburi()
+.preferredColorScheme(.dark)
+.onAppear {
+UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+Girok.shared.sijak()
+Sangtae.shared.cheoeum()
+}
+}
+}
+}
+
+// MARK: 꾸밈 — 법인 짙은 남색 바탕, 흰 단추에 노란 테, 큰 단추는 노랑(LVD 수업과 같은 색)
+
+enum Saek {
+static let bada = Color(red: 18 / 255, green: 52 / 255, blue: 110 / 255)
+static let nam = Color(red: 11 / 255, green: 33 / 255, blue: 76 / 255)
+static let norang = Color(red: 1, green: 204 / 255, blue: 0)
+static let geom = Color(red: 17 / 255, green: 17 / 255, blue: 17 / 255)
+}
+
+struct Danchu: View {
+let geul: String
+var keun = false
+var norang = false
+let f: () -> Void
+init(_ geul: String, keun: Bool = false, norang: Bool = false, f: @escaping () -> Void) {
+self.geul = geul; self.keun = keun; self.norang = norang; self.f = f
+}
+var body: some View {
+Button(action: f) {
+Text(geul)
+.font(keun ? .title.weight(.bold) : .title3.weight(.bold))
+.multilineTextAlignment(.center)
+.fixedSize(horizontal: false, vertical: true)
+.frame(maxWidth: .infinity, minHeight: keun ? 80 : 52)
+.padding(.vertical, keun ? 14 : 10)
+.padding(.horizontal, 14)
+.foregroundStyle(norang ? Saek.geom : Saek.bada)
+.background(RoundedRectangle(cornerRadius: 16).fill(norang ? Saek.norang : Color.white))
+.overlay(RoundedRectangle(cornerRadius: 16).stroke(norang ? Saek.geom : Saek.norang, lineWidth: 3))
+}
+.buttonStyle(.plain)
+}
+}
+
+struct Meori: View {
+let geul: String
+var body: some View {
+Text(geul).font(.title2.weight(.bold)).foregroundStyle(.white)
+.frame(maxWidth: .infinity, alignment: .leading)
+.accessibilityAddTraits(.isHeader)
+}
+}
+
+/// 카메라 작은 화면 — 함께 보는 현장영상해설사용. 낭독기는 건너뜀
+struct KameraMiri: UIViewRepresentable {
+final class Bon: UIView {
+override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+var miri: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+}
+func makeUIView(context: Context) -> Bon {
+let v = Bon()
+v.miri.session = Kamera.shared.session
+v.miri.videoGravity = .resizeAspect
+v.backgroundColor = .black
+return v
+}
+func updateUIView(_ uiView: Bon, context: Context) {}
+}
+
+struct Bburi: View {
+@ObservedObject var s = Sangtae.shared
+@State private var bimil = ""
+@State private var doumal = false
+@AccessibilityFocusState private var haeseolChokjeom: Bool
+@FocusState private var bimilChokjeom: Bool
+
+var body: some View {
+ScrollView {
+VStack(spacing: 14) {
+HyeophoeMeori(ireum: "AI 안경 시험")
+if !s.bimilOK {
+Meori(geul: "시험 비밀번호")
+SecureField("숫자 4자리", text: $bimil)
+.keyboardType(.numberPad)
+.textContentType(.oneTimeCode)
+.font(.title2)
+.padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+.foregroundStyle(Saek.geom)
+.focused($bimilChokjeom)
+.accessibilityLabel("시험 비밀번호, 숫자 4자리")
+.onChange(of: bimil) { v in if v.filter({ $0.isNumber }).count == 4 { s.bimilNeoki(v); bimil = "" } }
+Danchu("들어가기", keun: true, norang: true) { s.bimilNeoki(bimil); bimil = "" }
+} else {
+// 한 묶음에 열 개를 넘지 않게 나눔(SwiftUI 묶음 한도)
+Group {
+KameraMiri()
+.frame(height: 180)
+.clipShape(RoundedRectangle(cornerRadius: 12))
+.accessibilityHidden(true)
+Danchu(s.bonaeneunJung ? "보내는 중" : "찍고 해설 받기", keun: true, norang: true) { s.jjikgoBonaegi(jadongRo: false) }
+Danchu(s.jadong ? "저절로 찍기 멈추기" : "걸으며 저절로 찍기", keun: true) {
+if s.jadong { s.jadongKkeugi() } else { s.jadongKyeogi() }
+}
+.accessibilityValue(s.jadong ? "켜짐" : "꺼짐")
+Danchu(s.malKyeojim ? "말로 찍기 끄기" : "말로 찍기", keun: true) {
+if s.malKyeojim { s.malKkeugi() } else { s.malKyeogi() }
+}
+.accessibilityValue(s.malKyeojim ? "켜짐" : "꺼짐")
+
+Meori(geul: "바로 알림 (서버 없이 폰 안에서)")
+Toggle("글자 바로 읽기", isOn: Binding(get: { s.geulKyeojim }, set: { s.geulBakkugi($0) }))
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+Toggle("사람 알림", isOn: Binding(get: { s.saramKyeojim }, set: { s.saramBakkugi($0) }))
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+}
+
+Group {
+Meori(geul: "지금 상황")
+Picker("지금 상황", selection: $s.sanghwang) {
+Text("멈춰 서서 듣기").tag("멈춰 서서")
+Text("걸어가는 중").tag("걸어가는 중")
+}
+.pickerStyle(.segmented)
+
+TextField("물어볼 말 (안 써도 됩니다)", text: $s.mul, axis: .vertical)
+.font(.title3).padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+.foregroundStyle(Saek.geom)
+.accessibilityLabel("물어볼 말. 안 써도 됩니다. 받아쓰기로 말하셔도 됩니다")
+Danchu(s.mureumJung ? "보내는 중" : "같은 사진으로 이어 묻기") { s.ieoMutgi() }
+.disabled(s.majimak == nil)
+
+Meori(geul: "해설")
+Text(s.haeseol)
+.font(.title3).foregroundStyle(.white)
+.frame(maxWidth: .infinity, alignment: .leading)
+.padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Saek.nam))
+.accessibilityFocused($haeseolChokjeom)
+Toggle("해설이 오면 말소리로 읽기", isOn: $s.soriRo)
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+Danchu("해설 다시 듣기") { s.dasiDeutgi() }
+Danchu("찍은 사진 보기") { s.sajinBogi = s.majimak }
+.disabled(s.majimak == nil)
+}
+
+Group {
+Meori(geul: "해설 고칠 점")
+TextField("빠진 것, 틀린 것을 적어 주십시오", text: $s.bojeongGeul, axis: .vertical)
+.font(.title3).padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+.foregroundStyle(Saek.geom)
+.accessibilityLabel("해설 고칠 점")
+Danchu("고칠 점 보내기") { s.bojeongBonaegi() }
+
+Danchu("지난 시험 불러오기") { s.jinanBulleogi() }
+ForEach(s.jinan) { h in
+VStack(alignment: .leading, spacing: 8) {
+Text("\(h.ttae) · \(h.sanghwang)" + (h.mul.isEmpty ? "" : " · 물음: \(h.mul)"))
+.font(.headline).foregroundStyle(Saek.norang)
+Text(h.haeseol ? h.geul : "아직 해설이 없습니다.").font(.body).foregroundStyle(.white)
+if !h.bojeong.isEmpty { Text("고칠 점: " + h.bojeong).font(.body).foregroundStyle(.white) }
+Danchu("이 사진 보기") { s.sajinBogi = h.id }
+Danchu("이 시험 다시 고르기") { s.jinanGoreugi(h) }
+}
+.padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Saek.nam))
+}
+}
+}
+
+if s.kameraMakhim || s.maikMakhim {
+Danchu("설정 열기 (카메라·마이크·음성 인식 허용)", norang: true) { s.seoljeongYeolgi() }
+}
+if !s.allimGeul.isEmpty {
+Text(s.allimGeul).font(.body).foregroundStyle(Saek.norang)
+.frame(maxWidth: .infinity, alignment: .leading)
+}
+Danchu("도움말") { doumal = true }
+Text("AI 안경 시험 \(Pan.PAN) (\(Pan.BILD))").font(.footnote).foregroundStyle(.white.opacity(0.8))
+}
+.padding(16)
+}
+.background(Saek.bada.ignoresSafeArea())
+.onAppear { if !s.bimilOK { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { bimilChokjeom = true } } }
+.onChange(of: s.haeseolChokjeom) { v in if v { haeseolChokjeom = true; s.haeseolChokjeom = false } }
+.sheet(isPresented: Binding(get: { s.sajinBogi != nil }, set: { if !$0 { s.sajinBogi = nil } })) {
+SajinBogi(id: s.sajinBogi ?? "", k: s.K)
+}
+.sheet(isPresented: $doumal) { Doumal() }
+}
+}
+
+/// 찍은 사진 보기 — 함께 보는 현장영상해설사가 해설과 사진을 견주도록. 사진첩에 저장할 수 있음
+struct SajinBogi: View {
+let id: String
+let k: String
+@Environment(\.dismiss) private var dismiss
+@State private var geurim: UIImage?
+@State private var allim = "사진을 불러오는 중입니다."
+
+var body: some View {
+ScrollView {
+VStack(spacing: 14) {
+Danchu("닫기", norang: true) { dismiss() }
+if let g = geurim {
+Image(uiImage: g).resizable().scaledToFit()
+.accessibilityLabel("찍은 사진")
+Danchu("사진첩에 저장") {
+UIImageWriteToSavedPhotosAlbum(g, nil, nil, nil)
+allim = "사진첩에 저장했습니다."
+UIAccessibility.post(notification: .announcement, argument: allim)
+}
+}
+Text(allim).foregroundStyle(Saek.norang)
+}
+.padding(16)
+}
+.background(Saek.bada.ignoresSafeArea())
+.onAppear {
+URLSession.shared.dataTask(with: Seobeo.sajinJuso(k, id)) { d, _, _ in
+let g = d.flatMap { UIImage(data: $0) }
+DispatchQueue.main.async {
+geurim = g
+allim = g == nil ? "사진을 불러오지 못했습니다." : ""
+}
+}.resume()
+}
+}
+}

@@ -1,0 +1,99 @@
+// AI 안경 시험 아이폰 — 즉시 겹 (0.1.0판, 빌드 261208-AG1, 새방클, 이사장님 승인 2026-12-08)
+// 서버에 가지 않고, 사용료 없이 폰 안에서 곧바로(이사장님 말씀 「사람 눈이 보는 것처럼 비춰지면 바로 말로」):
+// 글자 바로 읽기 — 카메라에 글자가 비치면 곧바로 읽음(시잉 AI 「짧은 글」과 같은 쓰임). 같은 글은 되풀이하지 않음(원칙 나3·가2)
+// 사람 알림 — 앞에 사람이 나타나면 시계 방향과 거리로 짧게(원칙 다5, 가1). 다른 물체는 모델 조사 뒤 대클 형님과 의논해 넣음
+// 해설(공간을 원칙대로 그려 주기)은 이 겹이 아니라 해설 겹(서버)이 맡음.
+import Vision
+import CoreVideo
+import ImageIO
+import UIKit
+
+final class Jeukssi {
+static let shared = Jeukssi()
+
+var geulKyeojim = false
+var saramKyeojim = false
+/// 폰을 든 방향 — 화면 쪽에서 바꿔 줌
+var banghyang: CGImagePropertyOrientation = .right
+/// 말할 것이 생기면 부름(화면 쪽에서)
+var malhae: ((String) -> Void)?
+
+private var bappeum = false
+private var majimakT = Date.distantPast
+// 글자
+private var hubo = ""
+private var huboSu = 0
+private var malhanGeul = ""
+private var malhanGeulT = Date.distantPast
+// 사람
+private var malhanSaram = ""
+private var malhanSaramT = Date.distantPast
+
+func jangmyeon(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
+guard geulKyeojim || saramKyeojim, !bappeum, Date().timeIntervalSince(majimakT) > 0.6 else { return }
+bappeum = true
+majimakT = Date()
+jq.async { self.salpigi(pb, bh); self.bappeum = false } // 카메라 줄을 막지 않게 따로
+}
+
+private let jq = DispatchQueue(label: "aigr.jeukssi")
+
+private func salpigi(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
+var yocheong: [VNRequest] = []
+let geulR = VNRecognizeTextRequest()
+geulR.recognitionLevel = .accurate // 한국어는 accurate 에서만
+geulR.recognitionLanguages = ["ko-KR", "en-US"]
+geulR.usesLanguageCorrection = true
+let saramR = VNDetectHumanRectanglesRequest()
+if geulKyeojim { yocheong.append(geulR) }
+if saramKyeojim { yocheong.append(saramR) }
+let h = VNImageRequestHandler(cvPixelBuffer: pb, orientation: bh, options: [:])
+do { try h.perform(yocheong) } catch { return }
+if geulKyeojim { geul(geulR.results ?? []) }
+if saramKyeojim { saram(saramR.results ?? []) }
+}
+
+private func geul(_ rs: [VNRecognizedTextObservation]) {
+// 위에서 아래로, 같은 줄은 왼쪽부터
+let jul = rs.compactMap { o -> (CGRect, String)? in
+guard let c = o.topCandidates(1).first, c.confidence >= 0.4 else { return nil }
+return (o.boundingBox, c.string)
+}.sorted { a, b in
+if abs(a.0.midY - b.0.midY) > 0.03 { return a.0.midY > b.0.midY }
+return a.0.minX < b.0.minX
+}
+let t = jul.map { $0.1 }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+let bon = t.replacingOccurrences(of: " ", with: "")
+guard bon.count >= 2 else { hubo = ""; huboSu = 0; return }
+if bon == hubo { huboSu += 1 } else { hubo = bon; huboSu = 1 }
+// 두 번 연달아 같게 읽혀야 말함(흔들림에 반쯤 읽힌 글을 말하지 않게), 같은 글은 20초 안에 되풀이하지 않음
+guard huboSu == 2 else { return }
+if bon == malhanGeul && Date().timeIntervalSince(malhanGeulT) < 20 { return }
+malhanGeul = bon
+malhanGeulT = Date()
+let mal = "글자. " + String(t.prefix(200))
+DispatchQueue.main.async { self.malhae?(mal) }
+}
+
+private func saram(_ rs: [VNHumanObservation]) {
+let isseum = rs.filter { $0.confidence >= 0.5 }
+guard !isseum.isEmpty else {
+if !malhanSaram.isEmpty && Date().timeIntervalSince(malhanSaramT) > 3 { malhanSaram = "" }
+return
+}
+// 가장 가까운(큰) 사람 하나로 방향·거리
+let keun = isseum.max { $0.boundingBox.height < $1.boundingBox.height }!
+let x = keun.boundingBox.midX
+let si: String = x < 0.2 ? "10시" : x < 0.4 ? "11시" : x < 0.6 ? "12시" : x < 0.8 ? "1시" : "2시"
+let h = keun.boundingBox.height
+let geori: String = h > 0.6 ? "가까이" : h > 0.3 ? "조금 떨어진 곳" : "멀리"
+let su = isseum.count
+let mal = (su == 1 ? "사람, " : "사람 \(su)명, 가장 가까운 사람 ") + "\(si) \(geori)"
+let yeolsoe = "\(su)-\(si)-\(geori)"
+// 바뀌었을 때만, 같아도 8초 지나면 한 번 더
+if yeolsoe == malhanSaram && Date().timeIntervalSince(malhanSaramT) < 8 { return }
+malhanSaram = yeolsoe
+malhanSaramT = Date()
+DispatchQueue.main.async { self.malhae?(mal) }
+}
+}
