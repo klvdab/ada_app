@@ -252,8 +252,13 @@ final class JihacheolEngine {
     static func daeumYeolchaMal(_ g: JihaGil) async -> String? {
         guard let gg = g.gugan.first else { return nil }
         let yeok = g.from.hasSuffix("역") ? String(g.from.dropLast()) : g.from
+        // 2.503.0 (261208 대클, 이사장님 승인 「1」 14시 32분) 서울 밖(부산·대구·광주·대전·인천)은 실시간 도착 정보가 없어 열차 시간표로 — 나스 sigan.php
+        let hoJ = gg.hoseon.replacingOccurrences(of: " ", with: "")
+        if hoJ == "인천선" || hoJ.range(of: "^(부산|대구|광주|대전|인천)[1-4]호선$", options: .regularExpression) != nil {
+            return await siganMal(gg, yeok)
+        }
         guard let o = await Chatgi.json("yeok.php", ["a": "dochak", "yeok": yeok]),
-              let rows = o["rows"] as? [[String: Any]], !rows.isEmpty else { return nil }
+              let rows = o["rows"] as? [[String: Any]], !rows.isEmpty else { return await siganMal(gg, yeok) }
         let ho = gg.hoseon.replacingOccurrences(of: " ", with: "")
         let bang = gg.bangmyeon.replacingOccurrences(of: "방면", with: "").replacingOccurrences(of: "행", with: "").trimmingCharacters(in: .whitespaces)
         var best: ([String: Any], Double)?
@@ -277,6 +282,17 @@ final class JihacheolEngine {
             sigan = (bun > 0 ? "\(bun)분" : "") + (cho > 0 ? " \(cho)초" : "") + " 뒤에 옵니다"
         } else { sigan = ml }
         return "다음 \(ho) \(haeng) 열차는 \(sigan.trimmingCharacters(in: .whitespaces))."
+    }
+
+    /// 2.503.0 열차 시간표로 다음 열차 — 실시간이 아님을 함께 말씀드림(인천 2호선처럼 서울 실시간에 없는 역도 여기로)
+    static func siganMal(_ gg: JihaGugan, _ yeok: String) async -> String? {
+        let ho = gg.hoseon.replacingOccurrences(of: " ", with: "")
+        let dn = gg.jina.first.map { ireum($0) } ?? ""
+        guard let o = await Chatgi.json("sigan.php", ["a": "daeum", "ho": ho, "yeok": yeok, "daeum": dn, "bangmyeon": gg.bangmyeon]),
+              (o["ok"] as? Bool) == true, let m = o["mal"] as? String, !m.isEmpty else { return nil }
+        Girok.shared.namgi("jiha_sigan", ["ho": ho, "yeok": yeok])
+        let bang = gg.bangmyeon.isEmpty ? "" : " \(gg.bangmyeon) 방면"
+        return "\(gg.hoseon)\(bang) 열차는 \(m)"
     }
 
     /// 타는 역 출구에 닿음 — 이제 열차가 움직이면 저절로 역 알림을 시작

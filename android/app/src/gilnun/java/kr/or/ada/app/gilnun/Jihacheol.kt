@@ -324,12 +324,28 @@ object JihacheolEngine : SensorEventListener {
     /** 타는 역 출구에 닿음 — 이제 열차가 움직이면 저절로 역 알림을 시작 */
     /** 2.62.0 (261017-A50, 이사장님 승인 2026-10-17) 다음 열차가 몇 분 뒤에 오는지 — 웹 길눈 jicheol.html(빌드 260926-11)에서 옮김(아이폰 2.92.0과 같음).
      *  타는 역의 실시간 도착(yeok.php a=dochak, 서울 열린데이터)에서 내 호선·방면 열차 가운데 가장 먼저 오는 것 */
+    /** 2.503.0 열차 시간표로 다음 열차 — 실시간이 아님을 함께 말씀드림(인천 2호선처럼 서울 실시간에 없는 역도 여기로) */
+    fun siganMal(gg: JihaGugan, yeok: String, kkeut: (String?) -> Unit) {
+        val ho = gg.hoseon.replace(" ", "")
+        val dn = gg.jina.firstOrNull()?.let { ireum(it) } ?: ""
+        Tongsin.json("sigan.php", mapOf("a" to "daeum", "ho" to ho, "yeok" to yeok, "daeum" to dn, "bangmyeon" to gg.bangmyeon)) { o ->
+            val m = o?.optString("mal", "") ?: ""
+            if (o == null || !o.optBoolean("ok", false) || m.isEmpty()) { kkeut(null); return@json }
+            Girok.namgi("jiha_sigan", mapOf("ho" to ho, "yeok" to yeok))
+            val bang = if (gg.bangmyeon.isEmpty()) "" else " ${gg.bangmyeon} 방면"
+            kkeut("${gg.hoseon}$bang 열차는 $m")
+        }
+    }
+
     fun daeumYeolchaMal(g: JihaGil, kkeut: (String?) -> Unit) {
         val gg = g.gugan.firstOrNull() ?: run { kkeut(null); return }
         val yeok = if (g.from.endsWith("역")) g.from.dropLast(1) else g.from
+        // 2.503.0 (261208 대클, 이사장님 승인 「1」 14시 32분, 아이폰과 같음) 서울 밖(부산·대구·광주·대전·인천)은 실시간 도착 정보가 없어 열차 시간표로 — 나스 sigan.php
+        val hoJ = gg.hoseon.replace(" ", "")
+        if (hoJ == "인천선" || Regex("^(부산|대구|광주|대전|인천)[1-4]호선$").matches(hoJ)) { siganMal(gg, yeok, kkeut); return }
         Tongsin.json("yeok.php", mapOf("a" to "dochak", "yeok" to yeok)) { o ->
             val rows = o?.optJSONArray("rows")
-            if (rows == null || rows.length() == 0) { kkeut(null); return@json }
+            if (rows == null || rows.length() == 0) { siganMal(gg, yeok, kkeut); return@json }
             val ho = gg.hoseon.replace(" ", "")
             val bang = gg.bangmyeon.replace("방면", "").replace("행", "").trim()
             var best: org.json.JSONObject? = null; var bestCho = 0.0
