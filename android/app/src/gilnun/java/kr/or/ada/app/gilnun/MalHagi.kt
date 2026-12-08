@@ -1475,10 +1475,10 @@ object MalHagi {
         // 2.503.0 (261208, 이사장님 승인 「1」, 아이폰과 같음) 떠나는 곳을 말씀하시면 그곳부터 길을 짬(미리 알아보기)
         buteoTteokgi(GilGyehoek.gilMureum(t) ?: t, GilGyehoek.gilMureum(t) != null)?.let { (bu, mo) ->
             Girok.namgi("buteo_mureum", mapOf("buteo" to bu.take(30), "mok" to mo.take(30)))
-            Chatgi.jangso(bu) { la ->
+            Chatgi.jangso(sichungMal(bu)) { la ->
                 val o = la?.firstOrNull()
                 if (o == null) { dap("${bu}을 찾지 못했습니다. 떠나실 곳 이름을 다시 말씀해 주십시오.", false); return@jangso }
-                Chatgi.jangso(mo) { lb ->
+                Chatgi.jangso(sichungMal(mo)) { lb ->
                     val d = lb?.firstOrNull()
                     if (d == null) { dap("${mo}을 찾지 못했습니다. 가실 곳 이름을 다시 말씀해 주십시오.", false); return@jangso }
                     gyehoekMiriJean(o, d, bu, dap)
@@ -2176,6 +2176,15 @@ object MalHagi {
     }
 
     /** 2.503.0 「거제도에서 서울까지」 — (떠나는 곳, 가는 곳). 「여기서」는 null */
+    /** 2.503.0 도시 이름만 말씀하시면 그 도시의 시청으로 찾음(아이폰과 같음) */
+    fun sichungMal(s: String): String {
+        val z = MalSajeon.ttuk(s)
+        val si = setOf("서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "제주", "수원", "성남", "고양", "용인", "창원", "청주", "전주", "천안", "포항", "김해", "상주", "거제", "춘천", "원주", "강릉", "목포", "여수", "순천", "안동", "구미", "경주", "진주", "통영", "군산", "익산", "평택", "의정부", "파주", "김포", "안산", "안양", "부천", "화성", "남양주", "시흥", "광명", "충주", "제천", "공주", "아산", "서산", "논산", "정읍", "남원", "김천", "영주", "문경", "경산", "밀양", "양산", "사천", "속초", "삼척", "동해", "태백", "서귀포", "오산", "하남", "이천", "안성", "여주", "구리", "포천", "동두천", "양주", "의왕", "군포", "과천", "당진", "보령", "계룡", "나주", "광양", "김제", "영천")
+        if (z in si) return z + "시청"
+        if (z.endsWith("시") && z.dropLast(1) in si) return z + "청"
+        return s
+    }
+
     fun buteoTteokgi(s0: String, gilMureum: Boolean = true): Pair<String, String>? {
         var s = s0.trim()
         for (a in listOf("길눈아 ", "길눈 ", "하이 길눈 ")) if (s.startsWith(a)) s = s.removePrefix(a)

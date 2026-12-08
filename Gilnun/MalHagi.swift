@@ -2046,8 +2046,8 @@ final class MalHagi: ObservableObject {
             Girok.shared.namgi("buteo_mureum", ["buteo": String(bu.prefix(30)), "mok": String(mo.prefix(30))])
             mureum = .eopseum
             Task {
-                async let a = Chatgi.jangso(bu)
-                async let b = Chatgi.jangso(mo)
+                async let a = Chatgi.jangso(MalHagi.sichungMal(bu))
+                async let b = Chatgi.jangso(MalHagi.sichungMal(mo))
                 let (la, lb) = await (a, b)
                 await MainActor.run {
                     guard let o = la?.first else { dap("\(bu)을 찾지 못했습니다. 떠나실 곳 이름을 다시 말씀해 주십시오.", false); return }
@@ -4109,6 +4109,15 @@ extension MalHagi {
     func mureumBiugi() { mureum = .eopseum }
 
     /// 2.503.0 「거제도에서 서울까지」, 「서울에서 대전 시청까지 가는 길」 — (떠나는 곳, 가는 곳). 「여기서」, 「지금 자리에서」는 nil(보통 길)
+    /// 2.503.0 「서울」, 「대전」처럼 도시 이름만 말씀하시면 그 도시의 시청으로 찾음(「서울」을 찾으면 서울식물원이 먼저 나오던 일)
+    static func sichungMal(_ s: String) -> String {
+        let z = MalSajeon.ttuk(s)
+        let si = ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "제주", "수원", "성남", "고양", "용인", "창원", "청주", "전주", "천안", "포항", "김해", "상주", "거제", "춘천", "원주", "강릉", "목포", "여수", "순천", "안동", "구미", "경주", "진주", "통영", "군산", "익산", "평택", "의정부", "파주", "김포", "안산", "안양", "부천", "화성", "남양주", "시흥", "광명", "충주", "제천", "공주", "아산", "서산", "논산", "정읍", "남원", "김천", "영주", "문경", "경산", "밀양", "양산", "사천", "속초", "삼척", "동해", "태백", "서귀포", "오산", "하남", "이천", "안성", "여주", "구리", "포천", "동두천", "양주", "의왕", "군포", "과천", "당진", "보령", "계룡", "나주", "광양", "김제", "영천"]
+        if si.contains(z) { return z + "시청" }
+        if z.hasSuffix("시"), si.contains(String(z.dropLast())) { return z + "청" }
+        return s
+    }
+
     static func buteoTteokgi(_ s0: String, gilMureum: Bool = true) -> (String, String)? {
         var s = s0.trimmingCharacters(in: .whitespaces)
         for a in ["길눈아 ", "길눈 ", "하이 길눈 "] where s.hasPrefix(a) { s = String(s.dropFirst(a.count)) }
