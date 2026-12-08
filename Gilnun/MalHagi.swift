@@ -3789,6 +3789,7 @@ final class MalHagi: ObservableObject {
         if let d = try? JSONSerialization.data(withJSONObject: Array(daehwaGirok.suffix(4))), let s = String(data: d, encoding: .utf8) {
             q.append(URLQueryItem(name: "ijeon", value: s))
         }
+        q.append(URLQueryItem(name: "dev", value: Girok.shared.dev))   // 2.503.0 (261209, 이사장님 승인 「1」) 말벗 제미나이 시험 — 시험 폰만 가르려고 폰 구별 번호(8자리)를 함께
         c?.queryItems = q
         guard let u = c?.url else { kkeut(nil); return }
         // 2.60.0 (261009-I14, 이사장님 승인 2026-10-09 남산) 대답이 20초 넘게 걸리는 동안 아무 말이 없던 일 — 10초가 넘으면 그만두고 다시 여쭘
