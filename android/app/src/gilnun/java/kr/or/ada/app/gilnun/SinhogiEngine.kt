@@ -308,6 +308,10 @@ object SinhogiEngine {
         chatgiNamgi("sinhogi", ireum, id, rssi)
         chajeun[id] = Chajeun(r.device, rssi, now)
         if (!jadongOn || pending != null || chatneunJung) return
+        // 2.503.0 (261208 대클, 이사장님 승인 「1」 — 아침 건의 2) 저절로 울리기는 걸을 때만, 거듭 못 붙으면 3분 쉼.
+        //   12-07~08 안드로이드 7대에서 붙다 끊김 604번 — 저절로 보낸 것의 3분의 1 남짓이 차·버스로 신호기 옆을 지나며 붙으려던 것(시속 8킬로미터 넘음)
+        if (!jadongGeoreum(now)) return
+        if (now < jadongSwimKkeut) return
         // 가장 센 것 하나에만
         val best = chajeun.values.filter { now - it.ttae < 3000 }.maxByOrNull { it.rssi }
         if (best != null && best.dev.address != id) return
@@ -429,9 +433,28 @@ object SinhogiEngine {
         }
     }
 
+    /** 2.503.0 걷는 빠르기인가 — 10초 안의 위성 빠르기가 시속 8킬로미터(초속 2.2미터)를 넘으면 차·버스로 지나는 것으로 보고 저절로 울리지 않음 */
+    private fun jadongGeoreum(now: Long): Boolean {
+        val j = Wichi.jigeum ?: return true
+        if (now - j.ttae > 10000 || j.sokdo < 0) return true
+        return j.sokdo <= 2.2
+    }
+    private var jadongSilpae = 0
+    private var jadongSwimKkeut = 0L
+
     private fun jadongBonaegi(cmd: Int, dev: BluetoothDevice) {
         if (pending != null) return
-        pending = Pending(cmd, true) { ok, _ -> if (ok) jindong("short") }
+        pending = Pending(cmd, true) { ok, _ ->
+            if (ok) { jindong("short"); jadongSilpae = 0 }
+            else {
+                jadongSilpae++
+                if (jadongSilpae >= 2) {   // 2.503.0 두 번 잇달아 못 붙으면 3분 쉼(손으로 울리기는 그대로 됨)
+                    jadongSilpae = 0
+                    jadongSwimKkeut = System.currentTimeMillis() + 180000
+                    Girok.namgi("sinhogi_jadong_swim", mapOf("bun" to 3))
+                }
+            }
+        }
         han(11000) { maechim(false, "음향신호기의 답이 없습니다.") }
         Girok.namgi("sinhogi_jadong_bonaem", mapOf("cmd" to cmd))
         buchimSido = 0
