@@ -1595,6 +1595,7 @@ object AnnaeEngine {
         }
     }
 
+    private var ttTagoGirok = 0L
     /** 걷는 길을 따라 이끌기 — 맡았으면 참(받기 전·못 받았으면 거짓, 예전 곧은 방향 안내로) */
     private fun ttaraAnnae(w: Jari, lat: Double, lon: Double): Boolean {
         val m = ttMok
@@ -1607,6 +1608,14 @@ object AnnaeEngine {
         val jaju = ttDasiTtae.size >= 2
         if (ttGeori(w.lat, w.lon) > max(if (jaju) 50.0 else 25.0, w.ochae * 1.5)) ttBeoseo += 1 else ttBeoseo = 0
         if (ttBeoseo >= 3) {
+            // 2.503.0 (261208 대클, 이사장님 승인 「1」) 기차·지하철·고속버스로 가시거나 시속 22킬로미터 넘게 달리는 중에는 걷는 길을 다시 찾지 않음
+            //   (12-07 KTX 안에서 걷는 길을 두 시간 동안 68번 다시 찾던 일 — 쓸데없이 통신·전지를 씀)
+            val tal = TalgeotGamji.chujeong
+            if (w.sokdo > 6.0 || tal == Talgeot.GICHA || tal == Talgeot.JIHACHEOL || tal == Talgeot.GOSOKBEOSEU) {
+                ttBeoseo = 0
+                if (now - ttTagoGirok > 600_000) { ttTagoGirok = now; Girok.namgi("gil_dasi_swim", mapOf("tal" to tal.raw, "kmh" to (w.sokdo * 3.6).toInt())) }
+                return true
+            }
             ttJiugi(); ttMotTtae = 0L
             ttDasiTtae.add(now)
             Girok.namgi("gil_dasi_chajeum", mapOf("jaju" to jaju))
