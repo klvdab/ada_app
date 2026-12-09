@@ -86,6 +86,7 @@ struct GrGarae: Codable { var si: Int; var gal: String; var mal: String? = nil }
 
 struct GrGil: Codable, Identifiable {
     var id: String
+    var jul: Bool?   // 2.504.0 협회로 올린 뒤 폰에 남긴 자리를 5초에 하나로 줄였음
     var sijak: Date
     var kkeut: Date?
     var from: String
@@ -305,7 +306,7 @@ final class JeomGeurigi: ObservableObject {
     /// 2.35.0 몸이 돌기 시작한 구간 — 점 번호, 그때 돈 각도 누계, 걸음
     private var dolGugan: (i0: Int, dg0: Double, st0: Int)?
     private var gojeongSu = 0
-    private(set) var gil: GrGil?
+    private(set) var gil: GrGil? { didSet { if (gil != nil) != WichiEngine.geurigiGil { WichiEngine.geurigiGil = gil != nil } } }   // 2.504.0 그리는 동안만 정밀 위치
 
     private var stGijun = 0          // 걸음 센서 기준(앱이 켜진 뒤 센 걸음)
     private var meomchumSt0 = 0
@@ -341,6 +342,11 @@ final class JeomGeurigi: ObservableObject {
 
     init() {
         if let d = try? Data(contentsOf: JeomGeurigi.mokPail), let m = try? JSONDecoder().decode([GrGil].self, from: d) { geurinGil = m }
+        // 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 이미 올린 길은 폰에 자리를 5초에 하나만 남김 — 원본은 협회에 있음, 지도 보기는 그대로
+        if geurinGil.contains(where: { $0.olim && $0.jul != true }) {
+            for i in geurinGil.indices where geurinGil[i].olim && geurinGil[i].jul != true { JeomGeurigi.jariJulgi(&geurinGil[i]) }
+            mokJeojang()
+        }
         // 그리다가 앱이 꺼졌으면 남은 길을 되살려 멈춤으로 둠 — 다시 걷기를 누르시면 이어 그림
         if let d = try? Data(contentsOf: JeomGeurigi.jigeumPail), let g = try? JSONDecoder().decode(GrGil.self, from: d), g.kkeut == nil {
             gil = g
@@ -1973,6 +1979,7 @@ final class JeomGeurigi: ObservableObject {
         let saeks = heum.filter { !(($0["mal"] as? String) ?? "").isEmpty }.map { ($0["saek"] as? String) ?? "빨강" }
         if (r["olim"] as? Bool) == true {
             geurinGil[i].olim = true
+            JeomGeurigi.jariJulgi(&geurinGil[i])   // 2.504.0 올린 뒤 폰에 남는 자리 줄이기(앱이 무거워지지 않게)
             // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 나스가 번호를 숫자로 줘도 놓치지 않게(부탁 다 그렸습니다 잇기)
             let seobeoBeonho = Nas.gul(r["id"])
             geurinGil[i].seobeoId = seobeoBeonho.isEmpty ? nil : seobeoBeonho
@@ -2069,6 +2076,15 @@ final class JeomGeurigi: ObservableObject {
     }
 
     // MARK: 저장
+
+    /// 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 올린 길의 자리를 5초에 하나로 — 멈췄다 이은 자리와 마지막 자리는 꼭 남김
+    static func jariJulgi(_ g: inout GrGil) {
+        guard g.jul != true else { return }
+        let n = g.pts.count
+        g.pts = g.pts.enumerated().filter { i, p in i % 5 == 0 || p.cut != nil || i == n - 1 }.map { $0.element }
+        g.jul = true
+        Girok.shared.namgi("jb_jari_julgi", ["id": g.id, "jeon": n, "hu": g.pts.count])
+    }
 
     func jeojang() {
         guard let g = gil else { return }
@@ -2175,6 +2191,8 @@ struct GeurigiView: View {
             .padding()
         }
         .sokHwamyeon("점지도 그리기")
+        .onAppear { WichiEngine.geurigiHwamyeon = true }      // 2.504.0 그리기 화면에 들어오면 미리 정밀 위치(출발 자리를 정확히)
+        .onDisappear { WichiEngine.geurigiHwamyeon = false }
         .onChange(of: g.allim) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { allimChojeom = true } }
         .onChange(of: g.mureum) { m in if m != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { mureumChojeom = true } } }
     }

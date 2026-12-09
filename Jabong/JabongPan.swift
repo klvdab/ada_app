@@ -2,12 +2,18 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.503.0"
-    static let bild = "261209-I47"
+    static let pan = "2.504.0"
+    static let bild = "261209-I48"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.504.0", bild: "261209-I48", nal: "2026-12-09", naeyong: [
+            "폰 버벅거림 줄이기(이사장님 승인 2026-12-09 21시 「1」) — 위성을 1초마다 가장 정확히 받는 것은 점지도 그리기 화면에 들어와 있거나 길을 그리는 동안뿐, 켜 두기만 할 때는 덜 자주(배터리·열 아낌)",
+            "협회로 올린 길은 폰에 자리를 5초에 하나만 남김(원본은 협회에, 그린 길 지도 보기는 그대로) — 그린 길이 많아져도 앱이 무거워지지 않게",
+            "성능 재기 — 5분마다 메모리·기기 부담·열을 재어 협회로(이름·자리 없이)",
+            "도움말 「점지도 그리기」에 위 두 가지를 적음",
+        ]),
         Gochim(pan: "2.503.0", bild: "261209-I47", nal: "2026-12-09", naeyong: [
             "걷는 화면 행동 단추 채우기(이사장님 승인 2026-12-09 「1」) — 펼치기 안에 숨어 있던 표시(버스 정류장·엘리베이터·에스컬레이터·점자블록 있음·다시 이어짐·낙상 주의·길 폭)를 큰 단추로 꺼냄, 묶음 일곱(방향·오르내림·횡단보도·바닥 턱과 점자블록·길 조심·탈것과 승강기·문과 쉴 곳)",
             "새 표시 여섯 — 음향신호기 있는 곳·차 드나드는 곳·볼라드·지하철 출입구·화장실·쉴 곳, 말로도 남김(쉼터·벤치·주차장 입구·차단봉 등 다른 말도 알아들음)",

@@ -110,8 +110,11 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// 2.504.0 (이사장님 승인 2026-12-09 20시 39분 「1」 폰 버벅거림 줄이기) 위치 정밀도 맞추기 — 길 안내(여정)·점지도 따라 걷기·자봉 그리기 중에만 가장 정밀하게, 그 밖에는 10미터 정밀·5미터마다.
     ///   위성을 쉬지 않고 가장 정밀하게 받으면 폰이 뜨거워지고 화면이 자꾸 다시 그려져 버벅임 — 자리 듣기·속도 감지에는 10미터로 넉넉함
     private var jeongmil = true
-    private func jeongmilMatchugi() {
-        let pilyo = Seoljeong.jabongApp || YeojeongEngine.shared.jigeum != nil || JeomEngine.shared.gil != nil
+    /// 2.504.0 자봉 (이사장님 승인 2026-12-09 21시 「1」) 점지도 그리기 화면이 열려 있거나 그리는 길이 있을 때만 정밀 위치 — 첫 화면에 켜 두기만 할 때는 아낌
+    static var geurigiHwamyeon = false { didSet { if geurigiHwamyeon != oldValue { DispatchQueue.main.async { WichiEngine.shared.jeongmilMatchugi() } } } }
+    static var geurigiGil = false { didSet { if geurigiGil != oldValue { DispatchQueue.main.async { WichiEngine.shared.jeongmilMatchugi() } } } }
+    func jeongmilMatchugi() {
+        let pilyo = (Seoljeong.jabongApp && (WichiEngine.geurigiHwamyeon || WichiEngine.geurigiGil)) || YeojeongEngine.shared.jigeum != nil || JeomEngine.shared.gil != nil
         guard pilyo != jeongmil else { return }
         jeongmil = pilyo
         mgr.desiredAccuracy = pilyo ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyNearestTenMeters

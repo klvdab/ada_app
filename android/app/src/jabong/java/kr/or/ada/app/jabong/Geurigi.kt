@@ -164,6 +164,7 @@ object Geurigi {
 
     private var ctx: Context? = null
     private var gil: JSONObject? = null
+        set(v) { field = v; Wichi.geurigiGil = v != null }   // 2.504.0 그리는 동안만 정밀 위치
     /** 다음 판 — 지금 그리는 길 번호(동영상 파일 이름) */
     val gilId: String? get() = gil?.optString("id")?.takeIf { it.isNotEmpty() }
     private var pts = JSONArray()
@@ -206,6 +207,10 @@ object Geurigi {
         if (ctx != null) return
         ctx = c.applicationContext
         try { mokPail()?.takeIf { it.exists() }?.let { geurinGil = JSONArray(it.readText()) } } catch (e: Exception) {}
+        // 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 이미 올린 길은 폰에 자리를 5초에 하나만 남김 — 원본은 협회에 있음, 지도 보기는 그대로
+        var julim = false
+        for (i in 0 until geurinGil.length()) { val o = geurinGil.optJSONObject(i) ?: continue; if (o.optBoolean("olim", false) && !o.optBoolean("jul", false)) { jariJulgi(o); julim = true } }
+        if (julim) mokJeojang()
         try {
             val f = jigeumPail()
             if (f != null && f.exists()) {
@@ -779,6 +784,16 @@ object Geurigi {
                 if (!ok) { Sori.deutgiKkeut(); Sori.mal("지금은 마이크를 열지 못했습니다. 잠시 뒤 다시 눌러 주십시오.") }   // 261019 이사장님 승인 「1」 — 다음에 하실 일을 함께
             }, 350)
         }
+    }
+
+    /** 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 올린 길의 자리를 5초에 하나로 — 멈췄다 이은 자리와 마지막 자리는 꼭 남김 */
+    private fun jariJulgi(o: JSONObject) {
+        if (o.optBoolean("jul", false)) return
+        val p = o.optJSONArray("pts") ?: return
+        val n = p.length(); val sae = JSONArray()
+        for (i in 0 until n) { val j = p.optJSONObject(i) ?: continue; if (i % 5 == 0 || j.has("cut") || i == n - 1) sae.put(j) }
+        o.put("pts", sae); o.put("jul", true)
+        Girok.namgi("jb_jari_julgi", mapOf("id" to o.optString("id"), "jeon" to n, "hu" to sae.length()))
     }
 
     /** 2.21.0 지도에 보낼 것 — 지금 그리는 길 */
@@ -1556,7 +1571,7 @@ object Geurigi {
         for (i in 0 until heum.length()) { val h = heum.optJSONObject(i) ?: continue; val m = h.optString("mal"); if (m.isNotEmpty()) { mals.put(m); saeks.put(h.optString("saek", "빨강")) }; if (h.optString("saek") == "빨강") ppal++ }
         val malMok = JbBowan.jjalgeMal((0 until mals.length()).map { mals.optString(it) })   // 2.39.0 (261126, 이사장님 지시) 고칠 곳을 끝없이 읽지 않음 — 가짓수와 앞의 두 가지만
         if (r.optBoolean("olim", false)) {
-            o.put("olim", true); o.put("seobeoId", r.optString("id")); if (mals.length() > 0) { o.put("heum", mals); o.put("heumSaek", saeks) } else { o.remove("heum"); o.remove("heumSaek") }
+            o.put("olim", true); jariJulgi(o); o.put("seobeoId", r.optString("id")); if (mals.length() > 0) { o.put("heum", mals); o.put("heumSaek", saeks) } else { o.remove("heum"); o.remove("heumSaek") }
             mokJeojang()
             if (majimakId == id) majimakId = null
             Hamkke.geurimAllim(g.optString("id"), (g.optInt("georeum", 0) * g.optDouble("bopok", Seoljeong.bopok)).toInt())   // 함께한 기록판은 올린 길만 셈

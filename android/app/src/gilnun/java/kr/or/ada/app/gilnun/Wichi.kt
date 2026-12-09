@@ -150,8 +150,13 @@ object Wichi : SensorEventListener, LocationListener {
     /** 2.504.0 (이사장님 승인 2026-12-09 20시 39분 「1」 폰 버벅거림 줄이기) 위성을 얼마나 자주 받을지 — 길 안내·점지도 따라 걷기·자봉(그리기 앱)이면 가장 자주 */
     @Volatile private var jeongmil = true
     private var jeongmilR: Runnable? = null
+    /** 2.504.0 자봉 (이사장님 승인 2026-12-09 21시 「1」) 점지도 그리기 화면이 열려 있거나 그리는 길이 있을 때만 정밀 위치 */
+    @Volatile var geurigiHwamyeon = false
+        set(v) { if (field != v) { field = v; main.post { jeongmilBakkugi() } } }
+    @Volatile var geurigiGil = false
+        set(v) { if (field != v) { field = v; main.post { jeongmilBakkugi() } } }
     private fun jeongmilPilyo(): Boolean =
-        ctx?.packageName == "kr.or.ada.jabong" || YeojeongEngine.jigeum != null || JeomEngine.gil != null
+        (ctx?.packageName == "kr.or.ada.jabong" && (geurigiHwamyeon || geurigiGil)) || YeojeongEngine.jigeum != null || JeomEngine.gil != null
     /** 10초마다 살펴 형편이 바뀌었으면 위성만 다시 엶(걸음 세기는 건드리지 않음) */
     @SuppressLint("MissingPermission")
     private fun jeongmilSalpim() {
@@ -159,25 +164,31 @@ object Wichi : SensorEventListener, LocationListener {
         val r = object : Runnable {
             override fun run() {
                 if (!dolgo) { jeongmilR = null; return }
-                val jm = jeongmilPilyo()
-                if (jm != jeongmil) {
-                    jeongmil = jm
-                    val m = lm
-                    val jeonghwak = ctx?.let { ContextCompat.checkSelfPermission(it, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED } == true
-                    if (m != null && heorakItda) try {
-                        m.removeUpdates(this@Wichi)
-                        if (jeonghwak && m.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                            m.requestLocationUpdates(LocationManager.GPS_PROVIDER, if (jm) 1000L else 5000L, if (jm) 0f else 5f, this@Wichi, Looper.getMainLooper())
-                        if (m.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                            m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, this@Wichi, Looper.getMainLooper())
-                        Girok.namgi("wichi_jeongmil", mapOf("on" to jm))
-                    } catch (e: Exception) {}
-                }
+                jeongmilBakkugi()
                 main.postDelayed(this, 10_000)
             }
         }
         jeongmilR = r
         main.postDelayed(r, 10_000)
+    }
+
+    /** 형편이 바뀌었으면 위성만 다시 엶(걸음 세기는 건드리지 않음) */
+    @SuppressLint("MissingPermission")
+    private fun jeongmilBakkugi() {
+        if (!dolgo) return
+        val jm = jeongmilPilyo()
+        if (jm == jeongmil) return
+        jeongmil = jm
+        val m = lm
+        val jeonghwak = ctx?.let { ContextCompat.checkSelfPermission(it, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED } == true
+        if (m != null && heorakItda) try {
+            m.removeUpdates(this)
+            if (jeonghwak && m.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                m.requestLocationUpdates(LocationManager.GPS_PROVIDER, if (jm) 1000L else 5000L, if (jm) 0f else 5f, this, Looper.getMainLooper())
+            if (m.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, this, Looper.getMainLooper())
+            Girok.namgi("wichi_jeongmil", mapOf("on" to jm))
+        } catch (e: Exception) {}
     }
 
     /** 허락을 받은 뒤 다시 부르면 위성·걸음을 엶 */
