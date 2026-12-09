@@ -17,7 +17,7 @@ import UIKit
 
 final class AppRadio: NSObject, ObservableObject {
     static let shared = AppRadio()
-    @Published private(set) var jigeumId = ""
+    @Published private(set) var jigeumId = "" { didSet { if jigeumId.isEmpty != oldValue.isEmpty { Jaewon.shared.dolgi("radio", !jigeumId.isEmpty) } } }   // 2.18.0 듣는 동안 재기
     @Published private(set) var jigeumIreum = ""
     /// 해설 때문에 멈춘 라디오(해설이 끝나면 돌아갈 곳)
     private(set) var akkaId = ""

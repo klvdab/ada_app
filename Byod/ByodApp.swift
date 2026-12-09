@@ -15,11 +15,12 @@ import AVFoundation
 
 @main
 struct ByodApp: App {
+    @UIApplicationDelegateAdaptor(ByodAppDelegate.self) var appDelegate   // 1.22.0 교육 녹화·인터넷 방송 화면에서만 가로 허락
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
-                .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak(); HyeonjangJari.shared.sijak() }   // 1.8.0 이용 기록. 1.21.0 행사장 자리 알리기
+                .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak(); HyeonjangJari.shared.sijak(); Jaewon.shared.sijak() }   // 1.22.0 폰 살림 지키기와 재기   // 1.8.0 이용 기록. 1.21.0 행사장 자리 알리기
         }
     }
 }
@@ -212,7 +213,7 @@ struct CheotView: View {
     @State private var kiugiOn = true   // 1.14.0
     @State private var tteugiGeul = "듣기 화면 저절로 뜨기: 공유기에 붙어 있지 않습니다"   // 1.16.0
     @State private var konsolGeul = "음향 콘솔 입력: 공유기에 붙어 있지 않습니다"   // 1.16.0
-    @State private var ssimGeul = ""        // 261107 콘솔 쓰임새(현장음 / 수신기 해설)
+    @State private var ssimGeul = "송수신기 해설(폰 없이 방송): 공유기 와이파이에 붙으면 여기서 켜고 끕니다"        // 261107 콘솔 쓰임새(현장음 / 수신기 해설). 1.22.0 늘 보임
     @State private var keugiGeul = ""       // 261107 수신기 받는 크기
     @State private var suhsinGeul = ""      // 261107 수신기 해설 송출
     @State private var konsolKeugi = -1
@@ -229,6 +230,7 @@ struct CheotView: View {
     @State private var hamkkeOn = InteonetBonaegi.hamkke   // 1.5.0
     @State private var keugiOn = JadongKeugi.on   // 1.9.2 소리 자동 맞춤
     @State private var keugiDan = JadongKeugi.dan   // 1.19.0 나가는 소리 크기
+    @State private var chwalyeong = ChwalyeongBanghyang.goreum   // 1.22.0 촬영 방향
     @State private var opusOn = OpusSori.on   // 1.10.0 소리 방식 오푸스(시험)
     // 1.17.1 (261116, 이사장님 「보이스오버가 이 앱에서는 유난히 말을 안 들어」) 1초 셈은 화면 상태가 아니게 — @State 로 두어 1초마다 첫 화면 전체를 다시 그려 보이스오버 손놀림을 방해했음
     private static var tikSu = 0
@@ -319,6 +321,8 @@ struct CheotView: View {
                     Danchu(geul: yeongsangOn ? "무대 영상 녹화: 켜짐. 누르면 끕니다" : "무대 영상 녹화: 꺼짐. 누르면 켭니다") { yeongsangBakkugi() }   // 1.20.0 첫 화면에서 옮김
                     Danchu(geul: "이름과 전화번호 바꾸기") { phoneJamgeum = false; malhagi("이름과 전화번호 칸을 열었습니다. 첫 화면 위에서 고치신 뒤 번호 다 넣었습니다 단추를 누르십시오.") }   // 1.20.0
                     if !bang.kyeojim { Danchu(geul: "현장 점검 (방송 전에 미리 살피기)") { hyeonjangJeomgeom() } }   // 1.20.0
+                    // 1.22.0 (261209 이사장님 지시) 송수신기 해설(폰 없이 방송) 때는 현장 방송 시작을 누르지 않으므로 피디 화면(행운권 추첨·참석·명단)을 여기서도 엶
+                    if !bang.kyeojim { Danchu(geul: "피디 화면: 행운권 추첨·참석·명단 (방송 전, 송수신기 해설 때)") { pdBangJeon() } }
                     Danchu(geul: "접속 도구: 엔에프시 태그와 큐알코드") { gagi(.jeopsok) }
                     Danchu(geul: "지난 행사 기록 (녹음과 결과보고)") { gagi(.haengsa) }   // 1.3.0
                     Danchu(geul: "플린트 2 준비하기 (공유기 처음 한 번)") { gagi(.flintJunbi) }   // 1.16.0
@@ -327,6 +331,7 @@ struct CheotView: View {
                     Danchu(geul: hamkkeOn ? "BYOD 방송과 함께 인터넷 방송: 켜짐. 누르면 끕니다" : "BYOD 방송과 함께 인터넷 방송: 꺼짐. 누르면 켭니다") { hamkkeBakkugi() }   // 1.5.0
                     Danchu(geul: keugiOn ? "소리 자동 맞춤(작은 해설 소리 키우기): 켜짐. 누르면 끕니다" : "소리 자동 맞춤(작은 해설 소리 키우기): 꺼짐. 누르면 켭니다") { keugiBakkugi() }   // 1.9.2
                     Danchu(geul: "나가는 소리 크기: \(JadongKeugi.danMal(keugiDan)). 누르면 다음은 \(JadongKeugi.danMal((keugiDan + 1) % 3))") { keugiDanBakkugi() }   // 1.19.0 (261126-BI30)
+                    Danchu(geul: "촬영 방향: \(ChwalyeongBanghyang.goreumMal(chwalyeong)). 누르면 다음은 \(ChwalyeongBanghyang.goreumMal(ChwalyeongBanghyang.daeum(chwalyeong)))") { chwalyeongBakkugi() }   // 1.22.0 (261209-BI37)
                     Danchu(geul: opusOn ? "소리 방식 오푸스(시험): 켜짐. 누르면 끕니다" : "소리 방식 오푸스(시험): 꺼짐. 누르면 켭니다") { opusBakkugi() }   // 1.10.0
                     Danchu(geul: "기기 점검: 소리 장치와 연결 보기") { gigiGeul = Sori.gigiJeomgeom(); gigiBoim = true }
                     Danchu(geul: "새로고침") { saerogochim() }
@@ -478,9 +483,16 @@ struct CheotView: View {
         UIApplication.shared.open(u)
     }
 
-    /// 1.11.0 노트북에서 피디 화면 열기 큐알 — 플린트 2 방식도 됨(공유기에 피디 번호를 물음)
+    /// 1.22.0 방송 전·송수신기 해설 때 피디 화면 — 플린트 2 와이파이에 붙어 있으면 방송을 시작하지 않아도 공유기의 피디 화면을 엶
+    private func pdBangJeon() {
+        if Flint.flintInga { pdGoreumBoim = true; return }
+        let t = "피디 화면은 플린트 2 공유기 와이파이에 붙었을 때 방송 전에도 열 수 있습니다. 송수신기 해설을 하는 공유기 와이파이에 붙은 뒤 다시 눌러 주십시오. 아이피타임 방식은 현장 방송 시작을 누른 뒤 첫 화면의 피디 화면 단추를 쓰십시오."
+        allyeo(t); malhagi(t)
+    }
+
+    /// 1.11.0 노트북에서 피디 화면 열기 큐알 — 플린트 2 방식도 됨(공유기에 피디 번호를 물음). 1.22.0 플린트 2는 방송 전·송수신기 해설 때도
     private func pdQrBogi() {
-        if !bang.kyeojim || (!Flint.flintInga && !Seobeo.shared.dolgo) { let m = "노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."; allyeo(m); malhagi(m); return }
+        if !Flint.flintInga && (!bang.kyeojim || !Seobeo.shared.dolgo) { let m = "노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."; allyeo(m); malhagi(m); return }
         gagi(.pdQr)
     }
 
@@ -562,7 +574,7 @@ struct CheotView: View {
                 // 261107 수신기 해설 — 공유기 1.9.5부터
                 if let ss = j?["konsol_ssim"] as? String {
                     let hs = ss == "haeseol"
-                    ssimGeul = hs ? "콘솔 쓰임새: 수신기 해설. 누르면 현장음으로" : "콘솔 쓰임새: 현장음. 누르면 수신기 해설로"
+                    ssimGeul = hs ? "송수신기 해설(폰 없이 방송): 켜짐. 누르면 끄고 현장음으로" : "송수신기 해설(폰 없이 방송): 꺼짐(현장음). 누르면 켭니다"   // 1.22.0 이름을 쉽게(이사장님 「왜 찾을 수가 없고」)
                     konsolKeugi = j?["konsol_keugi"] as? Int ?? -1
                     let kg: String = konsolKeugi < 0 ? "그대로" : "\(konsolKeugi)퍼센트"
                     keugiGeul = "수신기 받는 크기: " + kg + ". 누르면 바꿉니다"
@@ -573,7 +585,7 @@ struct CheotView: View {
                     else if !on { suhsinGeul = "수신기 해설: 소리가 오지 않습니다. 누르면 송출을 " + kkeut }
                     else if suhsinKeu { suhsinGeul = "수신기 해설 송출: 나가는 중. 누르면 멈춥니다" }
                     else { suhsinGeul = "수신기 해설 송출: 멈춤. 누르면 내보냅니다" }
-                } else { ssimGeul = ""; keugiGeul = ""; suhsinGeul = "" }
+                } else { ssimGeul = j == nil ? "송수신기 해설(폰 없이 방송): 공유기 와이파이에 붙으면 여기서 켜고 끕니다" : "송수신기 해설(폰 없이 방송): 공유기 새 판이 필요합니다"; keugiGeul = ""; suhsinGeul = "" }   // 1.22.0 공유기에 붙지 않아도 단추가 보이게
                 // 261107 플 인터넷 방송 — 공유기 1.9.6부터. 상태를 볼 때 번호도 넘겨 둠
                 if let it = j?["inet"] as? [String: Any] {
                     let bm = it["mal"] as? String ?? ""
@@ -752,6 +764,22 @@ struct CheotView: View {
         let ap: String = on ? "BYOD 방송을 켜면 인터넷 방송도 함께 나갑니다." : "BYOD 방송만 나갑니다. 인터넷 방송은 함께 나가지 않습니다."
         let dwi: String = bang.kyeojim ? " 다음 방송부터 적용됩니다." : ""
         let t = ap + dwi
+        allyeo(t); malhagi(t)
+    }
+
+    // 1.22.0 (261209-BI37, 이사장님 결정 2026-12-07) 촬영 방향 — 폰 자세 따라 저절로(처음값), 가로로 고정, 세로로 고정 차례로 돎.
+    // 무대 영상 녹화는 다음 1분 조각부터, 함께 나가는 인터넷 영상은 곧바로, 교육 녹화·인터넷 방송 화면은 녹화·방송을 시작하기 전에 적용
+    private func chwalyeongBakkugi() {
+        let g = ChwalyeongBanghyang.daeum(chwalyeong)
+        ChwalyeongBanghyang.goreum = g
+        chwalyeong = g
+        let t: String
+        switch g {
+        case .jadong: t = "촬영 방향을 폰 자세 따라 저절로 바꿉니다. 폰을 눕혀 들면 가로로, 세워 들면 세로로 찍습니다. 화면 세로 고정을 켜 두셔도 됩니다."
+        case .garo: t = "촬영 방향을 가로로 고정했습니다. 폰을 어느 쪽으로 눕혀 들든 가로로 바로 서게 찍습니다."
+        case .sero: t = "촬영 방향을 세로로 고정했습니다."
+        }
+        ByodGirok.shared.namgi("chwalyeong_banghyang", ["goreum": g.rawValue])
         allyeo(t); malhagi(t)
     }
 
@@ -964,6 +992,18 @@ struct PdQrView: View {
                 UIAccessibility.post(notification: .announcement, argument: "큐알을 띄웠습니다. 할 일과 주소가 큐알 위아래에 있습니다.")
                 return
             }
+            // 1.22.0 방송 전·송수신기 해설 때도 — 먼저 공유기에 피디 번호를 물음(방송 앱 열쇠로), 안 되면 예전처럼 /beonho
+            Flint.pdMutgi { ok in
+                if ok && Flint.pdBeonho.count == 4 {
+                    pk = Flint.pdBeonho; juso = "http://\(Flint.IP)/pd?k=" + pk; qr = Jeopsok.qrGeurim(juso)
+                    UIAccessibility.post(notification: .announcement, argument: "큐알을 띄웠습니다. 할 일과 주소가 큐알 위아래에 있습니다.")
+                } else { pdBeonhoYetGil() }
+            }
+        }
+    }
+
+    private func pdBeonhoYetGil() {
+        do {
             guard let u = URL(string: "http://\(Flint.IP):\(Flint.WEB)/beonho") else { return }
             var r = URLRequest(url: u); r.timeoutInterval = 4; r.cachePolicy = .reloadIgnoringLocalCacheData
             URLSession.shared.dataTask(with: r) { d, res, _ in

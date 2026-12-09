@@ -88,6 +88,7 @@ class ByodService : Service() {
         super.onCreate()
         chaeneol()
         Girok.sijak(applicationContext)   // 1.8.0
+        Jaewon.sijak(applicationContext)   // 1.21.0 폰 살림 지키기와 재기
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,7 +97,8 @@ class ByodService : Service() {
             if (Build.VERSION.SDK_INT >= 30) {
                 // 1.9.0 (261024-B17) 무대 영상 녹화 — 켜 두었고 카메라 허락이 있으면 카메라 종류도 함께(화면을 잠가도 카메라가 계속되게).
                 // 카메라 종류를 붙이지 못하면 마이크만으로 방송을 그대로 켬(녹화만 못 함)
-                val kam = MudaeNokhwa.kyeojim(this) && MudaeNokhwa.heorak(this)
+                // 1.21.0 함께 나가는 인터넷 방송에 영상을 실을 때도 카메라 종류를 붙임(화면을 잠가도 인터넷 영상이 계속)
+                val kam = MudaeNokhwa.heorak(this) && (MudaeNokhwa.kyeojim(this) || (Inteonet.hamkke(this) && Inteonet.jeonhwa(this).length >= 9))
                 if (kam) {
                     try {
                         startForeground(NOTI_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)

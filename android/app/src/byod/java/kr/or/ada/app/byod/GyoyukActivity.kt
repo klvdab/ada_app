@@ -6,6 +6,8 @@
 //   화면 쪽 뒤로 단추(배프 대문으로 가는 것)를 감추고 앱의 뒤로만 남김, 뒤로 가기는 한 번 더 물어 녹화가 실수로 끊기지 않게 함.
 package kr.or.ada.app.byod
 
+import android.content.pm.ActivityInfo
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -84,6 +86,12 @@ class GyoyukActivity : Activity() {
         jemok = intent.getStringExtra("jemok") ?: "현장영상해설교육 녹화"
         title = jemok
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // 녹화하는 동안 화면이 꺼지지 않게
+        Jaewon.sijak(applicationContext); Jaewon.gyoyukJung = true   // 1.21.0 화면이 열린 동안 재기
+        if (kameraPilyo) {   // 1.21.0 (261209 새방클) 촬영 방향 — 화면(웹)의 카메라는 화면 방향을 따르므로 화면을 돌림. 녹화·방송 중에는 돌리지 않음
+            ChwalyeongBanghyang.kyeogi(this, "gyoyuk")
+            ChwalyeongBanghyang.bogi("gyoyuk") { if (!nokhwaJung) banghyangMatchugi(true) }
+            banghyangMatchugi(false)
+        }
         window.statusBarColor = Color.parseColor("#12346E")
         val mom = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#12346E")); setPadding(dp(12), dp(12), dp(12), dp(12)) }
         mom.addView(dwiroDanchu(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -239,7 +247,17 @@ class GyoyukActivity : Activity() {
     override fun onStart() { super.onStart(); boinda = true; majimak = System.currentTimeMillis() }
     override fun onStop() { boinda = false; try { android.webkit.CookieManager.getInstance().flush() } catch (_: Exception) { }; super.onStop() }   // 1.16.5 로그인 쿠키를 곧바로 폰에 써 둠(로그아웃할 때까지 기억)   // 1.6.0 화면이 잠기거나 앱이 뒤로 가면 녹화가 멈출 수 있어 지킴이가 알림
 
+    /** 1.21.0 화면 방향을 촬영 방향에 맞춤(바뀔 때만, 바뀌면 한 번 알림) */
+    private fun banghyangMatchugi(allim: Boolean) {
+        val o = ChwalyeongBanghyang.hwamyeonBanghyang(this)
+        if (requestedOrientation == o) return
+        requestedOrientation = o
+        if (allim) try { web.announceForAccessibility(if (o == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) "카메라가 세로로 찍습니다." else "카메라가 가로로 찍습니다.") } catch (_: Exception) { }
+    }
+
     override fun onDestroy() {
+        Jaewon.gyoyukJung = false   // 1.21.0
+        ChwalyeongBanghyang.bogi("gyoyuk", null); ChwalyeongBanghyang.kkeugi("gyoyuk")
         Girok.namgi("gyoyuk_datgi", mapOf("hwamyeon" to jemok))   // 1.16.5
         try { jikim?.meomchugi() } catch (_: Exception) { }
         try { web.destroy() } catch (_: Exception) { }

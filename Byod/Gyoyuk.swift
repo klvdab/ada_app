@@ -134,6 +134,13 @@ struct GyoyukView: View {
         .onAppear {
             HwamyeonKkeumMakgi.kyeogi("gyoyuk"); ByodGirok.shared.namgi("gyoyuk_yeolgi", ["hwamyeon": jemok])    // 녹화하는 동안 화면이 꺼지지 않게
             SeoljeongDoragagi.jigeum = juso == GyoyukPan.LIVE ? "live" : (juso == GyoyukPan.TV ? "tv" : "gyoyuk")   // 1.17.2
+            if kamera {   // 1.22.0 (261209 새방클) 촬영 방향 — 화면(웹)의 카메라는 화면 방향을 따르므로 화면을 돌림. 녹화·방송 중에는 돌리지 않음(영상 크기가 바뀌어 끊기지 않게)
+                ChwalyeongBanghyang.shared.kyeogi("gyoyuk")
+                ChwalyeongBanghyang.shared.bogi("gyoyuk") {
+                    if !NokhwaJikim.shared.jung { ChwalyeongBanghyang.hwamyeonDollim(ChwalyeongBanghyang.shared.jigeum, allim: true) }
+                }
+                ChwalyeongBanghyang.hwamyeonDollim(ChwalyeongBanghyang.shared.jigeum)
+            }
             HeorakSalpim.salpigi(kamera: kamera) { k in   // 1.17.1 마이크·카메라 허락 살피기
                 guard !k.isEmpty else { return }
                 if k.contains("마이크") {
@@ -144,7 +151,10 @@ struct GyoyukView: View {
                 heorakBoim = true
             }
         }
-        .onDisappear { HwamyeonKkeumMakgi.kkeugi("gyoyuk"); SeoljeongDoragagi.jigeum = ""; ByodGirok.shared.namgi("gyoyuk_datgi", ["hwamyeon": jemok]) }
+        .onDisappear {
+            HwamyeonKkeumMakgi.kkeugi("gyoyuk"); SeoljeongDoragagi.jigeum = ""; ByodGirok.shared.namgi("gyoyuk_datgi", ["hwamyeon": jemok])
+            ChwalyeongBanghyang.shared.bogi("gyoyuk", nil); ChwalyeongBanghyang.shared.kkeugi("gyoyuk"); ChwalyeongBanghyang.hwamyeonDollim(nil)   // 1.22.0 나오면 다시 세로
+        }
         .alert(jemok + "에서 나가기", isPresented: $mutgi) {
             Button("나가기", role: .destructive) { GyoyukPan.kkeutNaegi { dwiro() } }   // 1.19.1 방송·녹화를 제대로 끝낸 뒤 나감
             Button("머무르기", role: .cancel) { }

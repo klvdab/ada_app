@@ -60,6 +60,8 @@ final class InteonetBonaegi {
     private var soriCheot = true
     private var soriBonaeneun = false
     private var bomyeon: NSObjectProtocol?
+    // 1.22.0 (261209 새방클, 이사장님 승인 「1부터 순서대로」) 폰이 아주 뜨거워 영상을 쉬는 중 — 식으면 다시 영상으로
+    private var yeolSwim = false
 
     // MARK: 켜고 끄기 — 방송 일(BangIl)이 부름
 
@@ -79,6 +81,11 @@ final class InteonetBonaegi {
             self.yeongsang = self.yeongsangWonham && InteonetYeongsang.heorak
             self.jogak = Data()
             InteonetYeongsang.shared.bitRate = 700_000   // 1.19.2 방송을 시작할 때마다 보통 화질부터
+            // 1.22.0 폰이 이미 뜨겁거나 저전력 모드면 한 단계 낮은 화질부터, 아주 뜨거우면 소리부터(식으면 영상으로)
+            let yeol = ProcessInfo.processInfo.thermalState
+            if yeol == .serious || ProcessInfo.processInfo.isLowPowerModeEnabled { InteonetYeongsang.shared.bitRate = 350_000 }
+            self.yeolSwim = (yeol == .critical)
+            if self.yeolSwim { self.yeongsang = false }
             InteonetYeongsang.shared.jogakBatgi = { [weak self] d in self?.q.async { self?.jogakDeohagi(d) } }
             InteonetYeongsang.shared.silpae = { [weak self] mal in self?.q.async { self?.soriManeuro(mal) } }
             if self.yeongsangWonham && AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
@@ -259,7 +266,8 @@ final class InteonetBonaegi {
     // MARK: 1.17.0 영상
 
     private func nagamMal() -> String {
-        yeongsang ? "인터넷 방송: 영상과 해설 소리가 함께 나가고 있습니다. 현장으로는 소리만 나갑니다."
+        if !yeongsang && yeolSwim { return "인터넷 방송: 폰이 아주 뜨거워 영상을 잠시 쉽니다. 지금은 소리만 나가고 있습니다. 폰이 식으면 저절로 다시 영상과 함께 보냅니다." }   // 1.22.0
+        return yeongsang ? "인터넷 방송: 영상과 해설 소리가 함께 나가고 있습니다. 현장으로는 소리만 나갑니다."
                   : "인터넷 방송: 함께 나가고 있습니다. LVD 방송 앱과 누리집의 지금 현장영상해설 듣기에서 들립니다."
     }
 
@@ -271,7 +279,7 @@ final class InteonetBonaegi {
 
     /// 1.19.2 (261129 새방클, 이사장님 승인 「1」 — 방송은 늘 영상과 소리, 인터넷 탓 하지 않기) 영상 조각이 밀리면
     /// 지금 방을 닫고 한 단계 낮은 화질(70만 → 35만 → 20만)로 새 방을 엶. 가장 낮은 화질로도 밀릴 때만 소리로 바꾸고 까닭을 알림
-    private func hwajilNatchugi() {
+    private func hwajilNatchugi(_ kkadak: String = "영상이 밀려") {
         guard dolgo, yeongsang else { return }
         let ji = InteonetYeongsang.shared.bitRate
         guard ji > 200_000 else { soriManeuro("영상을 가장 낮은 화질로도 보내지 못해"); return }
@@ -279,23 +287,46 @@ final class InteonetBonaegi {
         if yeollim { let s = sid, t = tok; yocheong("GET", "/datgi?sid=\(s)&tok=\(t)", nil) { _, _ in } }
         InteonetYeongsang.shared.bitRate = ji > 350_000 ? 350_000 : 200_000
         yeollim = false; jogak = Data(); bonaenCho = 0; yeolgiTtae = .distantPast
-        ByodGirok.shared.namgi("inteonet_hwajil", ["bps": String(InteonetYeongsang.shared.bitRate)])
-        allim("인터넷 방송: 영상이 밀려 화질을 한 단계 낮추어 계속 보냅니다. 영상과 해설 소리는 그대로 나갑니다.")
+        ByodGirok.shared.namgi("inteonet_hwajil", ["bps": String(InteonetYeongsang.shared.bitRate), "kkadak": kkadak])
+        allim("인터넷 방송: " + kkadak + " 화질을 한 단계 낮추어 계속 보냅니다. 영상과 해설 소리는 그대로 나갑니다.")
+    }
+
+    /// 1.22.0 (261209 새방클, 이사장님 승인) 폰 열 — Jaewon 이 부름(main).
+    ///   뜨거움·저전력: 영상 화질을 35만 이하로 한 단계 낮춤(영상과 소리는 계속)
+    ///   아주 뜨거움: 영상만 쉬고 해설 소리는 계속, 까닭을 한 줄로 — 현장 방송은 어떤 경우에도 그대로
+    ///   식음: 다시 영상과 함께
+    func yeolBakkwim(ddeugeoum: Bool, neomu: Bool) {
+        q.async {
+            guard self.dolgo else { return }
+            if neomu {
+                guard !self.yeolSwim else { return }
+                self.yeolSwim = true
+                self.soriManeuro("폰이 아주 뜨거워 영상을 잠시 쉽니다.", "폰이 식으면 저절로 다시 영상과 함께 보냅니다. 현장 방송은 그대로 나갑니다.")
+                return
+            }
+            if self.yeolSwim {
+                self.yeolSwim = false
+                if ddeugeoum { InteonetYeongsang.shared.bitRate = min(InteonetYeongsang.shared.bitRate, 350_000) }
+                self.yeongsangDasi()
+                return
+            }
+            if ddeugeoum && self.yeongsang && InteonetYeongsang.shared.bitRate > 350_000 { self.hwajilNatchugi("폰이 뜨거워져") }
+        }
     }
 
     /// 영상을 이어 갈 수 없을 때 — 영상 방을 닫고 소리만 보내는 방으로
-    private func soriManeuro(_ mal: String) {
+    private func soriManeuro(_ mal: String, _ dwit: String = "화면을 켜 두시면 다시 영상으로 보냅니다.") {
         guard dolgo, yeongsang else { return }
         InteonetYeongsang.shared.kkeugi()
         if yeollim { let s = sid, t = tok; yocheong("GET", "/datgi?sid=\(s)&tok=\(t)", nil) { _, _ in } }
         yeongsang = false; yeollim = false; jogak = Data(); moum = Data(); bonaenCho = 0; yeolgiTtae = .distantPast
-        allim("인터넷 방송: " + mal + " 지금은 소리만 나가고 있습니다. 화면을 켜 두시면 다시 영상으로 보냅니다.")
+        allim("인터넷 방송: " + mal + " 지금은 소리만 나가고 있습니다. " + dwit)
         kameraDollyeojugi()   // 1.17.2
     }
 
     /// 화면이 돌아왔거나 카메라 허락을 받았을 때 — 다시 영상으로
     private func yeongsangDasi() {
-        guard dolgo, !geobu, yeongsangWonham, !yeongsang, InteonetYeongsang.heorak else { return }   // 1.17.2 무대 녹화 중이어도(방이 열리면 카메라를 넘겨받음)
+        guard dolgo, !geobu, !yeolSwim, yeongsangWonham, !yeongsang, InteonetYeongsang.heorak else { return }   // 1.22.0 뜨거워 쉬는 중이면 두기. 1.17.2 무대 녹화 중이어도(방이 열리면 카메라를 넘겨받음)
         if yeollim {
             let s = sid, t = tok, nameun = moum, cheot = self.cheot
             yocheong("POST", "/jogak?sid=\(s)&tok=\(t)", cheot ? InteonetBonaegi.wavMeori() + nameun : nameun) { _, _ in

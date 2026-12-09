@@ -32,6 +32,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     private var aDaeum: CMTime = .invalid         // 다음 소리 덩이의 때
     private var silpaeHam = false
     private var bomyeon: [NSObjectProtocol] = []
+    private var vCon: AVCaptureConnection?          // 1.22.0 촬영 방향을 바꿀 영상 줄(q 에서만)
 
     private let jamgeum = NSLock()
     private var _bogi: AVCaptureVideoPreviewLayer?
@@ -49,6 +50,10 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             self.sijakTtae = .invalid; self.aDaeum = .invalid
             self.writer = nil; self.vIn = nil; self.aIn = nil
             guard InteonetYeongsang.heorak else { self.kkeutnae("카메라 허락이 없어 영상은 보내지 못합니다."); return }
+            ChwalyeongBanghyang.shared.kyeogi("inteonet")   // 1.22.0 촬영 방향 — 바뀌면 곧바로(영상 크기는 방을 열 때의 방향)
+            ChwalyeongBanghyang.shared.bogi("inteonet") { [weak self] in
+                self?.q.async { if let c = self?.vCon, c.isVideoOrientationSupported { c.videoOrientation = ChwalyeongBanghyang.shared.jigeum } }
+            }
             guard self.sesyeon() else { return }
             self.ss?.startRunning()
             DispatchQueue.main.async {
@@ -92,7 +97,8 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             vIn?.markAsFinished(); aIn?.markAsFinished()
             w.finishWriting { }
         }
-        writer = nil; vIn = nil; aIn = nil; ss = nil
+        writer = nil; vIn = nil; aIn = nil; ss = nil; vCon = nil
+        ChwalyeongBanghyang.shared.bogi("inteonet", nil); ChwalyeongBanghyang.shared.kkeugi("inteonet")   // 1.22.0
         jamgeum.lock(); _bogi = nil; jamgeum.unlock()
         let b = bomyeon; bomyeon = []
         DispatchQueue.main.async {
@@ -117,7 +123,7 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         out.setSampleBufferDelegate(self, queue: q)
         guard s.canAddOutput(out) else { s.commitConfiguration(); kkeutnae("영상 장치를 붙이지 못했습니다."); return false }
         s.addOutput(out)
-        if let c = out.connection(with: .video), c.isVideoOrientationSupported { c.videoOrientation = .landscapeRight }
+        if let c = out.connection(with: .video), c.isVideoOrientationSupported { c.videoOrientation = ChwalyeongBanghyang.shared.jigeum; vCon = c }   // 1.22.0 (예전에는 늘 가로 한쪽)
         s.commitConfiguration()
         ss = s
         let pan = AVCaptureVideoPreviewLayer(session: s)
@@ -135,7 +141,8 @@ final class InteonetYeongsang: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         w.delegate = self
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: 640, AVVideoHeightKey: 360,
+            AVVideoWidthKey: ChwalyeongBanghyang.shared.garoInga ? 640 : 360,   // 1.22.0 세로로 찍으면 세로 영상
+            AVVideoHeightKey: ChwalyeongBanghyang.shared.garoInga ? 360 : 640,
             AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: bitRate,   // 1.19.2

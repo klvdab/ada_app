@@ -167,6 +167,7 @@ class DeutService : Service() {
         Deut.kkeunki = { try { kon?.disconnect() } catch (_: Exception) { } }
         Deut.keugi = getSharedPreferences("lvd_bangsong", Context.MODE_PRIVATE).getInt("deo_keuge", 1)   // 2.6.1
         Girok.sijak(applicationContext)   // 2.4.1 이용 기록
+        Jaewon.sijak(applicationContext)   // 2.17.0
         am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         tongjiCheot()
         val f = IntentFilter(SONGCHUL)

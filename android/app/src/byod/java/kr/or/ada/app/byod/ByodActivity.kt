@@ -83,6 +83,7 @@ class ByodActivity : Activity() {
     private lateinit var hamkkeDanchu: Button    // 1.5.0
     private lateinit var keugiDanchu: Button     // 1.9.2 소리 자동 맞춤
     private lateinit var keugiDanDanchu: Button  // 1.17.0 나가는 소리 크기(보통·크게·아주 크게)
+    private lateinit var chwalyeongDanchu: Button  // 1.21.0 촬영 방향(폰 자세 따라 저절로·가로로 고정·세로로 고정)
     private lateinit var opusDanchu: Button      // 1.10.0 소리 방식 오푸스(시험)
     private var boyeojunInteonet = ""
     // 1.9.0 (261024-B17) 무대 영상 녹화 — 켜고 끄는 단추 하나와 상태 한 줄
@@ -130,6 +131,7 @@ class ByodActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Girok.sijak(applicationContext)   // 1.8.0 이용 기록
+        Jaewon.sijak(applicationContext)   // 1.21.0 폰 살림 지키기와 재기
         HyeonjangJari.sijak(this)   // 1.19.0 BYOD 현장 방송 동안 행사장 자리 알리기
         title = "LVD 송출"
         window.statusBarColor = Saek.bada
@@ -262,8 +264,8 @@ class ByodActivity : Activity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO   // 낭독기 줄을 늘리지 않음
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(h: SurfaceHolder) { }
-                override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) { MudaeNokhwa.bogiBuchigi(h.surface) }
-                override fun surfaceDestroyed(h: SurfaceHolder) { MudaeNokhwa.bogiTteoi() }
+                override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) { MudaeNokhwa.bogiBuchigi(h.surface); InteonetYeongsang.bogiBuchigi(h.surface) }   // 1.21.0 인터넷 영상도
+                override fun surfaceDestroyed(h: SurfaceHolder) { MudaeNokhwa.bogiTteoi(); InteonetYeongsang.bogiTteoi() }
             })
         }
         bogiKi = ""
@@ -317,6 +319,10 @@ class ByodActivity : Activity() {
         jeonJeomgeomDanchu = danchu("현장 점검 (방송 전에 미리 살피기)") { hyeonjangJeomgeom() }   // 1.18.0
         jeonJeomgeomDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
         deoAn.addView(jeonJeomgeomDanchu)
+        // 1.21.0 (261209 이사장님 지시) 송수신기 해설(폰 없이 방송) 때는 현장 방송 시작을 누르지 않으므로 피디 화면(행운권 추첨·참석·명단)을 여기서도 엶
+        pdJeonDanchu = danchu("피디 화면: 행운권 추첨·참석·명단 (방송 전, 송수신기 해설 때)") { pdBangJeon() }
+        pdJeonDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
+        deoAn.addView(pdJeonDanchu)
         deoAn.addView(danchu("접속 도구: 엔에프시 태그와 큐알코드") { startActivity(Intent(this, JeopsokActivity::class.java)) })   // 1.1.0 (261006-B2)
         deoAn.addView(danchu("지난 행사 기록 (녹음과 결과보고)") { haengsaHwamyeon() })   // 1.3.0
         deoAn.addView(danchu("플린트 2 준비하기 (공유기 처음 한 번)") { startActivity(Intent(this, FlintJunbiActivity::class.java)) })   // 1.2.0
@@ -326,6 +332,8 @@ class ByodActivity : Activity() {
         deoAn.addView(keugiDanchu)
         keugiDanDanchu = danchu(keugiDanMal()) { keugiDanBakkugi() }   // 1.17.0 (261126-B32)
         deoAn.addView(keugiDanDanchu)
+        chwalyeongDanchu = danchu(chwalyeongMal()) { chwalyeongBakkugi() }   // 1.21.0 (261209-B39)
+        deoAn.addView(chwalyeongDanchu)
         opusDanchu = danchu(opusMal()) { opusBakkugi() }   // 1.10.0 (261026-B20)
         deoAn.addView(opusDanchu)
         deoAn.addView(danchu("기기 점검: 소리 장치와 연결 보기") { val t = gigiJeomgeom(this); android.app.AlertDialog.Builder(this).setTitle("기기 점검").setMessage(t).setPositiveButton("닫기", null).setNeutralButton("결과 복사") { _, _ -> try { (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("기기 점검", t)); malhagi("기기 점검 결과를 복사했습니다.") } catch (_: Exception) { } }.show() })   // 1.1.3 (261007-B5), 1.1.4 결과 복사
@@ -345,7 +353,7 @@ class ByodActivity : Activity() {
         konsolDanchu = danchu(konsolMal(null)) { konsolBakkugi() }   // 1.16.0
         deoAn.addView(konsolDanchu)
         // 261107 (이사장님 승인) 수신기 해설 — 방송을 시작하지 않고 플 상태만 보고 조절
-        ssimDanchu = danchu("") { ssimBakkugi() }; ssimDanchu.visibility = View.GONE; deoAn.addView(ssimDanchu)
+        ssimDanchu = danchu("송수신기 해설(폰 없이 방송): 공유기 와이파이에 붙으면 여기서 켜고 끕니다") { ssimBakkugi() }; deoAn.addView(ssimDanchu)   // 1.21.0 늘 보임
         suKeugiDanchu = danchu("") { suKeugiBakkugi() }; suKeugiDanchu.visibility = View.GONE; deoAn.addView(suKeugiDanchu)
         suhsinDanchu = danchu("") { suhsinSongchul() }; suhsinDanchu.visibility = View.GONE; deoAn.addView(suhsinDanchu)
         // 261107 (이사장님 승인) 폰 없이 인터넷 방송 — 핫스팟을 공유기에 기억시킴
@@ -394,15 +402,22 @@ class ByodActivity : Activity() {
     }
 
     /** 1.11.0 (261028-B21, 새방클, 이사장님 승인 2026-10-28) 노트북에서 피디 화면 열기 큐알 — 아이피타임 방식은 이 기기 주소, 플린트 2는 공유기 주소(피디 번호를 공유기에 물음) */
+    /** 1.21.0 방송 전·송수신기 해설 때 피디 화면 — 플린트 2 와이파이에 붙어 있으면 방송을 시작하지 않아도 공유기의 피디 화면을 엶 */
+    private fun pdBangJeon() {
+        if (Flint.flintInga(this)) { pdGoreugi(); return }
+        allimMal("피디 화면은 플린트 2 공유기 와이파이에 붙었을 때 방송 전에도 열 수 있습니다. 송수신기 해설을 하는 공유기 와이파이에 붙은 뒤 다시 눌러 주십시오. 아이피타임 방식은 현장 방송 시작을 누른 뒤 첫 화면의 피디 화면 단추를 쓰십시오.")
+    }
+
     private fun pdQrBogi() {
-        if (!Bang.kyeojim) { allimMal("노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."); return }
+        if (!Bang.kyeojim && !Flint.flintInga(this)) { allimMal("노트북에서 피디 화면 열기는 BYOD 방송을 하는 동안 쓸 수 있습니다. 먼저 현장 방송 시작을 누르십시오."); return }
         if (!Flint.flintInga(this)) {
             if (Bang.pdKey.isEmpty()) { allimMal("피디 번호가 아직 정해지지 않았습니다. 잠시 뒤 다시 누르십시오."); return }
             pdQrChang(HyeonjangSeobeo.pdQrJuso(), Bang.pdKey); return
         }
         allimMal("플린트 2 공유기에 피디 번호를 묻고 있습니다.")
         Thread {
-            val k = (Flint.mutgi(this, "/beonho") ?: "").trim()
+            // 1.21.0 방송 전·송수신기 해설 때도 — 먼저 공유기에 피디 번호를 물음(방송 앱 열쇠로), 안 되면 예전처럼 /beonho
+            val k = if (Flint.pdMutgi(this) && Flint.pdBeonho.length == 4) Flint.pdBeonho else (Flint.mutgi(this, "/beonho") ?: "").trim()
             runOnUiThread {
                 if (k.length != 4 || !k.all { it in '0'..'9' }) allimMal("플린트 2 공유기에서 피디 번호를 받지 못했습니다. 방송 공유기에 붙어 소리를 보내는 중인지 확인하고 다시 누르십시오.")
                 else pdQrChang("http://" + Flint.IP + "/pd?k=" + k, k)
@@ -489,6 +504,24 @@ class ByodActivity : Activity() {
         val d = pref.getInt("sori_keugi_dan", 1).coerceIn(0, 2)
         return "나가는 소리 크기: " + JadongKeugi.danMal(d) + ". 누르면 다음은 " + JadongKeugi.danMal((d + 1) % 3)
     }
+    // 1.21.0 (261209-B39, 이사장님 결정 2026-12-07) 촬영 방향 — 폰 자세 따라 저절로(처음값), 가로로 고정, 세로로 고정 차례로 돎.
+    // 무대 영상 녹화는 다음에 녹화를 시작(다시 연결)할 때부터, 교육 녹화·인터넷 방송 화면은 녹화·방송을 시작하기 전에 적용
+    private fun chwalyeongMal(): String {
+        val g = ChwalyeongBanghyang.goreum(this)
+        return "촬영 방향: " + ChwalyeongBanghyang.goreumMal(g) + ". 누르면 다음은 " + ChwalyeongBanghyang.goreumMal(ChwalyeongBanghyang.daeum(g))
+    }
+    private fun chwalyeongBakkugi() {
+        val g = ChwalyeongBanghyang.daeum(ChwalyeongBanghyang.goreum(this))
+        ChwalyeongBanghyang.goreumDugi(this, g)
+        chwalyeongDanchu.text = chwalyeongMal()
+        val t = when (g) {
+            ChwalyeongBanghyang.GARO -> "촬영 방향을 가로로 고정했습니다. 폰을 어느 쪽으로 눕혀 들든 가로로 바로 서게 찍습니다."
+            ChwalyeongBanghyang.SERO -> "촬영 방향을 세로로 고정했습니다."
+            else -> "촬영 방향을 폰 자세 따라 저절로 바꿉니다. 폰을 눕혀 들면 가로로, 세워 들면 세로로 찍습니다. 자동 회전을 꺼 두셔도 됩니다."
+        }
+        Girok.namgi("chwalyeong_banghyang", mapOf("goreum" to g))
+        chwalyeongDanchu.announceForAccessibility(t); malhagi(t)
+    }
     private fun keugiDanBakkugi() {
         val d = (pref.getInt("sori_keugi_dan", 1).coerceIn(0, 2) + 1) % 3
         pref.edit().putInt("sori_keugi_dan", d).apply()
@@ -531,15 +564,18 @@ class ByodActivity : Activity() {
     /** 1.15.0 (261105-B25) 보내는 영상 보기 — 녹화가 돌 때만 보임. 기기 방향에 맞춰 판 크기를 맞춤 */
     private fun bogiGochigi(boim: Boolean) {
         if (!boim) { if (bogiPan.visibility != View.GONE) { bogiPan.visibility = View.GONE; bogiKi = "" }; return }
-        val sero = MudaeNokhwa.bogiSero(this)
+        val iy = InteonetYeongsang.naganeunJung   // 1.21.0 인터넷 영상이 카메라를 쓰는 중이면 그 크기·방향으로
+        val sero = if (iy) InteonetYeongsang.bogiSero() else MudaeNokhwa.bogiSero(this)
+        val kPok = if (iy) InteonetYeongsang.bogiPyok else MudaeNokhwa.bogiPyok
+        val kNopi = if (iy) InteonetYeongsang.bogiNopi else MudaeNokhwa.bogiNopi
         val dm = resources.displayMetrics
         val pok = dm.widthPixels - dp(32)
-        val ki = sero.toString() + pok + "x" + MudaeNokhwa.bogiPyok
+        val ki = sero.toString() + pok + "x" + kPok + iy
         if (ki != bogiKi) {
             bogiKi = ki
             val w: Int; val h: Int
             if (sero) { h = minOf(pok * 16 / 9, dm.heightPixels * 45 / 100); w = h * 9 / 16 } else { w = pok; h = pok * 9 / 16 }
-            bogiPan.holder.setFixedSize(MudaeNokhwa.bogiPyok, MudaeNokhwa.bogiNopi)
+            bogiPan.holder.setFixedSize(kPok, kNopi)
             bogiPan.layoutParams = LinearLayout.LayoutParams(w, h).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8); bottomMargin = dp(8) }
         }
         if (bogiPan.visibility != View.VISIBLE) bogiPan.visibility = View.VISIBLE
@@ -690,9 +726,12 @@ class ByodActivity : Activity() {
     }
     // 261107 수신기 해설 — 공유기 1.9.5부터
     private fun suhsinDanchuGochigi(j: org.json.JSONObject?) {
-        if (j == null || !j.has("konsol_ssim")) { ssimDanchu.visibility = View.GONE; suKeugiDanchu.visibility = View.GONE; suhsinDanchu.visibility = View.GONE; return }
+        if (j == null || !j.has("konsol_ssim")) {   // 1.21.0 공유기에 붙지 않아도 단추가 보이게(이사장님 「왜 찾을 수가 없고」)
+            ssimDanchu.text = if (j == null) "송수신기 해설(폰 없이 방송): 공유기 와이파이에 붙으면 여기서 켜고 끕니다" else "송수신기 해설(폰 없이 방송): 공유기 새 판이 필요합니다"
+            ssimDanchu.visibility = View.VISIBLE; suKeugiDanchu.visibility = View.GONE; suhsinDanchu.visibility = View.GONE; return
+        }
         val hs = j.optString("konsol_ssim") == "haeseol"
-        ssimDanchu.text = if (hs) "콘솔 쓰임새: 수신기 해설. 누르면 현장음으로" else "콘솔 쓰임새: 현장음. 누르면 수신기 해설로"
+        ssimDanchu.text = if (hs) "송수신기 해설(폰 없이 방송): 켜짐. 누르면 끄고 현장음으로" else "송수신기 해설(폰 없이 방송): 꺼짐(현장음). 누르면 켭니다"
         konsolKeugi = j.optInt("konsol_keugi", -1)
         suKeugiDanchu.text = "수신기 받는 크기: " + (if (konsolKeugi < 0) "그대로" else "${konsolKeugi}퍼센트") + ". 누르면 바꿉니다"
         suhsinKeu = j.optBoolean("keu")
@@ -853,6 +892,7 @@ class ByodActivity : Activity() {
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (::bangJungTeul.isInitialized) bangJungTeul.visibility = if (Bang.kyeojim) View.VISIBLE else View.GONE   // 1.18.0
         if (::jeonJeomgeomDanchu.isInitialized) jeonJeomgeomDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE
+        if (::pdJeonDanchu.isInitialized) pdJeonDanchu.visibility = if (Bang.kyeojim) View.GONE else View.VISIBLE   // 1.21.0
     }
 
     /** 1.18.0 피디 화면 — 이 기기에서 열기와 노트북 큐알 가운데 고름 */
@@ -966,7 +1006,7 @@ class ByodActivity : Activity() {
             yeongsangGeul.text = yj
             yeongsangGeul.visibility = if (yj.isEmpty()) View.GONE else View.VISIBLE
         }
-        bogiGochigi(k && MudaeNokhwa.nokhwaJung)   // 1.15.0
+        bogiGochigi(k && (MudaeNokhwa.nokhwaJung || InteonetYeongsang.naganeunJung))   // 1.15.0, 1.21.0 인터넷 영상이 나가는 동안도
         val ym = MudaeNokhwa.munje
         if (ym != boyeojunYeongsangMunje) {
             boyeojunYeongsangMunje = ym
@@ -1029,6 +1069,7 @@ class ByodActivity : Activity() {
     private lateinit var mudaeJul: TextView   // 1.18.0 「무대 영상 녹화 켜짐」
     private lateinit var bangJungTeul: LinearLayout   // 1.18.0 방송 중에만 보이는 단추들
     private lateinit var jeonJeomgeomDanchu: Button   // 1.18.0 더 보기의 방송 전 현장 점검
+    private lateinit var pdJeonDanchu: Button   // 1.21.0 더 보기의 방송 전·송수신기 해설 때 피디 화면
     private fun phoneKanChaeum() {
         val l = phoneTeul ?: return
         l.removeAllViews()

@@ -208,6 +208,7 @@ struct BogiHwamyeon: View {
         .onAppear {
             Deut.shared.bogiSijak()
             UIApplication.shared.isIdleTimerDisabled = true   // 보는 동안 화면이 꺼지지 않게
+            Jaewon.shared.dolgi("bogi", true)   // 2.18.0 보는 동안 재기
             teul.sijak(sid)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cheotCursor = true }
             teul.naogi = { naoda() }   // 2.15.0
@@ -215,6 +216,7 @@ struct BogiHwamyeon: View {
         .onDisappear {
             teul.kkeut()
             UIApplication.shared.isIdleTimerDisabled = false
+            Jaewon.shared.dolgi("bogi", false)
             Deut.shared.bogiKkeut()
         }
     }

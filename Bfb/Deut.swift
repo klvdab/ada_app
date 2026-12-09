@@ -60,7 +60,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         objectWillChange.send()
     }
 
-    @Published private(set) var kyeojim = false
+    @Published private(set) var kyeojim = false { didSet { if kyeojim != oldValue { Jaewon.shared.dolgi("deut", kyeojim) } } }   // 2.18.0 듣는 동안 재기
     @Published private(set) var sangtae = "듣기가 꺼져 있습니다."
     @Published private(set) var gorgi: [InteonetBang] = []   // 2.2.0 인터넷 방송이 여럿일 때 고를 것
     @Published private(set) var bogiBang: InteonetBang? = nil  // 2.5.0 듣는 인터넷 방송이 영상으로도 볼 수 있으면 그 방송

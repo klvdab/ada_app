@@ -64,6 +64,9 @@ object MudaeNokhwa {
     @Volatile var jigeumYid = ""                // 지금 녹화 중인 폴더 이름(없으면 빈 글)
     @Volatile var ilkkunMotham = false          // 방송 일꾼에 카메라 종류를 붙이지 못함(ByodService 가 적음)
     @Volatile private var barang = false        // 방송 일꾼이 녹화를 바라는가
+    @Volatile private var billyeojum = false    // 1.21.0 카메라를 인터넷 영상에 빌려줌(아이폰 1.17.2와 같음)
+    /** 1.21.0 무대 영상 녹화가 도는가(카메라를 쓰는가) */
+    val dolgoInna: Boolean get() = barang
 
     private var il: HandlerThread? = null
     private var hd: Handler? = null
@@ -111,7 +114,35 @@ object MudaeNokhwa {
             munjeDugi("이 기기가 화면을 잠갔을 때 카메라를 쓰도록 허락하지 않아 녹화하지 못합니다. 방송은 그대로 나갑니다. 방송을 멈춘 뒤 다시 시작해 보십시오.")
             return
         }
-        hh.post { kyeogi() }
+        ChwalyeongBanghyang.kyeogi(ctx, "mudae")   // 1.21.0 기울기를 먼저 재고 0.4초 뒤 카메라를 엶(첫 조각부터 바로 서게)
+        hh.postDelayed({ kyeogi() }, 400)
+    }
+
+    /** 1.21.0 (261209-B39, 아이폰 1.17.2와 같음) 인터넷 영상 방이 열리면 카메라를 넘김 — 지금 조각을 마무리하고 카메라를 닫은 뒤 done.
+     *  그동안의 영상은 인터넷 방송 녹화로 나스에 남음. 무대 녹화가 돌지 않으면 곧바로 done */
+    fun kameraNeomgigi(done: () -> Unit) {
+        val hh = hd
+        if (!barang || hh == null) { done(); return }
+        billyeojum = true
+        hh.post {
+            hh.removeCallbacks(dasiIl)
+            try { jeongri(false) } catch (_: Exception) { }
+            munjeDugi("인터넷 영상에 카메라를 넘겨 무대 영상 녹화를 잠시 쉽니다. 그동안의 영상은 인터넷 방송 녹화로 남습니다.")
+            Girok.namgi("mudae_kamera", mapOf("mal" to "넘김"))
+            hh.postDelayed({ done() }, 600)   // 카메라가 다 닫힐 틈
+        }
+    }
+
+    /** 1.21.0 인터넷 영상 방이 닫히면 카메라를 돌려받아 새 조각으로 다시 녹화 */
+    fun kameraDoragagi() {
+        if (!billyeojum) return
+        billyeojum = false
+        val hh = hd ?: return
+        hh.post {
+            munjeDugi("")
+            Girok.namgi("mudae_kamera", mapOf("mal" to "돌려받음"))
+            kyeogi()
+        }
     }
 
     /** 방송을 멈출 때 — 마지막 조각을 마무리할 때까지 5초까지 기다림 */
@@ -122,6 +153,8 @@ object MudaeNokhwa {
             if (barang) { barang = false; h = hd; t = il; hd = null; il = null }
         }
         val hh = h ?: return
+        ChwalyeongBanghyang.kkeugi("mudae")   // 1.21.0
+        billyeojum = false
         hh.removeCallbacksAndMessages(null)
         val l = CountDownLatch(1)
         hh.post { try { jeongri(true) } catch (_: Exception) { } finally { l.countDown() } }
@@ -174,7 +207,7 @@ object MudaeNokhwa {
 
     // ───── 카메라 켜기(byod-yeongsang 실) ─────
     private fun kyeogi() {
-        if (!barang) return
+        if (!barang || billyeojum) return   // 1.21.0 인터넷 영상에 카메라를 빌려준 동안은 열지 않음
         if (rec != null || kamera != null || sesyeon != null) return
         val ctx = app ?: return
         val h = hd ?: return
@@ -200,7 +233,7 @@ object MudaeNokhwa {
             kiPyok = s.width; kiNopi = s.height
             fpsBeomwi = fpsGoreugi(ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))
             gamjiGak = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            hoejeon = hoejeonGusagi(ctx, gamjiGak)
+            hoejeon = (gamjiGak - ChwalyeongBanghyang.jigeum(ctx) + 360) % 360   // 1.21.0 (261209 새방클) 촬영 방향 — 폰 기울기·고르신 방향(자동 회전을 꺼 두어도)
             afYeonsok = (ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)).contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             if (teoJigeum == null || g == null) teoYeolgi()
             val d = teoJigeum ?: throw IllegalStateException("teo")

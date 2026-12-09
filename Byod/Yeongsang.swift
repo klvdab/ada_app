@@ -116,11 +116,12 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
     func kyeogi(sid0: String, bangsik: String, jemok: String, haeseolsa: String) {
         if mainKyeojim { return }
         mainKyeojim = true
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        // 1.22.0 (261209 새방클) 촬영 방향 — 폰 기울기로(화면 세로 고정을 켜 두어도), 더 보기에서 가로·세로 고정도. 1분 조각마다 그때 방향
+        ChwalyeongBanghyang.shared.kyeogi("mudae")
+        ChwalyeongBanghyang.shared.bogi("mudae") { [weak self] in self?.banghyangGochigi() }
         banghyangGochigi()
         if bomyeon.isEmpty {
             let nc = NotificationCenter.default
-            bomyeon.append(nc.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.banghyangGochigi() })
             bomyeon.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.dwiroGam() })
             bomyeon.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.apeuroOm() }
@@ -145,7 +146,7 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
         HwamyeonKkeumMakgi.kkeugi("mudae")   // 1.20.1 현장 방송 중이면 화면은 계속 켜 둠
         for o in bomyeon { NotificationCenter.default.removeObserver(o) }
         bomyeon.removeAll()
-        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        ChwalyeongBanghyang.shared.bogi("mudae", nil); ChwalyeongBanghyang.shared.kkeugi("mudae")   // 1.22.0
         sq.async {
             self.neomgim = false   // 1.17.2
             guard self.hwalseong else { return }
@@ -361,15 +362,8 @@ final class YeongsangNokhwa: NSObject, AVCaptureFileOutputRecordingDelegate {
     }
 
     private func banghyangGochigi() {
-        let o: AVCaptureVideoOrientation?
-        switch UIDevice.current.orientation {
-        case .landscapeLeft: o = .landscapeRight
-        case .landscapeRight: o = .landscapeLeft
-        case .portrait: o = .portrait
-        case .portraitUpsideDown: o = .portraitUpsideDown
-        default: o = nil   // 눕혀 놓음·모름 — 앞의 값을 그대로
-        }
-        if let o = o { jamgeum.lock(); _banghyang = o; jamgeum.unlock() }
+        let o = ChwalyeongBanghyang.shared.jigeum   // 1.22.0 폰 기울기·고르신 방향(눕혀 놓으면 앞의 값 그대로)
+        jamgeum.lock(); _banghyang = o; jamgeum.unlock()
     }
 
     // MARK: 녹화 일꾼의 소식(아무 줄기에서나 옴 — sq 로 넘김)
