@@ -250,6 +250,14 @@ object Dokseo {
             }
         }
     }
+    // 0.9.1 (261209-L34) 긴 책을 오래 들을 때 멀리 지나간 문단을 앱 메모리에서 비움 — 다시 가면 서버에서 다시 받음(내려받은 책은 그대로)
+    private fun jinanBiugi(o: Int) {
+        if (paras.size <= 360) return
+        val cx = ctx ?: return
+        if (Naeryeo.isDown(cx, i)) return
+        val pg = (o / 60) * 60; val lo = pg - 60; val hi = pg + 180
+        paras.keys.filter { it < lo || it >= hi }.forEach { paras.remove(it); wons.remove(it) }
+    }
     fun text(o: Int = pos) = paras[o] ?: ""
     fun won(o: Int = pos) = wons[o] ?: ""   // 0.6.1
 
@@ -272,7 +280,7 @@ object Dokseo {
         val cut = txt.take(600)
         val h = hash(cut, v)
         val f = File(cacheDir(), "$h.mp3")
-        if (f.exists() && f.length() > 100) { done(f); return }
+        if (f.exists() && f.length() > 100) { SoriJeojang.manjim(f); done(f); return }   // 0.9.1 다시 들은 소리는 최근 것으로
         if (!gajineun.add(o)) { soriGidari.getOrPut(o) { ArrayList() }.add(done); return }   // 0.6.3 — 받는 중이면 다 받았을 때 함께 알려 줌
         val book = i
         (if (apseo) apPool else pool).execute {
@@ -287,7 +295,7 @@ object Dokseo {
                     if (book != i) break
                     if (o != pos && (o < pos || o > pos + 4)) break
                     val d = Api.sori(hh)
-                    if (d != null) { f.writeBytes(d); out = f; break }
+                    if (d != null) { f.writeBytes(d); out = f; SoriJeojang.sseum(ctx); break }   // 0.9.1 들은 소리 저장 상한 — 스무 개마다 살핌
                     Thread.sleep(if (n < 6) 700L else minOf(3000L, 1000L + Api.apSu * 250L))
                     n++
                 }
@@ -305,6 +313,7 @@ object Dokseo {
         if (kind != "geul") { p.play(); playing = true; bakkwim?.invoke(); return }
         token += 1; val tk = token
         pos = at; playing = true; waiting = true; queued = at - 1
+        jinanBiugi(at)   // 0.9.1
         p.stop(); p.clearMediaItems()
         bakkwim?.invoke()
         ctx?.let { cx -> if (!Naeryeo.online(cx)) { speakPhone(at, tk); return } }   // 0.3.0 — 인터넷이 없으면 바로 폰 목소리
@@ -432,4 +441,30 @@ object Dokseo {
         val n = maxOf(1, Math.round(Math.abs(s) / choPerMundan()).toInt())
         gaPo(if (s > 0) pos + n else pos - n)
     }
+}
+
+// 0.9.1 (261209-L34) 들은 소리 저장 상한 — 이사장님 지시 2026-12-09 「메모리의 경우 누적되면 큰 부담」(도클, 승인 「1」)
+// 들은 문단 소리(cacheDir/sori)를 200메가바이트까지만 두고, 넘으면 오래 안 들은 것부터 지워 160메가바이트로 줄인다. 내려받은 책(filesDir/books)은 건드리지 않는다.
+object SoriJeojang {
+    const val SANGHAN = 200L * 1024 * 1024
+    private val q = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var sseun = 0
+    private fun dir(c: Context) = File(c.cacheDir, "sori")
+    private fun jeongriNow(c: Context) {
+        val f = dir(c).listFiles()?.toMutableList() ?: return
+        var hap = f.sumOf { it.length() }
+        if (hap <= SANGHAN) return
+        f.sortBy { it.lastModified() }
+        val mokpyo = SANGHAN * 8 / 10
+        for (x in f) { if (hap <= mokpyo) break; val s = x.length(); if (x.delete()) hap -= s }
+    }
+    /** 앱을 켤 때 한 번 */
+    fun jeongri(c: Context) { val a = c.applicationContext; q.execute { runCatching { jeongriNow(a) } } }
+    /** 새 소리를 하나 적을 때마다 — 스무 개마다 한 번 살핌 */
+    fun sseum(c: Context?) { val a = c?.applicationContext ?: return; q.execute { sseun += 1; if (sseun % 20 == 0) runCatching { jeongriNow(a) } } }
+    /** 다시 들은 소리는 「최근에 들음」으로 */
+    fun manjim(f: File) { q.execute { runCatching { f.setLastModified(System.currentTimeMillis()) } } }
+    fun kugi(c: Context, done: (Long) -> Unit) { val a = c.applicationContext; q.execute { val k = dir(a).listFiles()?.sumOf { it.length() } ?: 0L; android.os.Handler(android.os.Looper.getMainLooper()).post { done(k) } } }
+    fun moduJiugi(c: Context, done: (Long) -> Unit) { val a = c.applicationContext; q.execute { dir(a).listFiles()?.forEach { it.delete() }; val k = dir(a).listFiles()?.sumOf { it.length() } ?: 0L; android.os.Handler(android.os.Looper.getMainLooper()).post { done(k) } } }
+    fun mb(b: Long) = if (b < 1024 * 1024) "1메가바이트 미만" else "${b / (1024 * 1024)}메가바이트"
 }
