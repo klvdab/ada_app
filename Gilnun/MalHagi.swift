@@ -1073,6 +1073,9 @@ final class MalHagi: ObservableObject {
         })
         bureumDolgo = ok
         Girok.shared.namgi("bureum_yeolgi", ["ok": ok, "gangje": true])
+        // 2.504.0 (261209 점검) 억지로 다시 열기도 못 연 횟수에 셈 — 세지 않아 뒤에서 30초마다 마이크를 두드리며 1분·2분·5분 쉬기를
+        //   건너뛰던 일(12-09 아이폰 한 분 13시~16시 마이크 실패 213번)
+        if ok { bureumSilpae = 0 } else { bureumSilpae += 1 }
     }
 
     private func moduMeomchum() {
