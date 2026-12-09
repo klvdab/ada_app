@@ -456,7 +456,18 @@ object GilGyehoek {
                 val jong = (0 until tb.length()).mapNotNull { tb.optJSONObject(it) }.filter { x -> s.second.any { w -> x.optString("got").contains(w) } }.map { it.optString("jong") }
                 if (jong.isNotEmpty()) m.add("${s.first}에 ${jong.joinToString(", ")}")
             }
-            0 to (if (m.isEmpty()) "" else "지금 " + m.joinToString(", ") + "가 내려져 있습니다. ")
+            // 2.504.0 (이사장님 승인 2026-12-09 「1」) 가실 곳 시·도에 24시간 안 지진이 있었으면 함께 알림(기상청 지진정보, anjeon.php jijin 칸)
+            var jj = ""
+            val jjl = o.optJSONArray("jijin")
+            if (jjl != null) for (i in 0 until jjl.length()) {
+                val x = jjl.optJSONObject(i) ?: continue
+                val got = x.optString("got")
+                if (sl.none { s -> s.second.any { got.contains(it) } }) continue
+                val hm = x.optString("ttae").substringAfter(" ").split(":").mapNotNull { it.toIntOrNull() }
+                val si = if (hm.size == 2) "${hm[0]}시 ${hm[1]}분" else ""
+                jj += "${si}쯤 ${got}에서 규모 ${String.format(java.util.Locale.US, "%.1f", x.optDouble("gyumo"))} 지진이 있었습니다. "
+            }
+            0 to ((if (m.isEmpty()) "" else "지금 " + m.joinToString(", ") + "가 내려져 있습니다. ") + jj)
         })
         il.add(anjeonIl.submit<Pair<Int, String>> {
             val gu = sl.flatMap { it.second }.joinToString(",")

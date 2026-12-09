@@ -28,9 +28,13 @@ final class Nalssi {
         let la = String(format: "%.3f", w.lat), lo = String(format: "%.3f", w.lon)
         let a = "https://api.open-meteo.com/v1/forecast?latitude=\(la)&longitude=\(lo)&current=temperature_2m,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul"
         let b = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=\(la)&longitude=\(lo)&current=pm10,pm2_5&timezone=Asia%2FSeoul"
-        async let na = Nalssi.batgi(a)
+        // 2.504.0 (이사장님 승인 2026-12-09 「1」) 지금 날씨는 기상청 자료(협회 서버 nalssi.php)를 먼저, 안 되면 오픈메테오
+        let k = "https://lvd.ada.or.kr/jeom/nalssi.php?lat=\(la)&lon=\(lo)"
+        async let ki = Nalssi.batgi(k)
         async let mo = Nalssi.batgi(b)
-        let (n, m) = await (na, mo)
+        var n = await ki
+        if (n?["current"] as? [String: Any])?["temperature_2m"] == nil || (n?["current"] as? [String: Any])?["temperature_2m"] is NSNull { n = await Nalssi.batgi(a) }
+        let m = await mo
         guard let nc = n?["current"] as? [String: Any] else { return jangdok }
         let mc = m?["current"] as? [String: Any]
         haneulBeonho = Chatgi.su(nc["weather_code"]).map { Int($0) }

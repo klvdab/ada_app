@@ -469,7 +469,20 @@ final class GilGyehoek: ObservableObject {
                     let jong = tb.filter { x in s.1.contains { w in ((x["got"] as? String) ?? "").contains(w) } }.compactMap { $0["jong"] as? String }
                     if !jong.isEmpty { m.append("\(s.0)에 \(jong.joined(separator: ", "))") }
                 }
-                return (0, m.isEmpty ? "" : "지금 " + m.joined(separator: ", ") + "가 내려져 있습니다. ")
+                var jj = ""
+                // 2.504.0 (이사장님 승인 2026-12-09 「1」) 가실 곳 시·도에 24시간 안 지진이 있었으면 함께 알림(기상청 지진정보, anjeon.php jijin 칸)
+                if let jl = o["jijin"] as? [[String: Any]] {
+                    for x in jl {
+                        let got = (x["got"] as? String) ?? ""
+                        guard sidoC.contains(where: { s in s.1.contains { got.contains($0) } }) else { continue }
+                        let tt = ((x["ttae"] as? String) ?? "").split(separator: " ").last.map(String.init) ?? ""
+                        let hm = tt.split(separator: ":").compactMap { Int($0) }
+                        let si = hm.count == 2 ? "\(hm[0])시 \(hm[1])분" : ""
+                        let gy = (x["gyumo"] as? Double).map { String(format: "%.1f", $0) } ?? ""
+                        jj += "\(si)쯤 \(got)에서 규모 \(gy) 지진이 있었습니다. "
+                    }
+                }
+                return (0, (m.isEmpty ? "" : "지금 " + m.joined(separator: ", ") + "가 내려져 있습니다. ") + jj)
             }
             gr.addTask {
                 let gu = sidoC.flatMap { $0.1 }.joined(separator: ",")

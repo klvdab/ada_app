@@ -3434,7 +3434,9 @@ object Nalssi {
         val a = "https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo&current=temperature_2m,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul"
         val b = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$la&longitude=$lo&current=pm10,pm2_5&timezone=Asia%2FSeoul"
         il.execute {
-            val n = batgi(a)?.optJSONObject("current")
+            // 2.504.0 (이사장님 승인 2026-12-09 「1」) 지금 날씨는 기상청 자료(협회 서버 nalssi.php)를 먼저, 안 되면 오픈메테오
+            val n = batgi("https://lvd.ada.or.kr/jeom/nalssi.php?lat=$la&lon=$lo")?.optJSONObject("current")?.takeIf { !it.isNull("temperature_2m") }
+                ?: batgi(a)?.optJSONObject("current")
             val m = batgi(b)?.optJSONObject("current")
             val t = if (n == null) "" else joripda(su(n, "temperature_2m"), su(n, "weather_code")?.toInt(), su(n, "wind_speed_10m"), su(m, "pm10"), su(m, "pm2_5"))
             main.post {
