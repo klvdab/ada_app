@@ -199,5 +199,46 @@ if HAL == "saepan":
     allim("%s %s판(빌드 %s)을 심사에 냄 — 통과하면 저절로 공개" % (ireum, PAN, BILD))
     sys.exit(0)
 
-allim("할 일(HAL)은 boda, gonggae, saepan 가운데 하나")
+# 2026-12-09 이사장님 지시 「7번도 해야지」 — 앱스토어 손쉬운 사용 표시(접근성 신고)
+# 실제로 되는 것만 켬. 2단계(큰 글자·음성 제어)는 2.504.0을 실제 폰에서 확인한 뒤 SAE=2 로 더함.
+JEOPGEUN = {
+    "kr.or.ada.app": ["supportsVoiceover", "supportsDarkInterface", "supportsDifferentiateWithoutColorAlone",
+                      "supportsSufficientContrast", "supportsReducedMotion"],
+    "kr.or.ada.jabong": ["supportsVoiceover", "supportsDarkInterface", "supportsDifferentiateWithoutColorAlone",
+                         "supportsSufficientContrast", "supportsReducedMotion"],
+}
+JEOPGEUN_2 = ["supportsLargerText", "supportsVoiceControl"]
+MODU = ["supportsVoiceover", "supportsVoiceControl", "supportsLargerText", "supportsDarkInterface",
+        "supportsDifferentiateWithoutColorAlone", "supportsSufficientContrast", "supportsReducedMotion",
+        "supportsCaptions", "supportsAudioDescriptions"]
+
+if HAL == "jeopgeun":
+    kyeo = list(JEOPGEUN.get(BUNDLE, []))
+    if SAE.strip() == "2":
+        kyeo += JEOPGEUN_2
+    if not kyeo:
+        allim("이 앱은 손쉬운 사용 표시 목록이 없음")
+        sys.exit(1)
+    sok = {k: (k in kyeo) for k in MODU}
+    it = mal("GET", "apps/%s/accessibilityDeclarations" % ap["id"], {"limit": "20"}).get("data", [])
+    for d in it:
+        a = d["attributes"]
+        allim("있던 표시: %s / %s" % (a.get("deviceFamily"), a.get("state")))
+    jip = [d for d in it if d["attributes"].get("deviceFamily") == "IPHONE" and d["attributes"].get("state") == "DRAFT"]
+    if jip:
+        did = jip[0]["id"]
+        mal("PATCH", "accessibilityDeclarations/" + did,
+            mom={"data": {"type": "accessibilityDeclarations", "id": did, "attributes": sok}})
+    else:
+        r = mal("POST", "accessibilityDeclarations", mom={"data": {"type": "accessibilityDeclarations",
+                "attributes": dict(sok, deviceFamily="IPHONE"),
+                "relationships": {"app": {"data": {"type": "apps", "id": ap["id"]}}}}})
+        did = r["data"]["id"]
+    mal("PATCH", "accessibilityDeclarations/" + did,
+        mom={"data": {"type": "accessibilityDeclarations", "id": did, "attributes": {"publish": True}}})
+    d = mal("GET", "accessibilityDeclarations/" + did)["data"]["attributes"]
+    allim("%s 손쉬운 사용 표시 상태 %s — 켠 것: %s" % (ireum, d.get("state"), ", ".join(k for k in MODU if d.get(k))))
+    sys.exit(0)
+
+allim("할 일(HAL)은 boda, gonggae, saepan, jeopgeun 가운데 하나")
 sys.exit(1)
