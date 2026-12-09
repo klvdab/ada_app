@@ -49,7 +49,12 @@ object Seongneung {
             "jeojeollyeok" to pm.isPowerSaveMode,
             "ram_gb" to Math.round(sm.totalMem / 1e8) / 10.0,
             "ram_moja" to sm.lowMemory,
-            "gigi" to (Build.MANUFACTURER + " " + Build.MODEL)
+            "gigi" to (Build.MANUFACTURER + " " + Build.MODEL),
+            // 무거울 때 무엇을 쓰고 있었는지
+            "yeojeong" to (YeojeongEngine.jigeum != null),
+            "jeom" to (JeomEngine.gil != null),
+            "hai" to Seoljeong.hiGilnun,
+            "bangsong" to (Bangsong.jong != BangsongJong.EOPSEUM && !Bangsong.meomchum)
         ))
     }
 }

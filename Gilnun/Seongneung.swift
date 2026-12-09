@@ -43,7 +43,12 @@ final class Seongneung: NSObject, MXMetricManagerSubscriber {
             "cpu": (pct * 10).rounded() / 10,
             "yeol": yeol,
             "jeojeollyeok": ProcessInfo.processInfo.isLowPowerModeEnabled,
-            "gigi": Seongneung.gigiIreum()
+            "gigi": Seongneung.gigiIreum(),
+            // 무거울 때 무엇을 쓰고 있었는지
+            "yeojeong": YeojeongEngine.shared.jigeum != nil,
+            "jeom": JeomEngine.shared.gil != nil,
+            "hai": Seoljeong.shared.haiGilnun,
+            "bangsong": BangsongEngine.shared.jong != .eopseum && !BangsongEngine.shared.meomchum
         ])
     }
 
