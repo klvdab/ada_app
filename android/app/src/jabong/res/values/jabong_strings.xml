@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.504.0 자봉 빠른 실행 이름 -->
+    <string name="jb_sc_sangtae">그리는 길 상태 듣기</string>
+    <string name="jb_sc_jamkkan">잠깐 멈추기</string>
+    <string name="jb_sc_dasi">다시 걷기</string>
+</resources>

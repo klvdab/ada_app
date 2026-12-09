@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.504.0 자봉 (이사장님 지시 2026-12-09 21시 「손쉬운 사용도 자봉앱에 적용해야지」) 빠른 실행 셋 — 앱 아이콘을 길게 누르거나 홈 화면에 끌어다 두고 한 번에.
+     「다 걸었습니다」는 잘못 눌러 길이 끝나 버리지 않게 넣지 않음 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="jb_sangtae"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_info_details"
+        android:shortcutShortLabel="@string/jb_sc_sangtae"
+        android:shortcutLongLabel="@string/jb_sc_sangtae">
+        <intent
+            android:action="kr.or.ada.app.jabong.SANGTAE"
+            android:targetPackage="kr.or.ada.jabong"
+            android:targetClass="kr.or.ada.app.jabong.JabongActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jb_jamkkan"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_media_pause"
+        android:shortcutShortLabel="@string/jb_sc_jamkkan"
+        android:shortcutLongLabel="@string/jb_sc_jamkkan">
+        <intent
+            android:action="kr.or.ada.app.jabong.JAMKKAN"
+            android:targetPackage="kr.or.ada.jabong"
+            android:targetClass="kr.or.ada.app.jabong.JabongActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jb_dasi"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_media_play"
+        android:shortcutShortLabel="@string/jb_sc_dasi"
+        android:shortcutLongLabel="@string/jb_sc_dasi">
+        <intent
+            android:action="kr.or.ada.app.jabong.DASI"
+            android:targetPackage="kr.or.ada.jabong"
+            android:targetClass="kr.or.ada.app.jabong.JabongActivity" />
+    </shortcut>
+</shortcuts>
