@@ -81,6 +81,7 @@ class GilnunActivity : AppCompatActivity() {
         Seoljeong.sijak(this)
         HaiGilnun.sijak(this)   // 2.26.0 하이 길눈 부르기(설정에서 켜야 들음)
         Girok.sijak(this)
+        Seongneung.sijak(this)   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         // 2.68.0 선로 맞추기 — 앱 안의 철길 자료(assets/cheolgil.bin)를 기차 안내가 처음 쓸 때 읽음
         val ac = applicationContext
         Cheolgil.ilgeum = { try { ac.assets.open("cheolgil.bin").use { it.readBytes() } } catch (e: Exception) { null } }
@@ -243,6 +244,7 @@ class GilnunActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         Ollim.hwakinIeogi(this)   // 2.25.0 화면이 꺼진 동안 못 연 설치 확인 화면을 이어 엶
+        Seongneung.apE = true   // 2.504.0
         HaiGilnun.apDanggye(true)   // 2.26.0 하이 길눈 — 길눈이 앞에 있을 때만 들음
         Girok.gwanrija = try { KameraGwanli.boim(this) } catch (e: Exception) { false }   // 2.97.0 관리자 폰에서만 자리 기록
         if (Seoljeong.hiGilnun && Seoljeong.hiJamgeum) WichiService.kyeogi(this)   // 2.27.0 화면이 꺼져도 듣기 — 앞에 있을 때 마이크 쓰임을 알림 칸에 다시 올림
@@ -258,6 +260,7 @@ class GilnunActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        Seongneung.apE = false   // 2.504.0
         HaiGilnun.apDanggye(false)
         ChaBureugi.naganda()
         Girok.jeojang()

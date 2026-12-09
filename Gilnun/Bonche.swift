@@ -13,6 +13,7 @@ final class Bonche {
         _ = Seoljeong.shared
         _ = SoriEngine.shared
         Girok.shared.sijak()
+        Seongneung.shared.sijak()   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         Tongsin.shared.sijak()
         YeojeongEngine.shared.bureogi()
         WichiEngine.shared.sijak()

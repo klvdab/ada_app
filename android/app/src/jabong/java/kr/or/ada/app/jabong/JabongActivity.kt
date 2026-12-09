@@ -212,7 +212,7 @@ class JabongActivity : AppCompatActivity() {
     }
 
     override fun onResume() {
-        super.onResume(); Wichi.wiseongDolligi(); deopgaeMatchugi(); Ollim.dorawatda(this)
+        super.onResume(); kr.or.ada.app.gilnun.Seongneung.apE = true; Wichi.wiseongDolligi(); deopgaeMatchugi(); Ollim.dorawatda(this)
         JbYeongsang.olligi(this)   // 다음 판 — 못 올린 동영상(와이파이에서만)
         window.decorView.postDelayed({ if (!isFinishing) Geurigi.motOllinOlligi() }, 4000)   // 다음 판 — 못 올린 길 저절로
         kr.or.ada.app.gilnun.SinhogiEngine.dwiKyeogi(false); kr.or.ada.app.gilnun.SinhogiEngine.saerogochim()   // 2.41.0 음향신호기 앞 살피기
@@ -242,7 +242,7 @@ class JabongActivity : AppCompatActivity() {
         }
     }
 
-    override fun onPause() { super.onPause(); JabongBonche.jeojang(); kr.or.ada.app.gilnun.SinhogiEngine.dwiKyeogi(true) }   // 2.41.0 화면이 꺼지면 음향신호기 뒤 살피기로
+    override fun onPause() { super.onPause(); kr.or.ada.app.gilnun.Seongneung.apE = false; JabongBonche.jeojang(); kr.or.ada.app.gilnun.SinhogiEngine.dwiKyeogi(true) }   // 2.41.0 화면이 꺼지면 음향신호기 뒤 살피기로
 
     override fun onDestroy() {
         Geurigi.bakkwim = null

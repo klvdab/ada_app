@@ -26,6 +26,7 @@ object JabongBonche {
         val a = c.applicationContext
         Seoljeong.sijak(a)
         Girok.sijak(a)
+        kr.or.ada.app.gilnun.Seongneung.sijak(a)   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기
         Sori.sijak(a)
         // 위치(Wichi)는 화면(JabongActivity)과 점지도 그리기(JabongService)가 켬 — 긴급통화만 기다리는 동안 위성·방향 센서를 돌리지 않게(배터리)
         JabongNae.sijak(a)

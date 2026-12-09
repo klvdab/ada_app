@@ -143,6 +143,28 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
             c.scanForPeripherals(withServices: [SinhogiEngine.serviceUUID], options: nil)
         } else {
             c.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+            swimSigyeKyeogi()
+        }
+    }
+
+    /// 2.504.0 (이사장님 승인 2026-12-09 20시 39분 「1」 폰 버벅거림 줄이기) 앞에서 모든 블루투스 기기를 쉬지 않고 훑으면 CPU를 쓰고 블루투스 이어폰 소리가 끊김 —
+    ///   둘레 15초 안에 신호기·보행 안내 장치가 잡혔거나 요청·찾기·살피기 중이면 쉬지 않고, 아니면 12초 가운데 4초만 훑음
+    private var swimSigye: Timer?
+    private var swimCha = 0
+    private var majimakBom = Date.distantPast
+    private func swimSigyeKyeogi() {
+        guard swimSigye == nil else { return }
+        swimSigye = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+            guard let self = self, let c = self.central, c.state == .poweredOn else { return }
+            guard self.salpim, !self.dwi else { self.swimSigye?.invalidate(); self.swimSigye = nil; return }
+            let bappeum = self.pending != nil || self.chatneunJung || self.salpigiJung || Date().timeIntervalSince(self.majimakBom) < 15
+            self.swimCha = (self.swimCha + 1) % 3
+            let hunneunda = bappeum || self.swimCha == 0
+            if hunneunda && !c.isScanning {
+                c.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+            } else if !hunneunda && c.isScanning {
+                c.stopScan()
+            }
         }
     }
 
@@ -303,6 +325,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         let r = RSSI.intValue
         guard r < 0 && r > -100 else { return }
         let now = Date()
+        if name.hasPrefix(SinhogiEngine.bojaApMal) || name.hasPrefix(SinhogiEngine.apMal) { majimakBom = now }   // 2.504.0 (이사장님 승인 2026-12-09 20시 39분 「1」 폰 버벅거림 줄이기)
         if name.hasPrefix(SinhogiEngine.bojaApMal) {
             if salpigiJung { salpigiDam(p.identifier, "boja", r) }   // 2.45.0 주변 신호기 살피기
             girokNamgi(p, name, r, "boja")
@@ -315,6 +338,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         }
         let gongyong = ((ad[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []).contains(SinhogiEngine.serviceUUID)
         guard name.hasPrefix(SinhogiEngine.apMal) || gongyong else { return }
+        majimakBom = now
         if salpigiJung { salpigiDam(p.identifier, "sinhogi", r) }   // 2.45.0 주변 신호기 살피기
         girokNamgi(p, name, r, "sinhogi")
         chajeun[p.identifier] = (p, r, now)

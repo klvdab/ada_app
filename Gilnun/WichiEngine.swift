@@ -92,7 +92,7 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         georeumSijak()
         if sigye == nil {
-            sigye = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.iegoSem() }
+            sigye = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.iegoSem(); self?.jeongmilMatchugi() }
         }
     }
 
@@ -105,6 +105,18 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         pedo.stopUpdates()   // 걸음은 자정부터 세므로 다시 켜도 이어짐(georeumCheot 그대로)
         sigye?.invalidate()
         sigye = nil
+    }
+
+    /// 2.504.0 (이사장님 승인 2026-12-09 20시 39분 「1」 폰 버벅거림 줄이기) 위치 정밀도 맞추기 — 길 안내(여정)·점지도 따라 걷기·자봉 그리기 중에만 가장 정밀하게, 그 밖에는 10미터 정밀·5미터마다.
+    ///   위성을 쉬지 않고 가장 정밀하게 받으면 폰이 뜨거워지고 화면이 자꾸 다시 그려져 버벅임 — 자리 듣기·속도 감지에는 10미터로 넉넉함
+    private var jeongmil = true
+    private func jeongmilMatchugi() {
+        let pilyo = Seoljeong.jabongApp || YeojeongEngine.shared.jigeum != nil || JeomEngine.shared.gil != nil
+        guard pilyo != jeongmil else { return }
+        jeongmil = pilyo
+        mgr.desiredAccuracy = pilyo ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyNearestTenMeters
+        mgr.distanceFilter = pilyo ? kCLDistanceFilterNone : 5
+        Girok.shared.namgi("wichi_jeongmil", ["on": pilyo])
     }
 
     /// "항상 허락"을 청함 — 앱을 쓰는 동안만 허락된 때에만 창이 뜸

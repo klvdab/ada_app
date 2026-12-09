@@ -39,6 +39,7 @@ final class JabongBonche {
         _ = Seoljeong.shared
         _ = SoriEngine.shared
         Girok.shared.sijak()
+        Seongneung.shared.sijak()   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         Tongsin.shared.sijak()
         WichiEngine.shared.sijak()
         JeonhwaGamsi.shared.sijak()  // 2.15.0 전화가 오거나 걸면 자봉 안내 말도 멈춤(길눈과 같음, 이사장님 지시)
