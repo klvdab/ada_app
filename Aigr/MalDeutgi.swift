@@ -1,4 +1,7 @@
-// AI 안경 시험 아이폰 — 말로 찍기(말 명령 듣기) (0.1.0판, 빌드 261208-AG1, 새방클)
+// AI 안경 시험 아이폰 — 말로 찍기(말 명령 듣기) (0.2.0판, 빌드 261209-AG2, 새방클)
+// 0.2.0(웹 1.5.0·1.5.1과 맞춤, 이사장님 말씀 2026-12-09): 「찍어」라고 외치면 옆 사람이 놀라므로 한 장 찍기는
+// 「읽어」·「읽어줘」·「보여줘」·「알려줘」 — 대화 중 섞인 말로 잘못 찍히지 않게 짧은 말(7자 이하)의 끝에 올 때만.
+// 보는 대로 읽기 켜기 「읽기 시작」 또는 「보는 대로」, 끄기 「읽기 그만」을 더함. 「다시 읽어줘」는 해설 다시 읽기.
 // 웹 시험 화면 1.3.4와 같은 여섯 마디(이사장님 말씀 2026-12-08):
 // 찍어(한 장) · 찍기 시작(저절로 찍기 켜기) · 찍기 그만(저절로 찍기 멈춤) · 다음 또는 자세히(더 자세히 해설해 달라고 보냄)
 // 다시 들려줘(해설 다시 읽기) · 음성 끝(말로 찍기 끄기)
@@ -8,7 +11,7 @@ import AVFoundation
 import Speech
 
 enum Myeongryeong {
-case jjigeo, jadongSijak, jadongGeuman, daeum, dasiDeutgi, eumseongKkeut
+case jjigeo, jadongSijak, jadongGeuman, daeum, dasiDeutgi, eumseongKkeut, bogiSijak, bogiGeuman
 }
 
 final class MalDeutgi {
@@ -79,7 +82,7 @@ return false
 let q = SFSpeechAudioBufferRecognitionRequest()
 q.shouldReportPartialResults = true
 if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
-q.contextualStrings = ["찍어", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝"]
+q.contextualStrings = ["읽어", "읽어줘", "보여줘", "알려줘", "읽기 시작", "보는 대로", "읽기 그만", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝"]
 req = q
 inp.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak q] buf, _ in q?.append(buf) }
 engine.prepare()
@@ -126,14 +129,19 @@ if !self.sijak() { self.mot?("말 듣기가 멈췄습니다. 말로 찍기를 �
 }
 }
 
-/// 들린 말에서 명령 찾기 — 띄어 말해도 붙여 말해도 같음. 「찍기 시작」이 「찍어」보다 먼저
-static func al(_ s: String) -> Myeongryeong? {
+/// 들린 말에서 명령 찾기 — 띄어 말해도 붙여 말해도 같음. 긴 명령을 먼저 봄
+static func al(_ s0: String) -> Myeongryeong? {
+let s = s0.filter { $0.isLetter || $0.isNumber } // 받아쓰기가 붙이는 마침표·물음표 빼기
+if s.contains("읽기시작") || s.contains("보는대로") { return .bogiSijak }
+if s.contains("읽기그만") { return .bogiGeuman }
 if s.contains("찍기시작") { return .jadongSijak }
 if s.contains("찍기그만") { return .jadongGeuman }
 if s.contains("음성끝") { return .eumseongKkeut }
+if s.contains("다시들려") || s.contains("다시말해") || s.contains("다시읽어") { return .dasiDeutgi }
 if s.contains("다음") || s.contains("자세히") { return .daeum }
-if s.contains("찍어") || s.contains("찰칵") { return .jjigeo }
-if s.contains("다시들려") || s.contains("다시말해") { return .dasiDeutgi }
+// 한 장 찍기 — 짧은 말(7자 이하) 끝에 올 때만(웹 1.5.1과 같은 규칙, 받아쓰기가 흔히 틀리는 꼴도 받음)
+let kkeut = ["읽어줘", "읽어", "일어줘", "일어", "일거", "보여줘", "보여죠", "알려줘", "알려죠"]
+if s.count <= 7 && kkeut.contains(where: { s.hasSuffix($0) }) { return .jjigeo }
 return nil
 }
 }

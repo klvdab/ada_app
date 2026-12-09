@@ -1,4 +1,6 @@
-// AI 안경 시험 아이폰 — 즉시 겹 (0.1.0판 261208-AG1 새방클 · 0.2.0판 261208-AG2 대클: 아는 얼굴 알아보기·얼굴 등록, 이사장님 승인 2026-12-08)
+// AI 안경 시험 아이폰 — 즉시 겹 (0.1.0판 261208-AG1 새방클 · 0.2.0판 261208-AG2 대클: 아는 얼굴 알아보기·얼굴 등록 · 0.2.0 고침 261209-AG3 새방클, 이사장님 승인 2026-12-09 「1」)
+// 0.2.0: 사람 알림 방향을 11시·12시·1시 셋으로(뒤 카메라는 좌우 약 30도만 봄 — 대클 형님 짚음),
+// 글자 읽기가 켜져 있으면 1.2초마다(폰이 뜨거워지지 않게), 폰이 뜨겁거나 저전력이면 간격 두 배, 메모리 경고 때 잠시 쉼(Jaewon)
 // 서버에 가지 않고, 사용료 없이 폰 안에서 곧바로(이사장님 말씀 「사람 눈이 보는 것처럼 비춰지면 바로 말로」):
 // 글자 바로 읽기 — 카메라에 글자가 비치면 곧바로 읽음(협회 현장영상해설 원칙의 즉시 알림). 같은 글은 되풀이하지 않음(원칙 나3·가2)
 // 사람 알림 — 앞에 사람이 나타나면 시계 방향과 거리로 짧게(원칙 다5, 가1). 다른 물체는 모델 조사 뒤 대클 형님과 의논해 넣음
@@ -20,6 +22,9 @@ var malhae: ((String) -> Void)?
 /// 얼굴 등록 중이면 장면마다 (얼굴 수, 얼굴이 하나일 때 그 특징)을 넘김
 var deungrok: ((Int, [Float]?) -> Void)?
 
+/// 간격 배수 — 1이 보통, 폰이 뜨거우면 2(Jaewon 이 바꿈)
+var baesu: Double = 1
+private var swimKkaji = Date.distantPast
 private var bappeum = false
 private var majimakT = Date.distantPast
 // 글자
@@ -32,11 +37,15 @@ private var malhanSaram = ""
 private var malhanSaramT = Date.distantPast
 
 func jangmyeon(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
-guard geulKyeojim || saramKyeojim || deungrok != nil, !bappeum, Date().timeIntervalSince(majimakT) > 0.6 else { return }
+let ganggyeok = (geulKyeojim ? 1.2 : 0.6) * baesu
+guard geulKyeojim || saramKyeojim || deungrok != nil, !bappeum, Date() > swimKkaji, Date().timeIntervalSince(majimakT) > ganggyeok else { return }
 bappeum = true
 majimakT = Date()
-jq.async { self.salpigi(pb, bh); self.bappeum = false } // 카메라 줄을 막지 않게 따로
+jq.async { autoreleasepool { self.salpigi(pb, bh) }; self.bappeum = false } // 카메라 줄을 막지 않게 따로
 }
+
+/// 메모리 경고 때 잠시 쉬기
+func swigi(_ cho: Double) { swimKkaji = Date().addingTimeInterval(cho) }
 
 private let jq = DispatchQueue(label: "aigr.jeukssi")
 
@@ -83,7 +92,7 @@ DispatchQueue.main.async { self.malhae?(mal) }
 }
 
 private static func sigye(_ x: CGFloat) -> String {
-x < 0.2 ? "10시" : x < 0.4 ? "11시" : x < 0.6 ? "12시" : x < 0.8 ? "1시" : "2시"
+x < 0.35 ? "11시" : x < 0.65 ? "12시" : "1시" // 0.2.0 뒤 카메라는 좌우 약 30도 — 셋으로(새방클)
 }
 
 private func saram(_ rs: [VNHumanObservation], _ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
@@ -95,7 +104,7 @@ return
 // 가장 가까운(큰) 사람 하나로 방향·거리
 let keun = isseum.max { $0.boundingBox.height < $1.boundingBox.height }!
 let x = keun.boundingBox.midX
-let si = Jeukssi.sigye(x)
+let si: String = x < 0.35 ? "11시" : x < 0.65 ? "12시" : "1시" // 뒤 카메라는 좌우 약 30도 — 10시·2시는 실제보다 크게 틀어 말하게 됨
 let h = keun.boundingBox.height
 let geori: String = h > 0.6 ? "가까이" : h > 0.3 ? "조금 떨어진 곳" : "멀리"
 let su = isseum.count

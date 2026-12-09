@@ -1,4 +1,5 @@
-// AI 안경 시험 아이폰 — 소리 (0.1.0판, 빌드 261208-AG1, 새방클)
+// AI 안경 시험 아이폰 — 소리 (0.2.0판, 빌드 261209-AG2, 새방클)
+// 0.2.0: 「땡」을 지금의 30%로(웹 1.5.0과 같음, 이사장님 말씀 2026-12-09), 보는 대로 읽기 말하기(위험은 끼어들고 나머지는 차례로)
 // 말하기(해설·알림), 찍힐 때 작은 잔 부딪는 소리 「땡」(웹 1.3.2와 같은 소리·같은 크기 — 이사장님 말씀 「지금의 3분의 1로」),
 // 해설이 왔을 때 차임(띠링). 소리 자리는 말 듣기와 함께 쓰도록 playAndRecord 하나로(대클 형님 당부, 길눈에서 겪은 대로).
 // 다른 앱 소리를 끊지 못해 소리 자리가 열리지 않으면(!int) 섞어서라도 한 번 더 엶.
@@ -83,6 +84,22 @@ malhagi(t)
 }
 }
 
+/// 보는 대로 읽기 — 「멈춤」·「조심」으로 시작하는 위험은 하던 말을 끊고 바로, 나머지는 하던 말이 끝난 뒤.
+/// 보이스오버가 켜져 있으면 보이스오버 알림으로(위험은 끼어들게, 나머지는 줄 세워)
+func bogiMal(_ t: String) {
+let g = t.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !g.isEmpty else { return }
+let wiheom = g.hasPrefix("멈춤") || g.hasPrefix("조심")
+if UIAccessibility.isVoiceOverRunning {
+MalDeutgi.shared.mukgi(chogi: 2 + Double(g.count) * 0.15)
+let a = NSAttributedString(string: g, attributes: [.accessibilitySpeechQueueAnnouncement: !wiheom])
+UIAccessibility.post(notification: .announcement, argument: a)
+return
+}
+if syn.isSpeaking && !wiheom { return } // 해설·안내를 읽는 중이면 끊지 않음 — 위험만 끼어듦
+malhagi(g)
+}
+
 // MARK: 땡·띠링
 
 private func engineYeolgi() -> Bool {
@@ -135,7 +152,7 @@ let pum = tt < 0.004 ? tt / 0.004 : exp(-6.9 * (tt - 0.004) / gil)
 v += sin(2 * .pi * hz * bae * tt) * a * se * pum
 }
 }
-ch[i] = Float(v * 0.04)
+ch[i] = Float(v * 0.012) // 0.2.0: 0.04의 30%
 }
 return b
 }

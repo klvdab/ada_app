@@ -1,4 +1,5 @@
-// AI 안경 시험 아이폰 — 하는 일 모음 (0.1.0판, 빌드 261208-AG1, 새방클, 이사장님 승인 2026-12-08 「승인」)
+// AI 안경 시험 아이폰 — 하는 일 모음 (0.2.0판, 빌드 261209-AG2, 새방클, 이사장님 승인 2026-12-08 「승인」 · 0.2.0 승인 2026-12-09 「1」)
+// 0.2.0: 보는 대로 읽기(Bogi) 켜기·끄기, 상황 저절로 가리기(Jaewon), 폰 살림 지키기(열·전화·메모리), 말 명령 바꿈(읽어·읽어줘·보여줘·알려줘)
 // 웹 시험 화면 1.3.4의 기능을 하나도 빼지 않고 옮김:
 // 비밀번호(숫자 4자리, 폰이 기억) · 찍고 해설 받기 · 걸으며 저절로 찍기(30초, 화면 꺼짐 막기) · 말로 찍기(여섯 마디)
 // 찍힐 때 「땡」 · 해설 기다리기(3초마다, 20분까지, 오면 띠링과 함께 읽음) · 같은 사진으로 이어 묻기 · 다음(더 자세히)
@@ -17,7 +18,13 @@ static let shared = Sangtae()
 @Published var allimGeul = ""
 @Published var haeseol = "아직 해설이 없습니다."
 @Published var majimak: String? = nil
-@Published var sanghwang = "멈춰 서서"
+@Published var sanghwang = "멈춰 서서" { didSet { Bogi.shared.sanghwang = sanghwang } }
+/// 0.2.0: 상황을 폰 흔들림으로 저절로 가림(처음 켜짐). 끄면 손으로 고른 상황을 씀
+@Published var sanghwangJadong = UserDefaults.standard.object(forKey: "aigrSanghwangJadong") as? Bool ?? true {
+didSet { UserDefaults.standard.set(sanghwangJadong, forKey: "aigrSanghwangJadong"); if sanghwangJadong { sanghwang = Jaewon.shared.sanghwang } }
+}
+@Published var bogiKyeojim = false
+@Published var bogiGeul = ""
 @Published var mul = ""
 @Published var bonaeneunJung = false
 @Published var mureumJung = false
@@ -40,10 +47,31 @@ static let shared = Sangtae()
 private(set) var K: String = UserDefaults.standard.string(forKey: "aigrK") ?? ""
 private var gidarim: Timer?
 private var jadongT: Timer?
+private var jamsiMeomchum = false
 
 init() {
 Jeukssi.shared.malhae = { [weak self] t in self?.jeukssiMal(t) }
-Kamera.shared.jangmyeonBatgi = { pb, bh in Jeukssi.shared.jangmyeon(pb, bh) }
+Kamera.shared.jangmyeonBatgi = { pb, bh in Jeukssi.shared.jangmyeon(pb, bh); Bogi.shared.jangmyeon(pb, bh) }
+Bogi.shared.malhae = { [weak self] t in self?.bogiMal(t) }
+Jaewon.shared.sanghwangBakkwim = { [weak self] sh in
+guard let self = self, self.sanghwangJadong else { return }
+self.sanghwang = sh
+Girok.shared.namgi("sanghwang_jadong", ["sh": sh])
+}
+Jaewon.shared.meomchum = { [weak self] meom, mal in self?.jamsiMeomchugi(meom, mal) }
+NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+// 아이폰은 화면이 잠기거나 앱이 뒤로 가면 카메라를 쓸 수 없음 — 보는 대로 읽기를 쉬고, 돌아오면 이어서
+guard let self = self, self.bogiKyeojim else { return }
+Bogi.shared.kkeugi()
+Girok.shared.namgi("bogi_dwiro")
+}
+NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+guard let self = self, self.bogiKyeojim, !self.jamsiMeomchum else { return }
+self.kameraJunbi()
+Bogi.shared.K = self.K
+Bogi.shared.kyeogi()
+Girok.shared.namgi("bogi_dorawa")
+}
 MalDeutgi.shared.batgi = { [weak self] m in self?.myeongryeong(m) }
 MalDeutgi.shared.mot = { [weak self] t in
 self?.malKyeojim = false
@@ -221,7 +249,7 @@ self.jjikgoBonaegi(jadongRo: true)
 func jadongKkeugi(_ m: String? = nil) {
 jadong = false
 jadongT?.invalidate(); jadongT = nil
-UIApplication.shared.isIdleTimerDisabled = geulKyeojim || saramKyeojim
+UIApplication.shared.isIdleTimerDisabled = geulKyeojim || saramKyeojim || bogiKyeojim
 Girok.shared.namgi("jadong_kkeugi")
 allim(m ?? "저절로 찍기를 멈췄습니다.")
 }
@@ -244,7 +272,7 @@ return
 }
 self.malKyeojim = true
 Girok.shared.namgi("mal_kyeogi")
-self.allim("말로 찍기를 켰습니다. 한 장 찍기는 찍어, 걸으며 저절로 찍기는 찍기 시작, 멈추기는 찍기 그만, 더 자세히 듣기는 다음, 해설 다시 듣기는 다시 들려줘, 말로 찍기 끄기는 음성 끝입니다.")
+self.allim("말로 찍기를 켰습니다. 한 장 찍기는 읽어, 읽어줘, 보여줘, 알려줘 가운데 하나, 보는 대로 읽기는 읽기 시작과 읽기 그만, 걸으며 저절로 찍기는 찍기 시작과 찍기 그만, 더 자세히 듣기는 다음, 해설 다시 듣기는 다시 들려줘, 말로 찍기 끄기는 음성 끝입니다.")
 }
 }
 
@@ -263,6 +291,8 @@ case .jadongGeuman: if jadong { jadongKkeugi() } else { allim("저절로 찍기�
 case .daeum: ieoMutgi("더 자세히 해설해 주세요")
 case .dasiDeutgi: dasiDeutgi()
 case .eumseongKkeut: malKkeugi()
+case .bogiSijak: if bogiKyeojim { allim("이미 보는 대로 읽는 중입니다.") } else { bogiBakkugi(true) }
+case .bogiGeuman: if bogiKyeojim { bogiBakkugi(false) } else { allim("보는 대로 읽기가 켜져 있지 않습니다.") }
 }
 }
 
@@ -270,19 +300,20 @@ case .eumseongKkeut: malKkeugi()
 
 func geulBakkugi(_ on: Bool) {
 geulKyeojim = on
-Jeukssi.shared.geulKyeojim = on
+Jeukssi.shared.geulKyeojim = on && !jamsiMeomchum
 jeukssiGongtong(on, on ? "글자 바로 읽기를 켰습니다. 카메라에 글자가 비치면 바로 읽습니다." : "글자 바로 읽기를 껐습니다.", "geul")
 }
 
 func saramBakkugi(_ on: Bool) {
 saramKyeojim = on
-Jeukssi.shared.saramKyeojim = on
+Jeukssi.shared.saramKyeojim = on && !jamsiMeomchum
 jeukssiGongtong(on, on ? "사람 알림을 켰습니다. 앞에 사람이 나타나면 방향과 거리를 알려 드립니다." : "사람 알림을 껐습니다.", "saram")
 }
 
 private func jeukssiGongtong(_ on: Bool, _ mal: String, _ mwo: String) {
 Girok.shared.namgi("jeukssi_" + mwo, ["on": on])
-UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim
+UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim || bogiKyeojim
+jaewonMatchugi()
 Jeukssi.shared.banghyang = Kamera.banghyang()
 if on { kameraJunbi() }
 allim(mal)
@@ -291,6 +322,7 @@ allim(mal)
 private func jeukssiMal(_ t: String) {
 // 해설을 읽는 중이면 끊지 않음(귀를 막지 않게) — 사람 알림만은 끼어듦(원칙 가1)
 if Sori.shared.malhaneunJung && !t.hasPrefix("사람") { return }
+Bogi.shared.apNeoki(t) // 0.2.0: 즉시 겹이 말한 것을 서버가 또 말하지 않게
 Sori.shared.allim(t)
 }
 
@@ -357,6 +389,55 @@ Eolgul.shared.jiugi(e.id)
 aneunEolgul = Eolgul.shared.mokrok
 Girok.shared.namgi("eolgul_jiugi")
 allim("\(e.ireum) 님 얼굴을 지웠습니다.")
+// MARK: 보는 대로 읽기 (0.2.0)
+
+func bogiBakkugi(_ on: Bool) {
+guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
+bogiKyeojim = on
+Girok.shared.namgi("bogi", ["on": on])
+UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim || bogiKyeojim
+if on {
+Jeukssi.shared.banghyang = Kamera.banghyang()
+Bogi.shared.K = K
+Bogi.shared.sanghwang = sanghwang
+kameraJunbi()
+if !jamsiMeomchum { Bogi.shared.kyeogi() }
+bogiGeul = ""
+allim("보는 대로 읽기를 켰습니다. 카메라가 향한 곳에서 바뀐 것을 저절로 읽어 드립니다. 화면을 켠 채로 쓰십시오.")
+} else {
+Bogi.shared.kkeugi()
+allim("보는 대로 읽기를 껐습니다.")
+}
+jaewonMatchugi()
+}
+
+private func bogiMal(_ t: String) {
+bogiGeul = t
+Sori.shared.bogiMal(t)
+}
+
+/// 카메라 일(보는 대로 읽기·즉시 겹)이 하나라도 켜져 있으면 폰 살림 지키기와 재기를 켬
+private func jaewonMatchugi() {
+if bogiKyeojim || geulKyeojim || saramKyeojim { Jaewon.shared.kyeogi() } else { Jaewon.shared.kkeugi() }
+}
+
+/// 폰이 너무 뜨겁거나 통화 중이면 카메라 일을 잠시 멈추고, 풀리면 켜 두었던 대로 다시
+private func jamsiMeomchugi(_ meom: Bool, _ mal: String) {
+let jeonhwa = Jaewon.shared.tonghwaJung
+let meomchwoya = jeonhwa || Jaewon.shared.ddeugeoum
+guard meomchwoya != jamsiMeomchum else { if !mal.isEmpty { allimGeul = mal }; return }
+jamsiMeomchum = meomchwoya
+if meomchwoya {
+Bogi.shared.kkeugi()
+Jeukssi.shared.geulKyeojim = false
+Jeukssi.shared.saramKyeojim = false
+} else {
+Jeukssi.shared.geulKyeojim = geulKyeojim
+Jeukssi.shared.saramKyeojim = saramKyeojim
+if bogiKyeojim { Bogi.shared.K = K; Bogi.shared.kyeogi() }
+}
+// 통화 중에는 말하지 않음(화면 글로만) — 열 때문이면 알림
+if !mal.isEmpty { if jeonhwa { allimGeul = mal } else { allim(mal) } }
 }
 
 // MARK: 고칠 점·지난 시험

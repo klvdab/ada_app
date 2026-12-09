@@ -1,4 +1,5 @@
-// AI 안경 시험 아이폰 — 시작과 화면 (0.1.0판, 빌드 261208-AG1, 새방클, 이사장님 승인 2026-12-08 「승인」, 짓기·올리기는 대클 형님)
+// AI 안경 시험 아이폰 — 시작과 화면 (0.2.0판, 빌드 261209-AG2, 새방클, 이사장님 승인 2026-12-08 「승인」 · 0.2.0 승인 2026-12-09 「1」, 짓기·올리기는 대클 형님)
+// 0.2.0: 「보는 대로 읽기」 단추(웹 1.5.2와 같은 서버 해설), 상황 저절로 가리기, 해설 칸을 두 번 누르면 한 장 찍기(웹과 같음)
 // 이사장님 전용 시험 앱(일반 공개 아님, 테스트플라이트 내부 시험). 나중에 AI 안경이 들어오면 카메라 자리만 안경으로 바꿈.
 // 웹 시험 화면(aigr.ada.or.kr 1.3.4)의 기능을 하나도 빼지 않고 담고, 앱이라 더 할 수 있는 「즉시 겹」(글자 바로 읽기·사람 알림)을 더함.
 // 첫 화면: 협회 로고 머리 → (비밀번호) → 카메라 작은 화면(낭독기는 건너뜀) → 찍고 해설 받기 → 걸으며 저절로 찍기 → 말로 찍기
@@ -9,8 +10,8 @@ import UIKit
 import AVFoundation
 
 enum Pan {
-static let PAN = "0.2.0" // 0.2.0(261208-AG2) 아는 얼굴(등록한 분을 이름으로 알림), 해설은 제미나이로 몇 초 만에(대클, 이사장님 승인 2026-12-08 「1」) · 0.1.0(261208-AG1) 첫 판(새방클)
-static let BILD = "261208-AG2"
+static let PAN = "0.2.0" // 0.2.0(261209-AG3) 새방클 0.2.0 보는 대로 읽기·상황 저절로·폰 살림 지키기와 재기·말 명령 바꿈(이사장님 승인 2026-12-09 「1」)에 대클 0.2.0(261208-AG2) 아는 얼굴·빠른 해설을 합침 / 0.1.0(261208-AG1) 첫 판(새방클)
+static let BILD = "261209-AG3"
 }
 
 @main
@@ -120,6 +121,13 @@ KameraMiri()
 .clipShape(RoundedRectangle(cornerRadius: 12))
 .accessibilityHidden(true)
 Danchu(s.bonaeneunJung ? "보내는 중" : "찍고 해설 받기", keun: true, norang: true) { s.jjikgoBonaegi(jadongRo: false) }
+Danchu(s.bogiKyeojim ? "보는 대로 읽기 끄기" : "보는 대로 읽기", keun: true, norang: true) { s.bogiBakkugi(!s.bogiKyeojim) }
+.accessibilityValue(s.bogiKyeojim ? "켜짐" : "꺼짐")
+.accessibilityHint("카메라가 향한 곳에서 바뀐 것을 저절로 읽어 드립니다")
+if s.bogiKyeojim && !s.bogiGeul.isEmpty {
+Text("방금 읽은 것: " + s.bogiGeul).font(.title3).foregroundStyle(Saek.norang)
+.frame(maxWidth: .infinity, alignment: .leading)
+}
 Danchu(s.jadong ? "저절로 찍기 멈추기" : "걸으며 저절로 찍기", keun: true) {
 if s.jadong { s.jadongKkeugi() } else { s.jadongKyeogi() }
 }
@@ -160,12 +168,15 @@ Button("지우기") { jiulEolgul = e }
 }
 
 Group {
-Meori(geul: "지금 상황")
+Meori(geul: "지금 상황: " + s.sanghwang)
+Toggle("상황 저절로 가리기 (폰 흔들림으로)", isOn: $s.sanghwangJadong)
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 Picker("지금 상황", selection: $s.sanghwang) {
 Text("멈춰 서서 듣기").tag("멈춰 서서")
 Text("걸어가는 중").tag("걸어가는 중")
 }
 .pickerStyle(.segmented)
+.disabled(s.sanghwangJadong)
 
 TextField("물어볼 말 (안 써도 됩니다)", text: $s.mul, axis: .vertical)
 .font(.title3).padding(12)
@@ -182,6 +193,9 @@ Text(s.haeseol)
 .padding(12)
 .background(RoundedRectangle(cornerRadius: 12).fill(Saek.nam))
 .accessibilityFocused($haeseolChokjeom)
+.accessibilityAddTraits(.isButton)
+.accessibilityHint("두 번 누르면 새로 한 장 찍어 해설을 받습니다")
+.onTapGesture { s.jjikgoBonaegi(jadongRo: false) }
 Toggle("해설이 오면 말소리로 읽기", isOn: $s.soriRo)
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 Danchu("해설 다시 듣기") { s.dasiDeutgi() }
