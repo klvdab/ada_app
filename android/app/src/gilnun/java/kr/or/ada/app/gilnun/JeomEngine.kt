@@ -1850,6 +1850,12 @@ object JeomEngine {
         if (nm.contains("점자블록 있음")) return "점자블록이 있습니다"
         if (nm.contains("점자블록 다시 이어짐")) return "점자블록이 다시 이어집니다"
         if (nm.contains("조심할 곳")) return "조심할 곳입니다"
+        // 2.504.0 (이사장님 승인 2026-12-09 「1」) 자봉 새 표시 읽기
+        if (nm == "음향신호기 있는 곳") return "음향신호기가 있는 곳입니다"
+        if (nm == "차 드나드는 곳") return "차가 드나드는 곳입니다"
+        if (nm == "볼라드") return "차 막는 기둥, 볼라드가 있습니다"
+        if (nm == "지하철 출입구") return "지하철 출입구입니다"
+        if (nm == "쉴 곳") return "쉴 곳이 있습니다"
         // 2.35.0 자봉 새 표시 — 길 폭과 되돌아가는 곳
         if (nm == "길 폭 좁음") return "길 폭이 좁아집니다"
         if (nm == "길 폭 보통") return "길 폭이 보통이 됩니다"
@@ -2081,6 +2087,13 @@ object JeomEngine {
         if (nm.contains("점자블록 있음")) return "여기서부터 점자블록이 있습니다. 발밑으로 따라가셔도 됩니다."
         if (nm.contains("점자블록 다시 이어짐")) return "여기서 점자블록이 다시 이어집니다."
         if (nm.contains("조심할 곳")) return "지금 조심할 곳입니다. 천천히 가십시오."
+        // 2.504.0 (이사장님 승인 2026-12-09 「1」) 자봉 새 표시 읽기
+        if (nm == "음향신호기 있는 곳") return "지금 음향신호기가 있는 곳입니다. 신호기 울려 줘라고 말씀하시면 울립니다."
+        if (nm == "차 드나드는 곳") return "지금 차가 드나드는 곳입니다. 멈추고 차 소리를 들으신 뒤 건너십시오."
+        if (nm == "볼라드") return "지금 차 막는 기둥, 볼라드가 있습니다. 지팡이로 확인하며 지나가십시오."
+        if (nm == "지하철 출입구") return "지금 지하철 출입구입니다."
+        if (nm == "화장실") return "지금 화장실이 있는 곳입니다."
+        if (nm == "쉴 곳") return "지금 쉴 곳이 있는 곳입니다."
         if (nm.contains("꺾임")) return "지금 ${jjok(nm)} 방향으로 꺾으십시오."
         val h = p.p.mal ?: ""
         return "지금 ${nm}입니다." + (if (h.isEmpty()) "" else " $h")

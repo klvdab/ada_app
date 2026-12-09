@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.503.0"
+    var pan = "2.504.0"
         private set
-    const val bild = "261206-A105"
+    const val bild = "261209-A107"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261209-A107", "2026-12-09", listOf(
+            "자봉 새 표시 읽기(이사장님 승인 2026-12-09 「1」) — 음향신호기 있는 곳(신호기 울려 줘 안내)·차 드나드는 곳(멈추고 차 소리 듣기)·볼라드·지하철 출입구·화장실·쉴 곳을 미리 한 번, 그 자리에서 한 번 알림",
+            "도움말 「점지도에 담긴 길 표시 — 음향신호기, 차 드나드는 곳, 볼라드」 새로 넣음",
+        )),
         Gochim("2.503.0", "261207-A106", "2026-12-07", listOf(
             "「말로 그린 길」을 「말로 그린 실내 길」로 — 건물 안처럼 위성이 닿지 않는 곳에서 몸으로 익힌 길을 말로 적어 따라 걷는 실내용 기능임을 이름과 도움말에 밝힘(이사장님 승인 12-09 「1」). 말로 그린 길이라고 말씀하셔도 그대로 알아들음",
             "「나만의 점지도」를 「길손이 그린 길」로 — 나만 쓰기를 없애고 늘 점지도에 올려 모든 분께 공개, 따라 걷는 분들이 여기 문제 있어로 함께 다듬음. 따라 걸을 때 「길손이 그린 길입니다」를 알림. 걷기 시작 때 공개된다는 것과 집 호수 대신 아파트 정문처럼 이름을 붙이라고 알리고, 이름에 호수가 있으면 한 번 여쭘. 잠금말로 맡기기는 새로 쓰지 않음(이미 맡긴 길 찾아오기는 그대로)(이사장님 승인 12-09 「1」)",
