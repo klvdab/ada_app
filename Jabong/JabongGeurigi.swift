@@ -2279,7 +2279,8 @@ struct GeurigiView: View {
             Text("방금 들은 말").font(.headline).accessibilityAddTraits(.isHeader)
             Text(g.deureunMal.isEmpty ? "단추로 남김" : "「\(g.deureunMal)」").font(.title3)
             if !g.deureunGyeol.isEmpty { Text(g.deureunGyeol).font(.title3) }
-            if let nm = g.banggeumIreum {
+            // 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 단추로 남긴 것은 누른 단추 묶음 바로 밑에서 고침 — 여기는 말로 남긴 것만
+            if let nm = g.banggeumIreum, gochimMukkeum == nil {
                 Button("방금 것 빼기 — \(nm)") { g.banggeumBbaegi() }.buttonStyle(KeunDanchu())
                 Button("말로 다시 고치기 — \(nm) 자리에서") { g.malloPyosi(1) }.buttonStyle(KeunDanchu())
             }
@@ -2311,17 +2312,25 @@ struct GeurigiView: View {
             }.buttonStyle(KeunDanchu())
         }
         // ④ 큰 단추 — 걸으며 만나는 차례로 묶고 묶음마다 제목(보이스오버 제목 이동으로 건너뜀). 단추 글자가 곧 말로 할 말
-        ForEach(Array((g.yeokMode ? JabongYeok.MUKKEUM : JeomGeurigi.MUKKEUM).enumerated()), id: \.offset) { _, mk in
+        ForEach(Array((g.yeokMode ? JabongYeok.MUKKEUM : JeomGeurigi.MUKKEUM).enumerated()), id: \.offset) { mi, mk in
             Text(mk.0).font(.headline).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(mk.1, id: \.self) { n in KeunPyosiDanchu(ireum: n, kyeojin: mg.bul == n) { g.danchuPyosi(n) } }
             }
+            // 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 방금 누른 단추의 묶음 바로 밑에 고치기 칸 — 맨 위나 맨 아래 펼치기까지 찾아가지 않게
+            if gochimMukkeum == mi, let nm = g.banggeumIreum { gochimKan(nm) }
             // 바깥 길 — 음향신호기는 횡단보도 묶음 바로 밑
             if !g.yeokMode && mk.0 == "횡단보도" {
                 Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu())   // 2.40.0
             }
         }
-        // ⑤ 마치기 — 늘 같은 자리
+        // ⑤ 마치기 — 늘 같은 자리. 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 출발지·도착지 이름 적기를 펼치기 맨 아래에서 마치기 바로 위로(도착지가 주소로 남지 않게)
+        Text("출발지·도착지 이름").font(.headline).accessibilityAddTraits(.isHeader)
+        TextField("출발지 이름 — 지금 \(g.gilFrom.isEmpty ? "없음" : g.gilFrom)", text: $chulbal).textFieldStyle(.roundedBorder).font(.title3)
+        TextField("도착지 이름 — 예: 서울특별시의회 본관 입구", text: $dochak).textFieldStyle(.roundedBorder).font(.title3)
+        if !chulbal.isEmpty || !dochak.isEmpty {
+            Button("이름 적기") { g.ireumGochigi(nil, chulbal: chulbal, dochak: dochak); chulbal = ""; dochak = "" }.buttonStyle(KeunDanchu())
+        }
         Button(g.yeokMode ? "여기가 끝 — 다 걸었습니다" : "다 걸었습니다") { g.kkeut() }.buttonStyle(KeunDanchu())
         // 말하며 걷기로 마이크가 켜져 있으면 「말로 표시」 단추는 필요 없음
         if !mg.kyeojim {
@@ -2363,20 +2372,39 @@ struct GeurigiView: View {
                     .font(.title3).onChange(of: mitAllim) { v in JbMitgeurim.allimKyeojim = v }
                 Toggle("지도 보이기 — 눈으로 보시는 분께, 화면낭독기에는 가림", isOn: $jidoBoim)
                     .font(.title3).onChange(of: jidoBoim) { v in JbMitgeurim.jidoKyeojim = v }
-                TextField("출발지 이름 — 지금 \(g.gilFrom.isEmpty ? "없음" : g.gilFrom)", text: $chulbal).textFieldStyle(.roundedBorder).font(.title3)
-                TextField("도착지 이름 — 넣지 않으면 다 걸은 자리 위성 주소", text: $dochak).textFieldStyle(.roundedBorder).font(.title3)
-                Button("출발지·도착지 이름 적기") { g.ireumGochigi(nil, chulbal: chulbal, dochak: dochak); chulbal = ""; dochak = "" }.buttonStyle(KeunDanchu())
                 Toggle("표시마다 짧게 말 남기기 — 표시 뒤 폰이 10초 안쪽으로 귀를 엶", isOn: $tomak)
                     .font(.title3).onChange(of: tomak) { v in TomakNokeum.kyeojim = v; if !v { TomakNokeum.shared.dakgi() } }
-                if let n = g.majimakGyedan {
-                    TextField("계단 칸수 — 지금 \(n)칸", text: $gyedanSu)
-                        .keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
+            }
+        }.font(.title3)
+    }
+
+    /// 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 단추로 방금 남긴 표시가 든 큰 단추 묶음 차례 — 말로 남긴 것(맨 위에서 고침)이나 묶음에 없는 것은 nil
+    private var gochimMukkeum: Int? {
+        guard g.deureunMal.isEmpty, let nm = g.banggeumIreum else { return nil }
+        let mok = g.yeokMode ? JabongYeok.MUKKEUM : JeomGeurigi.MUKKEUM
+        let b = JeomGeurigi.bulDanchu(nm)
+        return mok.firstIndex { $0.1.contains(b) || $0.1.contains(nm) }
+    }
+
+    /// 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 방금 누른 단추 바로 밑 고치기 칸 — 빼기·말로 고치기, 계단이면 칸수 고치기까지 그 자리에서
+    @ViewBuilder private func gochimKan(_ nm: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("방금 남긴 것 — \(nm). 틀렸으면 여기서 고치십시오.").font(.title3.bold())
+            Button("빼기 — \(nm)") { g.banggeumBbaegi() }.buttonStyle(KeunDanchu())
+            Button("말로 다시 고치기 — \(nm) 자리에서") { g.malloPyosi(1) }.buttonStyle(KeunDanchu())
+            if nm.contains("계단"), let n = g.majimakGyedan {
+                TextField("계단 칸수 — 지금 \(n)칸", text: $gyedanSu)
+                    .keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
+                if !gyedanSu.isEmpty {
                     Button("계단 칸수 고치기") {
                         if let k = Int(gyedanSu.trimmingCharacters(in: .whitespaces)), k > 0 { g.gyedanGochigi(k); gyedanSu = "" }
                     }.buttonStyle(KeunDanchu())
                 }
             }
-        }.font(.title3)
+        }
+        .padding(10)
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 1, green: 0.8, blue: 0), lineWidth: 4))
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var meomchumJung: some View {
