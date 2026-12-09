@@ -36,6 +36,9 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
     private var jadongOn = false
     private var dwi = false
     private var lastWichi: [UUID: Date] = [:]
+    // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 신호기가 거절하면 그 신호기에는 10분 동안 저절로 다시 보내지 않음(손으로 울리기는 그대로, 안드로이드와 같음)
+    private var geojeol: [UUID: Date] = [:]
+    static let geojeolMal = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
     private var lastSinho: [UUID: Date] = [:]
     private var gakkaSince: [UUID: Date] = [:]
     private var lastBoja: [UUID: Date] = [:]
@@ -163,8 +166,13 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
 
     private func jadongBonaegi(_ cmd: UInt8, _ p: CBPeripheral) {
         guard pending == nil else { return }
-        pending = (cmd, true, { ok, _ in
-            if ok { Jindong.hagi("short") }
+        let id = p.identifier
+        pending = (cmd, true, { [weak self] ok, mal in
+            if ok { Jindong.hagi("short"); self?.geojeol[id] = nil }
+            else if mal == SinhogiEngine.geojeolMal {
+                self?.geojeol[id] = Date()
+                Girok.shared.namgi("sinhogi_geojeol_swim", ["bun": 10])
+            }
         })
         target = p
         p.delegate = self
@@ -188,7 +196,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         central?.connect(b.p, options: nil)
     }
 
-    private func maechim(_ ok: Bool, _ mal: String) {
+    private func maechim(_ ok: Bool, _ mal: String, dapGap: String = "") {
         hanSigye?.invalidate()
         hanSigye = nil
         if let t = target { central?.cancelPeripheralConnection(t) }
@@ -197,7 +205,9 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         pending = nil
         if !salpim { central?.stopScan() }
         // 2.125.0 (261103-I79, 이사장님 승인 2026-11-03 「모두 하자」) 저절로 울린 결과도 남기고, 어느 단계에서 막혔는지 말을 함께 남김 — 앱스토어 시연 영상 전에 실제로 울렸는지 확인하려고
-        Girok.shared.namgi("sinhogi_gyeolgwa", ["ok": ok, "cmd": Int(p.cmd), "jadong": p.jadong, "kkadak": mal])
+        var gm: [String: Any] = ["ok": ok, "cmd": Int(p.cmd), "jadong": p.jadong, "kkadak": mal]
+        if !dapGap.isEmpty { gm["dap"] = dapGap }
+        Girok.shared.namgi("sinhogi_gyeolgwa", gm)
         p.done(ok, mal)
     }
 
@@ -313,6 +323,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         if let best = chajeun.values.filter({ now.timeIntervalSince($0.ttae) < 3 }).max(by: { $0.rssi < $1.rssi }),
            best.p.identifier != p.identifier { return }
         let id = p.identifier
+        if now.timeIntervalSince(geojeol[id] ?? .distantPast) < 600 { return }
         if r >= -65 {
             if gakkaSince[id] == nil { gakkaSince[id] = now }
         } else if r < -72 {
@@ -444,7 +455,8 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         if (v[2] & 0x0F) == 0 {
             maechim(true, SinhogiEngine.boneMal(cmd, hwagin: true))
         } else {
-            maechim(false, "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오.")
+            // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 거절할 때 신호기가 보낸 답 전체를 기록 — 왜 거절했는지 알려고(안드로이드와 같음)
+            maechim(false, SinhogiEngine.geojeolMal, dapGap: v.map { String(format: "%02X", $0) }.joined())
         }
     }
 }

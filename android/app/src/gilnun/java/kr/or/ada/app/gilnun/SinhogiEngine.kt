@@ -87,6 +87,10 @@ object SinhogiEngine {
     //   10초가 지나고 세기가 5 이상 세졌을 때(더 가까이 왔을 때) 다시 함. 한 신호기에 3분 안에 세 번까지.
     private class Silpae(val rssi: Int, val ttae: Long, val beon: Int, val cheot: Long)
     private val silpae = HashMap<String, Silpae>()
+    // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 신호기가 요청을 거절하면(붙기는 했음) 그 신호기에는 10분 동안 저절로 다시 보내지 않음 —
+    //   12-09 부천에서 같은 신호기가 4~5분마다 여섯 번 거절해 그때마다 실패 진동만 났던 일. 손으로 울리기는 그대로 됨
+    private val geojeol = HashMap<String, Long>()
+    private val GEOJEOL_MAL = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
     private val gakkaSince = HashMap<String, Long>()
     private val lastBoja = HashMap<String, Long>()
     private val namgin = HashSet<String>()          // 이번에 기록한 기기(앱을 켤 때마다 새로) — 폰 안에만
@@ -324,6 +328,7 @@ object SinhogiEngine {
         } else if (rssi < -72) {
             gakkaSince.remove(id)
         }
+        if (now - (geojeol[id] ?: 0L) < 600000) return
         val sp = silpae[id]?.let { if (now - it.cheot > 180000) { silpae.remove(id); null } else it }
         val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && rssi >= sp.rssi + 5)
         if (rssi >= -80 && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
@@ -449,10 +454,14 @@ object SinhogiEngine {
     private fun jadongBonaegi(cmd: Int, dev: BluetoothDevice, rssi: Int) {
         if (pending != null) return
         val id = dev.address
-        pending = Pending(cmd, true) { ok, _ ->
+        pending = Pending(cmd, true) { ok, mal ->
             if (ok) {
                 jindong("short")
-                if (id != null) silpae.remove(id)
+                if (id != null) { silpae.remove(id); geojeol.remove(id) }
+            } else if (id != null && mal == GEOJEOL_MAL) {
+                geojeol[id] = System.currentTimeMillis()
+                silpae.remove(id)
+                Girok.namgi("sinhogi_geojeol_swim", mapOf("bun" to 10))
             } else if (id != null) {
                 // 붙지 못했으면 3분 막음을 풀고, 더 가까이 왔을 때 다시(위 silpae)
                 val o = silpae[id]
@@ -500,7 +509,7 @@ object SinhogiEngine {
         h.postDelayed(r, ms)
     }
 
-    private fun maechim(ok: Boolean, mal: String) {
+    private fun maechim(ok: Boolean, mal: String, dapGap: String = "") {
         hanRun?.let { h.removeCallbacks(it) }
         hanRun = null
         val g = gatt
@@ -512,7 +521,8 @@ object SinhogiEngine {
         pending = null
         dasiSalpim()
         // 2.90.0 (261103-A78, 이사장님 승인 2026-11-03 「모두 하자」) 저절로 울린 결과도 남기고, 어느 단계에서 막혔는지 말을 함께 남김(아이폰 2.125.0과 같음)
-        Girok.namgi("sinhogi_gyeolgwa", mapOf("ok" to ok, "cmd" to p.cmd, "jadong" to p.jadong, "kkadak" to mal))
+        Girok.namgi("sinhogi_gyeolgwa", if (dapGap.isEmpty()) mapOf("ok" to ok, "cmd" to p.cmd, "jadong" to p.jadong, "kkadak" to mal)
+            else mapOf("ok" to ok, "cmd" to p.cmd, "jadong" to p.jadong, "kkadak" to mal, "dap" to dapGap))
         p.done(ok, mal)
     }
 
@@ -639,7 +649,8 @@ object SinhogiEngine {
             if (g !== gatt) return@post
             val p = pending ?: return@post
             if ((v[2].toInt() and 0x0F) == 0) maechim(true, boneMal(p.cmd, true))
-            else maechim(false, "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오.")
+            // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 거절할 때 신호기가 보낸 답 전체를 기록 — 왜 거절했는지 알려고(12-09 부천에서 같은 신호기가 여섯 번 거절)
+            else maechim(false, GEOJEOL_MAL, v.joinToString("") { String.format("%02X", it) })
         }
     }
 
