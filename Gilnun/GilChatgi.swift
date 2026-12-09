@@ -135,7 +135,7 @@ struct GilChatgiView: View {
                 .buttonStyle(KeunDanchu())
                 if boim(\.cheot, !cheotNajung && !sj.bopokJaem) {
                     // 2.52.0 처음 안내는 화면 전체를 덮지 않고 첫 화면 안 한 줄로
-                    NavigationLink { CheotAnnaeView { } } label: { Text("처음 안내 — 흰지팡이 당부와 보폭 재기, 처음 한 번") }
+                    NavigationLink { CheotAnnaeView { } } label: { Text("처음 안내 — 흰지팡이 당부와 보폭 재기, 처음 한 번").accessibilityInputLabels(["처음 안내"]) }
                         .buttonStyle(KeunDanchu())
                 }
                 if boim(\.malgil, malgil.geotneun) {
@@ -355,7 +355,7 @@ struct YeojeongPan: View {
                             .buttonStyle(KeunDanchu())
                         }
                         Button("지금 내 자리 듣기") { a.jigeumJari() }.buttonStyle(KeunDanchu())
-                        Button("여정 끝내기 — 목적지를 바꾸실 때도") { a.kkeut() }.buttonStyle(KeunDanchu())
+                        Button("여정 끝내기 — 목적지를 바꾸실 때도") { a.kkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["여정 끝내기"])
                     }
                 }
                 .font(.title3)
@@ -790,7 +790,7 @@ struct MiriDeutgiKan: View {
                 Button(GilGyehoek.shared.jigeum == nil ? "이 길로 출발 — 첫 차례 안내 시작" : "미리 듣기 마치고 하던 안내 이어 가기") { mi.chulbal(malHagi) }.buttonStyle(KeunDanchu())
                 Button("미리 듣기 그만") { mi.geuman(); SoriEngine.shared.mal("미리 듣기를 마칩니다.") }.buttonStyle(KeunDanchu())
             } else {
-                Button("여정 미리 듣기 — 움직이지 않고 차례마다 미리 들어 보기") { mi.sijak(malHagi, danchu: true) }.buttonStyle(KeunDanchu())
+                Button("여정 미리 듣기 — 움직이지 않고 차례마다 미리 들어 보기") { mi.sijak(malHagi, danchu: true) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["여정 미리 듣기"])
             }
         }
     }

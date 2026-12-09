@@ -179,14 +179,14 @@ struct QrView: View {
                         SoriEngine.shared.mal("복사했습니다.", .jeongbo)
                     }
                     .buttonStyle(KeunDanchu())
-                    Button("다른 QR 찾기 — 계속") { q.gyesok() }.buttonStyle(KeunDanchu())
+                    Button("다른 QR 찾기 — 계속") { q.gyesok() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["다른 QR 찾기"])
                 } else if q.kyeojim {
                     Button("QR 찾는 중 — 지금 상태 알려 주기") { q.sangtaeMal() }
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($chojeom)
                 }
                 if q.kyeojim {
-                    Button("QR 찾기 그만 — 카메라 끄기") { q.kkeugi() }.buttonStyle(KeunDanchu())
+                    Button("QR 찾기 그만 — 카메라 끄기") { q.kkeugi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["QR 찾기 그만"])
                 } else {
                     Button("QR 찾기 시작 — 카메라 켜기") { q.kyeogi() }
                         .buttonStyle(KeunDanchu())
@@ -224,7 +224,7 @@ struct DoeView: View {
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($chojeom)
                     Button("지금 상태 듣기") { d.jigeumMal() }.buttonStyle(KeunDanchu())
-                    Button("길 기억 멈추기 — 기억한 길은 남깁니다") { d.gieokGeuman() }.buttonStyle(KeunDanchu())
+                    Button("길 기억 멈추기 — 기억한 길은 남깁니다") { d.gieokGeuman() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["길 기억 멈추기"])
                 case .annae:
                     Button("지금 할 일 다시 듣기") { d.jigeumMal() }
                         .buttonStyle(KeunDanchu())
@@ -235,7 +235,7 @@ struct DoeView: View {
                         Button("되짚어 나가기 — 기억한 \(d.chongGeoreum)걸음, \(d.kkeokSu)번 꺾은 길로 나가기") { d.doejipgi() }
                             .buttonStyle(KeunDanchu())
                             .accessibilityFocused($chojeom)
-                        Button("새로 들어갑니다 — 다시 기억하기") { d.saeroDeureogagi() }.buttonStyle(KeunDanchu())   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 한 번 여쭘
+                        Button("새로 들어갑니다 — 다시 기억하기") { d.saeroDeureogagi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["새로 들어갑니다"])   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 한 번 여쭘
                         Button("기억한 길 지우기") { d.jiugi() }.buttonStyle(KeunDanchu())
                     } else {
                         Button("들어갑니다 — 지금부터 길을 기억하기") { d.gieokSijak() }

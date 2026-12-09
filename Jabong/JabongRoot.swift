@@ -95,8 +95,8 @@ struct BongsaTab: View {
             }.buttonStyle(KeunDanchu())
             Button("지금 상태 듣기") { jigeumSangtae() }.buttonStyle(KeunDanchu())
             // 2.40.0 (261126 이사장님 지시 「두 앱 모두 항상 음향신호기를 울리는 것을 기본으로」) — 둘레 음향신호기는 저절로 울리고, 손으로도
-            Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu())
-            Button("음향신호기 울리기 — 위치 안내") { SinhogiEngine.shared.ulligi(1) }.buttonStyle(KeunDanchu())
+            Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["음향신호기 울리기"])
+            Button("음향신호기 울리기 — 위치 안내") { SinhogiEngine.shared.ulligi(1) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["음향신호기 울리기"])
             NavigationLink { JabongBopokView() } label: {
                 // 261019 이사장님 승인 「1」 — 보폭을 실제로 잰 때만 「다시 재기」(안드로이드와 같게)
                 Text(s.bopok > 0.2 && s.bopokJaem ? "내 보폭 다시 재기 — 지금 \(Int((s.bopok * 100).rounded()))센티미터" : "내 보폭 재기 — 점지도를 그리기 전에 한 번")
@@ -105,7 +105,7 @@ struct BongsaTab: View {
                 Button("보완 부탁 \(bw.namun.count)건 — \(JbBowan.butak)") { JbTabGil.shared.tab = 3 }.buttonStyle(KeunDanchu())
             }
             if md.cheotGil && !md.bon.contains(2) {   // 2.22.0 첫 길을 올리신 뒤 — 더 잘하고 싶으실 때
-                NavigationLink { JbDonghwaView(beonho: 2) } label: { Text("더 잘 그리고 싶으시면 — 2편 점지도 그리기 동영상 보기") }.buttonStyle(KeunDanchu())
+                NavigationLink { JbDonghwaView(beonho: 2) } label: { Text("더 잘 그리고 싶으시면 — 2편 점지도 그리기 동영상 보기").accessibilityInputLabels(["더 잘 그리고 싶으시면"]) }.buttonStyle(KeunDanchu())
             }
         }
     }
@@ -160,7 +160,7 @@ struct JbNanumCheot: View {
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 NavigationLink(value: NanumHwamyeon.nanumGeul) { Text("걸음 나눔 — 봉사 이야기와 응원 박수") }.buttonStyle(KeunDanchu())
-                NavigationLink { JbGirokpanView() } label: { Text("함께한 기록판 — 이번 주 우리가 그린 길") }.buttonStyle(KeunDanchu())   // 2.8.0
+                NavigationLink { JbGirokpanView() } label: { Text("함께한 기록판 — 이번 주 우리가 그린 길").accessibilityInputLabels(["함께한 기록판"]) }.buttonStyle(KeunDanchu())   // 2.8.0
                 DisclosureGroup("더 보기 펼치기") {
                     VStack(alignment: .leading, spacing: 12) {
                         NavigationLink(value: NanumHwamyeon.mulnanum) { Text("나눔 마당 — 쓰지 않는 물건 주고받기") }.buttonStyle(KeunDanchu())
@@ -192,7 +192,7 @@ struct JbGeuryeojuseyoView: View {
                 } else if mok != nil {
                     Text("지금은 부탁된 길이 없습니다. 길손님이 부탁하시면 이곳에 바로 나타납니다.").font(.title2)
                 } else if mot {
-                    Button("불러오지 못했습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu())
+                    Button("불러오지 못했습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["불러오지 못했습니다"])
                 } else {
                     Text("부탁된 길을 불러오고 있습니다.").font(.title2)
                 }
@@ -388,10 +388,10 @@ struct AllimTab: View {
             DisclosureGroup("더 보기 펼치기") {
                 VStack(alignment: .leading, spacing: 12) {
                     NavigationLink { JabongPanView() } label: { Text("판 기록 — 자봉 앱 \(JabongPan.pan)") }.buttonStyle(KeunDanchu())
-                    Button("이 폰에서 등록 지우기 — 나스 기록은 그대로") { ijeugiMureum = true }.buttonStyle(KeunDanchu())
+                    Button("이 폰에서 등록 지우기 — 나스 기록은 그대로") { ijeugiMureum = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["이 폰에서 등록 지우기"])
                     if nae.deungrokham {
                         // 2.28.0 회원 탈퇴 — 협회 등록에서 이름·연락처까지 지움(이사장님 승인 2026-10-20 「그래」)
-                        Button("회원 탈퇴 — 협회 등록에서 내 이름과 연락처 지우기") { taltoeMureum = true }.buttonStyle(KeunDanchu())
+                        Button("회원 탈퇴 — 협회 등록에서 내 이름과 연락처 지우기") { taltoeMureum = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["회원 탈퇴"])
                         if !nae.jamIssum {
                             TextField("등록 때 정하신 네 자리 숫자", text: $taltoeJam)
                                 .keyboardType(.numberPad).font(.title3).textFieldStyle(.roundedBorder)
@@ -512,7 +512,7 @@ struct JabongDoumalView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 // 2.26.0 (261018-I20, 이사장님 승인 2026-10-18 「3」) 동영상 강의 — 자봉 사용법 21편, 항목마다 그 기능의 강의
-                NavigationLink { GangjwaView() } label: { Text("동영상 강의 — 자봉 사용법 21편") }
+                NavigationLink { GangjwaView() } label: { Text("동영상 강의 — 자봉 사용법 21편").accessibilityInputLabels(["동영상 강의"]) }
                     .buttonStyle(KeunDanchu())
                 ForEach(JabongDoumalView.hangmok, id: \.0) { h in
                     DisclosureGroup(h.0) {
@@ -595,7 +595,7 @@ struct DeungrokView: View {
             Text("여러분이 걸으며 그리는 점지도가 시각장애인이 혼자 걷는 길이 됩니다. 등록은 이름, 연락처, 네 자리 숫자만 적으시면 1분이면 끝납니다.")
                 .font(.title2).fixedSize(horizontal: false, vertical: true)
             Button("등록 시작하기") { dangye = 1; allyeo("이름부터 적어 주십시오.") }.buttonStyle(KeunDanchu())
-            Button("웹 자봉에서 이미 등록했습니다 — 자봉 번호로 이어 쓰기") { dangye = 4; allyeo("자봉 번호와 네 자리 숫자를 적어 주십시오.") }.buttonStyle(KeunDanchu())
+            Button("웹 자봉에서 이미 등록했습니다 — 자봉 번호로 이어 쓰기") { dangye = 4; allyeo("자봉 번호와 네 자리 숫자를 적어 주십시오.") }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["웹 자봉에서 이미 등록했습니다"])
         }
     }
 
@@ -634,7 +634,7 @@ struct DeungrokView: View {
                 }
             }.buttonStyle(KeunDanchu()).disabled(boneunJung)
             // 261019 이사장님 승인 「1」 — 뒤로 가면 이름·연락처는 두고 네 자리 숫자와 자봉 번호는 비움
-            Button("뒤로 — 등록 첫 화면으로") { dangye = 0; allim = ""; jam = ""; beonhoIeo = "" }.buttonStyle(KeunDanchu())
+            Button("뒤로 — 등록 첫 화면으로") { dangye = 0; allim = ""; jam = ""; beonhoIeo = "" }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["뒤로"])
         }
     }
 
@@ -654,7 +654,7 @@ struct DeungrokView: View {
                 }
             }.buttonStyle(KeunDanchu()).disabled(boneunJung)
             // 261019 이사장님 승인 「1」 — 뒤로 가면 이름·연락처는 두고 네 자리 숫자와 자봉 번호는 비움
-            Button("뒤로 — 등록 첫 화면으로") { dangye = 0; allim = ""; jam = ""; beonhoIeo = "" }.buttonStyle(KeunDanchu())
+            Button("뒤로 — 등록 첫 화면으로") { dangye = 0; allim = ""; jam = ""; beonhoIeo = "" }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["뒤로"])
         }
     }
 }

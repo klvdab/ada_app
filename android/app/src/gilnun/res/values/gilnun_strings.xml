@@ -4,4 +4,8 @@
     <string name="gilnun_sc_malhagi">말로 하기</string>
     <string name="gilnun_sc_malhagi_gin">길눈 말로 하기 — 열자마자 명령을 들음</string>
     <string name="gilnun_sc_jari">지금 내 자리 듣기</string>
+    <string name="gilnun_sc_sinhogi">신호기 울려 줘</string>
+    <string name="gilnun_sc_jip">집으로 가자</string>
+    <string name="gilnun_sc_nalssi">날씨 어때</string>
+    <string name="gilnun_sc_jeom">가까운 점지도 찾아 줘</string>
 </resources>

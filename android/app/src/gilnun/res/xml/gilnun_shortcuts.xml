@@ -23,4 +23,49 @@
             android:targetPackage="kr.or.ada.app"
             android:targetClass="kr.or.ada.app.gilnun.GilnunActivity" />
     </shortcut>
+    <!-- 2.504.0 (이사장님 승인 2026-12-09 21시 「1」 손쉬운 사용) 빠른 실행 넷 더 — 앱 아이콘을 길게 누르거나, 바로가기를 홈 화면에 끌어다 두고 한 번에 -->
+    <shortcut
+        android:shortcutId="sinhogi"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_media_play"
+        android:shortcutShortLabel="@string/gilnun_sc_sinhogi"
+        android:shortcutLongLabel="@string/gilnun_sc_sinhogi">
+        <intent
+            android:action="kr.or.ada.app.gilnun.SINHOGI"
+            android:targetPackage="kr.or.ada.app"
+            android:targetClass="kr.or.ada.app.gilnun.GilnunActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jip"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_myplaces"
+        android:shortcutShortLabel="@string/gilnun_sc_jip"
+        android:shortcutLongLabel="@string/gilnun_sc_jip">
+        <intent
+            android:action="kr.or.ada.app.gilnun.JIP"
+            android:targetPackage="kr.or.ada.app"
+            android:targetClass="kr.or.ada.app.gilnun.GilnunActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="nalssi"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_day"
+        android:shortcutShortLabel="@string/gilnun_sc_nalssi"
+        android:shortcutLongLabel="@string/gilnun_sc_nalssi">
+        <intent
+            android:action="kr.or.ada.app.gilnun.NALSSI"
+            android:targetPackage="kr.or.ada.app"
+            android:targetClass="kr.or.ada.app.gilnun.GilnunActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jeom"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_mapmode"
+        android:shortcutShortLabel="@string/gilnun_sc_jeom"
+        android:shortcutLongLabel="@string/gilnun_sc_jeom">
+        <intent
+            android:action="kr.or.ada.app.gilnun.JEOM"
+            android:targetPackage="kr.or.ada.app"
+            android:targetClass="kr.or.ada.app.gilnun.GilnunActivity" />
+    </shortcut>
 </shortcuts>

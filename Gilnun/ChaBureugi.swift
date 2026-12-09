@@ -929,7 +929,7 @@ struct ChaBureugiView: View {
                 if c.mureumId != nil {
                     Text("배차되었습니까?").font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($meoriChojeom)
-                    Button("되었다 — 배차됨") { c.dapBatgi("baecha") }.buttonStyle(KeunDanchu())
+                    Button("되었다 — 배차됨") { c.dapBatgi("baecha") }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["되었다"])
                     Button("기다리라고 했다") { c.dapBatgi("gidarim") }.buttonStyle(KeunDanchu())
                     Button("안 된다고 했다") { c.dapBatgi("andoem") }.buttonStyle(KeunDanchu())
                 } else if let d = c.daeum {
@@ -985,7 +985,7 @@ struct ChaBureugiView: View {
                         Toggle(isOn: Binding(get: { c.bojogyeon }, set: { c.bojogyeon = $0   // 2.83.0 (261016-I37, 이사장님 승인 2026-10-16 「2」) 안드로이드와 같이 말로 알림
                             SoriEngine.shared.mal($0 ? "상담원께 보조견과 함께 탄다고 말씀하시도록 넣었습니다." : "보조견은 없다고 넣었습니다.") })) { Text("보조견과 함께 탑니다 — 상담원께 말할 것에 넣음").font(.body) }
                             .frame(minHeight: 60)
-                        NavigationLink { SeoryuhamView() } label: { Text("내 서류 보관함 — 복지카드 담아 두기") }
+                        NavigationLink { SeoryuhamView() } label: { Text("내 서류 보관함 — 복지카드 담아 두기").accessibilityInputLabels(["내 서류 보관함"]) }
                             .buttonStyle(KeunDanchu())
                     }
                 }
@@ -1104,7 +1104,7 @@ struct JeonggiHochulView: View {
                 }
                 DatePicker("도착 희망 시각", selection: $dochak, displayedComponents: .hourAndMinute)
                     .font(.title3).frame(minHeight: 60)
-                Button("정하기 — 저장하고 알림 걸기") { jeonghagi() }.buttonStyle(KeunDanchu())
+                Button("정하기 — 저장하고 알림 걸기") { jeonghagi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["정하기"])
                 DisclosureGroup("자세히 펼치기 — 요일, 출발, 수단, 보조견, 내일만 바꾸기") {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { y in

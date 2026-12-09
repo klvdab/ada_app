@@ -25,7 +25,7 @@ struct CheotAnnaeView: View {
                         .font(.title3)
                     Text("길눈은 걸음 수로 길을 안내합니다. 걸음 수가 정확하려면 처음 한 번 내 보폭을 재야 합니다. 거리를 미리 아는 곳에서 10미터쯤 평소대로 걸으시면 됩니다.")
                         .font(.title3)
-                    NavigationLink { BopokView() } label: { Text("보폭 재기 — 처음 한 번, 10미터쯤 걸어 재기") }
+                    NavigationLink { BopokView() } label: { Text("보폭 재기 — 처음 한 번, 10미터쯤 걸어 재기").accessibilityInputLabels(["보폭 재기"]) }
                         .buttonStyle(KeunDanchu())
                     Button("나중에 재기 — 그때까지는 미터로 안내") {
                         UserDefaults.standard.set(true, forKey: CheotAnnaeView.kki)

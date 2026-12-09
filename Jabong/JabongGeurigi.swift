@@ -2153,7 +2153,7 @@ struct GeurigiView: View {
                 if let m = g.mureum {
                     Text(m.mal).font(.title3.bold()).accessibilityFocused($mureumChojeom)
                     Button(m.danchu) { g.dap(true) }.buttonStyle(KeunDanchu())
-                    Button("아니오 — 남기지 않기") { g.dap(false) }.buttonStyle(KeunDanchu())
+                    Button("아니오 — 남기지 않기") { g.dap(false) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["아니오"])
                 }
                 if !g.allim.isEmpty { Text(g.allim).font(.title3).accessibilityFocused($allimChojeom) }
                 // 2.11.0 방금 마친 길 — 안내 바로 아래에 올리기 단추
@@ -2187,11 +2187,11 @@ struct GeurigiView: View {
                 if JeomGeurigi.butakMok != nil {   // 2.20.0
                     Text("출발 자리에서 걷기 시작을 누르시면 AI 밑그림을 받아 들려 드립니다. " + JbMitgeurim.gyoyuk).font(.body)
                 }
-                Button("부탁 길 그만두기 — 그냥 그리기") { g.butakGeumanduggi() }.buttonStyle(KeunDanchu())
+                Button("부탁 길 그만두기 — 그냥 그리기") { g.butakGeumanduggi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["부탁 길 그만두기"])
             }
             if g.butak == nil, let w = g.bowan {   // 2.21.0 보완하기 — 안내와 그만두기 단추를 한 자리에
                 Text("보완 길: \(w.from) → \(w.to). 걷기 시작을 누르시면 이 이름이 들어갑니다. 같은 출발지와 도착지로 올려 협회 점검을 통과하면 보완 완료가 됩니다.").font(.title3.bold())
-                Button("보완 그만두기 — 그냥 그리기") { g.bowanGeumanduggi() }.buttonStyle(KeunDanchu())
+                Button("보완 그만두기 — 그냥 그리기") { g.bowanGeumanduggi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["보완 그만두기"])
             }
             Button("걷기 시작 — 출발 자리 주소는 저절로 적습니다") {
                 let cb = chulbal; chulbal = ""
@@ -2203,7 +2203,7 @@ struct GeurigiView: View {
             }.font(.title3)
             if g.butak == nil && g.bowan == nil { JabongYeokKan() }   // 2.44.0 (자봉 6단계) 지하철역 안 그리기
         } else {
-            NavigationLink { JabongBopokView() } label: { Text("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다") }.buttonStyle(KeunDanchu())
+            NavigationLink { JabongBopokView() } label: { Text("먼저 내 보폭 재기 — 보폭이 있어야 그릴 수 있습니다").accessibilityInputLabels(["먼저 내 보폭 재기"]) }.buttonStyle(KeunDanchu())
         }
         Button("지금 상태 듣기") { g.sangtaeAllim() }.buttonStyle(KeunDanchu())
         if !g.geurinGil.isEmpty {
@@ -2256,7 +2256,7 @@ struct GeurigiView: View {
                 g.garaeNeoki(g.garaeSi, garaeBeon == "출구" ? (b.isEmpty ? "출구" : "\(b)번 출구") : (v.isEmpty ? "승강장" : "\(v) 승강장"))
                 garaeBeon = ""; garaeBeonGap = ""
             }.buttonStyle(KeunDanchu())
-            Button("그만 — 갈래 고르기로") { garaeBeon = ""; garaeBeonGap = "" }.buttonStyle(KeunDanchu())
+            Button("그만 — 갈래 고르기로") { garaeBeon = ""; garaeBeonGap = "" }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["그만"])
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(g.yeokGarae + (g.yeokMode ? JeomGeurigi.GARAE_JONG : JeomGeurigi.GARAE_BAKKAT), id: \.self) { n in
@@ -2269,7 +2269,7 @@ struct GeurigiView: View {
             Button("시계 방향 다시 고르기") { g.garaeSi = 0 }.buttonStyle(KeunDanchu())
         }
         if !jigeum.isEmpty { Button("방금 넣은 갈래 빼기") { g.garaeBbaegi() }.buttonStyle(KeunDanchu()) }
-        Button("갈래 다 넣었습니다 — 이어 걷기") { g.garaeKkeut() }.buttonStyle(KeunDanchu())
+        Button("갈래 다 넣었습니다 — 이어 걷기") { g.garaeKkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["갈래 다 넣었습니다"])
     }
 
     @ViewBuilder private var georeumJung: some View {
@@ -2286,7 +2286,7 @@ struct GeurigiView: View {
             }
             if g.deureunMotalm {
                 Button("들은 말 그대로 표시로 남기기") { g.motalmNamgigi() }.buttonStyle(KeunDanchu())
-                Button("말로 다시 하기 — 그 말을 한 자리에") { g.malloPyosi(1) }.buttonStyle(KeunDanchu())
+                Button("말로 다시 하기 — 그 말을 한 자리에") { g.malloPyosi(1) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["말로 다시 하기"])
             }
         }
         // 2.35.0 저절로 남긴 뒤 30초 동안 — 틀렸으면 바로 뺌
@@ -2321,7 +2321,7 @@ struct GeurigiView: View {
             if gochimMukkeum == mi, let nm = g.banggeumIreum { gochimKan(nm) }
             // 바깥 길 — 음향신호기는 횡단보도 묶음 바로 밑
             if !g.yeokMode && mk.0 == "횡단보도" {
-                Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu())   // 2.40.0
+                Button("음향신호기 울리기 — 신호 안내") { SinhogiEngine.shared.ulligi(2) }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["음향신호기 울리기"])   // 2.40.0
             }
         }
         // ⑤ 마치기 — 늘 같은 자리. 2.503.0 (이사장님 지시 2026-12-09 16시 33분 「고칠 것은 쓰던 단추 바로 가까이」) 출발지·도착지 이름 적기를 펼치기 맨 아래에서 마치기 바로 위로(도착지가 주소로 남지 않게)
@@ -2409,7 +2409,7 @@ struct GeurigiView: View {
 
     @ViewBuilder private var meomchumJung: some View {
         Button("다시 걷기") { g.dasiGeotgi() }.buttonStyle(KeunDanchu())
-        Button("다 걸었습니다 — 여기까지로 마치기") { g.kkeut() }.buttonStyle(KeunDanchu())
+        Button("다 걸었습니다 — 여기까지로 마치기") { g.kkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["다 걸었습니다"])
         Button("지금 상태 듣기") { g.sangtaeAllim() }.buttonStyle(KeunDanchu())
     }
 }
@@ -2474,9 +2474,9 @@ struct GrinGilView: View {
                     if jiulkka {
                         Text("이 길을 지울까요? 폰 안의 길과 목소리 토막이 지워집니다." + (gil.olim ? " 협회에 올린 길은 그대로 남습니다." : "")).font(.title3.bold())
                         Button("네 — 이 길 지우기") { jiulkka = false; g.jiugi(id); dismiss() }.buttonStyle(KeunDanchu())
-                        Button("아니오 — 지우지 않기") { jiulkka = false }.buttonStyle(KeunDanchu())
+                        Button("아니오 — 지우지 않기") { jiulkka = false }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["아니오"])
                     } else {
-                        Button("이 길 지우기 — 잘못 그렸을 때") { jiulkka = true }.buttonStyle(KeunDanchu())
+                        Button("이 길 지우기 — 잘못 그렸을 때") { jiulkka = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["이 길 지우기"])
                     }
                 } else {
                     Text("이 길은 지워졌습니다.").font(.title3)

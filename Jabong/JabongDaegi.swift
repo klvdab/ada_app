@@ -501,14 +501,14 @@ struct JbHamkkeView: View {
                         if !g.kind.isEmpty {
                             Button(g.yagan ? "밤에도 받기 — 켜져 있음, 누르면 끔" : "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi() }.buttonStyle(KeunDanchu()).disabled(hal)
                         }
-                        Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
+                        Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
                         Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
                         Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                     }.font(.title3)
                 } else if (!g.kind.isEmpty || !g.gajok.isEmpty) && !g.kyeojim && !gochim {
                     Text("지금은 쉬는 중입니다. 긴급통화가 울리지 않습니다.").font(.title3)
                     Button("다시 함께하기 — 긴급통화 받기") { swigi(false) }.buttonStyle(KeunDanchu()).disabled(hal)
-                    Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu())
+                    Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
                     Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
                     Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                 } else {

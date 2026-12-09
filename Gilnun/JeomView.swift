@@ -283,11 +283,11 @@ struct JeomSeoljeongView: View {
                     Text("보폭 재기 — 지금 \(Seoljeong.bopokModeIreum(s.bopokMode)) " + (s.bopokJaem ? String(format: "%.2f미터", s.bopok) : "아직 재지 않음"))
                 }
                 .buttonStyle(KeunDanchu())
-                NavigationLink { NaeGilView() } label: { Text("길손이 그린 길 — 늘 다니는 길을 걸어서 그려 모두와 나누기") }
+                NavigationLink { NaeGilView() } label: { Text("길손이 그린 길 — 늘 다니는 길을 걸어서 그려 모두와 나누기").accessibilityInputLabels(["길손이 그린 길"]) }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { JaegiView() } label: { Text("걸음 오차 재기 — 걸음으로 잰 거리와 실제 거리 견주기") }
+                NavigationLink { JaegiView() } label: { Text("걸음 오차 재기 — 걸음으로 잰 거리와 실제 거리 견주기").accessibilityInputLabels(["걸음 오차 재기"]) }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { NaeMunView() } label: { Text("내 문 — 지금 선 자리를 내 문으로 담아 두기") }
+                NavigationLink { NaeMunView() } label: { Text("내 문 — 지금 선 자리를 내 문으로 담아 두기").accessibilityInputLabels(["내 문"]) }
                     .buttonStyle(KeunDanchu())
                 // 2.78.0 (261015-I32, 이사장님 승인 2026-10-15) 점지도 안내 설정을 한자리에 — 안드로이드와 같게(값은 말하기 설정과 같은 칸)
                 DisclosureGroup("점지도 안내 설정 펼치기") {
@@ -436,7 +436,7 @@ struct NaeGilView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !allim.isEmpty { Text(allim).font(.title3).accessibilityFocused($allimChojeom) }
                 if gr.geurineun {
-                    Button("걷기 끝 — 그리기 마치기") { gr.kkeut() }.buttonStyle(KeunDanchu())
+                    Button("걷기 끝 — 그리기 마치기") { gr.kkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["걷기 끝"])
                     Button("지금 상태 알려 주기") { gr.sangtae() }.buttonStyle(KeunDanchu())
                     Text("그 자리에 닿았을 때 누르십시오.").font(.body)
                     ForEach(0..<PYO.count, id: \.self) { i in

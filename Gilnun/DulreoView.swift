@@ -285,7 +285,7 @@ struct BapjipView: View {
                             .buttonStyle(KeunDanchu())
                     }
                 } else if mot {
-                    Button("갈래를 받지 못했습니다 — 다시 받기") { bureogi() }.buttonStyle(KeunDanchu())
+                    Button("갈래를 받지 못했습니다 — 다시 받기") { bureogi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["갈래를 받지 못했습니다"])
                 } else {
                     Text("밥집 갈래를 받는 중입니다.").font(.title3)
                 }
@@ -475,7 +475,7 @@ struct SajinView: View {
                 }
                 if sajin != nil && !ilneun {
                     Button("더 자세히 읽어 주기") { bonaegi("jasehi") }.buttonStyle(KeunDanchu())
-                    Button("글씨만 읽어 주기 — 폰 안에서") { geulssi() }.buttonStyle(KeunDanchu())
+                    Button("글씨만 읽어 주기 — 폰 안에서") { geulssi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["글씨만 읽어 주기"])
                 }
                 Button("사람에게 물어보기 — 긴급통화서비스") {
                     TabGil.shared.tab = 0
@@ -720,7 +720,7 @@ struct MasilView: View {
                     }
                     Text("앉은자리에서 다녀오는 여행입니다. 가는 길과 그 고장의 것을 차례로 들으시고, 가끔은 겪는 일도 만나십니다.").font(.body)
                 } else if mot {
-                    Button("마실 이야기를 받지 못했습니다 — 다시 받기") { bureogi() }.buttonStyle(KeunDanchu())
+                    Button("마실 이야기를 받지 못했습니다 — 다시 받기") { bureogi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["마실 이야기를 받지 못했습니다"])
                 } else {
                     Text("마실 이야기를 받는 중입니다.").font(.title3)
                 }

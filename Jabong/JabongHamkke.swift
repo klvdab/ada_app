@@ -143,7 +143,7 @@ struct JbGirokpanView: View {
                     GirokKan(ireum: "모두 보낸 응원 박수", gap: "\(g.baksuModu)번")
                     Button("이번 주 모든 자봉님께 응원 박수 보내기") { modu() }.buttonStyle(KeunDanchu())
                 } else if mot {
-                    Button("기록판이 잠시 쉬고 있습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu())
+                    Button("기록판이 잠시 쉬고 있습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["기록판이 잠시 쉬고 있습니다"])
                 } else {
                     Text("기록판을 불러오고 있습니다.").font(.title2)
                 }
@@ -228,7 +228,7 @@ struct JbGeoreumNanumView: View {
                     if (bu + 1) * 5 < modu { Button("더 보기") { bu += 1; bulreogi() }.buttonStyle(KeunDanchu()) }
                     if bu > 0 { Button("이전 보기") { bu -= 1; bulreogi() }.buttonStyle(KeunDanchu()) }
                 } else if mot {
-                    Button("불러오지 못했습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu())
+                    Button("불러오지 못했습니다 — 다시 불러오기") { bulreogi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["불러오지 못했습니다"])
                 } else {
                     Text("이야기를 불러오고 있습니다.").font(.title2)
                 }
@@ -270,7 +270,7 @@ struct JbGeoreumNanumView: View {
             Button("응원 박수 — 지금 \(su)번") { baksuChigi(g.id) }.buttonStyle(KeunDanchu())
             DisclosureGroup("신고하기·보지 않기 펼치기") {   // 2.28.0 (애플 심사 요건 1.2, 이사장님 승인 2026-10-20)
                 VStack(alignment: .leading, spacing: 10) {
-                    Button("이 글 신고하기 — 바로 가려지고 협회가 살핍니다") { singoGeul = g }.buttonStyle(KeunDanchu())
+                    Button("이 글 신고하기 — 바로 가려지고 협회가 살핍니다") { singoGeul = g }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["이 글 신고하기"])
                     Button("\(g.byeol) 님 글 보지 않기") {
                         GeoreumNanum.bojiAneum.insert(g.byeol)
                         SoriEngine.shared.mal("이제 이 폰에서는 \(g.byeol) 님의 글과 댓글을 보여 드리지 않습니다.")
