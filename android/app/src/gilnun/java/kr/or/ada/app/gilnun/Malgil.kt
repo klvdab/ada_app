@@ -235,7 +235,7 @@ object MalgilEngine : SensorEventListener {
         geotneun = false
         si = -1
         jul = ""
-        if (malHagi) Sori.mal("말로 그린 길 안내를 그만둡니다.")
+        if (malHagi) Sori.mal("말로 그린 실내 길 안내를 그만둡니다.")
         byeonhwa?.invoke()
     }
 
@@ -420,7 +420,7 @@ object MalgilEngine : SensorEventListener {
         Girok.namgi("malgil_kkeut")
         ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)?.edit()?.remove("jungdan_id")?.apply()   // 2.501.0 끝까지 걸었으면 이어서 갈 자리는 지움
         jigeumGil?.let { g -> ctx?.getSharedPreferences("gilnun_malgil", Context.MODE_PRIVATE)?.edit()?.putString("majimak_id", g.first)?.putBoolean("majimak_ogi", g.second)?.apply() }
-        main.postDelayed({ Sori.mal("닿으셨습니다. 말로 그린 길 안내를 마칩니다.") }, 2500)
+        main.postDelayed({ Sori.mal("닿으셨습니다. 말로 그린 실내 길 안내를 마칩니다.") }, 2500)
         byeonhwa?.invoke()
     }
 
@@ -524,7 +524,7 @@ object MalgilEngine : SensorEventListener {
 }
 
 /** 말로 그린 길 화면 */
-class MalgilHwamyeon : Hwamyeon("말로 그린 길") {
+class MalgilHwamyeon : Hwamyeon("말로 그린 실내 길") {
     private var sangtae = if (MalgilEngine.mok.isNotEmpty()) 1 else 0   // 0 받는 중, 1 받음
     private var cheot: View? = null
     private var chojeomHal = true
@@ -541,11 +541,11 @@ class MalgilHwamyeon : Hwamyeon("말로 그린 길") {
             cheot = t.danchu("지금 단계 다시 듣기") { e.dasiDeutgi() }   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 단계마다 바뀌던 글자를 고정(아이폰과 같게)
             t.danchu("안내 그만 — ${e.jemok}") { e.geuman() }
         } else if (!e.yeolsoeItda) {
-            cheot = t.geul("말로 그린 길은 나스 열쇠를 넣은 폰에서만 쓰실 수 있습니다. 음악·방송 탭의 길 위의 음악에서 열쇠를 한 번 넣어 주십시오.")
+            cheot = t.geul("말로 그린 실내 길은 나스 열쇠를 넣은 폰에서만 쓰실 수 있습니다. 음악·방송 탭의 길 위의 음악에서 열쇠를 한 번 넣어 주십시오.")
         } else if (sangtae == 0) {
-            cheot = t.geul("말로 그린 길을 받는 중입니다.")
+            cheot = t.geul("말로 그린 실내 길을 받는 중입니다.")
         } else if (e.mok.isEmpty()) {
-            cheot = t.danchu("말로 그린 길을 받지 못했습니다 — 다시 받기") { sangtae = 0; batgi(t); t.dasiGeurigi() }
+            cheot = t.danchu("말로 그린 실내 길을 받지 못했습니다 — 다시 받기") { sangtae = 0; batgi(t); t.dasiGeurigi() }
         } else {
             for (m in e.mok) {
                 // 2.106.0 (261126) 어디서 어디로인지, 되돌아가는 길을 맨 위에(커서도 거기)

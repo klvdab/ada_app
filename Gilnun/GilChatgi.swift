@@ -140,7 +140,7 @@ struct GilChatgiView: View {
                 }
                 if boim(\.malgil, malgil.geotneun) {
                     // 2.14.0 말로 그린 길을 걷는 중이면 맨 위에
-                    NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 길 — 따라 걷는 중, \(malgil.jemok)") }
+                    NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 실내 길 — 따라 걷는 중, \(malgil.jemok)") }
                         .buttonStyle(KeunDanchu())
                 }
                 if boim(\.doe, doe.sangtae != .swim) {
@@ -217,7 +217,7 @@ struct GilChatgiView: View {
                             .buttonStyle(KeunDanchu())
                         NavigationLink(value: GilHwamyeon.qr) { Text("QR 찾기 — 카메라로 둘레의 QR 저절로 찾기") }
                             .buttonStyle(KeunDanchu())
-                        NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") }
+                        NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 실내 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") }
                             .buttonStyle(KeunDanchu())
                         NavigationLink(value: GilHwamyeon.yudo) { Text("음성유도기와 승강기 — 가까운 역의 음성유도기, 엘리베이터") }
                             .buttonStyle(KeunDanchu())

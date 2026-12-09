@@ -114,7 +114,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         }
         // 말로 그린 길을 걷는 중이거나 되짚어 나가기 중이면 지금 차례 위에(속 화면을 떠나도 찾기 쉽게)
         if (MalgilEngine.geotneun) {
-            t.danchu("말로 그린 길 — 따라 걷는 중, ${MalgilEngine.jemok}") { t.yeolgi(MalgilHwamyeon()) }
+            t.danchu("말로 그린 실내 길 — 따라 걷는 중, ${MalgilEngine.jemok}") { t.yeolgi(MalgilHwamyeon()) }
         }
         if (DoeEngine.sangtae != DoeEngine.Sangtae.SWIM) {
             t.danchu(if (DoeEngine.sangtae == DoeEngine.Sangtae.GIEOK) "되짚어 나가기 — 길을 기억하는 중, 나가실 때 누르십시오" else "되짚어 나가기 — 나가는 길 안내 중") {
@@ -242,7 +242,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
             t.danchu("가까운 점지도 — 골라서 따라 걷기") { t.yeolgi(JeomMokrokHwamyeon()) }
             t.danchu("되짚어 나가기 — 들어온 길로 혼자 나오기") { t.yeolgi(DoeHwamyeon()) }
             t.danchu("QR 찾기 — 카메라로 둘레의 QR 저절로 찾기") { t.yeolgi(QrChatgiHwamyeon()) }
-            t.danchu("말로 그린 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
+            t.danchu("말로 그린 실내 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
             t.danchu("음성유도기와 승강기 — 가까운 역의 음성유도기, 엘리베이터") { t.yeolgi(YudoHwamyeon()) }
             // 2.7.0 b3 문 찾기 — 안드로이드는 관리자 시험 중(나스 음악 열쇠가 있는 폰에서만)
             if (KameraGwanli.boim(t)) t.danchu("문 찾기 — 관리자 시험 중, 문 둘레 글자로 문 찾기") { t.yeolgi(MunChatgiHwamyeon()) }

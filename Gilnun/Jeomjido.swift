@@ -496,7 +496,7 @@ enum Jeomjido {
             let kkeut: Double
             if ap <= 80 && (dw > 80 || ap <= dw) { dwit = false; kkeut = ap } else if dw <= 80 { dwit = true; kkeut = dw } else { continue }
             bon.insert(g.id)
-            let nm = dwit ? "\(g.to)에서 \(g.from)까지 되돌아가는 나만의 점지도" : (g.title.isEmpty ? "\(g.from)에서 \(g.to)까지 나만의 점지도" : "\(g.title) 나만의 점지도")
+            let nm = dwit ? "\(g.to)에서 \(g.from)까지 되돌아가는 길손이 그린 길" : (g.title.isEmpty ? "\(g.from)에서 \(g.to)까지 길손이 그린 길" : "\(g.title) 길손이 그린 길")
             l.append((JeomHubo(mal: nm, gugan: [JeomGugan(id: g.id, dwit: dwit)], deunggeup: "", geori: g.dist), kkeut))
         }
         func sun(_ d: String) -> Int { d == "A" ? 0 : (d == "B" ? 1 : (d == "C" ? 2 : 3)) }
@@ -612,7 +612,8 @@ enum Jeomjido {
             if let s = m.st { d["st"] = s }   // 다음 판(261201)
             return d
         }
-        let body: [String: Any] = ["title": "\(nm) 에서 \(kkeut) 까지", "from": nm, "to": kkeut, "who": "본인", "who_kind": "sigak",
+        let body: [String: Any] = ["title": "\(nm) 에서 \(kkeut) 까지", "from": nm, "to": kkeut, "who": "길손", "who_kind": "sigak",   // 2.503.0 길손이 그린 길
+                                  
                                    "dist": Int(g.dist), "secs": 0, "steps": Int(g.pts.last?.st ?? 0), "stride": g.stride ?? 0, "pts": pts, "marks": marks]
         guard let o = await Nas.postJson("jeom.php", [("a", "save")], body) else { return (false, "보내지 못했습니다. 잠시 뒤 다시 눌러 주십시오.") }
         if (o["ok"] as? Bool) ?? false { return (true, kkeut) }

@@ -551,6 +551,8 @@ final class JeomEngine: ObservableObject {
                 case "C": t += " 이 점지도는 C급입니다. 아직 그리는 중인 길이라 참고만 하시고, 주변을 더 살피며 걸으십시오."
                 default: if !hwakin { t += " 이 점지도는 아직 확인 중인 길입니다. 조심해서 걸으십시오." }
                 }
+                // 2.503.0 (261209, 이사장님 승인 「1」) 길손이 그린 길 — 이용자가 그려 모두와 나눈 길임을 알리고 보완을 청함
+                if g0.who == "길손" { t += " 길손이 그린 길입니다. 걸으시며 고칠 곳이 있으면 여기 문제 있어라고 말씀해 주십시오." }
                 if !t.isEmpty { self.mal(t, .gyeonggo) }
                 let s = Seoljeong.shared
                 var m = self.ieum.isEmpty ? "" : "이어진 길 \(self.ieum.count)구간 가운데 \(self.ieumIdx + 1)번째 구간입니다. "

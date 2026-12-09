@@ -68,6 +68,11 @@ struct GongjiBonView: View {
                 ForEach(Array(g.naeyong.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.enumerated()), id: \.offset) { _, p in
                     Text(p).font(.title3)
                 }
+                // 2.503.0 (261209, 이사장님 승인 「1」) 모임·행사 공지에 붙은 점지도 — 그 자리에서 바로 따라 걷기
+                if !g.jeom.isEmpty {
+                    Button("이 길 따라 걷기 — " + (g.jeomIreum.isEmpty ? "공지에 붙은 점지도" : g.jeomIreum)) { GongjiEngine.jeomGeotgi(g) }
+                        .buttonStyle(KeunDanchu())
+                }
                 Button("알림 목록으로") { dismiss() }.buttonStyle(KeunDanchu())
             }
             .padding()

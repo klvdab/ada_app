@@ -589,7 +589,7 @@ object Jeomjido {
                     val kk: Double
                     if (eoS <= 50 && ap <= 80 && (dw > 80 || ap <= dw)) { dwit = false; kk = ap } else if (eoE <= 50 && dw <= 80) { dwit = true; kk = dw } else return
                     bon.add(id)
-                    val naeM = if (nae) "나만의 점지도" else "점지도"
+                    val naeM = if (nae) "길손이 그린 길" else "점지도"
                     val nm = if (dwit) "${to}에서 ${from}까지 되돌아가는 $naeM" else (if (title.isEmpty()) "${from}에서 ${to}까지 $naeM" else "$title $naeM")
                     l.add(Pair(JeomHubo(nm, listOf(JeomGugan(id, dwit)), deung.uppercase(Locale.US), dist), kk))
                 }
@@ -757,7 +757,7 @@ object Jeomjido {
                 m.st?.let { d.put("st", it) }   // 다음 판(261201)
                 marks.put(d)
             }
-            val body = JSONObject().put("title", "$nm 에서 $kk 까지").put("from", nm).put("to", kk).put("who", "본인")
+            val body = JSONObject().put("title", "$nm 에서 $kk 까지").put("from", nm).put("to", kk).put("who", "길손")   /* 2.503.0 길손이 그린 길 */
                 .put("who_kind", "sigak").put("dist", g.dist.toInt()).put("secs", 0).put("steps", (g.pts.lastOrNull()?.st ?: 0.0).toInt()).put("stride", g.stride ?: 0)
                 .put("pts", pts).put("marks", marks)
             postJson("jeom.php", mapOf("a" to "save"), body) { o ->

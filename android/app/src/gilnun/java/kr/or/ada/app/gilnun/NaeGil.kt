@@ -362,7 +362,7 @@ object NaeGeurigi {
         damgilGeot = false
         tik.removeCallbacks(jjikgi); tik.postDelayed(jjikgi, 1000)
         if (!MomSensor.dollyeo) {
-            Sori.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 나만의 점지도를 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
+            Sori.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 길손이 그린 길을 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
             geurineun = false; return
         }
         Sori.mal("그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 걸음과 몸이 도는 방향으로 그립니다.")
@@ -374,7 +374,7 @@ object NaeGeurigi {
         if (momNaega && !JeomEngine.georeoJung) { MomSensor.kkeugi(); momNaega = false }
         damgilGeot = pts0.size >= 3
         Sori.mal(if (pts0.size < 3) "점이 너무 적어 담을 수 없습니다. 다시 걸어 주십시오."
-            else "걷기를 마쳤습니다. ${Jeomjido.bannol(gilLen).toInt()}미터, 표시 ${marks0.size}개입니다. 이 길을 어떻게 할까요. 이름을 적고 나만 쓰기나 모두가 쓰도록 점지도에 올리기를 고르십시오.")
+            else "걷기를 마쳤습니다. ${Jeomjido.bannol(gilLen).toInt()}미터, 표시 ${marks0.size}개입니다. 이름을 적고 점지도에 올리기를 누르십시오. 모든 분께 공개됩니다.")
     }
 
     fun sangtae() {

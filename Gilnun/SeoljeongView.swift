@@ -37,7 +37,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { MalHagiSeoljeongView() } label: { Text("말로 하기 설정 — 하이 길눈, 호칭") }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { JeomSeoljeongView() } label: { Text("점지도와 걸음 — 보폭 재기, 나만의 점지도, 걸음 오차 재기, 내 문") }
+                NavigationLink { JeomSeoljeongView() } label: { Text("점지도와 걸음 — 보폭 재기, 길손이 그린 길, 걸음 오차 재기, 내 문") }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 워치, 리모컨") }
                     .buttonStyle(KeunDanchu())

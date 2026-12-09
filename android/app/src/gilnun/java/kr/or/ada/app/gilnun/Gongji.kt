@@ -36,11 +36,27 @@ import org.json.JSONArray
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-data class GongjiGeul(val id: String, val jemok: String, val naeyong: String, val gingeup: Boolean, val nalMal: String) {
+/** 2.503.0 (261209, 이사장님 승인 「1」) jeom·jeomIreum — 모임·행사 공지에 주최측이 붙인 점지도(아이폰과 같음) */
+data class GongjiGeul(val id: String, val jemok: String, val naeyong: String, val gingeup: Boolean, val nalMal: String,
+                      val jeom: String = "", val jeomIreum: String = "") {
     val julMal: String get() = (if (gingeup) "긴급 공지 · " else "") + jemok + (if (nalMal.isEmpty()) "" else " · $nalMal")
 }
 
 object GongjiEngine {
+    /** 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 공지에 붙은 점지도를 받아 따라 걷기 시작 */
+    fun jeomGeotgi(c: Context, g: GongjiGeul) {
+        Sori.mal("공지에 붙은 점지도를 받는 중입니다.")
+        Girok.namgi("gongji_jeom", mapOf("gongji" to g.id, "jeom" to g.jeom))
+        Jeomjido.bulleoogi(g.jeom) { gl ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (gl != null) JeomEngine.sijak(c, gl, false)
+                else Sori.mal("공지에 붙은 점지도를 받지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
+            }
+        }
+    }
+    /** 2.503.0 점지도가 붙은 가장 최근 공지 */
+    val jeomGongji: GongjiGeul? get() = mok.firstOrNull { it.jeom.isNotEmpty() }
+
     private val main = Handler(Looper.getMainLooper())
     private var ctx: Context? = null
 
@@ -136,7 +152,8 @@ object GongjiEngine {
                     val id = NanumNas.gul(g, "id")
                     if (id.isEmpty() || g.optBoolean("garim", false)) null
                     else GongjiGeul(id, NanumNas.gul(g, "jemok"), NanumNas.gul(g, "naeyong"),
-                        NanumNas.gul(g, "deunggeup") == "gingeup", NanumNas.gul(g, "nalMal"))
+                        NanumNas.gul(g, "deunggeup") == "gingeup", NanumNas.gul(g, "nalMal"),
+                        NanumNas.gul(g, "jeom"), NanumNas.gul(g, "jeom_ireum"))
                 }
                 gingeupBoda(c.applicationContext)
                 kd.forEach { it(true) }
@@ -353,6 +370,8 @@ class GongjiBonHwamyeon(private val g: GongjiGeul) : Hwamyeon("알림") {
         }
         if (g.nalMal.isNotEmpty()) t.geul(g.nalMal).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         for (p in g.naeyong.split("\n").filter { it.isNotBlank() }) t.geul(p, true)
+        // 2.503.0 (261209, 이사장님 승인 「1」) 모임·행사 공지에 붙은 점지도 — 그 자리에서 바로 따라 걷기
+        if (g.jeom.isNotEmpty()) t.danchu("이 길 따라 걷기 — " + (if (g.jeomIreum.isEmpty()) "공지에 붙은 점지도" else g.jeomIreum)) { GongjiEngine.jeomGeotgi(t, g) }
         t.danchu("알림 목록으로") { t.dwiro() }
     }
 }

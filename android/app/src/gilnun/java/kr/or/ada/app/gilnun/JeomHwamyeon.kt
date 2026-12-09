@@ -303,7 +303,7 @@ object JeomPan {
             cheot = t.danchu("되짚어 나가기 — ${DoeEngine.jul}") { t.yeolgi(DoeHwamyeon()) }
         }
         if (MalgilEngine.geotneun) {
-            val b = t.danchu("말로 그린 길 — ${MalgilEngine.jul}") { t.yeolgi(MalgilHwamyeon()) }
+            val b = t.danchu("말로 그린 실내 길 — ${MalgilEngine.jul}") { t.yeolgi(MalgilHwamyeon()) }
             if (cheot == null) cheot = b
         }
         return cheot
@@ -312,7 +312,7 @@ object JeomPan {
     /** 길 찾기 탭 "그 밖에 펼치기" 안 — 되짚어 나가기, 말로 그린 길, 음성유도기와 승강기 */
     fun geuBakke(t: GilnunActivity) {
         t.danchu("되짚어 나가기 — 들어온 길로 혼자 나오기") { t.yeolgi(DoeHwamyeon()) }
-        t.danchu("말로 그린 길 — 실내 길 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
+        t.danchu("말로 그린 실내 길 — 실내 길 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
         t.danchu("음성유도기와 승강기 — 가까운 지하철역") { t.yeolgi(YudoHwamyeon()) }
     }
 

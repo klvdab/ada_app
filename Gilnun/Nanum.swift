@@ -269,11 +269,30 @@ struct Gongji: Identifiable, Hashable {
     let naeyong: String
     let gingeup: Bool
     let nalMal: String
+    /// 2.503.0 (261209, 이사장님 승인 「1」) 모임·행사 공지에 주최측이 붙인 점지도(길 번호와 이름) — 「이 길 따라 걷기」
+    var jeom: String = ""
+    var jeomIreum: String = ""
     var julMal: String { (gingeup ? "긴급 공지 · " : "") + jemok + (nalMal.isEmpty ? "" : " · " + nalMal) }
 }
 
 final class GongjiEngine: ObservableObject {
     static let shared = GongjiEngine()
+
+    /// 2.503.0 (261209, 이사장님 승인 「1」) 공지에 붙은 점지도를 받아 따라 걷기 시작
+    static func jeomGeotgi(_ g: Gongji) {
+        SoriEngine.shared.mal("공지에 붙은 점지도를 받는 중입니다.")
+        Girok.shared.namgi("gongji_jeom", ["gongji": g.id, "jeom": g.jeom])
+        Task {
+            let gl = await Jeomjido.bulleoogi(g.jeom)
+            await MainActor.run {
+                if let gl = gl { JeomEngine.shared.sijak(gl, dwit: false) }
+                else { SoriEngine.shared.mal("공지에 붙은 점지도를 받지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.") }
+            }
+        }
+    }
+
+    /// 2.503.0 점지도가 붙은 가장 최근 공지
+    var jeomGongji: Gongji? { mok.first { !$0.jeom.isEmpty } }
     @Published private(set) var mok: [Gongji] = []
     @Published private(set) var gingeupSae: Gongji?     // 아직 읽지 않은 긴급 공지 — 첫 화면 맨 위
     @Published private(set) var batneunJung = false
@@ -339,7 +358,8 @@ final class GongjiEngine: ObservableObject {
                     let id = Nas.gul(g["id"])
                     guard !id.isEmpty, (g["garim"] as? Bool) != true else { return nil }
                     return Gongji(id: id, jemok: Nas.gul(g["jemok"]), naeyong: Nas.gul(g["naeyong"]),
-                                  gingeup: Nas.gul(g["deunggeup"]) == "gingeup", nalMal: Nas.gul(g["nalMal"]))
+                                  gingeup: Nas.gul(g["deunggeup"]) == "gingeup", nalMal: Nas.gul(g["nalMal"]),
+                                  jeom: Nas.gul(g["jeom"]), jeomIreum: Nas.gul(g["jeom_ireum"]))
                 }
                 self.gingeupBoda()
                 kd.forEach { $0(true) }

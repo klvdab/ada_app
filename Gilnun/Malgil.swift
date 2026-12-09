@@ -201,7 +201,7 @@ final class MalgilEngine: ObservableObject {
         geotneun = false
         si = -1
         jul = ""
-        if malHagi { SoriEngine.shared.mal("말로 그린 길 안내를 그만둡니다.") }
+        if malHagi { SoriEngine.shared.mal("말로 그린 실내 길 안내를 그만둡니다.") }
     }
 
     func dasiDeutgi() {
@@ -379,7 +379,7 @@ final class MalgilEngine: ObservableObject {
         if let g = jigeumGil {   // 2.141.0 끝까지 걸은 길을 남김 — 다음에는 거꾸로를 먼저
             UserDefaults.standard.set(["id": g.0, "ogi": g.1, "t": Date().timeIntervalSince1970], forKey: MalgilEngine.MAJ_KI)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { SoriEngine.shared.mal("닿으셨습니다. 말로 그린 길 안내를 마칩니다.") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { SoriEngine.shared.mal("닿으셨습니다. 말로 그린 실내 길 안내를 마칩니다.") }
     }
 
     private func georeum() {
@@ -486,13 +486,13 @@ struct MalgilView: View {
                         .accessibilityFocused($chojeom)
                     Button("안내 그만 — \(e.jemok)") { e.geuman() }.buttonStyle(KeunDanchu())
                 } else if !e.yeolsoeItda {
-                    Text("말로 그린 길은 나스 열쇠를 넣은 폰에서만 쓰실 수 있습니다. 음악·방송 탭의 길 위의 음악에서 열쇠를 한 번 넣어 주십시오.")
+                    Text("말로 그린 실내 길은 나스 열쇠를 넣은 폰에서만 쓰실 수 있습니다. 음악·방송 탭의 길 위의 음악에서 열쇠를 한 번 넣어 주십시오.")
                         .font(.title3)
                         .accessibilityFocused($chojeom)
                 } else if sangtae == 0 {
-                    Text("말로 그린 길을 받는 중입니다.").font(.title3)
+                    Text("말로 그린 실내 길을 받는 중입니다.").font(.title3)
                 } else if e.mok.isEmpty {
-                    Button("말로 그린 길을 받지 못했습니다 — 다시 받기") { batgi() }
+                    Button("말로 그린 실내 길을 받지 못했습니다 — 다시 받기") { batgi() }
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($chojeom)
                 } else {
@@ -518,7 +518,7 @@ struct MalgilView: View {
             }
             .padding()
         }
-        .sokHwamyeon("말로 그린 길")
+        .sokHwamyeon("말로 그린 실내 길")
         .onAppear {
             if e.yeolsoeItda && e.mok.isEmpty { batgi() } else { sangtae = 1 }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
