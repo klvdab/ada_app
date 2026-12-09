@@ -381,7 +381,7 @@ Sori.shared.allim(su == 0 ? "얼굴이 잡히지 않습니다. 폰을 조금씩 
 private func deungrokKkeut() {
 Jeukssi.shared.deungrok = nil
 deungrokJung = false
-UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim
+UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim || bogiKyeojim
 }
 
 func eolgulJiugi(_ e: AneunEolgul) {
@@ -389,6 +389,8 @@ Eolgul.shared.jiugi(e.id)
 aneunEolgul = Eolgul.shared.mokrok
 Girok.shared.namgi("eolgul_jiugi")
 allim("\(e.ireum) 님 얼굴을 지웠습니다.")
+}
+
 // MARK: 보는 대로 읽기 (0.2.0)
 
 func bogiBakkugi(_ on: Bool) {
