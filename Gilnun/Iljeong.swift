@@ -1247,7 +1247,7 @@ final class Iljeong: ObservableObject {
     /// 「네」 — 「네 넣어 줘」, 「응 바꿔」도(「네 시」는 아님)
     private func yeMal(_ alts: [String], _ z: String) -> Bool {
         if MalHagi.hwaginDap(alts) == .ye { return true }
-        guard z.count <= 8, !z.contains("시"), ["네", "예", "응", "그래", "좋아", "맞아"].contains(where: { z.hasPrefix($0) }) else { return false }
+        guard z.count <= 8, !z.contains("시"), ["네", "예", "응", "그래", "좋아", "맞아", "넵", "넹"].contains(where: { z.hasPrefix($0) }) else { return false }
         return (IljeongMal.NEOKI + IljeongMal.BAKKUGI + IljeongMal.JIUGI + ["해", "줘", "요"]).contains { z.contains($0) }
     }
 

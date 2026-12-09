@@ -151,7 +151,7 @@ object GeonuiEngine {
         return d
     }
 
-    fun ne(z: String) = z in setOf("네", "예", "응", "좋아", "괜찮아", "그래", "네네", "보내", "보내줘", "네보내", "그래요", "좋아요", "괜찮아요") || z.startsWith("네") || z.startsWith("예")
+    fun ne(z: String) = z in setOf("네", "예", "응", "좋아", "괜찮아", "그래", "네네", "보내", "보내줘", "네보내", "그래요", "좋아요", "괜찮아요", "넵", "넹", "녜") || z.startsWith("네") || z.startsWith("예")
     fun aniyo(z: String) = z.startsWith("아니") || z.startsWith("싫") || z == "안돼" || z == "아뇨"
     fun dasiMal(z: String) = z == "다시" || z.startsWith("다시할") || z.startsWith("다시말") || z == "처음부터"
     fun kkeutMal(z: String) = z in setOf("끝", "끝이야", "끝이에요", "끝입니다", "끝났어", "다했어", "다했어요", "이상이야", "이상입니다", "그게다야", "여기까지", "끝끝") ||

@@ -262,7 +262,7 @@ final class MalgilEngine: ObservableObject {
         let z = MalgilEngine.ttuk(z0)
         if jariMutneun && geotneun {
             if Date().timeIntervalSince(jariMutTtae) > 120 { jariMutneun = false; return false }
-            let ne = ["네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예"].contains(z) || ((z.hasPrefix("네") || z.hasPrefix("예")) && z.count <= 4) || z.hasPrefix("이어서")
+            let ne = ["네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예", "넵", "넹", "녜"].contains(z) || ((z.hasPrefix("네") || z.hasPrefix("예")) && z.count <= 4) || z.hasPrefix("이어서")
             if z.contains("처음") && z.count <= 8 {
                 jariMutneun = false
                 Girok.shared.namgi("malgil_jari_dap", ["dap": "cheoeum", "i": 1])

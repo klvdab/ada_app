@@ -296,7 +296,7 @@ object MalgilEngine : SensorEventListener {
         val z = ttuk(z0)
         if (jariMutneun && geotneun) {
             if (System.currentTimeMillis() - jariMutTtae > 120000) { jariMutneun = false; return false }
-            val ne = z in listOf("네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예") || ((z.startsWith("네") || z.startsWith("예")) && z.length <= 4) || z.startsWith("이어서")
+            val ne = z in listOf("네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예", "넵", "넹", "녜") || ((z.startsWith("네") || z.startsWith("예")) && z.length <= 4) || z.startsWith("이어서")
             if (z.contains("처음") && z.length <= 8) {
                 jariMutneun = false
                 Girok.namgi("malgil_jari_dap", mapOf("dap" to "cheoeum", "i" to 1))

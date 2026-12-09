@@ -1904,6 +1904,15 @@ object MalHagi {
             else YeojeongMal.gagi(j, tg, dap, "네, ")
             return
         }
+        // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 한 글자 말(「너」, 「넵」)은 곳 이름으로 찾지 않고 다시 여쭘 — 즐겨찾기(「집」)는 위에서 이미 봄
+        //   (12-09 진주에서 「너」를 찾아 「너랑한컷」으로 여정을 시작한 일)
+        if (MalSajeon.ttuk(q).length <= 1) {
+            Girok.namgi("hangeulja_an_chatgi", mapOf("mal" to q.take(4)))
+            val yy = YeojeongEngine.jigeum
+            if (yy != null) dap("지금 ${yy.mokjeok.ireum}${roTo(yy.mokjeok.ireum)} 가는 중입니다. 다른 곳으로 바꾸시려면 그곳 이름을 말씀해 주십시오.", true)
+            else dap("가실 곳의 이름을 말씀해 주십시오.", true)
+            return
+        }
         val w = Wichi.jigeum
         if (w == null) {
             dap("아직 위치를 잡는 중이라 가까운 점지도를 찾지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false)
@@ -2530,6 +2539,20 @@ object MalHagi {
         // 2.31.0 (이사장님 승인) 곳 이름 같은 말("남산 산책로 B코스")을 못 찾으면 말벗으로 넘기지 않고 앞 낱말(남산)로 다시 찾아 여쭘(아이폰과 같음)
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 가자고 하셨어도 늘 다시 찾음(말벗으로 넘기는 것만 가자는 말이 없을 때).
         //   다만 묻는 말(어때·알려 줘·어떻게·얼마·가격·예약·몇 시)이면 다시 찾지 않음(아이폰과 같음)
+        // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 앞에 붙은 동·읍·면·시·군 이름을 떼고 지금 계신 둘레에서 한 번 더 찾음
+        //   (12-09 진주에서 「신안동」이 「신암동」으로 들려 「신암동 남부 경로당」을 못 찾고, 둘레의 「남부경로당」으로 모시지 못한 일)
+        val dwi = haengjeongTteokgi(q)
+        if (dwi != null) {
+            Girok.namgi("haengjeong_tteim", mapOf("jeon" to q.take(30), "hu" to dwi.take(30)))
+            Chatgi.jangso(dwi) { rs ->
+                main.post {
+                    val h = rs?.firstOrNull()
+                    if (h != null) mokjeokMutgi(h, null, "$q${eul(q)} 찾지 못했습니다. 계신 둘레에서 찾은 " + jariMalMandeulgi(h).removePrefix("네, "), dap)
+                    else motChatgiMal(q, dap)
+                }
+            }
+            return
+        }
         val nat = t.split(" ").filter { it.isNotBlank() }
         val ap = nat.firstOrNull() ?: ""
         if (jangsoGateunMal(t) && !mutneunMal(t) && nat.size >= 2 && ap.length >= 2) {
@@ -2541,7 +2564,7 @@ object MalHagi {
             return
         }
         if (gagiMal) {
-            dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
+            motChatgiMal(q, dap)   // 2.503.0 가시는 중이면 그곳으로 그대로 간다는 것과 바꾸는 법을 함께
         } else {
             // 2.17.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
             malbeotMutgi(t) { d ->
@@ -2557,6 +2580,29 @@ object MalHagi {
                 }
             }
         }
+    }
+
+    /** 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 못 찾았다는 말 — 가시는 곳이 있으면 그곳으로 그대로 간다는 것과 바꾸는 법을 함께
+     *  (12-09 진주에서 다른 곳을 세 번 말씀하셨는데 「너랑한컷까지 가는 중입니다」만 되풀이한 일) */
+    private fun motChatgiMal(q: String, dap: (String, Boolean) -> Unit) {
+        val yy = YeojeongEngine.jigeum
+        if (yy != null) dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 지금은 ${yy.mokjeok.ireum}${roTo(yy.mokjeok.ireum)} 가는 중입니다. 목적지를 바꾸시려면 가실 곳 이름을 다르게 말씀해 주십시오.", true)
+        else dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
+    }
+
+    /** 2.503.0 「신암동 남부 경로당」 → "남부 경로당" — 앞의 행정 이름(○○시·군·구·동·읍·면·리·도)을 뗌. 뗄 것이 없거나 남는 말이 두 자보다 짧으면 null(아이폰과 같음) */
+    fun haengjeongTteokgi(q: String): String? {
+        val nat = q.split(" ").filter { it.isNotBlank() }.toMutableList()
+        var tteim = false
+        val kkeut = setOf('시', '군', '구', '동', '읍', '면', '리', '도')
+        while (nat.size >= 2) {
+            val a = nat[0]
+            if (a.length < 2 || a.length > 6 || a.last() !in kkeut || a.endsWith("역")) break
+            nat.removeAt(0)
+            tteim = true
+        }
+        val dwi = nat.joinToString(" ")
+        return if (tteim && MalSajeon.ttuk(dwi).length >= 2) dwi else null
     }
 
     /** 2.17.0 말벗 — 명령이 아닌 질문은 협회 리눅스 서버의 인공지능(엑사원)에게. 지금 자리·가는 곳·앞의 대화 넉 마디를 함께 넘김 */
@@ -2660,14 +2706,18 @@ object MalHagi {
         "응", "응응", "어", "어어", "음", "음음", "으음", "글쎄", "글쎄요",
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「됐어」「됐어요」는 뺌 — 맞장구가 아니라 아니오·그만으로 받음(「네, 말씀하십시오」라 하던 일, 아이폰과 같음)
         "좋아", "좋아요", "알았어", "알았어요", "알겠어", "알겠어요", "알겠습니다", "맞아", "맞아요", "오케이", "잠깐", "잠깐만",
-        "뭐", "뭐야", "왜", "저기", "저기요", "있잖아", "여보세요", "나는그래", "아", "아아", "에", "야", "자", "참", "글쎄다", "그래서요")
+        "뭐", "뭐야", "왜", "저기", "저기요", "있잖아", "여보세요", "나는그래", "아", "아아", "에", "야", "자", "참", "글쎄다", "그래서요",
+        // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 대답 말 — 곳 이름으로 찾지 않음(12-09 진주 「넵」, 「너」)
+        "넵", "넹", "녜", "넵넵", "넹넹", "네엡", "예압", "웅", "웅웅", "엉", "너", "니", "넌")
     fun geunyangMal(z: String) = GEUNYANG.contains(z)
 
     // MARK: 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 네·아니오는 말 전체로만 — 아이폰 MalHagi.hwaginDap 과 같은 낱말, 같은 잣대
 
     /** 네로 받는 말(띄어쓰기를 뺀 꼴) */
     val YE_MAL = listOf("네", "예", "응", "그래", "그래요", "좋아", "좋아요", "맞아", "맞아요", "그렇게해", "그렇게해줘",
-        "가자", "안내해", "안내해줘", "걸어줘", "전화해", "전화해줘", "부탁해", "오케이", "네네", "응응", "예예", "그럼요")
+        "가자", "안내해", "안내해줘", "걸어줘", "전화해", "전화해줘", "부탁해", "오케이", "네네", "응응", "예예", "그럼요",
+        // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 「넵」을 네로 알아듣지 못하던 일(12-09 진주)
+        "넵", "넹", "녜", "넵넵", "넹넹", "네엡", "예압", "웅", "웅웅", "엉")
     /** 아니오로 받는 말(띄어쓰기를 뺀 꼴) */
     val ANI_MAL = listOf("아니", "아니요", "아니오", "아뇨", "됐어", "안해", "싫어", "그만", "하지마")
     /** 대답 낱말 뒤에 붙어도 되는 끝 글자(두 자까지) — 「네요」「아니야」는 받고 「응급실」「예술」「네거리」는 받지 않음 */
@@ -2801,7 +2851,7 @@ object MalHagi {
         val a = alts.firstOrNull() ?: return false
         val z = MalSajeon.ttuk(a)
         if (z.isEmpty() || z.length > 20 || z.contains("아니") || z.contains("취소") || z.contains("하지마") || z.contains("말고")) return false
-        if (listOf("네", "예", "응", "네네", "예예", "네요", "예요").any { z.endsWith(it) }) return true
+        if (listOf("네", "예", "응", "네네", "예예", "네요", "예요", "넵", "넹").any { z.endsWith(it) }) return true   // 2.503.0 넵·넹
         if (z.contains("통화")) return true
         return kolBureumMal(listOf(a))
     }
@@ -3257,10 +3307,15 @@ object MalSajeon {
     }
 
     /** 알아들은 말들(alts) 가운데 뜻 k 의 말투가 있으면 그대로(GATDA) 또는 발음이 비슷(BITSEUT) */
+    /** 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 명령 말투를 품은 곳 이름 — 뜻을 살필 때는 빼고 봄
+     *  (12-09 아침 진주에서 「남부 경로당」의 「경로」를 「지금 가는 경로」 명령으로 알아들어 길을 찾지 않았던 일) */
+    val MYEONGRYEONG_PUMEUN_GOT = listOf("경로당")
+    fun gotIreumBbaegi(tx: String): String { var t = tx; for (g in MYEONGRYEONG_PUMEUN_GOT) t = t.replace(g, ""); return t }
+
     fun tteut(alts: List<String>, k: String): TteutGyeol? {
         val l = mokrok[k] ?: emptyList()
         for (a in alts) {
-            val tx = ttuk(a)
+            val tx = gotIreumBbaegi(ttuk(a))
             if (tx.isEmpty()) continue
             for (p in l) {
                 val pp = ttuk(p)
@@ -3268,7 +3323,7 @@ object MalSajeon {
             }
         }
         for (a in alts) {
-            val jt = jamo(ttuk(a))
+            val jt = jamo(gotIreumBbaegi(ttuk(a)))
             if (jt.isEmpty()) continue
             for (p in l) {
                 val jp = jamo(ttuk(p))

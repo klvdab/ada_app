@@ -105,10 +105,19 @@ final class MalSajeon {
     }
 
     /// 알아들은 말들(alts) 가운데 뜻 k 의 말투가 있으면 그대로(gatda) 또는 발음이 비슷(bitseut)
+    /// 2.503.0 (261209, 이사장님 승인 「1」) 명령 말투를 품은 곳 이름 — 뜻을 살필 때는 빼고 봄
+    ///   (12-09 아침 진주에서 「남부 경로당」의 「경로」를 「지금 가는 경로」 명령으로 알아들어 길을 찾지 않았던 일)
+    static let myeongryeongPumeunGot = ["경로당"]
+    static func gotIreumBbaegi(_ tx: String) -> String {
+        var t = tx
+        for g in myeongryeongPumeunGot { t = t.replacingOccurrences(of: g, with: "") }
+        return t
+    }
+
     func tteut(_ alts: [String], _ k: String) -> TteutGyeol? {
         let l = mokrok[k] ?? []
         for a in alts {
-            let tx = MalSajeon.ttuk(a)
+            let tx = MalSajeon.gotIreumBbaegi(MalSajeon.ttuk(a))
             if tx.isEmpty { continue }
             for p in l {
                 let pp = MalSajeon.ttuk(p)
@@ -116,7 +125,7 @@ final class MalSajeon {
             }
         }
         for a in alts {
-            let jt = MalSajeon.jamo(MalSajeon.ttuk(a))
+            let jt = MalSajeon.jamo(MalSajeon.gotIreumBbaegi(MalSajeon.ttuk(a)))
             if jt.isEmpty { continue }
             for p in l {
                 let jp = MalSajeon.jamo(MalSajeon.ttuk(p))

@@ -161,7 +161,7 @@ final class GeonuiEngine {
         return String(m)
     }
 
-    static func ne(_ z: String) -> Bool { ["네", "예", "응", "좋아", "괜찮아", "그래", "네네", "보내", "보내줘", "네보내", "그래요", "좋아요", "괜찮아요"].contains(z) || z.hasPrefix("네") || z.hasPrefix("예") }
+    static func ne(_ z: String) -> Bool { ["네", "예", "응", "좋아", "괜찮아", "그래", "네네", "보내", "보내줘", "네보내", "그래요", "좋아요", "괜찮아요", "넵", "넹", "녜"].contains(z) || z.hasPrefix("네") || z.hasPrefix("예") }
     static func aniyo(_ z: String) -> Bool { z.hasPrefix("아니") || z.hasPrefix("싫") || z == "안돼" || z == "아뇨" }
     static func dasiMal(_ z: String) -> Bool { z == "다시" || z.hasPrefix("다시할") || z.hasPrefix("다시말") || z == "처음부터" }
     static func kkeutMal(_ z: String) -> Bool {

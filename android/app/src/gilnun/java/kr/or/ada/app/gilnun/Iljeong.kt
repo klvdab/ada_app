@@ -809,7 +809,7 @@ object Iljeong {
     /** 「네」 — 「네 넣어 줘」, 「응 바꿔」도(「네 시」는 아님) */
     private fun yeMal(alts: List<String>, z: String): Boolean =
         MalHagi.hwaginDap(alts) == HwaginDap.YE ||
-            (z.length <= 8 && !z.contains("시") && listOf("네", "예", "응", "그래", "좋아", "맞아").any { z.startsWith(it) } &&
+            (z.length <= 8 && !z.contains("시") && listOf("네", "예", "응", "그래", "좋아", "맞아", "넵", "넹").any { z.startsWith(it) } &&
                 (IljeongMal.NEOKI + IljeongMal.BAKKUGI + IljeongMal.JIUGI + listOf("해", "줘", "요")).any { z.contains(it) })
 
     /** 묻던 것을 그만두는 말 */

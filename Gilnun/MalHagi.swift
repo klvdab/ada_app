@@ -2163,6 +2163,19 @@ final class MalHagi: ObservableObject {
                 return
             }
         }
+        // 2.503.0 (261209, 이사장님 승인 「1」) 한 글자 말(「너」, 「넵」)은 곳 이름으로 찾지 않고 다시 여쭘 — 즐겨찾기(「집」)는 위에서 이미 봄
+        //   (12-09 진주에서 「너」를 찾아 「너랑한컷」으로 여정을 시작한 일)
+        if MalSajeon.ttuk(q).count <= 1 {
+            Girok.shared.namgi("hangeulja_an_chatgi", ["mal": String(q.prefix(4))])
+            mureum = .mokjeok
+            mureumTtae = Date()
+            if let yy = y {
+                dap("지금 \(yy.mokjeok.ireum)\(MalHagi.ro(yy.mokjeok.ireum)) 가는 중입니다. 다른 곳으로 바꾸시려면 그곳 이름을 말씀해 주십시오.", true)
+            } else {
+                dap("가실 곳의 이름을 말씀해 주십시오.", true)
+            }
+            return
+        }
         let qA = q
         let qB0 = qB
         Task {
@@ -3457,7 +3470,9 @@ final class MalHagi: ObservableObject {
         "응", "응응", "어", "어어", "음", "음음", "으음", "글쎄", "글쎄요",
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「됐어」「됐어요」는 뺌 — 맞장구가 아니라 아니오·그만으로 받음(「네, 말씀하십시오」라 하던 일)
         "좋아", "좋아요", "알았어", "알았어요", "알겠어", "알겠어요", "알겠습니다", "맞아", "맞아요", "오케이", "잠깐", "잠깐만",
-        "뭐", "뭐야", "왜", "저기", "저기요", "있잖아", "여보세요", "나는그래", "아", "아아", "에", "야", "자", "참", "글쎄다", "그래서요"]
+        "뭐", "뭐야", "왜", "저기", "저기요", "있잖아", "여보세요", "나는그래", "아", "아아", "에", "야", "자", "참", "글쎄다", "그래서요",
+        // 2.503.0 (261209, 이사장님 승인 「1」) 대답 말 — 곳 이름으로 찾지 않음(12-09 진주 「넵」, 「너」)
+        "넵", "넹", "녜", "넵넵", "넹넹", "네엡", "예압", "웅", "웅웅", "엉", "너", "니", "넌"]
     static func geunyangMal(_ z: String) -> Bool {
         geunyangMalDeul.contains(z)
     }
@@ -3467,7 +3482,9 @@ final class MalHagi: ObservableObject {
     enum HwaginDap { case ye, ani }
     /// 네로 받는 말(띄어쓰기를 뺀 꼴)
     static let yeMalDeul: [String] = ["네", "예", "응", "그래", "그래요", "좋아", "좋아요", "맞아", "맞아요", "그렇게해", "그렇게해줘",
-        "가자", "안내해", "안내해줘", "걸어줘", "전화해", "전화해줘", "부탁해", "오케이", "네네", "응응", "예예", "그럼요"]
+        "가자", "안내해", "안내해줘", "걸어줘", "전화해", "전화해줘", "부탁해", "오케이", "네네", "응응", "예예", "그럼요",
+        // 2.503.0 (261209, 이사장님 승인 「1」) 「넵」을 네로 알아듣지 못하고 곳 이름으로 찾아 287킬로 밖을 말씀드린 일(12-09 진주)
+        "넵", "넹", "녜", "넵넵", "넹넹", "네엡", "예압", "웅", "웅웅", "엉"]
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 배차되었다는 대답인가 — 「배차됐어」「배차 됐어」「배차되었어」(알아들은 말 가운데 하나라도)
     static func baechaDapMal(_ alts: [String]) -> Bool {
         alts.contains { a in
@@ -3590,7 +3607,7 @@ final class MalHagi: ObservableObject {
         guard let a = alts.first else { return false }
         let z = MalSajeon.ttuk(a)
         guard !z.isEmpty, z.count <= 20, !z.contains("아니"), !z.contains("취소"), !z.contains("하지마"), !z.contains("말고") else { return false }
-        if ["네", "예", "응", "네네", "예예", "네요", "예요"].contains(where: { z.hasSuffix($0) }) { return true }
+        if ["네", "예", "응", "네네", "예예", "네요", "예요", "넵", "넹"].contains(where: { z.hasSuffix($0) }) { return true }   // 2.503.0 넵·넹
         if z.contains("통화") { return true }
         return kolBureumMal([a])
     }
@@ -3735,6 +3752,26 @@ final class MalHagi: ObservableObject {
         //   앞 낱말(남산)로 다시 찾아 가까운 곳을 여쭘
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 가자고 하셨든, 어디로 가실까요의 대답이든 늘 다시 찾음(말벗으로 넘기는 것만 가자는 말이 없을 때).
         //   다만 묻는 말(어때·알려 줘·어떻게·얼마·가격·예약·몇 시)이면 다시 찾지 않음
+        // 2.503.0 (261209, 이사장님 승인 「1」) 앞에 붙은 동·읍·면·시·군 이름을 떼고 지금 계신 둘레에서 한 번 더 찾음
+        //   (12-09 진주에서 「신안동」이 「신암동」으로 들려 「신암동 남부 경로당」을 못 찾고, 둘레의 「남부경로당」으로 모시지 못한 일)
+        if let dwi = MalHagi.haengjeongTteokgi(q) {
+            Girok.shared.namgi("haengjeong_tteim", ["jeon": String(q.prefix(30)), "hu": String(dwi.prefix(30))])
+            Task {
+                let r = await Chatgi.jangso(dwi)
+                await MainActor.run {
+                    if let r = r, !r.isEmpty {
+                        self.hubo = Array(r.prefix(3))
+                        self.huboI = 0
+                        self.huboTalgeot = nil
+                        let ap2 = "\(q)\(MalHagi.eul(q)) 찾지 못했습니다. 계신 둘레에서 찾은 "
+                        self.huboAnnae({ m, b in dap(ap2 + (m.hasPrefix("네, ") ? String(m.dropFirst(3)) : m), b) }, hwagin: true)
+                    } else {
+                        self.motChatgiMal(q, dap)
+                    }
+                }
+            }
+            return
+        }
         let nat = t.split(separator: " ").map(String.init)
         if MalHagi.jangsoGateunMal(t), !MalHagi.mutneunMal(t), nat.count >= 2, let ap = nat.first, ap.count >= 2 {
             Task {
@@ -3771,8 +3808,34 @@ final class MalHagi: ObservableObject {
                 }
             }
         } else {
+            motChatgiMal(q, dap)   // 2.503.0 가시는 중이면 그곳으로 그대로 간다는 것과 바꾸는 법을 함께
+        }
+    }
+
+    /// 2.503.0 못 찾았다는 말 — 가시는 곳이 있으면 그곳으로 그대로 간다는 것과 바꾸는 법을 함께
+    private func motChatgiMal(_ q: String, _ dap: @escaping (String, Bool) -> Void) {
+        if let yy = YeojeongEngine.shared.jigeum {
+            //   (12-09 진주에서 다른 곳을 세 번 말씀하셨는데 「너랑한컷까지 가는 중입니다」만 되풀이한 일)
+            dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 지금은 \(yy.mokjeok.ireum)\(MalHagi.ro(yy.mokjeok.ireum)) 가는 중입니다. 목적지를 바꾸시려면 가실 곳 이름을 다르게 말씀해 주십시오.", true)
+        } else {
             dap("죄송합니다. \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
         }
+    }
+
+    /// 2.503.0 「신암동 남부 경로당」 → "남부 경로당", 「진주시 신안동 남부 경로당」 → "남부 경로당" — 앞의 행정 이름(○○시·군·구·동·읍·면·리)을 뗌.
+    ///   뗄 것이 없거나 남는 말이 두 자보다 짧으면 nil
+    static func haengjeongTteokgi(_ q: String) -> String? {
+        var nat = q.split(separator: " ").map(String.init)
+        var tteim = false
+        let kkeut: [Character] = ["시", "군", "구", "동", "읍", "면", "리", "도"]
+        while nat.count >= 2, let a = nat.first, a.count >= 2, a.count <= 6, let k = a.last, kkeut.contains(k),
+              !a.hasSuffix("역"), !["경로당", "시장", "광장"].contains(where: { a.hasSuffix($0) }) {
+            nat.removeFirst()
+            tteim = true
+        }
+        let dwi = nat.joined(separator: " ")
+        guard tteim, MalSajeon.ttuk(dwi).count >= 2 else { return nil }
+        return dwi
     }
 
     /// 2.60.0 말벗 대답을 기다리는 차례 번호(0이면 기다리지 않음)
