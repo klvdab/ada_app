@@ -90,6 +90,11 @@ object SinhogiEngine {
     // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 신호기가 요청을 거절하면(붙기는 했음) 그 신호기에는 10분 동안 저절로 다시 보내지 않음 —
     //   12-09 부천에서 같은 신호기가 4~5분마다 여섯 번 거절해 그때마다 실패 진동만 났던 일. 손으로 울리기는 그대로 됨
     private val geojeol = HashMap<String, Long>()
+    // 2.504.0 (261210 대클, 이사장님 승인 「1」 9시 16분) 저절로 울리기가 같은 신호기에 거듭 붙지 못하면(세 번) 그 신호기는 1시간 쉼 — 걸어서 50미터 넘게 옮기면 바로 풂.
+    //   12-09 밤~12-10 아침 인천에서 집 가까운 한 신호기에 5~20분마다 붙자마자 끊김(147)을 밤새 되풀이한 일. 손으로 울리기는 그대로 됨
+    private class Swim(val kkaji: Long, val lat: Double?, val lon: Double?)
+    private val kkeunkimSu = HashMap<String, Int>()
+    private val kkeunkimSwim = HashMap<String, Swim>()
     private val GEOJEOL_MAL = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
     private val gakkaSince = HashMap<String, Long>()
     private val lastBoja = HashMap<String, Long>()
@@ -329,6 +334,13 @@ object SinhogiEngine {
             gakkaSince.remove(id)
         }
         if (now - (geojeol[id] ?: 0L) < 600000) return
+        kkeunkimSwim[id]?.let { sw ->
+            val j = Wichi.jigeum
+            val olgim = j != null && sw.lat != null && sw.lon != null && Wichi.geori(sw.lat, sw.lon, j.lat, j.lon) > 50
+            if (now < sw.kkaji && !olgim) return
+            kkeunkimSwim.remove(id); kkeunkimSu.remove(id)
+            Girok.namgi("sinhogi_swim_pullim", mapOf("kkadak" to if (olgim) "옮김" else "1시간"))
+        }
         val sp = silpae[id]?.let { if (now - it.cheot > 180000) { silpae.remove(id); null } else it }
         val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && rssi >= sp.rssi + 5)
         if (rssi >= -80 && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
@@ -457,7 +469,7 @@ object SinhogiEngine {
         pending = Pending(cmd, true) { ok, mal ->
             if (ok) {
                 jindong("short")
-                if (id != null) { silpae.remove(id); geojeol.remove(id) }
+                if (id != null) { silpae.remove(id); geojeol.remove(id); kkeunkimSu.remove(id) }
             } else if (id != null && mal == GEOJEOL_MAL) {
                 geojeol[id] = System.currentTimeMillis()
                 silpae.remove(id)
@@ -467,6 +479,13 @@ object SinhogiEngine {
                 val o = silpae[id]
                 val n = System.currentTimeMillis()
                 silpae[id] = Silpae(rssi, n, (o?.beon ?: 0) + 1, o?.cheot ?: n)
+                val su = (kkeunkimSu[id] ?: 0) + 1
+                kkeunkimSu[id] = su
+                if (su >= 3) {
+                    val j = Wichi.jigeum
+                    kkeunkimSwim[id] = Swim(n + 3600000L, j?.lat, j?.lon)
+                    Girok.namgi("sinhogi_swim", mapOf("bun" to 60, "su" to su))
+                }
                 if (cmd == 1) lastWichi.remove(id) else lastSinho.remove(id)
             }
         }

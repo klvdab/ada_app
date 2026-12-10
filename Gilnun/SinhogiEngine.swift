@@ -11,6 +11,7 @@
 // 폰이 잠겨 주머니에 있을 때는 아이폰 규칙상 공용 서비스 번호를 광고에 싣는 신호기만 잡힙니다.
 import Foundation
 import CoreBluetooth
+import CoreLocation
 import UIKit
 import Combine
 import CryptoKit
@@ -38,6 +39,9 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
     private var lastWichi: [UUID: Date] = [:]
     // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 신호기가 거절하면 그 신호기에는 10분 동안 저절로 다시 보내지 않음(손으로 울리기는 그대로, 안드로이드와 같음)
     private var geojeol: [UUID: Date] = [:]
+    // 2.504.0 (261210 대클, 이사장님 승인 「1」 9시 16분) 저절로 울리기가 같은 신호기에 거듭 붙지 못하면(세 번) 그 신호기는 1시간 쉼 — 걸어서 50미터 넘게 옮기면 바로 풂(안드로이드와 같음). 손으로 울리기는 그대로
+    private var kkeunkimSu: [UUID: Int] = [:]
+    private var kkeunkimSwim: [UUID: (kkaji: Date, lat: Double?, lon: Double?)] = [:]
     static let geojeolMal = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
     private var lastSinho: [UUID: Date] = [:]
     private var gakkaSince: [UUID: Date] = [:]
@@ -190,10 +194,18 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         guard pending == nil else { return }
         let id = p.identifier
         pending = (cmd, true, { [weak self] ok, mal in
-            if ok { Jindong.hagi("short"); self?.geojeol[id] = nil }
+            if ok { Jindong.hagi("short"); self?.geojeol[id] = nil; self?.kkeunkimSu[id] = nil }
             else if mal == SinhogiEngine.geojeolMal {
                 self?.geojeol[id] = Date()
                 Girok.shared.namgi("sinhogi_geojeol_swim", ["bun": 10])
+            } else if let s = self {
+                let su = (s.kkeunkimSu[id] ?? 0) + 1
+                s.kkeunkimSu[id] = su
+                if su >= 3 {
+                    let j = WichiEngine.shared.jigeum
+                    s.kkeunkimSwim[id] = (Date().addingTimeInterval(3600), j?.lat, j?.lon)
+                    Girok.shared.namgi("sinhogi_swim", ["bun": 60, "su": su])
+                }
             }
         })
         target = p
@@ -348,6 +360,15 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
            best.p.identifier != p.identifier { return }
         let id = p.identifier
         if now.timeIntervalSince(geojeol[id] ?? .distantPast) < 600 { return }
+        if let sw = kkeunkimSwim[id] {
+            var olgim = false
+            if let j = WichiEngine.shared.jigeum, let la = sw.lat, let lo = sw.lon {
+                olgim = CLLocation(latitude: la, longitude: lo).distance(from: CLLocation(latitude: j.lat, longitude: j.lon)) > 50
+            }
+            if now < sw.kkaji && !olgim { return }
+            kkeunkimSwim[id] = nil; kkeunkimSu[id] = nil
+            Girok.shared.namgi("sinhogi_swim_pullim", ["kkadak": olgim ? "옮김" : "1시간"])
+        }
         if r >= -65 {
             if gakkaSince[id] == nil { gakkaSince[id] = now }
         } else if r < -72 {
