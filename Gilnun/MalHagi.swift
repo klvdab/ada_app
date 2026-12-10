@@ -2523,7 +2523,7 @@ final class MalHagi: ObservableObject {
             let hubo = mc.sigan.filter { Int($0.prefix(2)) == h && (mi < 0 || Int($0.suffix(2)) == mi) }
             guard let sg = hubo.first else { dap("방금 찾은 차편에 \(t) 빈자리 차편이 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("\(mc.chul)에서 \(mc.dochak) 가는 \(sg) 차편 예매 화면을 엽니다.", false)
-            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg))
+            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg, jong: mc.jong))
             return true
         }
         // 2.504.0 (261210-I108, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
@@ -2556,16 +2556,16 @@ final class MalHagi: ObservableObject {
                        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mm = o["mal"] as? String, !mm.isEmpty {
                         mal = mm; hubo = o["hubo"] != nil
                         // 예매 도우미가 쓸 수 있게 고속버스 결과를 기억(「17시 차 예매해 줘」)
-                        if jong == "gosok", let ck = o["chul_k"] as? String, let dk = o["dochak_k"] as? String {
-                            let sg = ((o["chapyeon"] as? [[String: Any]]) ?? []).filter { ($0["maejin"] as? Bool) != true }.compactMap { $0["sigan"] as? String }
-                            YemaeDoumi.shared.majimakChatgi = (ck, (o["chul"] as? String) ?? chul, dk, (o["dochak"] as? String) ?? dochak, (o["nal"] as? String) ?? fm.string(from: nal), sg)
+                        if jong == "gosok" || jong == "siwoe", let ck = o["chul_k"] as? String, let dk = o["dochak_k"] as? String {
+                            let sg = ((o["chapyeon"] as? [[String: Any]]) ?? []).filter { ($0["maejin"] as? Bool) != true && (($0["jansuk"] as? Int) ?? 1) > 0 }.compactMap { $0["sigan"] as? String }
+                            YemaeDoumi.shared.majimakChatgi = (ck, (o["chul"] as? String) ?? chul, dk, (o["dochak"] as? String) ?? dochak, (o["nal"] as? String) ?? fm.string(from: nal), sg, jong)
                         }
                     }
                     if jong == "gosok" && mal.contains("바로 잇는 고속버스 노선이 없습니다") { jong = "siwoe"; continue }
                     break
                 }
                 Girok.shared.namgi("yemae_" + jong, ["chul": chul, "dochak": dochak, "il": String(il)])
-                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다." : (jong == "hanggong" ? " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오." : " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오.")))), false)
+                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오." : " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오.")))), false)
             }
             return true
         }

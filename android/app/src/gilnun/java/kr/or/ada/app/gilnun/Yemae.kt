@@ -16,7 +16,11 @@ import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import org.json.JSONObject
 
-data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1)
+data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok") {
+    val daebon get() = if (jong == "siwoe") "yemae_txbus.js" else "yemae_kobus.js"
+    val juso get() = if (jong == "siwoe") "https://txbus.t-money.co.kr/main.do" else "https://www.kobus.co.kr/mrs/rotinf.do"
+    val ireum get() = if (jong == "siwoe") "시외버스" else "고속버스"
+}
 
 object YemaeDoumi {
     /** 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀) — chul_k, chul, dochak_k, dochak, nal, 빈자리 있는 시각들 */
@@ -35,10 +39,10 @@ object YemaeDoumi {
     private val main = Handler(Looper.getMainLooper())
 
     fun sijak(c: YemaeChapyeon) {
-        chapyeon = c; allim = "고속버스 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; jadong = true; hwagin = null
+        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; jadong = true; hwagin = null
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
-        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} 고속버스 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
-        Tongsin.geul("yemae_kobus.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
+        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
+        Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
     }
 
@@ -77,7 +81,7 @@ object YemaeDoumi {
     }
 }
 
-class YemaeHwamyeon : Hwamyeon("고속버스 예매 도우미") {
+class YemaeHwamyeon : Hwamyeon("버스 예매 도우미") {
     @SuppressLint("SetJavaScriptEnabled")
     override fun chaeugi(t: GilnunActivity) {
         val d = YemaeDoumi
@@ -110,7 +114,7 @@ class YemaeHwamyeon : Hwamyeon("고속버스 예매 도우미") {
                     Sori.mal("누리집 알림. $message"); d.allim = message; result.confirm(); return true
                 }
             }
-            w.loadUrl("https://www.kobus.co.kr/mrs/rotinf.do")
+            w.loadUrl(d.chapyeon?.juso ?: "https://www.kobus.co.kr/mrs/rotinf.do")
             d.web = w
         }
         (w.parent as? ViewGroup)?.removeView(w)

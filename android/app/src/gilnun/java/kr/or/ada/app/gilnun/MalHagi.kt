@@ -1781,7 +1781,7 @@ object MalHagi {
             val sg = sigan.firstOrNull { it.take(2).toIntOrNull() == h && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) }
             if (sg == null) { dap("방금 찾은 차편에 ${yr.value} 빈자리 차편이 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("${mc[1]}에서 ${mc[3]} 가는 $sg 차편 예매 화면을 엽니다.", false)
-            YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg))
+            YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg, 1, mc[6] as String))
             return true
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
@@ -1803,13 +1803,13 @@ object MalHagi {
                     if (jong == "gosok" && dasi && mm.contains("바로 잇는 고속버스 노선이 없습니다")) { mutgi("siwoe", false); return@json }
                     Girok.namgi("yemae_$jong", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
                     // 예매 도우미가 쓸 수 있게 고속버스 결과를 기억(「17시 차 예매해 줘」)
-                    if (jong == "gosok" && o != null && o.has("chul_k")) {
+                    if ((jong == "gosok" || jong == "siwoe") && o != null && o.has("chul_k")) {
                         val sg = ArrayList<String>(); val a = o.optJSONArray("chapyeon")
-                        if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; if (!x.optBoolean("maejin")) sg.add(x.optString("sigan")) }
-                        YemaeDoumi.majimakChatgi = arrayOf(o.optString("chul_k"), o.optString("chul", chul), o.optString("dochak_k"), o.optString("dochak", dochak), o.optString("nal", nal), sg)
+                        if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; if (!x.optBoolean("maejin") && x.optInt("jansuk", 1) > 0) sg.add(x.optString("sigan")) }
+                        YemaeDoumi.majimakChatgi = arrayOf(o.optString("chul_k"), o.optString("chul", chul), o.optString("dochak_k"), o.optString("dochak", dochak), o.optString("nal", nal), sg, jong)
                     }
                     val hubo = o?.has("hubo") == true
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다."; "hanggong" -> " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오." }
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
                 }
             }

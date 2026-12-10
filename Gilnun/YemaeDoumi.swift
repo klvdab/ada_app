@@ -15,13 +15,17 @@ struct YemaeChapyeon: Equatable {
     var nal: String      // YYYYMMDD
     var sigan: String    // HH:MM
     var maesu: Int = 1
+    var jong: String = "gosok"   // gosok 고속버스(kobus), siwoe 시외버스(txbus)
+    var daebon: String { jong == "siwoe" ? "yemae_txbus.js" : "yemae_kobus.js" }
+    var juso: String { jong == "siwoe" ? "https://txbus.t-money.co.kr/main.do" : "https://www.kobus.co.kr/mrs/rotinf.do" }
+    var ireum: String { jong == "siwoe" ? "시외버스" : "고속버스" }
 }
 
 final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     static let shared = YemaeDoumi()
 
     /// 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀)
-    var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String])?
+    var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)?
 
     @Published var chapyeon: YemaeChapyeon?
     @Published var allim = ""
@@ -35,14 +39,14 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "고속버스 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; jadong = true; hwagin = nil
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; jadong = true; hwagin = nil
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
-        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) 고속버스 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
+        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
         Task {
-            if let d = try? await Tongsin.shared.getSae("yemae_kobus.js", [:]), let s = String(data: d, encoding: .utf8) {
+            if let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) {
                 await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
             }
         }
@@ -112,7 +116,7 @@ struct YemaeWeb: UIViewRepresentable {
         w.navigationDelegate = YemaeDoumi.shared
         w.uiDelegate = YemaeDoumi.shared
         YemaeDoumi.shared.web = w
-        if let u = URL(string: "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
+        if let u = URL(string: YemaeDoumi.shared.chapyeon?.juso ?? "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
@@ -147,6 +151,6 @@ struct YemaeDoumiView: View {
             Button("예매 도우미 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
         }
         .padding(.horizontal)
-        .navigationTitle("고속버스 예매 도우미")
+        .navigationTitle("\(d.chapyeon?.ireum ?? "버스") 예매 도우미")
     }
 }
