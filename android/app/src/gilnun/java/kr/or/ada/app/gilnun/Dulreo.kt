@@ -298,7 +298,16 @@ object Dulreo {
         rows("matjip.php", mapOf("a" to "chatgi", "g" to g, "m" to (if (g == "sogae") "5000" else "1000")), kkeut)
 
     /** 가는 김에 — gabol(가 볼 곳), chukje(축제), mujangae(무장애 여행 정보), 10킬로미터 안 */
-    fun gabol(a: String, kkeut: (List<DrGot>?) -> Unit) = rows("gabolgot.php", mapOf("a" to a, "m" to "10000"), kkeut)
+    fun gabol(a: String, kkeut: (List<DrGot>?) -> Unit) {
+        // 2.504.0 (261210-A109, 이사장님 12-11 1시 6분 「두 가지 다 넣도록해」, 아이폰과 같음) 무장애 여행 정보에 부산 장애인 편의 업소(나스 busanmujangae.php)를 가까운 차례로 함께
+        if (a != "mujangae") { rows("gabolgot.php", mapOf("a" to a, "m" to "10000"), kkeut); return }
+        rows("gabolgot.php", mapOf("a" to a, "m" to "10000")) { g ->
+            rows("busanmujangae.php", mapOf("m" to "10000", "n" to "20")) { b ->
+                if (g == null && b == null) kkeut(null)
+                else kkeut(((g ?: emptyList()) + (b ?: emptyList())).sortedBy { it.meter ?: 1e9 })
+            }
+        }
+    }
 
     /** 고장 이야기 — (말, 고장 열쇠). 못 받으면 null */
     fun gojang(kkeut: (Pair<String, String>?) -> Unit) {

@@ -165,7 +165,14 @@ enum Dulreo {
 
     /// 가는 김에 — gabol(가 볼 곳), chukje(축제), mujangae(무장애 여행 정보), 10킬로미터 안
     static func gabol(_ a: String) async -> [Got]? {
-        await rows("gabolgot.php", ["a": a, "m": "10000"])
+        // 2.504.0 (261210-I108, 이사장님 12-11 1시 6분 「두 가지 다 넣도록해」) 무장애 여행 정보에 부산 장애인 편의 업소(나스 busanmujangae.php,
+        //   부산장애인여가활동지원협회 조사 — 가까운 지하철 출구에서 몇 미터·입식 테이블·경사로·엘리베이터)를 가까운 차례로 함께. 부산 밖에서는 빈 목록
+        guard a == "mujangae" else { return await rows("gabolgot.php", ["a": a, "m": "10000"]) }
+        async let g = rows("gabolgot.php", ["a": a, "m": "10000"])
+        async let b = rows("busanmujangae.php", ["m": "10000", "n": "20"])
+        let (gg, bb) = await (g, b)
+        if gg == nil && bb == nil { return nil }
+        return ((gg ?? []) + (bb ?? [])).sorted { ($0.geori ?? 1e9) < ($1.geori ?? 1e9) }
     }
 
     /// 고장 이야기 — (말, 고장 열쇠)
