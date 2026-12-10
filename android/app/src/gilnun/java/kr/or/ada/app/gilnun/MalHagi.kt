@@ -295,7 +295,7 @@ object MalHagi {
             val yeol: () -> Unit = {
                 val c = ctx
                 val a = hwalseong?.get()
-                if (c != null && MalgilEngine.jariMutneun && sangtae == MalSangtae.SWIM && GinGeup.sangtae == GinGeupSangtae.EOPSEUM &&
+                if (c != null && MalgilEngine.mutneunJung && sangtae == MalSangtae.SWIM && GinGeup.sangtae == GinGeupSangtae.EOPSEUM &&
                     !pyeonjipJung && !JeonhwaGamsi.jeonhwaJung && MalDeutgi.heorakItda(c) &&
                     a != null && !a.isFinishing && a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     dasiHanbeon = false

@@ -366,7 +366,7 @@ final class MalHagi: ObservableObject {
         mureumTtae = Date()
         if !q.isEmpty { SoriEngine.shared.mal(q, .annae) }
         let yeolgi = { [weak self] in
-            guard let self = self, self.sijakham, MalgilEngine.shared.jariMutneun, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
+            guard let self = self, self.sijakham, MalgilEngine.shared.mutneunJung, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
                   !self.pyeonjipJung, !JeonhwaGamsi.shared.jeonhwaJung, MalDeutgi.heorakItda else { return }
             self.dasiHanbeon = false
             self.jadongYeolim = 1

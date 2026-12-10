@@ -43,6 +43,23 @@ final class MalgilEngine: ObservableObject {
     private var majimak = ""
 
     private let mm = CMMotionManager()
+    // 2.504.0 (261210 대클, 이사장님 승인 「1」 9시 37분) 12-10 아침 출근 길 — 엘리베이터에서 내리신 뒤 걸음을 8분 가까이 세지 못해 다음 안내가 없었고,
+    //   마지막 일곱 걸음도 세지 못해 「닿으셨습니다」를 말하지 못한 일. ①아이폰 만보기로 걸음을 함께 셈(흔들림 셈이 놓쳐도 채움)
+    //   ②엘리베이터는 기압계로 층이 바뀐 것을 알고, 멈춘 뒤 두 걸음이면 내린 것으로 봄 ③45초 넘게 나아감이 없으면 길눈이 먼저 「지금 어디쯤이세요」
+    //   ④걷는 중 「엘리베이터」처럼 단계 이름만 말씀하셔도(지금·여기 없이) 지금이나 다음 두 단계 안이면 그 단계로 맞춤
+    private let pedo = CMPedometer()
+    private var pedoJigeum = 0, pedoGijun = 0
+    private let altm = CMAltimeter()
+    private var nopi: Double = 0, nopiGijun: Double?, nopiMaji: Double = 0
+    private var nopiByeon = Date.distantPast
+    private var cheungBakkwim = false
+    private var elevGeolGijun = 0
+    private var jinjeon = Date()
+    private var mureumSu = 0
+    private var jungMureum = false
+    private var nopiDoem = false
+    /// 길눈이 여쭙고 대답을 기다리는 중(처음 자리 물음·걷는 중 물음) — 말로 하기가 마이크를 엶
+    var mutneunJung: Bool { jariMutneun || jungMureum }
     private var sm = 9.8, base = 9.8, wi = false
     private var lastStep = Date.distantPast
     private var meomchumSijak: Date?
@@ -301,6 +318,23 @@ final class MalgilEngine: ObservableObject {
             return false
         }
         guard geotneun, si >= 0 else { return false }
+        // 2.504.0 길눈이 먼저 여쭌 뒤 — 「계속」이면 그대로, 단계 이름이면 그 단계로(아래 「다음」·「지금 ○○」도 그대로 됨)
+        if jungMureum && z.count <= 8 && (["계속", "그대로", "괜찮", "가고있"].contains(where: { z.hasPrefix($0) }) || ["네", "예", "응", "넵", "네네"].contains(z)) {
+            jungMureum = false; jinjeon = Date()
+            Girok.shared.namgi("malgil_mureum_dap", ["dap": "gyesok", "i": si + 1])
+            mal("알겠습니다. \(si + 1)단계를 이어서 안내합니다.")
+            return true
+        }
+        if z.count <= 10 && !["지금", "여기", "다음", "이전", "앞으로", "넘어가", "건너뛰", "전단계", "앞단계", "처음"].contains(where: { z.hasPrefix($0) }),
+           let i = danggyeChatgi(z), i >= si, i <= si + 2 {
+            jungMureum = false
+            Girok.shared.namgi("malgil_son", ["mal": "ireum", "i": si + 1, "dan": i + 1, "geol": geol])
+            if i == si { mal("지금 \(si + 1)단계입니다. " + S[si].mal) } else {
+                mal("알겠습니다. \(i + 1)단계로 맞춥니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(i) }
+            }
+            return true
+        }
         if z.count <= 8 && (["다음", "다음단계", "앞으로", "넘어가", "건너뛰"].contains(where: { z.hasPrefix($0) })) {
             Girok.shared.namgi("malgil_son", ["mal": "daeum", "i": si + 1, "geol": geol])
             daeum()
@@ -366,6 +400,8 @@ final class MalgilEngine: ObservableObject {
         if k.jong == "dochak" { kkeutnaegi(); return }
         meomBang = (k.jong == "meomchum" && h >= 0) ? h : nil   // 2.501.0 걸음 수 없는 대목 — 방향을 바꾸시면 넘어감
         meomchumSijak = nil
+        pedoGijun = pedoJigeum; jinjeon = Date(); mureumSu = 0; jungMureum = false
+        nopiGijun = k.jong == "elev" ? nopi : nil; cheungBakkwim = false
     }
 
     private func daeum() { if si + 1 < S.count { dangye(si + 1) } else { kkeutnaegi() } }
@@ -386,6 +422,7 @@ final class MalgilEngine: ObservableObject {
         guard geotneun, si >= 0, si < S.count else { return }
         let k = S[si]
         geol += 1
+        jinjeon = Date()
         if k.jong == "georeum" || k.jong == "gyedan" || k.jong == "georeum_dochak" {
             if k.n >= 6 && geol == k.n - 3 && si + 1 < S.count {
                 let dm = S[si + 1].mal.components(separatedBy: ",")[0].components(separatedBy: ".")[0]
@@ -431,9 +468,44 @@ final class MalgilEngine: ObservableObject {
     private func dolgi() {
         guard geotneun, si >= 0, si < S.count else { return }
         if S[si].jong == "elev" {
-            if !S[si].tan, let m = meomchumSijak, Date().timeIntervalSince(m) > 8 { S[si].tan = true; geol = 0; Girok.shared.namgi("malgil_elev_tam", ["i": si + 1]) }
-            if S[si].tan && geol >= 2 { daeum() }
+            if !S[si].tan, let m = meomchumSijak, Date().timeIntervalSince(m) > 8 { S[si].tan = true; geol = 0; elevGeolGijun = 0; Girok.shared.namgi("malgil_elev_tam", ["i": si + 1]) }
+            // 2.504.0 기압계 — 층이 2.5미터 넘게 바뀌면 탄 것, 높이가 5초 넘게 그대로이면 멈춘 것. 멈춘 뒤 두 걸음이면 내린 것
+            if let g0 = nopiGijun, abs(nopi - g0) >= 2.5, !cheungBakkwim {
+                cheungBakkwim = true
+                if !S[si].tan { S[si].tan = true; Girok.shared.namgi("malgil_elev_tam", ["i": si + 1, "kkadak": "nopi"]) }
+                jinjeon = Date()
+            }
+            if cheungBakkwim, Date().timeIntervalSince(nopiByeon) >= 5 {
+                if elevGeolGijun == 0 { elevGeolGijun = geol + 1 }   // 멈춘 때의 걸음(+1: 0과 가리려고)
+                if geol - (elevGeolGijun - 1) >= 2 {
+                    Girok.shared.namgi("malgil_elev_naerim", ["i": si + 1, "cheung": Int((nopi - (nopiGijun ?? nopi)) / 3.0)])
+                    daeum(); return
+                }
+            } else if cheungBakkwim { elevGeolGijun = 0 }
+            // 기압계가 없는 폰은 예전처럼(멈춘 뒤 두 걸음). 기압계가 있으면 층이 바뀐 뒤에만 넘어감 — 엘리베이터에 오르는 두 걸음에 넘어가지 않게
+            if !nopiDoem && S[si].tan && geol >= 2 { daeum(); return }
         }
+        // 2.504.0 45초 넘게 나아감이 없으면 먼저 여쭘(한 단계에 세 번까지). 엘리베이터는 탄 뒤 층이 멈추고 25초가 지나야
+        let gidarim: TimeInterval = S[si].jong == "elev" ? 25 : 45
+        let elevJunbi = S[si].jong != "elev" || (cheungBakkwim && Date().timeIntervalSince(nopiByeon) >= gidarim) || (S[si].tan && !nopiDoem)
+            || (S[si].tan && !cheungBakkwim && Date().timeIntervalSince(jinjeon) > 180)
+        if !jariMutneun, !jungMureum, mureumSu < 3, elevJunbi, Date().timeIntervalSince(jinjeon) > gidarim {
+            mureumSu += 1; jungMureum = true; jinjeon = Date()
+            Girok.shared.namgi("malgil_mureum", ["i": si + 1, "geol": geol, "beon": mureumSu])
+            MalHagi.shared.malgilJariMutgi("\(si + 1)단계, \(yoyak(si)) 중입니다. 지금 어디쯤이세요? 다음이라고 하시거나 계신 곳을 말씀해 주십시오. 그대로 가실 때는 계속이라고 하십시오.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.jungMureum = false }
+        }
+    }
+
+    /// 2.504.0 만보기가 센 걸음이 흔들림 셈보다 둘 넘게 많으면 그만큼 채움
+    private func pedoChaeum() {
+        guard geotneun, si >= 0, si < S.count else { return }
+        let p = pedoJigeum - pedoGijun
+        guard p > geol + 1 else { return }
+        let si0 = si, eop = p - geol
+        var k = 0
+        while geotneun && si == si0 && geol < p && k < 80 { georeum(); k += 1 }
+        Girok.shared.namgi("malgil_pedo_chaeum", ["i": si0 + 1, "chaeum": eop])
     }
 
     // MARK: 걸음 감지 — 가속도(웹과 같은 셈, 곧바로)
@@ -456,12 +528,30 @@ final class MalgilEngine: ObservableObject {
                 } else if now.timeIntervalSince(self.lastStep) < 1.5 { self.meomchumSijak = nil }
             }
         }
+        pedoJigeum = 0; pedoGijun = 0
+        if CMPedometer.isStepCountingAvailable() {
+            pedo.startUpdates(from: Date()) { [weak self] d, _ in
+                guard let n = d?.numberOfSteps.intValue else { return }
+                DispatchQueue.main.async { self?.pedoJigeum = n; self?.pedoChaeum() }
+            }
+        }
+        nopi = 0; nopiMaji = 0; nopiByeon = Date()
+        nopiDoem = CMAltimeter.isRelativeAltitudeAvailable()
+        if nopiDoem {
+            altm.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
+                guard let self = self, let v = d?.relativeAltitude.doubleValue else { return }
+                self.nopi = v
+                if abs(v - self.nopiMaji) > 0.3 { self.nopiMaji = v; self.nopiByeon = Date() }
+            }
+        }
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.dolgi() }
     }
 
     private func umjikKkeugi() {
         mm.stopAccelerometerUpdates()
+        pedo.stopUpdates()
+        altm.stopRelativeAltitudeUpdates()
         sigye?.invalidate(); sigye = nil
     }
 
@@ -511,7 +601,7 @@ struct MalgilView: View {
                     }
                 }
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 멈췄다가 다시 걷기 시작하시면 내리신 것으로 봅니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 길을 시작하면 길눈이 지금 어디 계신지 여쭙습니다. 사무실 문 앞, 엘리베이터 앞처럼 말씀하시면 그곳이 든 단계부터 안내하고, 처음이라고 하시면 처음부터 안내합니다. 걷다가 안내가 실제 자리와 어긋나면 지금 엘리베이터 앞이야처럼 말씀하십시오. 그 단계로 바로 맞춥니다. 다음이라고 하시면 다음 단계로, 이전 단계라고 하시면 앞 단계로 갑니다. 문처럼 걸음 수가 없는 대목은 방향을 바꾸시거나 여덟 걸음을 걸으시면 다음으로 넘어갑니다. 중간에 그만두신 길은 다음에 시작할 때 이어서 갈지 여쭙습니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
+                    Text("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 기압계로 층이 바뀐 것을 알고, 멈춘 뒤 두 걸음을 걸으시면 내리신 것으로 봅니다(기압계가 없는 폰은 멈췄다가 다시 걸으시면). 걸음은 폰의 흔들림과 만보기로 함께 셉니다. 45초 넘게 안내가 나아가지 않으면 길눈이 먼저 지금 어디쯤이신지 여쭙습니다. 다음, 계신 곳, 또는 계속이라고 대답해 주십시오. 걷는 중에는 엘리베이터처럼 단계 이름만 말씀하셔도 그 단계로 맞춥니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 길을 시작하면 길눈이 지금 어디 계신지 여쭙습니다. 사무실 문 앞, 엘리베이터 앞처럼 말씀하시면 그곳이 든 단계부터 안내하고, 처음이라고 하시면 처음부터 안내합니다. 걷다가 안내가 실제 자리와 어긋나면 지금 엘리베이터 앞이야처럼 말씀하십시오. 그 단계로 바로 맞춥니다. 다음이라고 하시면 다음 단계로, 이전 단계라고 하시면 앞 단계로 갑니다. 문처럼 걸음 수가 없는 대목은 방향을 바꾸시거나 여덟 걸음을 걸으시면 다음으로 넘어갑니다. 중간에 그만두신 길은 다음에 시작할 때 이어서 갈지 여쭙습니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
                         .font(.body)
                 }
                 .font(.title3)
