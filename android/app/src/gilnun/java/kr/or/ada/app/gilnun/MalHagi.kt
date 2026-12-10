@@ -2925,7 +2925,7 @@ object MalHagi {
         val sd = chatgeunSedae
         val jd = JasehiDaegi(j, d, kkeut, 0L)
         // 자세한 말은 지금부터 미리 받아 둠(「예」 하시면 바로 말씀드리게)
-        ChatgeunMal.batgi(j.ireum, j.lat, j.lon, w.lat, w.lon, d) { dh -> jd.deohal = dh }
+        ChatgeunMal.batgi(j.ireum, j.lat, j.lon, w.lat, w.lon, d, j.juso) { dh -> jd.deohal = dh }
         // 점지도는 불변의 원칙 — 첫 대답에서 점지도가 어디서부터 있는지 알림(4초 안에 확인한 것만).
         //   점지도가 있으면 점지도로 안내, 시작점이 멀면 시작점까지만 위성, 정말 없을 때만 위성
         var hanbeon = false
@@ -2974,7 +2974,7 @@ object MalHagi {
         val dh0 = jd.deohal
         val w = Wichi.jigeum
         if (dh0 != null || w == null) malHagi(dh0)
-        else ChatgeunMal.batgi(jd.j.ireum, jd.j.lat, jd.j.lon, w.lat, w.lon, jd.jik) { dh -> malHagi(dh) }
+        else ChatgeunMal.batgi(jd.j.ireum, jd.j.lat, jd.j.lon, w.lat, w.lon, jd.jik, jd.j.juso) { dh -> malHagi(dh) }
     }
 
     /** 2.31.0 "네, ○○는 3시 방향 1.2킬로미터에 있습니다. " */

@@ -76,17 +76,28 @@ enum ChatgeunMal {
     private static let jamgeum = NSLock()
     private static func gieokNeoki(_ k: String, _ v: String) { jamgeum.lock(); gieok[k] = v; jamgeum.unlock() }
     private static func ki(_ la: Double, _ lo: Double) -> String { String(format: "%.3f,%.3f", la, lo) }
-    static func dochakMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return (gieok[ki(la, lo)] ?? "") + (pyeonui[ki(la, lo)] ?? "") }
+    static func dochakMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return (gieok[ki(la, lo)] ?? "") + (pyeonui[ki(la, lo)] ?? "") + (hwajang[ki(la, lo)] ?? "") }
 
     // 2.504.0 (261210-I108, 이사장님 12-10 23:29 「할 수 있는 걸 알아서」) 찾은 곳의 장애인 편의시설
     //   한국사회보장정보원 장애인편의시설 현황(나스 pyeonui.php) — 이름과 자리로 맞는 시설을 찾아 승강기·장애인 화장실·유도·안내 설비 등을 말함.
     //   받는 데 5~7초 걸려 찾을 때 미리 물어 두고, 「더 자세한 위치」 대답과 도착 알림에 씀(맞는 시설이 없으면 아무 말도 하지 않음).
     private static var pyeonui: [String: String] = [:]
+    private static var hwajang: [String: String] = [:]
     private static func pyeonuiMiri(_ h: Jangso) {
         let k = ki(h.lat, h.lon)
         jamgeum.lock(); let itda = pyeonui[k] != nil; jamgeum.unlock()
         guard !itda, !h.ireum.isEmpty else { return }
         let q = ["ireum": String(h.ireum.prefix(40)), "lat": String(format: "%.6f", h.lat), "lon": String(format: "%.6f", h.lon)]
+        // 2.504.0 (261210-I108, 이사장님 12-11 1시 6분 「두 가지 다 넣도록해」) 그 건물이 공중화장실 공공자료에 있으면 장애인 칸·여는 시간 — 도착 알림에
+        if !h.juso.isEmpty {
+            let hq = ["a": "chatgi", "juso": h.juso, "jibeon": h.juso, "ireum": String(h.ireum.prefix(40))]
+            Task.detached {
+                guard let d = try? await Tongsin.shared.getSae("hwajangsil.php", hq),
+                      let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (o["ok"] as? Bool) == true,
+                      (o["chatum"] as? Bool) == true, let mal = o["mal"] as? String, !mal.isEmpty else { return }
+                jamgeum.lock(); hwajang[k] = " 이 건물에 공중화장실이 있습니다. " + mal + "."; jamgeum.unlock()
+            }
+        }
         Task.detached {
             guard let d = try? await Tongsin.shared.getSae("pyeonui.php", q),
                   let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (o["ok"] as? Bool) == true,
