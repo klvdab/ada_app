@@ -248,17 +248,32 @@ internal object ChaBureugi {
         byeonhwa?.invoke()
         Girok.namgi("kol_georeum", mapOf("ireum" to k.ireum, "jeonggi" to jeonggi))
         dap?.invoke("", false)   // 말로 하기는 여기서 마침(대답 뒤 마이크가 다시 열리지 않게)
-        halMal(jeonggi) { hal ->
+        halMal(jeonggi) { hal -> jigeumSangtae(if (k.ireum.contains("복지콜")) "" else (j?.first ?: ""), j?.second?.firstOrNull() ?: "") { sangtae ->
             val c = ctx
             val baro = c != null && barohalsuMal(c)
             val kkori = (if (baro) " 말이 끝나면 바로 전화가 걸립니다." else " 전화 화면이 열리면 통화 단추를 누르십시오.") +
                 (if (hal.isEmpty()) "" else " 통화 중에도 알림 칸에서 이 말을 다시 보실 수 있습니다.")
-            val t = "${k.ireum}에 겁니다. " + (if (hal.isEmpty()) "" else "연결되면 이렇게 말씀하시면 됩니다. $hal") + kkori
+            val t = "${k.ireum}에 겁니다. " + sangtae + (if (hal.isEmpty()) "" else "연결되면 이렇게 말씀하시면 됩니다. $hal") + kkori
             halMalAllim(hal)
             var han = false
             val g: () -> Unit = { if (!han) { han = true; jeonhwaGeolgi(k.jeonhwa) } }
             Sori.mal(t, MalGeup.ANNAE) { g() }
             main.postDelayed({ g() }, (2000 + t.length * 200L).coerceAtMost(40_000L))
+        } }
+    }
+
+    /** 2.504.0 (261210-A109, 이사장님 12-11 00:52 「기능 넣기 계속하자」, 아이폰과 같음) 교통약자 콜 지금 상황 — 거는 말 앞에 한 줄
+     *  행정안전부 한국지역정보개발원 교통약자 이동지원 현황 실시간 정보(나스 kolsil.php): 그 시·군 센터(없으면 시·도 광역)의
+     *  지금 탈 수 있는 차와 기다리는 분 수. 3초 안에 못 받으면 말하지 않고 그대로 겁니다. 서울 복지콜은 다른 수단이라 말하지 않음. kkeut 는 메인에서 한 번만 */
+    private fun jigeumSangtae(sido: String, sigungu: String, kkeut: (String) -> Unit) {
+        if (sido.isEmpty()) { kkeut(""); return }
+        var han = false
+        val matchim: (String) -> Unit = { m -> main.post { if (!han) { han = true; kkeut(m) } } }
+        main.postDelayed({ matchim("") }, 3000)
+        Tongsin.json("kolsil.php", mapOf("sido" to sido, "sigungu" to sigungu), 3000) { o ->
+            val m = if (o != null && o.optBoolean("ok")) o.optString("mal", "") else ""
+            if (m.isNotEmpty()) Girok.namgi("kolsil_batum", mapOf("sido" to sido))
+            matchim(if (m.isEmpty()) "" else "지금 $m ")
         }
     }
 

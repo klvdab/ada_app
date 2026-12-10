@@ -222,8 +222,9 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
         let hid = h.id
         Task {
             let hal = await self.halMal(jeonggi: jeonggi)
+            let sangtae = await ChaBureugi.jigeumSangtae(k.ireum.contains("복지콜") ? "" : (j?.sido ?? ""), j?.sigungu.first ?? "")   // 서울 복지콜은 빈 시·도로 넘겨 말하지 않음
             await MainActor.run {
-                let meori = "\(k.ireum)에 겁니다. "
+                let meori = "\(k.ireum)에 겁니다. " + sangtae
                 let kkori = " 아이폰이 통화 확인 창을 띄우면 통화를 두 번 두드려 주십시오. 통화 중에도 알림 센터에서 이 말을 다시 보실 수 있습니다."
                 let t = meori + (hal.isEmpty ? "" : "연결되면 이렇게 말씀하시면 됩니다. " + hal) + kkori
                 self.halMalAllim(hal)
@@ -240,6 +241,26 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
                 SoriEngine.shared.kkeutnamyeon(yeolgi)
                 DispatchQueue.main.asyncAfter(deadline: .now() + min(90, 8 + Double(t.count) * 0.13), execute: yeolgi)   // 말 길이만큼 넉넉히 기다린 뒤
             }
+        }
+    }
+
+    /// 2.504.0 (261210-I108, 이사장님 12-11 00:52 「기능 넣기 계속하자」) 교통약자 콜 지금 상황 — 거는 말 앞에 한 줄
+    ///   행정안전부 한국지역정보개발원 교통약자 이동지원 현황 실시간 정보(나스 kolsil.php): 그 시·군 센터(없으면 시·도 광역)의
+    ///   지금 탈 수 있는 차와 기다리는 분 수. 3초 안에 못 받으면 말하지 않고 그대로 겁니다. 서울 복지콜은 다른 수단이라 말하지 않음.
+    static func jigeumSangtae(_ sido: String, _ sigungu: String) async -> String {
+        guard !sido.isEmpty else { return "" }
+        return await withTaskGroup(of: String?.self) { g in
+            g.addTask {
+                guard let d = try? await Tongsin.shared.getSae("kolsil.php", ["sido": sido, "sigungu": sigungu]),
+                      let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (o["ok"] as? Bool) == true,
+                      let m = o["mal"] as? String, !m.isEmpty else { return "" }
+                Girok.shared.namgi("kolsil_batum", ["sido": sido])
+                return "지금 " + m + " "
+            }
+            g.addTask { try? await Task.sleep(nanoseconds: 3_000_000_000); return nil }
+            let r = await g.next() ?? nil
+            g.cancelAll()
+            return r ?? ""
         }
     }
 
