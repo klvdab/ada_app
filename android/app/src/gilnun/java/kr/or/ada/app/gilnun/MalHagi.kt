@@ -1771,6 +1771,26 @@ object MalHagi {
             hwalseong?.get()?.cheotHwamyeonEuro(MalgilHwamyeon())
             return true
         }
+        // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
+        val gosokMat = if (z.contains("고속버스") && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
+            Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
+        if (gosokMat != null) {
+            val chul = gosokMat.groupValues[1]; val dochak = gosokMat.groupValues[2]
+            val il = if (z.contains("모레")) 2 else if (z.contains("내일")) 1 else 0
+            val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, il) }
+            val nal = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.KOREA).format(cal.time)
+            var si = ""
+            val sm = Regex("([0-9]{1,2})시").find(z)
+            if (sm != null) { var h = sm.groupValues[1].toInt(); if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12; si = h.toString() }
+            else if (il == 0) si = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY).toString()
+            Tongsin.json("yemae.php", mapOf("a" to "gosok", "chul" to chul, "dochak" to dochak, "nal" to nal, "si" to si), 15000) { o ->
+                val mm = o?.optString("mal", "") ?: ""
+                Girok.namgi("yemae_gosok", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
+                val hubo = o?.has("hubo") == true
+                main.post { dap((if (mm.isEmpty()) "고속버스 차편을 지금 받지 못했습니다." else mm) + (if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다."), false) }
+            }
+            return true
+        }
         // 2.504.0 (261210-A109, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」, 아이폰과 같음) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실(나스 yeokpyeonui.php)
         val yeokMat = if (z.contains("편의시설")) Regex("[가-힣]{1,8}역").find(z) else null
         if (yeokMat != null) {
