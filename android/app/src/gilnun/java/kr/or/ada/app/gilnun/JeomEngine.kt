@@ -46,7 +46,8 @@ import kotlin.math.sqrt
 
 object JeomEngine {
     private val main = Handler(Looper.getMainLooper())
-    private var ctx: Context? = null
+    var ctx: Context? = null
+        private set
     private var deutgiDoem = false
 
     /** 따라 걷는 길(되돌아가기면 거꾸로 된 길). 없으면 null */
@@ -87,7 +88,7 @@ object JeomEngine {
     var muleum: JeomYeojjum? = null
         private set
     private val muleumJakeop = Runnable {
-        if (muleum != null) { Sori.mal("고르지 않으셔서 첫째 점지도로 걷습니다."); muleumDap(true) }
+        if (muleum != null) muleumDap(true)   // 2.504.0 묻지 않고 곧바로 점지도로
     }
     // 2.7.0 여러 점지도 이어 걷기
     var ieum: List<JeomGugan> = emptyList()
@@ -344,16 +345,45 @@ object JeomEngine {
         if (w == null) { mutgi(null); wiseongGeotgi?.invoke(j); return }
         Girok.namgi("jeom_meonjeo", mapOf("mok" to j.ireum))
         AnnaeEngine.jeomGeojeolMok = null
+        AnnaeEngine.jeomKkeutMok = null
         Jeomjido.matneunGilDeul(w.lat, w.lon, j) { hb ->
             main.post {
                 if (sd != sedae) return@post
-                if (hb == null) {
-                    mutgi("통신이 원활하지 않아 점지도가 있는지 아직 확인하지 못했습니다. 우선 걸을 수 있는 길로 안내하고, 점지도를 계속 찾다가 찾으면 바로 알려 드리겠습니다.")
-                    wiseongGeotgi?.invoke(j); return@post
+                if (hb != null && hb.isNotEmpty()) {
+                    yeojeongJeonghagi?.invoke(j)
+                    mutgi(huboMuleum(j, hb))
+                    return@post
                 }
-                if (hb.isEmpty()) { mutgi(null); wiseongGeotgi?.invoke(j); return@post }
-                yeojeongJeonghagi?.invoke(j)
-                mutgi(huboMuleum(j, hb))
+                // 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰과 같음) 지금 자리에서 바로 걸을 점지도가 없으면 목적지까지 닿는 점지도의 시작점을 찾음
+                Jeomjido.mokjeokJeomGil(w.lat, w.lon, j) { x ->
+                    main.post {
+                        if (sd != sedae) return@post
+                        if (x != null) {
+                            val eo = Wichi.geori(w.lat, w.lon, x.sijak.lat, x.sijak.lon)
+                            Girok.namgi("jeom_sijak_kkaji", mapOf("m" to eo.toInt(), "id" to x.id))
+                            if (eo <= 80) {
+                                yeojeongJeonghagi?.invoke(j)
+                                mal("${x.mal}가 있습니다. 점지도로 안내합니다.")
+                                mutgi(null)
+                                ieumGeotgi(c, listOf(JeomGugan(x.id, x.dwit)), j)
+                                byeonhwa?.invoke()
+                                return@post
+                            }
+                            // 시작점까지만 위성, 시작점부터는 점지도 — 걷는 중 시작점 50미터 안에 드시면 저절로 점지도로 바꿈
+                            mal("점지도는 ${x.sijak.ireum}에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, ${x.sijak.ireum}부터는 점지도로 안내합니다.")
+                            mutgi(null)
+                            wiseongGeotgi?.invoke(x.sijak)
+                            AnnaeEngine.jeomKkeutMok = j
+                            return@post
+                        }
+                        if (hb == null) {
+                            mutgi("통신이 원활하지 않아 점지도가 있는지 아직 확인하지 못했습니다. 우선 걸을 수 있는 길로 안내하고, 점지도를 계속 찾다가 찾으면 바로 점지도로 바꾸겠습니다.")
+                            wiseongGeotgi?.invoke(j); return@post
+                        }
+                        mal("이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다.")
+                        mutgi(null); wiseongGeotgi?.invoke(j)
+                    }
+                }
             }
         }
     }
@@ -362,7 +392,7 @@ object JeomEngine {
     fun wiseongJungMutgi(j: JeomMokjeok, hb: List<JeomHubo>) {
         if (gil != null || muleum != null || bulleoneun || hb.isEmpty()) return
         Girok.namgi("jeom_jungan_chajeum", mapOf("su" to hb.size, "cheot" to hb[0].deunggeup))
-        YeojeongMal.jeomMureumAllim("점지도를 찾았습니다. 여기서부터는 점지도로 걷는 것을 권합니다. " + huboMuleum(j, hb))
+        YeojeongMal.jeomMureumAllim("점지도를 찾았습니다. 여기서부터 점지도로 안내합니다. " + huboMuleum(j, hb))
     }
 
     /** 2.109.0 후보를 담고 여쭐 말을 만듦 — 20초 안에 고르지 않으시면 첫째(가장 높은 등급)로 */
@@ -371,18 +401,12 @@ object JeomEngine {
         muleum = JeomYeojjum(j, cheot.deungMal, cheot.gugan, hb)
         Girok.namgi("jeom_hubo", mapOf("su" to hb.size, "deung" to hb.joinToString(",") { if (it.deunggeup.isEmpty()) "-" else it.deunggeup }))
         byeonhwa?.invoke()
-        var q: String
-        if (hb.size == 1) {
-            q = "이 길에는 점지도가 있습니다. ${cheot.deungMal}입니다. 점지도로 걸을까요? 네 하시면 점지도로 걷습니다."
-        } else {
-            val beonho = listOf("첫째", "둘째", "셋째")
-            q = "이 길에는 점지도가 ${hb.size}개 있습니다. "
-            hb.forEachIndexed { i, h -> q += "${beonho[i]}, ${h.deungMal}. " }
-            q += "몇째 점지도로 걸을까요? 등급이나 차례를 말씀하시거나 화면 맨 위 단추를 누르십시오. 네 하시면 첫째로 걷습니다."
-        }
-        q += " 20초 안에 고르지 않으시면 첫째 점지도로 걷습니다."
+        // 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰과 같음) 묻지 않고 점지도로만 — 여럿이면 가장 높은 등급, 말을 마칠 즈음 저절로 시작
+        val ga = if (Annae.batchim(cheot.deungMal) == 0) "가" else "이"
+        val q = if (hb.size == 1) "이 길에는 ${cheot.deungMal}$ga 있습니다. 점지도로 안내합니다."
+                else "이 길에는 점지도가 ${hb.size}개 있어 가장 좋은 ${cheot.deungMal}${Annae.ro(cheot.deungMal)} 안내합니다."
         main.removeCallbacks(muleumJakeop)
-        main.postDelayed(muleumJakeop, 20000)
+        main.postDelayed(muleumJakeop, (maxOf(3.0, q.length / 6.0) * 1000).toLong())
         return q
     }
 
@@ -412,12 +436,9 @@ object JeomEngine {
         val m = muleum ?: return
         muleumJiugi()
         val c = ctx
-        if (jeom && c != null) ieumGeotgi(c, m.gugan, m.mok)
-        else {
-            Girok.namgi("jeom_wiseong_goreum")
-            AnnaeEngine.jeomGeojeolMok = m.mok.ireum   // 2.109.0 위성으로 걷겠다 하신 목적지는 걷는 중에 다시 여쭙지 않음
-            wiseongGeotgi?.invoke(m.mok)
-        }
+        // 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도가 있으면 위성으로 걷는 길은 고르지 않음
+        if (!jeom) { Girok.namgi("jeom_wiseong_an"); mal("점지도가 있는 길은 점지도로 안내합니다.") }
+        if (c != null) ieumGeotgi(c, m.gugan, m.mok)
         byeonhwa?.invoke()
     }
 

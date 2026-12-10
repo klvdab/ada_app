@@ -2911,19 +2911,32 @@ object MalHagi {
         val jd = JasehiDaegi(j, d, kkeut, 0L)
         // 자세한 말은 지금부터 미리 받아 둠(「예」 하시면 바로 말씀드리게)
         ChatgeunMal.batgi(j.ireum, j.lat, j.lon, w.lat, w.lon, d) { dh -> jd.deohal = dh }
-        // 점지도는 불변의 원칙 — 그곳까지 닿는 점지도가 있으면 첫 대답에 함께(3초 안에 확인한 것만)
+        // 점지도는 불변의 원칙 — 첫 대답에서 점지도가 어디서부터 있는지 알림(4초 안에 확인한 것만).
+        //   점지도가 있으면 점지도로 안내, 시작점이 멀면 시작점까지만 위성, 정말 없을 때만 위성
         var hanbeon = false
-        val malHagi: (Boolean) -> Unit = { jeom ->
+        val malHagi: (String) -> Unit = { jeomMal ->
             if (!hanbeon && sd == chatgeunSedae) {
                 hanbeon = true
-                Girok.namgi("chatgeun_cheot", mapOf("jeom" to (if (jeom) "1" else "0"), "mok" to j.ireum.take(20)))
+                Girok.namgi("chatgeun_cheot", mapOf("jeom" to (if (jeomMal.contains("점지도로 안내")) "1" else "0"), "mok" to j.ireum.take(20)))
                 jd.ttae = System.currentTimeMillis()
                 jasehiDaegi = jd
-                dap(m0 + (if (jeom) " 점지도가 있습니다." else "") + " 더 자세한 위치를 말씀드릴까요?", true)
+                dap(m0 + jeomMal + " 더 자세한 위치를 말씀드릴까요?", true)
             }
         }
-        main.postDelayed({ malHagi(false) }, 3000)
-        Jeomjido.matneunGilDeul(w.lat, w.lon, JeomMokjeok(j.ireum, j.juso, j.lat, j.lon)) { hb -> main.post { malHagi(hb != null && hb.isNotEmpty()) } }
+        main.postDelayed({ malHagi("") }, 4000)
+        val jmok = JeomMokjeok(j.ireum, j.juso, j.lat, j.lon)
+        Jeomjido.matneunGilDeul(w.lat, w.lon, jmok) { hb ->
+            val c = hb?.firstOrNull()
+            if (c != null) {
+                val ga = if (Annae.batchim(c.mal) == 0) "가" else "이"
+                main.post { malHagi(" ${c.mal}$ga 있습니다. 점지도로 안내합니다.") }
+            } else Jeomjido.mokjeokJeomGil(w.lat, w.lon, jmok) { x ->
+                main.post {
+                    malHagi(if (x != null) " 점지도는 ${x.sijak.ireum}에서 시작합니다. 그곳까지는 위성으로, 그곳부터는 점지도로 안내합니다."
+                            else " 이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다.")
+                }
+            }
+        }
     }
 
     /** 2.504.0 (261210-A108) 「더 자세한 위치를 말씀드릴까요?」의 대답 */

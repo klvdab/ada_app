@@ -266,6 +266,7 @@ final class JeomEngine: ObservableObject {
         yeojeongKkeut()
         JihacheolEngine.shared.meomchugi()
         let sd = sedae
+        AnnaeEngine.shared.jeomKkeutMok = nil
         guard let w = WichiEngine.shared.jigeum else {
             mutgi(nil)
             AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
@@ -275,21 +276,43 @@ final class JeomEngine: ObservableObject {
         AnnaeEngine.shared.jeomGeojeolMok = nil
         Task {
             let m = await Jeomjido.matneunGilDeul(w, j)
+            // 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 지금 자리에서 바로 걸을 점지도가 없으면, 목적지까지 닿는 점지도의 시작점을 찾음
+            var mj: Jeomjido.MokjeokJeom? = nil
+            if m?.isEmpty ?? true { mj = await Jeomjido.mokjeokJeomGil(w, j) }
             await MainActor.run {
                 guard sd == self.sedae else { return }
-                guard let hb = m else {
-                    // 통신이 막혀 점지도를 확인하지 못함 — 위성으로 걷되 곧 다시 찾음
-                    mutgi("통신이 원활하지 않아 점지도가 있는지 아직 확인하지 못했습니다. 우선 걸을 수 있는 길로 안내하고, 점지도를 계속 찾다가 찾으면 바로 알려 드리겠습니다.")
-                    AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
+                if let hb = m, !hb.isEmpty {
+                    YeojeongEngine.shared.jeonghagi(Mokjeok(ireum: j.ireum, lat: j.lat, lon: j.lon, juso: j.juso))
+                    mutgi(self.hubolMuleum(j, hb))
                     return
                 }
-                guard !hb.isEmpty else {
+                if let x = mj {
+                    let eo = WichiEngine.geori(w.lat, w.lon, x.sijak.lat, x.sijak.lon)
+                    Girok.shared.namgi("jeom_sijak_kkaji", ["m": Int(eo), "id": x.id])
+                    if eo <= 80 {
+                        // 시작점 가까이 계심 — 묻지 않고 그 점지도로
+                        YeojeongEngine.shared.jeonghagi(Mokjeok(ireum: j.ireum, lat: j.lat, lon: j.lon, juso: j.juso))
+                        self.mal("\(x.mal)가 있습니다. 점지도로 안내합니다.", .annae)
+                        mutgi(nil)
+                        self.ieumGeotgi([JeomGugan(id: x.id, dwit: x.dwit)], mok: j)
+                        return
+                    }
+                    // 시작점까지만 위성, 시작점부터는 점지도 — 걷는 중 시작점 50미터 안에 드시면 저절로 점지도로 바꿈
+                    self.mal("점지도는 \(x.sijak.ireum)에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, \(x.sijak.ireum)부터는 점지도로 안내합니다.", .annae)
                     mutgi(nil)
+                    AnnaeEngine.shared.georeoGagi(x.sijak, jeomHwakin: true)
+                    AnnaeEngine.shared.jeomKkeutMok = j
+                    return
+                }
+                if m == nil {
+                    // 통신이 막혀 점지도를 확인하지 못함 — 위성으로 걷되 곧 다시 찾음
+                    mutgi("통신이 원활하지 않아 점지도가 있는지 아직 확인하지 못했습니다. 우선 걸을 수 있는 길로 안내하고, 점지도를 계속 찾다가 찾으면 바로 점지도로 바꾸겠습니다.")
                     AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
                     return
                 }
-                YeojeongEngine.shared.jeonghagi(Mokjeok(ireum: j.ireum, lat: j.lat, lon: j.lon, juso: j.juso))
-                mutgi(self.hubolMuleum(j, hb))
+                self.mal("이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다.", .annae)
+                mutgi(nil)
+                AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
             }
         }
     }
@@ -298,32 +321,25 @@ final class JeomEngine: ObservableObject {
     func wiseongJungMutgi(_ j: Jangso, _ hb: [JeomHubo]) {
         guard gil == nil, muleum == nil, !bulleoneun, !hb.isEmpty else { return }
         Girok.shared.namgi("jeom_jungan_chajeum", ["su": hb.count, "cheot": hb[0].deunggeup])
-        MalHagi.shared.jeomMureumAllim("점지도를 찾았습니다. 여기서부터는 점지도로 걷는 것을 권합니다. " + hubolMuleum(j, hb))
+        MalHagi.shared.jeomMureumAllim("점지도를 찾았습니다. 여기서부터 점지도로 안내합니다. " + hubolMuleum(j, hb))
     }
 
-    /// 2.143.0 후보를 담고 여쭐 말을 만듦 — 20초 안에 고르지 않으시면 첫째(가장 높은 등급)로
+    /// 2.143.0 후보를 담고 알릴 말을 만듦
+    /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도가 있으면 묻지 않고 점지도로만 안내 — 여럿이면 가장 높은 등급으로.
+    ///   말을 마칠 즈음 저절로 걷기 시작(그사이 「둘째」처럼 고르시면 그 길로)
     private func hubolMuleum(_ j: Jangso, _ hb: [JeomHubo]) -> String {
         muleumJakeop?.cancel()
         let cheot = hb[0]
         self.muleum = JeomMuleum(mok: j, julMal: cheot.deungMal, gugan: cheot.gugan, hubo: hb)
         Girok.shared.namgi("jeom_hubo", ["su": hb.count, "deung": hb.map { $0.deunggeup.isEmpty ? "-" : $0.deunggeup }.joined(separator: ",")])
-        var q: String
-        if hb.count == 1 {
-            q = "이 길에는 점지도가 있습니다. \(cheot.deungMal)입니다. 점지도로 걸을까요? 네 하시면 점지도로 걷습니다."
-        } else {
-            let beonho = ["첫째", "둘째", "셋째"]
-            q = "이 길에는 점지도가 \(hb.count)개 있습니다. "
-            for (i, h) in hb.enumerated() { q += "\(beonho[i]), \(h.deungMal). " }
-            q += "몇째 점지도로 걸을까요? 등급이나 차례를 말씀하시거나 화면 맨 위 단추를 누르십시오. 네 하시면 첫째로 걷습니다."
-        }
-        q += " 20초 안에 고르지 않으시면 첫째 점지도로 걷습니다."
+        let q = hb.count == 1 ? "이 길에는 \(cheot.deungMal)\(MalHagi.eun(cheot.deungMal) == "은" ? "이" : "가") 있습니다. 점지도로 안내합니다."
+                              : "이 길에는 점지도가 \(hb.count)개 있어 가장 좋은 \(cheot.deungMal)\(MalHagi.ro(cheot.deungMal)) 안내합니다."
         let jk = DispatchWorkItem { [weak self] in
             guard let self = self, self.muleum != nil else { return }
-            SoriEngine.shared.mal("고르지 않으셔서 첫째 점지도로 걷습니다.")
             self.muleumDap(jeom: true)
         }
         self.muleumJakeop = jk
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: jk)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(3, Double(q.count) / 6.0), execute: jk)
         return q
     }
 
@@ -349,13 +365,12 @@ final class JeomEngine: ObservableObject {
     func muleumDap(jeom: Bool) {
         guard let m = muleum else { return }
         muleumJiugi()
-        if jeom {
-            ieumGeotgi(m.gugan, mok: m.mok)
-        } else {
-            Girok.shared.namgi("jeom_wiseong_goreum", [:])
-            AnnaeEngine.shared.jeomGeojeolMok = m.mok.ireum   // 위성으로 걷겠다 하신 목적지는 걷는 중에 다시 여쭙지 않음
-            AnnaeEngine.shared.georeoGagi(m.mok, jeomHwakin: true)
+        // 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도가 있으면 위성으로 걷는 길은 고르지 않음
+        if !jeom {
+            Girok.shared.namgi("jeom_wiseong_an", [:])
+            mal("점지도가 있는 길은 점지도로 안내합니다.", .annae)
         }
+        ieumGeotgi(m.gugan, mok: m.mok)
     }
 
     func muleumJiugi() {

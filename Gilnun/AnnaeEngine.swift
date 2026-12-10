@@ -1688,6 +1688,8 @@ final class AnnaeEngine: ObservableObject {
     private var jeomDasiTtae = Date.distantPast
     private var jeomDasiChatneun = false
     var jeomGeojeolMok: String?
+    /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도 시작점까지만 위성으로 갈 때의 마지막 목적지 — 시작점 50미터 안에 드시면 점지도로 바꿈
+    var jeomKkeutMok: Jangso?
 
     private func jeomDasiChatgi(_ w: Wichi, _ y: Yeojeong) {
         let now = Date()
@@ -1696,12 +1698,17 @@ final class AnnaeEngine: ObservableObject {
         guard !jm.georeoJung, jm.muleum == nil, !jm.bulleoneun, jeomGeojeolMok != y.mokjeok.ireum else { return }
         jeomDasiTtae = now
         jeomDasiChatneun = true
-        let mok = Jangso(ireum: y.mokjeok.ireum, juso: y.mokjeok.juso, lat: y.mokjeok.lat, lon: y.mokjeok.lon)
+        let mok0 = Jangso(ireum: y.mokjeok.ireum, juso: y.mokjeok.juso, lat: y.mokjeok.lat, lon: y.mokjeok.lon)
+        let mok = jeomKkeutMok ?? mok0   // 2.504.0 점지도 시작점으로 가는 중이면 마지막 목적지까지의 점지도를 찾음
         Task {
             let hb = await Jeomjido.matneunGilDeul(w, mok)
             await MainActor.run {
                 self.jeomDasiChatneun = false
-                guard let hb = hb, !hb.isEmpty, self.yj.jigeum?.mokjeok.ireum == mok.ireum else { return }
+                guard let hb = hb, !hb.isEmpty, self.yj.jigeum?.mokjeok.ireum == mok0.ireum else { return }
+                if self.jeomKkeutMok != nil {
+                    self.jeomKkeutMok = nil
+                    self.yj.jeonghagi(Mokjeok(ireum: mok.ireum, lat: mok.lat, lon: mok.lon, juso: mok.juso))
+                }
                 JeomEngine.shared.wiseongJungMutgi(mok, hb)
             }
         }
@@ -1772,6 +1779,14 @@ final class AnnaeEngine: ObservableObject {
         yj.danggyeBakkugi(.dochak)
         SoriEngine.shared.sori(.dochak)
         Jindong.dochak()
+        // 2.504.0 (261210-I107, 이사장님 승인 「1」) 점지도 시작점에 닿으면 도착이 아니라 그곳부터 점지도로
+        if let km = jeomKkeutMok {
+            jeomKkeutMok = nil
+            Girok.shared.namgi("jeom_sijak_dochak", ["mok": String(km.ireum.prefix(20))])
+            malHagi("점지도 시작점에 닿았습니다. 여기서부터 점지도로 안내합니다.")
+            JeomEngine.shared.georeoGagiBoda(km) { q in if let q = q { MalHagi.shared.jeomMureumAllim(q) } }
+            return
+        }
         let s = sigye(w, y)
         if let b = bg {   // 2.48.0 볼거리 — 이름과 만져지는 것
             malHagi("도착했습니다. \(b.ireum) 앞입니다." + (b.mal.isEmpty ? "" : " \(b.mal)"))

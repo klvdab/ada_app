@@ -20,23 +20,22 @@ struct JeomMuleumPan: View {
             if m.hubo.count > 1 {
                 ForEach(Array(m.hubo.enumerated()), id: \.offset) { i, h in
                     if i == 0 {
-                        Button("점지도로 걷기 — 권합니다. 첫째, \(h.deungMal)") { jeom.muleumGoreugi(0) }
+                        Button("지금 바로 걷기 — 첫째, \(h.deungMal)") { jeom.muleumGoreugi(0) }
                             .buttonStyle(KeunDanchu())
                             .accessibilityFocused(chojeom)
                     } else {
-                        Button("점지도로 걷기 — \(i == 1 ? "둘째" : "셋째"), \(h.deungMal)") { jeom.muleumGoreugi(i) }
+                        Button("이 점지도로 바꾸기 — \(i == 1 ? "둘째" : "셋째"), \(h.deungMal)") { jeom.muleumGoreugi(i) }
                             .buttonStyle(KeunDanchu())
                     }
                 }
             } else {
-                Button("점지도로 걷기 — 권합니다. \(m.julMal)") {
+                Button("지금 바로 걷기 — \(m.julMal)") {
                     jeom.muleumDap(jeom: true)
                 }
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)
             }
-            Button("위성으로 걷기 — 사람이 다니는 길을 찾아 \(m.mok.ireum)까지") { jeom.muleumDap(jeom: false) }
-                .buttonStyle(KeunDanchu())
+            // 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도가 있으면 위성으로 걷기 단추를 두지 않음. 곧 저절로 첫째 점지도로 걷기 시작
         }
     }
 }

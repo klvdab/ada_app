@@ -3043,19 +3043,26 @@ final class MalHagi: ObservableObject {
                 }
                 let m0 = m
                 Task { @MainActor [weak self] in
-                    // 점지도는 불변의 원칙 — 그곳까지 닿는 점지도가 있으면 첫 대답에 함께(3초 안에 확인한 것만)
-                    let jeom: Bool = await withTaskGroup(of: Bool?.self) { g in
-                        g.addTask { if let hb = await Jeomjido.matneunGilDeul(w, h) { return !hb.isEmpty }; return false }
-                        g.addTask { try? await Task.sleep(nanoseconds: 3_000_000_000); return nil }
+                    // 점지도는 불변의 원칙 — 첫 대답에서 점지도가 어디서부터 있는지 알림(4초 안에 확인한 것만).
+                    //   점지도가 있으면 점지도로 안내, 시작점이 멀면 시작점까지만 위성, 정말 없을 때만 위성
+                    let jeomMal: String = await withTaskGroup(of: String?.self) { g in
+                        g.addTask {
+                            if let hb = await Jeomjido.matneunGilDeul(w, h), let c = hb.first { return " \(c.mal)\(MalHagi.eun(c.mal) == "은" ? "이" : "가") 있습니다. 점지도로 안내합니다." }
+                            if let x = await Jeomjido.mokjeokJeomGil(w, h) {
+                                return " 점지도는 \(x.sijak.ireum)에서 시작합니다. 그곳까지는 위성으로, 그곳부터는 점지도로 안내합니다."
+                            }
+                            return " 이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다."
+                        }
+                        g.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return nil }
                         let r = await g.next() ?? nil
                         g.cancelAll()
-                        return r ?? false
+                        return r ?? ""
                     }
                     guard let self = self, self.huboSedae == sd else { return }
-                    Girok.shared.namgi("chatgeun_cheot", ["jeom": jeom ? "1" : "0", "mok": String(h.ireum.prefix(20))])
+                    Girok.shared.namgi("chatgeun_cheot", ["jeom": jeomMal.contains("점지도로 안내") ? "1" : "0", "mok": String(h.ireum.prefix(20))])
                     self.mureum = .jasehi
                     self.mureumTtae = Date()
-                    dap(m0 + (jeom ? " 점지도가 있습니다." : "") + " 더 자세한 위치를 말씀드릴까요?", true)
+                    dap(m0 + jeomMal + " 더 자세한 위치를 말씀드릴까요?", true)
                 }
                 return
             }

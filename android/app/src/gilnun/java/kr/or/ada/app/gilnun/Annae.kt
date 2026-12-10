@@ -1710,6 +1710,8 @@ object AnnaeEngine {
     private var jeomDasiTtae = 0L
     private var jeomDasiChatneun = false
     var jeomGeojeolMok: String? = null
+    /** 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도 시작점까지만 위성으로 갈 때의 마지막 목적지 — 시작점 50미터 안에 드시면 점지도로 바꿈 */
+    var jeomKkeutMok: JeomMokjeok? = null
 
     private fun jeomDasiChatgi(w: Jari, y: Yeojeong) {
         val now = System.currentTimeMillis()
@@ -1717,11 +1719,13 @@ object AnnaeEngine {
         if (JeomEngine.georeoJung || JeomEngine.muleum != null || JeomEngine.bulleoneun || jeomGeojeolMok == y.mokjeok.ireum) return
         jeomDasiTtae = now
         jeomDasiChatneun = true
-        val mok = JeomMokjeok(y.mokjeok.ireum, y.mokjeok.juso, y.mokjeok.lat, y.mokjeok.lon)
+        val mok0 = JeomMokjeok(y.mokjeok.ireum, y.mokjeok.juso, y.mokjeok.lat, y.mokjeok.lon)
+        val mok = jeomKkeutMok ?: mok0   // 2.504.0 점지도 시작점으로 가는 중이면 마지막 목적지까지의 점지도를 찾음
         Jeomjido.matneunGilDeul(w.lat, w.lon, mok) { hb ->
             main.post {
                 jeomDasiChatneun = false
-                if (hb.isNullOrEmpty() || yj.jigeum?.mokjeok?.ireum != mok.ireum) return@post
+                if (hb.isNullOrEmpty() || yj.jigeum?.mokjeok?.ireum != mok0.ireum) return@post
+                if (jeomKkeutMok != null) { jeomKkeutMok = null; JeomEngine.yeojeongJeonghagi?.invoke(mok) }
                 JeomEngine.wiseongJungMutgi(mok, hb)
             }
         }
@@ -1780,6 +1784,16 @@ object AnnaeEngine {
         yj.danggyeBakkugi(Danggye.DOCHAK)
         Eum.naegi(EumJong.DOCHAK)
         Jindong.dochak()
+        // 2.504.0 (261210-A108, 이사장님 승인 「1」, 아이폰과 같음) 점지도 시작점에 닿으면 도착이 아니라 그곳부터 점지도로
+        val km = jeomKkeutMok
+        val jc = JeomEngine.ctx
+        if (km != null && jc != null) {
+            jeomKkeutMok = null
+            Girok.namgi("jeom_sijak_dochak", mapOf("mok" to km.ireum.take(20)))
+            malHagi("점지도 시작점에 닿았습니다. 여기서부터 점지도로 안내합니다.")
+            JeomEngine.georeoGagiBoda(jc, km) { q -> if (q != null) YeojeongMal.jeomMureumAllim(q) }
+            return
+        }
         val s = sigye(w, y.mokjeok.lat, y.mokjeok.lon)
         val b = bg
         if (b != null) malHagi("도착했습니다. ${b.ireum} 앞입니다." + (if (b.mal.isEmpty()) "" else " ${b.mal}"))   // 2.16.0 볼거리 — 이름과 만져지는 것

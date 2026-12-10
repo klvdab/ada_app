@@ -570,6 +570,32 @@ object Jeomjido {
     // MARK: 2.109.0 맞는 점지도 후보 모두(아이폰 matneunGilDeul)
 
     /** 등급 높은 것부터(A·B·C·등급 없음), 같으면 목적지에 가까운 것부터 세 개까지. 통신이 막히면 두 번 더 물음 — 끝내 못 받으면 null, 없으면 빈 목록 */
+    /** 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰 mokjeokJeomGil 과 같음) 목적지까지 닿는 점지도 — 내가 시작점에서 멀리 있어도 찾음.
+     *  끝이 목적지 80미터 안이면 그대로, 시작이 목적지 80미터 안이면 되돌아가는 길로. 등급 높은 것, 같으면 시작점이 나에게 가까운 것 */
+    class MokjeokJeom(val id: String, val dwit: Boolean, val sijak: JeomMokjeok, val mal: String, val deunggeup: String)
+    fun mokjeokJeomGil(meLa: Double?, meLo: Double?, mok: JeomMokjeok, kkeut: (MokjeokJeom?) -> Unit) {
+        gakkaun(mok.lat, mok.lon) { r ->
+            if (r == null) { kkeut(null); return@gakkaun }
+            fun sun(d: String): Int { val u = d.uppercase(); return if (u == "A") 0 else if (u == "B") 1 else if (u == "C") 2 else 3 }
+            var best: Triple<MokjeokJeom, Int, Double>? = null
+            for (m in r) {
+                if (m.slat == 0.0 || m.elat == 0.0) continue
+                val ap = Wichi.geori(mok.lat, mok.lon, m.elat, m.elon)
+                val dw = Wichi.geori(mok.lat, mok.lon, m.slat, m.slon)
+                val dwit = if (ap <= 80 && ap <= dw) false else if (dw <= 80) true else continue
+                val sla = if (dwit) m.elat else m.slat; val slo = if (dwit) m.elon else m.slon
+                val sIreum = (if (dwit) m.to else m.from).ifEmpty { "점지도 시작점" }
+                val eo = if (meLa != null && meLo != null) Wichi.geori(meLa, meLo, sla, slo) else 0.0
+                val mal = if (dwit) "${m.to}에서 ${m.from}까지 되돌아가는 점지도" else "${m.from}에서 ${m.to}까지 점지도"
+                val x = MokjeokJeom(m.id, dwit, JeomMokjeok(sIreum, "", sla, slo), mal, m.deunggeup.uppercase())
+                val b = best
+                if (b != null && (b.second < sun(m.deunggeup) || (b.second == sun(m.deunggeup) && b.third <= eo))) continue
+                best = Triple(x, sun(m.deunggeup), eo)
+            }
+            kkeut(best?.first)
+        }
+    }
+
     fun matneunGilDeul(meLa: Double, meLo: Double, mok: JeomMokjeok, kkeut: (List<JeomHubo>?) -> Unit) {
         fun mutgi(beon: Int) {
             gakkaun(meLa, meLo) { r0 ->

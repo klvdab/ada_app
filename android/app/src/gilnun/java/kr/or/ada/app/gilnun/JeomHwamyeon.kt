@@ -258,13 +258,13 @@ object JeomPan {
         var b: View? = null
         if (m.hubo.size > 1) {
             m.hubo.forEachIndexed { i, h ->
-                val bt = t.danchu("점지도로 걷기 — " + (if (i == 0) "권합니다. 첫째" else if (i == 1) "둘째" else "셋째") + ", ${h.deungMal}") { JeomEngine.muleumGoreugi(i); t.dasiGeurigi() }
+                val bt = t.danchu((if (i == 0) "지금 바로 걷기 — 첫째" else if (i == 1) "이 점지도로 바꾸기 — 둘째" else "이 점지도로 바꾸기 — 셋째") + ", ${h.deungMal}") { JeomEngine.muleumGoreugi(i); t.dasiGeurigi() }
                 if (i == 0) b = bt
             }
         } else {
-            b = t.danchu("점지도로 걷기 — 권합니다. ${m.julMal}") { JeomEngine.muleumDap(true); t.dasiGeurigi() }
+            b = t.danchu("지금 바로 걷기 — ${m.julMal}") { JeomEngine.muleumDap(true); t.dasiGeurigi() }
         }
-        t.danchu("위성으로 걷기 — 사람이 다니는 길을 찾아 ${m.mok.ireum}까지") { JeomEngine.muleumDap(false); t.dasiGeurigi() }
+        // 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도가 있으면 위성으로 걷기 단추를 두지 않음. 곧 저절로 첫째 점지도로 걷기 시작
         return b
     }
 

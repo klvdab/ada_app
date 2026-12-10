@@ -514,6 +514,30 @@ enum Jeomjido {
         return []
     }
 
+    /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 목적지까지 닿는 점지도 — 내가 시작점에서 멀리 있어도 찾음.
+    ///   끝이 목적지 80미터 안이면 그대로, 시작이 목적지 80미터 안이면 되돌아가는 길로. 등급 높은 것, 같으면 시작점이 나에게 가까운 것
+    struct MokjeokJeom { let id: String; let dwit: Bool; let sijak: Jangso; let mal: String; let deunggeup: String }
+    static func mokjeokJeomGil(_ me: Wichi?, _ mok: Jangso) async -> MokjeokJeom? {
+        guard let r = await gakkaun(mok.lat, mok.lon) else { return nil }
+        func sun(_ d: String) -> Int { let u = d.uppercased(); return u == "A" ? 0 : (u == "B" ? 1 : (u == "C" ? 2 : 3)) }
+        var best: (MokjeokJeom, Int, Double)?
+        for m in r where m.slat != 0 && m.elat != 0 {
+            let ap = WichiEngine.geori(mok.lat, mok.lon, m.elat, m.elon)
+            let dw = WichiEngine.geori(mok.lat, mok.lon, m.slat, m.slon)
+            let dwit: Bool
+            if ap <= 80 && ap <= dw { dwit = false } else if dw <= 80 { dwit = true } else { continue }
+            let sla = dwit ? m.elat : m.slat, slo = dwit ? m.elon : m.slon
+            let sIreum = dwit ? m.to : m.from
+            let eo = me.map { WichiEngine.geori($0.lat, $0.lon, sla, slo) } ?? 0
+            let mal = dwit ? "\(m.to)에서 \(m.from)까지 되돌아가는 점지도" : "\(m.from)에서 \(m.to)까지 점지도"
+            let x = MokjeokJeom(id: m.id, dwit: dwit, sijak: Jangso(ireum: sIreum.isEmpty ? "점지도 시작점" : sIreum, juso: "", lat: sla, lon: slo),
+                                mal: mal, deunggeup: m.deunggeup.uppercased())
+            if let b = best, b.1 < sun(m.deunggeup) || (b.1 == sun(m.deunggeup) && b.2 <= eo) { continue }
+            best = (x, sun(m.deunggeup), eo)
+        }
+        return best?.0
+    }
+
     /// 걸어가실 곳에 맞는 점지도 — 시작이 가까이(50미터 안) 있고 끝이 목적지 가까이(80미터 안)인 길. 거꾸로 걸어도 맞으면 되돌아가기로.
     static func matneunGil(_ me: Wichi, _ mok: Jangso) async -> (String, [JeomGugan])? {
         guard let r = await gakkaun(me.lat, me.lon) else { return nil }
