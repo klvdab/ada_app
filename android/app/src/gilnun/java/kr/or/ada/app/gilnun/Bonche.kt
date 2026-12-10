@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261209-A107"
+    const val bild = "261210-A108"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,7 +34,8 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
-        Gochim("2.504.0", "261209-A107", "2026-12-09", listOf(
+        Gochim("2.504.0", "261210-A108", "2026-12-10", listOf(
+            "찾은 곳 알림(이사장님 정의·승인 2026-12-10 「1」, 주소 번호와 시 방향만으로는 어떤 곳인지 알 수 없던 일) — 「네, ○○는 9시 방향, 직선 1.2킬로미터. 차로 약 1.8킬로미터, ○○로를 거쳐 약 6분. 근처에 ○○주민센터가 있습니다.」 차 길은 나스 miri.php(카카오 내비, 곧은 거리 500미터 넘을 때), 랜드마크는 나스 ganpan.php(300미터 안, 공공기관·지하철역 먼저, 식당·카페·같은 건물 가게 뺌), 4초 안에 받은 것만. 말씀하신 구·군이 주소와 다르면 먼저 바로잡음. 도움말 「말로 하기 — 찾은 곳 알림」 새로",
             "자봉 새 표시 읽기(이사장님 승인 2026-12-09 「1」) — 음향신호기 있는 곳(신호기 울려 줘 안내)·차 드나드는 곳(멈추고 차 소리 듣기)·볼라드·지하철 출입구·화장실·쉴 곳을 미리 한 번, 그 자리에서 한 번 알림",
             "도움말 「점지도에 담긴 길 표시 — 음향신호기, 차 드나드는 곳, 볼라드」 새로 넣음",
             "지금 날씨를 기상청 자료로(협회 서버, 안 되면 오픈메테오)(이사장님 승인 2026-12-09 「1」)",

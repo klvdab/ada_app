@@ -72,6 +72,8 @@ final class MalHagi: ObservableObject {
     private var huboI = 0
     private var huboTalgeot: Talgeot?
     private var huboHwagin = false
+    private var huboMal = ""      // 2.505.0 찾을 때 하신 말씀(구·군 바로잡기)
+    private var huboSedae = 0     // 2.505.0 차 길·랜드마크를 받는 동안 다른 곳을 찾으면 앞 것은 버림
     private var motBeon = 0
     private var motTtae = Date.distantPast
     private var jadongYeolim = 0
@@ -488,6 +490,7 @@ final class MalHagi: ObservableObject {
         ChaBureugi.shared.mureumBiugi()   // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 차 부르기의 물음(다음 수단·복지카드 메일)도 거둠
         kolDaegi = nil
         hubo = []
+        huboMal = ""; huboSedae &+= 1
         huboI = 0
         huboHwagin = false
         Iljeong.shared.mureumBiugi()      // 2.116.0 일정의 물음도 거둠
@@ -499,6 +502,7 @@ final class MalHagi: ObservableObject {
         ChaBureugi.shared.mureumBiugi()
         kolDaegi = nil
         hubo = []
+        huboMal = ""; huboSedae &+= 1
         huboI = 0
         huboHwagin = false
         let beon = Iljeong.shared.mureumBeon
@@ -2157,6 +2161,7 @@ final class MalHagi: ObservableObject {
                 await MainActor.run {
                     Girok.shared.namgi("jeongryujang_chatgi", ["mal": q, "jr": j.ireum])
                     self.hubo = [Jangso(ireum: j.ireum + " 버스 정류장", juso: ap.isEmpty ? "" : ap + " 둘레", lat: j.lat, lon: j.lon)]
+                    self.huboMal = ""; self.huboSedae &+= 1
                     self.huboI = 0
                     self.huboTalgeot = tg0
                     self.huboAnnae(dap, hwagin: true)
@@ -2170,6 +2175,7 @@ final class MalHagi: ObservableObject {
             let az = MalSajeon.ttuk(a)
             if let f = favs.first(where: { let fz = MalSajeon.ttuk($0.ireum); return !fz.isEmpty && az.contains(fz) }) {
                 hubo = [f.jangso]
+                huboMal = ""; huboSedae &+= 1
                 huboI = 0
                 huboTalgeot = taltgeot
                 huboAnnae(dap, hwagin: hwagin)
@@ -2221,6 +2227,7 @@ final class MalHagi: ObservableObject {
             DispatchQueue.main.async {
                 if let dn = daeanFinal, let y = yk, let bn = MalHagi.chulguBeon(dn.ireum) {
                     self.hubo = [dn]
+                    self.huboMal = ""; self.huboSedae &+= 1
                     self.huboI = 0
                     self.huboTalgeot = taltgeot
                     self.huboHwagin = true
@@ -2272,6 +2279,7 @@ final class MalHagi: ObservableObject {
                     return
                 }
                 self.hubo = rr
+                self.huboMal = qA
                 self.huboI = 0
                 self.huboTalgeot = taltgeot
                 self.huboAnnae(dap, hwagin: hwagin)
@@ -2992,18 +3000,35 @@ final class MalHagi: ObservableObject {
         guard huboI < hubo.count else { return }
         let h = hubo[huboI]
         // 2.26.0 (대표님 지시) "네, 약수역 5번 출구는 1시 방향, 120미터에 있습니다."
+        // 2.505.0 (261210, 이사장님 승인 「1」) 「네, ○○는 9시 방향, 직선 1.2킬로미터. 차로 약 1.8킬로미터, ○○로를 거쳐 약 6분. 근처에 ○○주민센터가 있습니다.」
+        //   말씀하신 구·군이 실제 주소와 다르면 먼저 바로잡음. 차 길·랜드마크는 4초 안에 받은 것만(못 받으면 예전처럼 방향·거리만)
         var m = "네, " + h.ireum
+        let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso)
         if let w = WichiEngine.shared.jigeum {
             let d = WichiEngine.geori(w.lat, w.lon, h.lat, h.lon)
             if d < 30 {
-                m += MalHagi.eun(h.ireum) + " 지금 계신 곳 바로 가까이에 있습니다."
+                m += MalHagi.eun(h.ireum) + " 지금 계신 곳 바로 가까이에 있습니다." + jy
             } else {
                 let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, h.lat, h.lon) - w.banghyang))시 방향, " : ""
-                m += MalHagi.eun(h.ireum) + " \(bang)\(Annae.geoMal(d))에 있습니다."
+                m += MalHagi.eun(h.ireum) + jy + " \(bang)직선 \(Annae.geoMal(d))."
+                let sd = huboSedae &+ 1
+                huboSedae = sd
+                let m0 = m
+                Task { @MainActor [weak self] in
+                    let dh = await ChatgeunMal.batgi(h, w.lat, w.lon, jik: d)
+                    guard let self = self, self.huboSedae == sd else { return }
+                    Girok.shared.namgi("chatgeun_mal", ["cha": dh.cha.isEmpty ? "0" : "1", "geunche": String(dh.geuncheIreum.prefix(20))])
+                    self.huboAnnaeIeoseo(h, m0 + dh.cha + dh.geunche, dap, hwagin: hwagin)
+                }
+                return
             }
         } else {
-            m += "."
+            m += "." + jy
         }
+        huboAnnaeIeoseo(h, m, dap, hwagin: hwagin)
+    }
+
+    private func huboAnnaeIeoseo(_ h: Jangso, _ m: String, _ dap: @escaping (String, Bool) -> Void, hwagin: Bool) {
         mureum = .hubo
         mureumTtae = Date()
         huboHwagin = hwagin
@@ -3745,6 +3770,7 @@ final class MalHagi: ObservableObject {
         mok = nil
         talgeotDaegi = nil
         hubo = []
+        huboMal = ""; huboSedae &+= 1
         huboI = 0
         huboTalgeot = nil
         huboHwagin = false
@@ -3977,6 +4003,7 @@ final class MalHagi: ObservableObject {
             let ap2 = ap
             await MainActor.run {
                 self.hubo = [h]
+                self.huboMal = ""; self.huboSedae &+= 1
                 self.huboI = 0
                 self.huboTalgeot = nil
                 self.huboAnnae({ m, b in dap(ap2 + (m.hasPrefix("네, ") ? String(m.dropFirst(3)) : m), b) }, hwagin: true)
