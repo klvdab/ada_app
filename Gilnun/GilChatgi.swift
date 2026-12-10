@@ -26,6 +26,7 @@ enum GilHwamyeon: Hashable {
     case chaBureugi   // 2.58.0 차 부르기(복지콜·교통약자 콜·정기 호출)
     case chajeun      // 2.93.0 요즘 찾으신 곳
     case gyotong      // 2.93.0 교통편(기차·고속버스·시외버스·여객선)
+    case yemae        // 2.504.0 예매 도우미(고속버스)
 }
 
 /// 길 찾기 탭의 길(화면 쌓임) — 목적지를 정하면 첫 화면으로 곧장 돌아가게
@@ -64,6 +65,7 @@ struct GilChatgiTab: View {
                     case .chaBureugi: ChaBureugiView()
                     case .chajeun: ChajeunView()
                     case .gyotong: GyotongView()
+                    case .yemae: YemaeDoumiView()
                     }
                 }
         }

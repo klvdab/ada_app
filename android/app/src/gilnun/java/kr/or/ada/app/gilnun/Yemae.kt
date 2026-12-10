@@ -1,0 +1,121 @@
+// 2.504.0 (261210-A109, 이사장님 2026-12-11 「시각장애인들이 어렵지 않게 예매하고 이용할 수 있게」·「1」, 아이폰 YemaeDoumi.swift와 같음) 예매 도우미 — 고속버스
+//   이용자 폰 안 길눈 화면에 고속버스통합예매 누리집을 띄우고, 나스 yemae_kobus.js 대본으로 노선·날짜·차편·매수를 길눈이 대신 채움.
+//   빈 자리를 말로 알려 드리고 고르시면 그 자리를 잡아 다음 화면으로. 로그인·비회원 예매·카드 결제·본인인증은 이용자가 직접.
+//   아이디·비밀번호·카드 번호는 길눈이 읽지도 저장하지도 않음. 대본은 나스에 있어 누리집이 바뀌면 나스만 고치면 됨.
+package kr.or.ada.app.gilnun
+
+import android.annotation.SuppressLint
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.JsResult
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.LinearLayout
+import org.json.JSONObject
+
+data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1)
+
+object YemaeDoumi {
+    /** 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀) — chul_k, chul, dochak_k, dochak, nal, 빈자리 있는 시각들 */
+    var majimakChatgi: Array<Any>? = null
+
+    var chapyeon: YemaeChapyeon? = null
+    var allim = ""
+    var binjari: List<Int> = emptyList()
+    var jariDangye = false
+    var jikjeop = false
+    var jadong = true
+    var hwagin: String? = null
+    var hwaginKkeut: JsResult? = null
+    var daebon = ""
+    var web: WebView? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    fun sijak(c: YemaeChapyeon) {
+        chapyeon = c; allim = "고속버스 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; jadong = true; hwagin = null
+        Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
+        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} 고속버스 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
+        Tongsin.geul("yemae_kobus.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
+        MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
+    }
+
+    fun neoki(w: WebView) {
+        val c = chapyeon ?: return
+        if (daebon.isEmpty()) return
+        val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
+        w.evaluateJavascript("window.GILNUN_P = $p;\n$daebon", null)
+    }
+
+    fun jariGoreugi(n: Int) { web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
+
+    fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
+
+    fun dakgi() { chapyeon = null; web?.destroy(); web = null; MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null) }
+
+    class Dari {
+        @JavascriptInterface
+        fun bonae(s: String) {
+            val o = try { JSONObject(s) } catch (e: Exception) { return }
+            val dangye = o.optString("dangye", ""); val mal = o.optString("mal", "")
+            Handler(Looper.getMainLooper()).post {
+                jadong = o.optBoolean("jadong", false)
+                allim = mal
+                if (dangye == "jari") {
+                    val a = o.optJSONArray("binjari"); val l = ArrayList<Int>()
+                    if (a != null) for (i in 0 until a.length()) l.add(a.optInt(i))
+                    binjari = l; jariDangye = true
+                } else if (dangye == "jari_dwe" || dangye == "jikjeop") jariDangye = false
+                if (dangye == "jikjeop") jikjeop = true
+                Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
+                if (mal.isNotEmpty()) Sori.mal(mal)
+                MalHagi.hwalseong?.get()?.dasiGeurigi()
+            }
+        }
+    }
+}
+
+class YemaeHwamyeon : Hwamyeon("고속버스 예매 도우미") {
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun chaeugi(t: GilnunActivity) {
+        val d = YemaeDoumi
+        t.geul(d.allim, true)
+        d.hwagin?.let { h ->
+            t.geul("누리집이 묻습니다. $h")
+            t.danchu("예") { d.hwaginDap(true) }
+            t.danchu("아니요") { d.hwaginDap(false) }
+        }
+        if (d.jariDangye && d.binjari.isNotEmpty()) {
+            t.geul("빈 자리 ${d.binjari.size}석 — 번호를 누르시면 그 자리를 잡습니다")
+            for (n in d.binjari.take(28)) t.danchu("${n}번") { d.jariGoreugi(n) }
+        }
+        var w = d.web
+        if (w == null) {
+            w = WebView(t)
+            w.settings.javaScriptEnabled = true
+            w.settings.domStorageEnabled = true
+            w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
+            w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.neoki(v) } }
+            w.webChromeClient = object : WebChromeClient() {
+                override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean {
+                    if (d.jadong && !d.jikjeop) { result.confirm(); return true }
+                    d.hwaginKkeut = result; d.hwagin = message
+                    Sori.mal("누리집이 묻습니다. $message 예 또는 아니요를 누르십시오.")
+                    MalHagi.hwalseong?.get()?.dasiGeurigi()
+                    return true
+                }
+                override fun onJsAlert(v: WebView, url: String, message: String, result: JsResult): Boolean {
+                    Sori.mal("누리집 알림. $message"); d.allim = message; result.confirm(); return true
+                }
+            }
+            w.loadUrl("https://www.kobus.co.kr/mrs/rotinf.do")
+            d.web = w
+        }
+        (w.parent as? ViewGroup)?.removeView(w)
+        w.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(900))
+        t.buchigi(w)
+        t.danchu("예매 도우미 닫기") { d.dakgi() }
+    }
+}

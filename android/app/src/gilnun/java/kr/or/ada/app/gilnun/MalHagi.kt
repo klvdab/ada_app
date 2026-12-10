@@ -1771,6 +1771,19 @@ object MalHagi {
             hwalseong?.get()?.cheotHwamyeonEuro(MalgilHwamyeon())
             return true
         }
+        // 2.504.0 (261210-A109, 이사장님 12-11 「예매하고 이용할 수 있게」, 아이폰과 같음) 「17시 차 예매해 줘」 — 방금 찾은 고속버스에서 그 시각 차편으로 예매 도우미를 엶
+        val mc = YemaeDoumi.majimakChatgi
+        val yr = if (z.contains("예매") && !z.contains("에서") && mc != null) Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(z) else null
+        if (yr != null && mc != null) {
+            var h = yr.groupValues[1].toInt(); val mi = yr.groupValues[3].toIntOrNull() ?: -1
+            if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12
+            @Suppress("UNCHECKED_CAST") val sigan = mc[5] as List<String>
+            val sg = sigan.firstOrNull { it.take(2).toIntOrNull() == h && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) }
+            if (sg == null) { dap("방금 찾은 차편에 ${yr.value} 빈자리 차편이 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
+            dap("${mc[1]}에서 ${mc[3]} 가는 $sg 차편 예매 화면을 엽니다.", false)
+            YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg))
+            return true
+        }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
         val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
             Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
@@ -1789,8 +1802,14 @@ object MalHagi {
                     val mm = o?.optString("mal", "") ?: ""
                     if (jong == "gosok" && dasi && mm.contains("바로 잇는 고속버스 노선이 없습니다")) { mutgi("siwoe", false); return@json }
                     Girok.namgi("yemae_$jong", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
+                    // 예매 도우미가 쓸 수 있게 고속버스 결과를 기억(「17시 차 예매해 줘」)
+                    if (jong == "gosok" && o != null && o.has("chul_k")) {
+                        val sg = ArrayList<String>(); val a = o.optJSONArray("chapyeon")
+                        if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; if (!x.optBoolean("maejin")) sg.add(x.optString("sigan")) }
+                        YemaeDoumi.majimakChatgi = arrayOf(o.optString("chul_k"), o.optString("chul", chul), o.optString("dochak_k"), o.optString("dochak", dochak), o.optString("nal", nal), sg)
+                    }
                     val hubo = o?.has("hubo") == true
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다."; "siwoe" -> " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다."; "hanggong" -> " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오." }
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다."; "hanggong" -> " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> " 여객선 예매는 가보고싶은섬 누리집이나 터미널 창구에서 하십시오." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
                 }
             }

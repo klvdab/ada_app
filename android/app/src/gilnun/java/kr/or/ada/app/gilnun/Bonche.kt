@@ -35,6 +35,7 @@ object Pan {
 
     val girok = listOf(
         Gochim("2.504.0", "261210-A109", "2026-12-10", listOf(
+            "고속버스 예매 도우미(이사장님 2026-12-11, 아이폰과 같음) — 「17시 차 예매해 줘」 하면 길눈 안 웹 화면에서 노선·날짜·차편·매수를 채우고 빈 자리 번호 단추로 자리를 잡음(나스 yemae_kobus.js). 로그인·결제는 이용자가 직접. 도움말",
             "비행기·여객선 찾기(이사장님 2026-12-11 2시 19분, 아이폰과 같음) — 말로 「김포에서 제주 가는 비행기 찾아 줘」, 「목포에서 홍도 가는 여객선 찾아 줘」(나스 yemae.php a=hanggong·bae). 도움말",
             "시외버스 빈자리 찾기(이사장님 2026-12-11 2시 15분, 아이폰과 같음) — 말로 「동서울에서 춘천 가는 시외버스 찾아 줘」, 고속버스 노선이 없으면 시외버스로 한 번 더(나스 yemae.php). 도움말",
             "고속버스 빈자리 찾기(이사장님 2026-12-11 1시 47분 「1」, 아이폰과 같음) — 말로 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」 하면 나스 yemae.php 로 빈자리 있는 차편 셋과 걸리는 시간을 말함. 예매·결제는 하지 않음. 도움말",
@@ -1086,6 +1087,22 @@ object Tongsin {
                 if (!dasi) break
             }
             val r = o
+            main.post { kkeut(r) }
+        }
+    }
+
+    /** 2.504.0 (261210-A109) 글 하나 받기(예매 도우미 대본 등) — 결과는 화면 줄(main)에서. 못 받으면 null */
+    fun geul(pail: String, q: Map<String, String>, handO: Int = 8000, kkeut: (String?) -> Unit) {
+        il.execute {
+            var t: String? = null
+            try {
+                val c = URL(juso(pail, q)).openConnection() as HttpURLConnection
+                c.connectTimeout = handO; c.readTimeout = handO
+                c.setRequestProperty("User-Agent", Bangsong.UA)
+                if (c.responseCode == 200) t = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                c.disconnect()
+            } catch (e: Exception) {}
+            val r = t
             main.post { kkeut(r) }
         }
     }

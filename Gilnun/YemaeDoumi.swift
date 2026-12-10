@@ -1,0 +1,152 @@
+// 2.504.0 (261210-I108, 이사장님 2026-12-11 「시각장애인들이 어렵지 않게 예매하고 이용할 수 있게」·「1」) 예매 도우미 — 고속버스
+//   이용자 폰 안 길눈 화면에 고속버스통합예매 누리집을 띄우고, 나스 yemae_kobus.js 대본으로 노선·날짜·차편·매수를 길눈이 대신 채움.
+//   빈 자리를 말로 알려 드리고 고르시면 그 자리를 잡아 다음 화면으로. 로그인·비회원 예매·카드 결제·본인인증은 이용자가 직접(길눈은 칸만 말로 안내).
+//   아이디·비밀번호·카드 번호는 길눈이 읽지도 저장하지도 않음 — 이 화면은 이용자 폰의 누리집 그대로이고, 대본은 결제 칸에 손대지 않음.
+//   대본은 나스에 있어 누리집이 바뀌면 앱을 다시 내지 않고 나스만 고치면 됨.
+import SwiftUI
+import WebKit
+
+/// 고속버스 한 차편 예매에 필요한 것 — yemae.php a=gosok 의 답에서 만듦
+struct YemaeChapyeon: Equatable {
+    var chulK: String
+    var chul: String
+    var dochakK: String
+    var dochak: String
+    var nal: String      // YYYYMMDD
+    var sigan: String    // HH:MM
+    var maesu: Int = 1
+}
+
+final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    static let shared = YemaeDoumi()
+
+    /// 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀)
+    var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String])?
+
+    @Published var chapyeon: YemaeChapyeon?
+    @Published var allim = ""
+    @Published var binjari: [Int] = []
+    @Published var jariDangye = false
+    @Published var jikjeop = false
+    @Published var hwagin: String?       // 직접 답하실 누리집 확인 창
+    private var hwaginKkeut: ((Bool) -> Void)?
+    private var jadong = true
+    private var daebon = ""
+    weak var web: WKWebView?
+
+    func sijak(_ c: YemaeChapyeon) {
+        chapyeon = c; allim = "고속버스 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; jadong = true; hwagin = nil
+        Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
+        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) 고속버스 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
+        TabGil.shared.tab = 0
+        GilGil.shared.cheotHwamyeon()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
+        Task {
+            if let d = try? await Tongsin.shared.getSae("yemae_kobus.js", [:]), let s = String(data: d, encoding: .utf8) {
+                await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
+            }
+        }
+    }
+
+    /// 누리집 화면마다 값과 대본을 넣음
+    private func neoki(_ w: WKWebView) {
+        guard let c = chapyeon, !daebon.isEmpty else { return }
+        let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu)]
+        guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
+        w.evaluateJavaScript("window.GILNUN_P = \(ps);\n" + daebon, completionHandler: nil)
+    }
+
+    func jariGoreugi(_ n: Int) {
+        web?.evaluateJavaScript("window.gilnunJari && window.gilnunJari([\(n)])", completionHandler: nil)
+    }
+
+    func dakgi() {
+        chapyeon = nil; web = nil
+        GilGil.shared.cheotHwamyeon()
+    }
+
+    // MARK: 대본이 보내는 말
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let s = m.body as? String, let d = s.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        let dangye = (o["dangye"] as? String) ?? ""
+        let mal = (o["mal"] as? String) ?? ""
+        jadong = (o["jadong"] as? Bool) ?? false
+        DispatchQueue.main.async {
+            self.allim = mal
+            if dangye == "jari" {
+                self.binjari = ((o["binjari"] as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.intValue ?? Int("\($0)") }
+                self.jariDangye = true
+            } else if dangye == "jari_dwe" || dangye == "jikjeop" {
+                self.jariDangye = false
+            }
+            if dangye == "jikjeop" { self.jikjeop = true }
+            Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
+            if !mal.isEmpty { SoriEngine.shared.mal(mal) }
+        }
+    }
+
+    // MARK: 누리집
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { neoki(w) }
+
+    /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if jadong && !jikjeop { completionHandler(true); return }
+        hwaginKkeut = completionHandler
+        hwagin = message
+        SoriEngine.shared.mal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
+    }
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        SoriEngine.shared.mal("누리집 알림. \(message)")
+        allim = message
+        completionHandler()
+    }
+    func hwaginDap(_ ye: Bool) { hwaginKkeut?(ye); hwaginKkeut = nil; hwagin = nil }
+}
+
+struct YemaeWeb: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView {
+        let cf = WKWebViewConfiguration()
+        cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
+        let w = WKWebView(frame: .zero, configuration: cf)
+        w.navigationDelegate = YemaeDoumi.shared
+        w.uiDelegate = YemaeDoumi.shared
+        YemaeDoumi.shared.web = w
+        if let u = URL(string: "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
+        return w
+    }
+    func updateUIView(_ w: WKWebView, context: Context) {}
+    static func dismantleUIView(_ w: WKWebView, coordinator: ()) {
+        w.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
+    }
+}
+
+struct YemaeDoumiView: View {
+    @ObservedObject private var d = YemaeDoumi.shared
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(d.allim).font(.title3).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently)
+            if let h = d.hwagin {
+                Text("누리집이 묻습니다. \(h)")
+                HStack {
+                    Button("예") { d.hwaginDap(true) }.buttonStyle(KeunDanchu())
+                    Button("아니요") { d.hwaginDap(false) }.buttonStyle(KeunDanchu())
+                }
+            }
+            if d.jariDangye && !d.binjari.isEmpty {
+                Text("빈 자리 \(d.binjari.count)석 — 번호를 누르시면 그 자리를 잡습니다").font(.headline)
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(d.binjari, id: \.self) { n in
+                            Button("\(n)번") { d.jariGoreugi(n) }.buttonStyle(KeunDanchu())
+                        }
+                    }
+                }
+            }
+            YemaeWeb()
+            Button("예매 도우미 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
+        }
+        .padding(.horizontal)
+        .navigationTitle("고속버스 예매 도우미")
+    }
+}
