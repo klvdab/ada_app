@@ -1772,7 +1772,7 @@ object MalHagi {
             return true
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
-        val gosokMat = if (z.contains("고속버스") && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
+        val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
             Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
         if (gosokMat != null) {
             val chul = gosokMat.groupValues[1]; val dochak = gosokMat.groupValues[2]
@@ -1783,12 +1783,18 @@ object MalHagi {
             val sm = Regex("([0-9]{1,2})시").find(z)
             if (sm != null) { var h = sm.groupValues[1].toInt(); if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12; si = h.toString() }
             else if (il == 0) si = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY).toString()
-            Tongsin.json("yemae.php", mapOf("a" to "gosok", "chul" to chul, "dochak" to dochak, "nal" to nal, "si" to si), 15000) { o ->
-                val mm = o?.optString("mal", "") ?: ""
-                Girok.namgi("yemae_gosok", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
-                val hubo = o?.has("hubo") == true
-                main.post { dap((if (mm.isEmpty()) "고속버스 차편을 지금 받지 못했습니다." else mm) + (if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다."), false) }
+            // 시외버스라고 하시면 시외버스만, 고속버스인데 바로 잇는 노선이 없으면 시외버스로 한 번 더(12-11 2시 15분)
+            fun mutgi(jong: String, dasi: Boolean) {
+                Tongsin.json("yemae.php", mapOf("a" to jong, "chul" to chul, "dochak" to dochak, "nal" to nal, "si" to si), 15000) { o ->
+                    val mm = o?.optString("mal", "") ?: ""
+                    if (jong == "gosok" && dasi && mm.contains("바로 잇는 고속버스 노선이 없습니다")) { mutgi("siwoe", false); return@json }
+                    Girok.namgi("yemae_$jong", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
+                    val hubo = o?.has("hubo") == true
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else if (jong == "gosok") " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다." else " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다."
+                    main.post { dap((if (mm.isEmpty()) "버스 차편을 지금 받지 못했습니다." else mm) + kkori, false) }
+                }
             }
+            mutgi(if (z.contains("시외버스")) "siwoe" else "gosok", true)
             return true
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」, 아이폰과 같음) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실(나스 yeokpyeonui.php)

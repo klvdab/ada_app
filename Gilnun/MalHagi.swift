@@ -2516,7 +2516,7 @@ final class MalHagi: ObservableObject {
         }
         // 2.504.0 (261210-I108, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
         //   나스 yemae.php 가 고속버스통합예매 노선조회를 대신 물어 빈자리 있는 차편 셋(시각·등급·빈자리·요금)을 말함. 로그인·결제는 하지 않음
-        if z.contains("고속버스") && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")),
+        if (z.contains("고속버스") || z.contains("시외버스")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")),
            case let zz = z.replacingOccurrences(of: "(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)", with: "|", options: .regularExpression),
            let m = zz.range(of: "([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)", options: .regularExpression) {
             let ss = String(zz[m])
@@ -2535,12 +2535,18 @@ final class MalHagi: ObservableObject {
                 si = String(Calendar.current.component(.hour, from: Date()))
             }
             Task { @MainActor in
-                var mal = "고속버스 차편을 지금 받지 못했습니다."
+                // 시외버스라고 하시면 시외버스만, 고속버스인데 바로 잇는 노선이 없으면 시외버스로 한 번 더(12-11 2시 15분)
+                var jong = z.contains("시외버스") ? "siwoe" : "gosok"
+                var mal = "버스 차편을 지금 받지 못했습니다."
                 var hubo = false
-                if let d = try? await Tongsin.shared.getSae("yemae.php", ["a": "gosok", "chul": chul, "dochak": dochak, "nal": fm.string(from: nal), "si": si]),
-                   let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mm = o["mal"] as? String, !mm.isEmpty { mal = mm; hubo = o["hubo"] != nil }
-                Girok.shared.namgi("yemae_gosok", ["chul": chul, "dochak": dochak, "il": String(il)])
-                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다."), false)
+                for _ in 0..<2 {
+                    if let d = try? await Tongsin.shared.getSae("yemae.php", ["a": jong, "chul": chul, "dochak": dochak, "nal": fm.string(from: nal), "si": si]),
+                       let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mm = o["mal"] as? String, !mm.isEmpty { mal = mm; hubo = o["hubo"] != nil }
+                    if jong == "gosok" && mal.contains("바로 잇는 고속버스 노선이 없습니다") { jong = "siwoe"; continue }
+                    break
+                }
+                Girok.shared.namgi("yemae_" + jong, ["chul": chul, "dochak": dochak, "il": String(il)])
+                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매는 고속버스 전화 1644-9030으로 하실 수 있습니다." : " 예매는 시외버스 전화 1644-3070으로 하실 수 있습니다.")), false)
             }
             return true
         }
