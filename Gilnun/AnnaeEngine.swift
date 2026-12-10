@@ -1776,7 +1776,8 @@ final class AnnaeEngine: ObservableObject {
         if let b = bg {   // 2.48.0 볼거리 — 이름과 만져지는 것
             malHagi("도착했습니다. \(b.ireum) 앞입니다." + (b.mal.isEmpty ? "" : " \(b.mal)"))
         } else {
-            malHagi("도착했습니다. \(y.mokjeok.ireum)입니다\(s == 0 ? "" : ". \(s)시 방향 가까이에 있습니다").")
+            // 2.504.0 (261210-I107, 이사장님 승인 「1」) 찾을 때 받아 둔 근처 랜드마크로 끝맺음(도착 때 새로 묻지 않음)
+            malHagi("도착했습니다. \(y.mokjeok.ireum)입니다\(s == 0 ? "" : ". \(s)시 방향 가까이에 있습니다")." + ChatgeunMal.dochakMal(y.mokjeok.lat, y.mokjeok.lon))
         }
         // 2.15.0 걸어서 닿으면 카메라로 문 찾기(2.16.0 모든 폰)
         // 2.66.0 (261013-I20, 이사장님 승인 2026-10-13) 담아 둔 문 자리가 있으면 시계 방향·걸음 수로 먼저 이끌고, 문 앞에서 카메라가 거듦

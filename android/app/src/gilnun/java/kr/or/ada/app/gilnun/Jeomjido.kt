@@ -437,7 +437,11 @@ data class JeomGil(
                 Jeomjido.gul(o, "id"), Jeomjido.gul(o, "title"), Jeomjido.gul(o, "from"), Jeomjido.gul(o, "to"),
                 Jeomjido.gul(o, "who"), Jeomjido.gul(o, "made"), Jeomjido.su(o, "dist") ?: 0.0, pts, marks,
                 o.optBoolean("nae", false), o.optBoolean("matgim", false), o.optBoolean("ollim", false),
-                Jeomjido.su(o, "stride")?.takeIf { it > 0.3 && it < 1.2 },
+                // 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰과 같음) 그린 분 보폭이 잘못 재어졌어도 길을 버리지 않음 —
+                //   세 번 잰 보폭 가운데값, 없으면 내 보폭(그린 분 걸음 수를 그대로 말씀드림). 위성 거리로 메우지 않음
+                (Jeomjido.su(o, "stride")?.takeIf { it > 0.3 && it < 1.2 }
+                    ?: bopokJeom?.map { it[1] }?.filter { it > 0.2 && it < 1.2 }?.sorted()?.let { bs -> if (bs.isEmpty()) null else bs[bs.size / 2] }
+                    ?: Seoljeong.bopok.let { b -> if (b > 0.3 && b < 1.2) b else 0.7 }),
                 Jeomjido.gul(o, "deunggeup"),
                 o.optJSONArray("gochil_st")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList(),
                 bopokJeom,

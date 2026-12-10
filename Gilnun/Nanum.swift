@@ -259,6 +259,18 @@ enum GilButak {
     static func hagi(_ a: String, _ id: String, _ deo: [(String, String)] = []) async -> Bool {
         await Nas.get("butak.php", [("a", a), ("id", id)] + deo) != nil
     }
+
+    /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 몸 방향 기록이 없어 따라 걸을 수 없는 점지도는 다시 그려 달라고 길 부탁하기에 올림.
+    ///   위성으로 메우지 않음. 같은 길(점지도 번호)로 아직 끝나지 않은 부탁이 있으면 다시 올리지 않음
+    static func dasiGeurimButak(_ g: JeomGil) async {
+        let jin = g.pts.filter { $0.lat != 0 && $0.lon != 0 }
+        guard let a = jin.first, let z = jin.last else { return }
+        if let l = await mok(), l.contains(where: { !$0.doen && $0.mal.contains(g.id) }) { return }
+        let mal = "점지도 다시 그려 주세요(\(g.id)) — 그린 분의 몸 방향 기록이 없어 길눈으로 따라 걸을 수 없는 길입니다."
+        let e = await olligi(chul: Jangso(ireum: g.from, juso: "", lat: a.lat, lon: a.lon), chulMal: g.from,
+                             mok: Jangso(ireum: g.to, juso: "", lat: z.lat, lon: z.lon), mokMal: g.to, ttae: "", mal: mal, nugu: "길눈")
+        Girok.shared.namgi("jeom_dasi_butak", ["id": g.id, "ok": e == nil ? "1" : "0"])
+    }
 }
 
 // MARK: 알림(공지)

@@ -373,7 +373,7 @@ object JeomEngine {
         byeonhwa?.invoke()
         var q: String
         if (hb.size == 1) {
-            q = "이 길에는 점지도가 있습니다. ${cheot.deungMal}입니다. 점지도로 걸을까요, 위성으로 걸을까요? 점지도가 더 정확합니다. 네 하시면 점지도로 걷습니다."
+            q = "이 길에는 점지도가 있습니다. ${cheot.deungMal}입니다. 점지도로 걸을까요? 네 하시면 점지도로 걷습니다."
         } else {
             val beonho = listOf("첫째", "둘째", "셋째")
             q = "이 길에는 점지도가 ${hb.size}개 있습니다. "
@@ -481,8 +481,10 @@ object JeomEngine {
         val gj = g0.georeumJwapyo()
         if (gj == null) {
             ieogaJiugi()
-            mal("이 점지도에는 그린 분의 걸음과 몸 방향 기록이 없어 따라 걷기를 할 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다. 자봉으로 다시 그린 길을 골라 주십시오.", MalGeup.GYEONGGO)
+            // 2.504.0 (261210-A108, 이사장님 승인 「1」, 아이폰과 같음) 점지도를 말할 때 위성으로 견주지 않음 — 다시 그려 달라는 부탁을 올림
+            mal("이 점지도에는 그린 분의 걸음과 몸 방향 기록이 모자라 따라 걸을 수 없습니다. 이 길을 다시 그려 달라는 부탁을 길 부탁하기에 올리겠습니다. 다른 점지도를 골라 주십시오.", MalGeup.GYEONGGO)
             Girok.namgi("jeom_georeum_eopsseum", mapOf("id" to g0.id))
+            NnGilButak.dasiGeurimButak(g0)
             byeonhwa?.invoke(); return
         }
         val g = if (dw) gj.dwit() else gj
@@ -720,7 +722,7 @@ object JeomEngine {
 
     private fun jigeumEodiMal(): String =
         // 다음 판(261201) 걸음 좌표 길은 위성을 쓰지 않으므로 위치 오차 말을 하지 않음
-        if (gil?.georeumJwa == true) "남은 거리는 ${georiMal(namEun)}입니다. 위성 없이 걸음과 몸 방향으로 셈하고 있습니다."
+        if (gil?.georeumJwa == true) "남은 거리는 ${georiMal(namEun)}입니다. 걸음과 몸 방향으로 셈하고 있습니다."
         else "남은 거리는 ${georiMal(namEun)}입니다. 위치 오차는 약 ${max(1, Jeomjido.bannol(acc).toInt())}미터입니다." +
             (if (geoMode) " 지금은 걸음으로 이어 셈하고 있습니다." else "")
 
@@ -1469,7 +1471,7 @@ object JeomEngine {
             if (!S.pokgiMal && now - S.sijakT > 15000 && j != null && j0 != null && abs(j - j0) >= 8) {
                 S.pokgiMal = true
                 val kkadak = if (S.jumeoni) "폰이 향한 쪽이 자꾸 바뀌어" else (if (S.stepSu == 0) "걸음 감지를 쓸 수 없어" else (if (nachimban == null) "나침반을 쓸 수 없어" else "걸음 감지가 끊겨"))
-                mal("$kkadak 지금은 좌우 한 걸음 벗어남을 알려 드릴 수 없습니다. 위성은 쓰지 않고 걸음 수로만 점지도 위를 나아갑니다. 폰을 가슴 앞에 세워 들어 주시면 한 걸음 안내로 돌아갑니다.", MalGeup.GYEONGGO)   // 2.35.0 솔직하게
+                mal("$kkadak 지금은 좌우 한 걸음 벗어남을 알려 드릴 수 없습니다. 걸음 수로만 점지도 위를 나아갑니다. 폰을 가슴 앞에 세워 들어 주시면 한 걸음 안내로 돌아갑니다.", MalGeup.GYEONGGO)   // 2.35.0 솔직하게
                 Girok.namgi("jeom_wiseongsem", mapOf("k" to kkadak))
             }
             val beoseo = g > max(8.0, ac * 1.2)

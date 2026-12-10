@@ -484,7 +484,9 @@ struct ChatgiGyeolgwaView: View {
 
     private func geoMal(_ j: Jangso) -> String {
         guard let w = WichiEngine.shared.jigeum else { return "" }
-        return ", " + Annae.geoMal(WichiEngine.geori(w.lat, w.lon, j.lat, j.lon))
+        // 2.504.0 (261210-I107, 이사장님 승인 「1」) 검색 목록에도 시 방향 — 「9시 방향 약 1.2킬로미터」
+        let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, j.lat, j.lon) - w.banghyang))시 방향 약 " : ""
+        return ", " + bang + Annae.geoMal(WichiEngine.geori(w.lat, w.lon, j.lat, j.lon))
     }
 
     private func chatgi() {

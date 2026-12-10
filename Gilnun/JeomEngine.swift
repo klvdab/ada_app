@@ -309,7 +309,7 @@ final class JeomEngine: ObservableObject {
         Girok.shared.namgi("jeom_hubo", ["su": hb.count, "deung": hb.map { $0.deunggeup.isEmpty ? "-" : $0.deunggeup }.joined(separator: ",")])
         var q: String
         if hb.count == 1 {
-            q = "이 길에는 점지도가 있습니다. \(cheot.deungMal)입니다. 점지도로 걸을까요, 위성으로 걸을까요? 점지도가 더 정확합니다. 네 하시면 점지도로 걷습니다."
+            q = "이 길에는 점지도가 있습니다. \(cheot.deungMal)입니다. 점지도로 걸을까요? 네 하시면 점지도로 걷습니다."
         } else {
             let beonho = ["첫째", "둘째", "셋째"]
             q = "이 길에는 점지도가 \(hb.count)개 있습니다. "
@@ -415,8 +415,10 @@ final class JeomEngine: ObservableObject {
         //   위성은 건물 사이·지하에서 수십 미터씩 튀어 꺾이는 곳·거리·표시 자리를 틀리게 만듦. 걸음과 각도 기록이 없는 길은 걷지 않고 솔직히 알림
         guard let gj = g0.georeumJwapyo() else {
             ieogaJiugi()
-            mal("이 점지도에는 그린 분의 걸음과 몸 방향 기록이 없어 따라 걷기를 할 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다. 자봉으로 다시 그린 길을 골라 주십시오.", .gyeonggo)
+            // 2.504.0 (261210-I107, 이사장님 승인 「1」) 점지도를 말할 때 위성으로 견주지 않음 — 다시 그려 달라는 부탁을 올림
+            mal("이 점지도에는 그린 분의 걸음과 몸 방향 기록이 모자라 따라 걸을 수 없습니다. 이 길을 다시 그려 달라는 부탁을 길 부탁하기에 올리겠습니다. 다른 점지도를 골라 주십시오.", .gyeonggo)
             Girok.shared.namgi("jeom_georeum_eopsseum", ["id": g0.id])
+            Task { await GilButak.dasiGeurimButak(g0) }
             return
         }
         let g = dw ? gj.dwit() : gj
@@ -656,7 +658,7 @@ final class JeomEngine: ObservableObject {
     func jigeumEodi() {
         guard gil != nil else { return }
         guard me != nil else { mal("지금 자리를 잡는 중입니다. 잠시만 기다려 주십시오."); return }
-        if gil?.georeumJwa == true { mal("남은 거리는 \(georiMal(namEun))입니다. 위성 없이 걸음과 몸 방향으로 셈하고 있습니다."); return }   // 다음 판(261201)
+        if gil?.georeumJwa == true { mal("남은 거리는 \(georiMal(namEun))입니다. 걸음과 몸 방향으로 셈하고 있습니다."); return }   // 다음 판(261201)
         mal("남은 거리는 \(georiMal(namEun))입니다. 위치 오차는 약 \(max(1, Int(acc.rounded())))미터입니다." + (geoMode ? " 지금은 걸음으로 이어 셈하고 있습니다." : ""))
     }
 
@@ -1398,7 +1400,7 @@ final class JeomEngine: ObservableObject {
             if !S.pokgiMal && now.timeIntervalSince(S.sijakT) > 15, let j = S.jin, let j0 = S.jinSijak, abs(j - j0) >= 8 {
                 S.pokgiMal = true
                 let kkadak = S.jumeoni ? "폰이 향한 쪽이 자꾸 바뀌어" : (S.stepSu == 0 ? "걸음 감지를 쓸 수 없어" : (nachimban == nil ? "나침반을 쓸 수 없어" : "걸음 감지가 끊겨"))
-                mal(kkadak + " 지금은 좌우 한 걸음 벗어남을 알려 드릴 수 없습니다. 위성은 쓰지 않고 걸음 수로만 점지도 위를 나아갑니다. 폰을 가슴 앞에 세워 들어 주시면 한 걸음 안내로 돌아갑니다.", .gyeonggo)   // 2.63.0 솔직하게
+                mal(kkadak + " 지금은 좌우 한 걸음 벗어남을 알려 드릴 수 없습니다. 걸음 수로만 점지도 위를 나아갑니다. 폰을 가슴 앞에 세워 들어 주시면 한 걸음 안내로 돌아갑니다.", .gyeonggo)   // 2.63.0 솔직하게
                 Girok.shared.namgi("jeom_wiseongsem", ["k": kkadak])
             }
             let beoseo = g > max(8, ac * 1.2)

@@ -1783,7 +1783,7 @@ object AnnaeEngine {
         val s = sigye(w, y.mokjeok.lat, y.mokjeok.lon)
         val b = bg
         if (b != null) malHagi("도착했습니다. ${b.ireum} 앞입니다." + (if (b.mal.isEmpty()) "" else " ${b.mal}"))   // 2.16.0 볼거리 — 이름과 만져지는 것
-        else malHagi("도착했습니다. ${y.mokjeok.ireum}입니다${if (s == 0) "" else ". ${s}시 방향 가까이에 있습니다"}.")
+        else malHagi("도착했습니다. ${y.mokjeok.ireum}입니다${if (s == 0) "" else ". ${s}시 방향 가까이에 있습니다"}." + ChatgeunMal.dochakMal(y.mokjeok.lat, y.mokjeok.lon))   // 2.504.0 (261210-A108) 찾을 때 받아 둔 근처 랜드마크로 끝맺음
         // 걸어서 닿으면 카메라로 문 찾기(카메라 묶음이 dochakHook 을 채움)
         // 2.38.0 (261013-A26, 이사장님 승인 2026-10-13) 담아 둔 문 자리가 있으면 시계 방향·걸음 수로 먼저 이끌고, 문 앞에서 카메라가 거듦(아이폰 2.66.0과 같음)
         val mk = y.mokjeok

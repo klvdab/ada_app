@@ -494,7 +494,10 @@ class ChatgiGyeolgwaHwamyeon(private val mal: String) : Hwamyeon("$mal 찾기") 
 
     private fun geoMal(j: Jangso): String {
         val w = Wichi.jigeum ?: return ""
-        return ", " + Annae.geoMal(Wichi.geori(w.lat, w.lon, j.lat, j.lon))
+        // 2.504.0 (261210-A108, 이사장님 승인 「1」, 아이폰과 같음) 검색 목록에도 시 방향 — 「9시 방향 약 1.2킬로미터」
+        val b = Wichi.hapBang
+        val bang = if (b < 0) "" else "${Jeomjido.sigyeBanghyang(b, Jeomjido.bangwi(w.lat, w.lon, j.lat, j.lon))}시 방향 약 "
+        return ", " + bang + Annae.geoMal(Wichi.geori(w.lat, w.lon, j.lat, j.lon))
     }
 
     private fun chatgi() {

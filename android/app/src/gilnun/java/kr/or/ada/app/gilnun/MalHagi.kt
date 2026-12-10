@@ -117,6 +117,9 @@ object MalHagi {
     // 2.31.0 (261009-A19, 이사장님 승인 2026-10-09 남산, 아이폰 2.60.0과 같음)
     /** 「여기로 안내할까요?」「목적지를 ○○로 변경하실 건가요?」라고 여쭌 곳(곳, 탈것) */
     private var mokjeokDaegi: Pair<Jangso, Talgeot?>? = null
+    /** 2.504.0 (261210-A108, 이사장님 승인 「1」, 아이폰과 같음) 두 단계 대답 — 「더 자세한 위치를 말씀드릴까요?」를 여쭌 곳·미리 받아 둔 자세한 말·이어 갈 일 */
+    private class JasehiDaegi(val j: Jangso, val jik: Double, val ieoseo: (String) -> Unit, var ttae: Long, var deohal: ChatgeunMal.Deohal? = null)
+    private var jasehiDaegi: JasehiDaegi? = null
     private var mokjeokDaegiTtae = 0L
     /** 2.39.0 「어디까지 가십니까」를 여쭌 때 — 전화로 끊기면 다시 여쭘 */
     private var mokjeokMutneunTtae = 0L
@@ -1123,6 +1126,16 @@ object MalHagi {
                 if (ani) { dap("알겠습니다. ${ho}, 어디로 가실까요?", true); return }
             }
         }
+        // 1-2-2b. 2.504.0 (261210-A108, 아이폰 case .jasehi 와 같음) 「더 자세한 위치를 말씀드릴까요?」 — 예·자세히는 자세한 말, 아니요·됐어는 건너뜀, 다른 곳은 다시 여쭘
+        val jsd = jasehiDaegi
+        if (jsd != null) {
+            if (now - jsd.ttae >= 120000) jasehiDaegi = null
+            else if (majimak == "jasehi") {
+                if (z.contains("다른곳") || z.contains("다른데")) { jasehiDaegi = null; dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
+                if (z.length <= 10 && (z.contains("자세히") || (ye && !ani))) { jasehiDap(true); return }
+                if (z.length <= 10 && (ani || z.contains("됐어") || z.contains("괜찮아"))) { jasehiDap(false); return }
+            }
+        }
         // 1-2-3. 2.31.0 「여기로 안내할까요?」「목적지를 변경하실 건가요?」의 대답 — 네일 때만 그곳으로(아이폰 case .hubo 와 같음)
         val md = mokjeokDaegi
         if (md != null) {
@@ -1892,7 +1905,7 @@ object MalHagi {
                         if (j == null) { dap("그 둘레의 버스 정류장을 찾지 못했습니다. 다른 이름으로 말씀해 주십시오.", true); return@post }
                         Girok.namgi("jeongryujang_chatgi", mapOf("mal" to q, "jr" to j.ireum))
                         val jg = Jangso(j.ireum + " 버스 정류장", if (ap.isEmpty()) "" else "$ap 둘레", j.lat, j.lon)
-                        jariMalBatgi(jg, "") { jm -> mokjeokMutgi(jg, tg, jm, dap) }
+                        jariMalBatgi(jg, "", dap) { jm -> mokjeokMutgi(jg, tg, jm, dap) }
                     }
                 }
             }
@@ -1910,7 +1923,7 @@ object MalHagi {
         }
         YeojeongMal.jeulgyeoChatgi(MalSajeon.ttuk(q))?.let { j ->
             // 2.31.0 가시는 곳이 있으면(또는 가자는 말이 없으면) 바꿀지 먼저 여쭘
-            if (!(gagiMal || tg != null) || YeojeongEngine.jigeum != null) jariMalBatgi(j, "") { jm -> mokjeokMutgi(j, tg, jm, dap) }
+            if (!(gagiMal || tg != null) || YeojeongEngine.jigeum != null) jariMalBatgi(j, "", dap) { jm -> mokjeokMutgi(j, tg, jm, dap) }
             else YeojeongMal.gagi(j, tg, dap, "네, ")
             return
         }
@@ -2021,7 +2034,7 @@ object MalHagi {
         }
         val w2 = Wichi.jigeum ?: w
         val jf = j
-        jariMalBatgi(Jangso(j.first, jusoB, j.second, j.third), q) { jariMal -> naseuGyeolgwaIeoseo(q, gagiMal, dap, r, tg, jf, jusoB, w2, jariMal) }
+        jariMalBatgi(Jangso(j.first, jusoB, j.second, j.third), q, dap) { jariMal -> naseuGyeolgwaIeoseo(q, gagiMal, dap, r, tg, jf, jusoB, w2, jariMal) }
     }
 
     private fun naseuGyeolgwaIeoseo(q: String, gagiMal: Boolean, dap: (String, Boolean) -> Unit, r: List<JeomMok>, tg: Talgeot?,
@@ -2376,6 +2389,7 @@ object MalHagi {
         sayongDaegi = null   // 2.502.0
         sayongGoreum = false
         mokjeokDaegi = null
+        jasehiDaegi = null   // 2.504.0
         kolDaegi = null
         mutneunJung = false
         hochingMutneun = false
@@ -2560,7 +2574,7 @@ object MalHagi {
             Chatgi.jangso(dwi) { rs ->
                 main.post {
                     val h = rs?.firstOrNull()
-                    if (h != null) jariMalBatgi(h, "") { jm -> mokjeokMutgi(h, null, "$q${eul(q)} 찾지 못했습니다. 계신 둘레에서 찾은 " + jm.removePrefix("네, "), dap) }
+                    if (h != null) jariMalBatgi(h, "", dap, "$q${eul(q)} 찾지 못했습니다. 계신 둘레에서 찾은 ") { jm -> mokjeokMutgi(h, null, jm, dap) }
                     else motChatgiMal(q, dap)
                 }
             }
@@ -2571,7 +2585,7 @@ object MalHagi {
         if (jangsoGateunMal(t) && !mutneunMal(t) && nat.size >= 2 && ap.length >= 2) {
             Chatgi.jangso(ap) { rs ->
                 val h = rs?.firstOrNull()
-                if (h != null) main.post { jariMalBatgi(h, "") { jm -> mokjeokMutgi(h, null, "$q${eul(q)} 찾지 못했습니다. 비슷한 곳으로 " + jm.removePrefix("네, "), dap) } }
+                if (h != null) main.post { jariMalBatgi(h, "", dap, "$q${eul(q)} 찾지 못했습니다. 비슷한 곳으로 ") { jm -> mokjeokMutgi(h, null, jm, dap) } }
                 else dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
             }
             return
@@ -2829,6 +2843,7 @@ object MalHagi {
         if (mutneunJung && huboI < hubo.size && now - mureumTtae < 60000) l.add("hubo" to mureumTtae)
         if (chulguDaean != null && now - chulguDaeanTtae < 120000) l.add("chulgu" to chulguDaeanTtae)
         if (mokjeokDaegi != null && now - mokjeokDaegiTtae < 120000) l.add("mokjeok" to mokjeokDaegiTtae)
+        jasehiDaegi?.let { if (now - it.ttae < 120000) l.add("jasehi" to it.ttae) }   // 2.504.0
         if (kolDaegi != null && now - kolDaegiTtae < 120000) l.add("kol" to kolDaegiTtae)
         if (neomgilDaegiTtae > 0L && now - neomgilDaegiTtae < 120000) l.add("neomgil" to neomgilDaegiTtae)   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09)
         if (tanYeokTtae > 0L && now - tanYeokTtae < 120000) l.add("tanyeok" to tanYeokTtae)   // 2.73.0 (261024-A61) 타신 역을 여쭌 뒤에는 묵은 네·아니오 물음에 대답이 가지 않게
@@ -2878,20 +2893,58 @@ object MalHagi {
      *  「네, ○○는 9시 방향, 직선 1.2킬로미터. 차로 약 1.8킬로미터, ○○로를 거쳐 약 6분. 근처에 ○○주민센터가 있습니다. 」
      *  말씀하신 구·군(q)이 실제 주소와 다르면 먼저 바로잡음. 차 길·랜드마크는 4초 안에 받은 것만(못 받으면 방향·거리만). kkeut 는 메인에서 */
     private var chatgeunSedae = 0
-    private fun jariMalBatgi(j: Jangso, q: String, kkeut: (String) -> Unit) {
+    /** 2.504.0 (261210-A108, 이사장님 승인 「1」, 아이폰 huboAnnae 와 같음) 두 단계 대답 — 음성으로 길게 말하면 듣기 힘듦.
+     *  첫 대답: 「네, 서울맹학교는 9시 방향 약 4킬로미터에 있습니다. (점지도가 있습니다.) 더 자세한 위치를 말씀드릴까요?」
+     *  예: 직선 거리·차로 가는 거리와 지나는 큰길·걸리는 시간·근처 랜드마크를 kkeut 에 넘김. 아니요: 「알겠습니다.」만 넘김.
+     *  말씀하신 구·군(q)이 실제 주소와 다르면 먼저 바로잡음. ap 는 첫 대답 앞에 붙는 말(있으면 「네, 」를 뺌). kkeut 는 메인에서 */
+    private fun jariMalBatgi(j: Jangso, q: String, dap: (String, Boolean) -> Unit, ap: String = "", kkeut: (String) -> Unit) {
         val jy = ChatgeunMal.jiyeokBaro(q, j.juso)
+        val ne = if (ap.isEmpty()) "네, " else ap
         val w = Wichi.jigeum
-        if (w == null) { kkeut("네, ${j.ireum}.$jy "); return }
+        if (w == null) { kkeut("$ne${j.ireum}.$jy "); return }
         val d = Wichi.geori(w.lat, w.lon, j.lat, j.lon)
-        if (d < 30) { kkeut("네, ${j.ireum}${eun(j.ireum)} 지금 계신 곳 바로 가까이에 있습니다.$jy "); return }
-        val m0 = "네, ${j.ireum}${eun(j.ireum)}$jy ${bangMal(w, j.lat, j.lon)}직선 ${Jeomjido.geoMal(d)}."
+        if (d < 30) { kkeut("$ne${j.ireum}${eun(j.ireum)} 지금 계신 곳 바로 가까이에 있습니다.$jy "); return }
+        val bang = bangMal(w, j.lat, j.lon).removeSuffix(", ")
+        val m0 = "$ne${j.ireum}${eun(j.ireum)}$jy ${if (bang.isEmpty()) "" else "$bang "}약 ${Jeomjido.geoMal(d)}에 있습니다."
         chatgeunSedae += 1
         val sd = chatgeunSedae
-        ChatgeunMal.batgi(j.ireum, j.lat, j.lon, w.lat, w.lon, d) { dh ->
-            if (sd != chatgeunSedae) return@batgi
-            Girok.namgi("chatgeun_mal", mapOf("cha" to (if (dh.cha.isEmpty()) "0" else "1"), "geunche" to dh.geuncheIreum.take(20)))
-            kkeut(m0 + dh.cha + dh.geunche + " ")
+        val jd = JasehiDaegi(j, d, kkeut, 0L)
+        // 자세한 말은 지금부터 미리 받아 둠(「예」 하시면 바로 말씀드리게)
+        ChatgeunMal.batgi(j.ireum, j.lat, j.lon, w.lat, w.lon, d) { dh -> jd.deohal = dh }
+        // 점지도는 불변의 원칙 — 그곳까지 닿는 점지도가 있으면 첫 대답에 함께(3초 안에 확인한 것만)
+        var hanbeon = false
+        val malHagi: (Boolean) -> Unit = { jeom ->
+            if (!hanbeon && sd == chatgeunSedae) {
+                hanbeon = true
+                Girok.namgi("chatgeun_cheot", mapOf("jeom" to (if (jeom) "1" else "0"), "mok" to j.ireum.take(20)))
+                jd.ttae = System.currentTimeMillis()
+                jasehiDaegi = jd
+                dap(m0 + (if (jeom) " 점지도가 있습니다." else "") + " 더 자세한 위치를 말씀드릴까요?", true)
+            }
         }
+        main.postDelayed({ malHagi(false) }, 3000)
+        Jeomjido.matneunGilDeul(w.lat, w.lon, JeomMokjeok(j.ireum, j.juso, j.lat, j.lon)) { hb -> main.post { malHagi(hb != null && hb.isNotEmpty()) } }
+    }
+
+    /** 2.504.0 (261210-A108) 「더 자세한 위치를 말씀드릴까요?」의 대답 */
+    private fun jasehiDap(ye: Boolean) {
+        val jd = jasehiDaegi ?: return
+        jasehiDaegi = null
+        Girok.namgi("chatgeun_jasehi", mapOf("ye" to (if (ye) "1" else "0")))
+        if (!ye) { jd.ieoseo("알겠습니다. "); return }
+        val sd = chatgeunSedae
+        val malHagi: (ChatgeunMal.Deohal?) -> Unit = { dh ->
+            if (sd == chatgeunSedae) {
+                var t = "직선 ${Jeomjido.geoMal(jd.jik)}." + (dh?.cha ?: "") + (dh?.geunche ?: "")
+                if ((dh?.cha ?: "").isEmpty() && (dh?.geunche ?: "").isEmpty()) t += " 차 길과 근처 자료는 지금 받지 못했습니다."
+                Girok.namgi("chatgeun_mal", mapOf("cha" to (if ((dh?.cha ?: "").isEmpty()) "0" else "1"), "geunche" to (dh?.geuncheIreum ?: "").take(20)))
+                jd.ieoseo("$t ")
+            }
+        }
+        val dh0 = jd.deohal
+        val w = Wichi.jigeum
+        if (dh0 != null || w == null) malHagi(dh0)
+        else ChatgeunMal.batgi(jd.j.ireum, jd.j.lat, jd.j.lon, w.lat, w.lon, jd.jik) { dh -> malHagi(dh) }
     }
 
     /** 2.31.0 "네, ○○는 3시 방향 1.2킬로미터에 있습니다. " */

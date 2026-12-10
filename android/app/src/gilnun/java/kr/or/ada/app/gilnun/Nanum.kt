@@ -315,6 +315,21 @@ object NnGilButak {
         NanumNas.get("butak.php", listOf("a" to a, "id" to id) + deo) { j -> kkeut(j != null) }
     }
 
+    /** 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰과 같음) 몸 방향 기록이 없어 따라 걸을 수 없는 점지도는
+     *  다시 그려 달라고 길 부탁하기에 올림. 위성으로 메우지 않음. 같은 길(점지도 번호)로 아직 끝나지 않은 부탁이 있으면 다시 올리지 않음 */
+    fun dasiGeurimButak(g: JeomGil) {
+        val jin = g.pts.filter { it.lat != 0.0 && it.lon != 0.0 }
+        val a = jin.firstOrNull() ?: return
+        val z = jin.last()
+        mok { l ->
+            if (l != null && l.any { !it.doen && it.mal.contains(g.id) }) return@mok
+            val mal = "점지도 다시 그려 주세요(${g.id}) — 그린 분의 몸 방향 기록이 없어 길눈으로 따라 걸을 수 없는 길입니다."
+            olligi(NnGot(g.from, "", a.lat, a.lon), g.from, NnGot(g.to, "", z.lat, z.lon), g.to, "", mal, "길눈") { e ->
+                Girok.namgi("jeom_dasi_butak", mapOf("id" to g.id, "ok" to (if (e == null) "1" else "0")))
+            }
+        }
+    }
+
     /** 이름이나 주소로 곳 찾기(jeom.php a=jangso, 가까운 곳부터) — 못 받으면 null, 없으면 빈 목록 */
     fun gotChatgi(mal: String, kkeut: (List<NnGot>?) -> Unit) {
         val q = arrayListOf("a" to "jangso", "q" to mal)

@@ -235,6 +235,13 @@ struct JeomGil: Codable, Identifiable {
             let jeom = bj.compactMap { a -> [Double]? in a.count == 2 ? (Chatgi.su(a[0]).flatMap { x in Chatgi.su(a[1]).map { [x, $0] } }) : nil }
             if jeom.count >= 2 { gg.bopokJeom = jeom }
         }
+        // 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 그린 분 보폭이 잘못 재어졌어도(12-06 그린 길 0.3미터) 길을 버리지 않음.
+        //   그린 분이 세 번 잰 보폭의 가운데값을 쓰고, 그것도 없으면 내 보폭을 그린 분 보폭으로 놓아 그린 분 걸음 수를 그대로 말씀드림. 위성 거리로 메우지 않음
+        if gg.stride == nil {
+            let bs = (gg.bopokJeom ?? []).compactMap { $0.count == 2 ? $0[1] : nil }.filter { $0 > 0.2 && $0 < 1.2 }.sorted()
+            if !bs.isEmpty { gg.stride = bs[bs.count / 2] }
+            else { let b = Seoljeong.shared.bopok; gg.stride = (b > 0.3 && b < 1.2) ? b : 0.7 }
+        }
         let dg = Nas.gul(o["deunggeup"]); if !dg.isEmpty { gg.deunggeup = dg }   // 2.114.0
         // 다음 판(261201) 지하철역 안 길 — 출발·도착 이름은 자봉이 정한 from·to(「3호선 약수역 5번 출구」·「… 승강장 문 4-2 앞」)
         if let y = o["yeok"] as? [String: Any] {

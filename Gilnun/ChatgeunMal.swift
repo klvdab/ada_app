@@ -65,8 +65,17 @@ enum ChatgeunMal {
         let rows = (o["rows"] as? [[String: Any]]) ?? []
         guard let (ir, meter) = goreugi(rows, h.ireum) else { return ("", "") }
         let ga = MalHagi.eun(ir) == "은" ? "이" : "가"
-        return (meter < 80 ? " 바로 옆에 \(ir)\(ga) 있습니다." : " 근처에 \(ir)\(ga) 있습니다.", ir)
+        let mal = meter < 80 ? " 바로 옆에 \(ir)\(ga) 있습니다." : " 근처에 \(ir)\(ga) 있습니다."
+        gieokNeoki(ki(h.lat, h.lon), mal)
+        return (mal, ir)
     }
+
+    /// 도착 알림에 쓰려고 찾은 곳의 랜드마크 말을 기억해 둠(도착할 때 다시 묻지 않음 — 문 안내와 겹치지 않게)
+    private static var gieok: [String: String] = [:]
+    private static let jamgeum = NSLock()
+    private static func gieokNeoki(_ k: String, _ v: String) { jamgeum.lock(); gieok[k] = v; jamgeum.unlock() }
+    private static func ki(_ la: Double, _ lo: Double) -> String { String(format: "%.3f,%.3f", la, lo) }
+    static func dochakMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return gieok[ki(la, lo)] ?? "" }
 
     static func goreugi(_ rows: [[String: Any]], _ mok: String) -> (String, Double)? {
         let mz = MalSajeon.ttuk(mok)

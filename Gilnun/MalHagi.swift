@@ -36,7 +36,7 @@ final class MalHagi: ObservableObject {
     @Published private(set) var dapMal = ""
 
     // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) neomgilkka — 긴급통화 「자원봉사자와 현장영상해설사에게 요청할까요?」
-    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum, beoseuBeonho }
+    private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jasehi, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum, beoseuBeonho }
     /// 2.502.0 「○○ 사용법 동영상을 틀어 드릴까요?」라고 여쭌 편
     private var sayongDaegi: GangjwaPyeon?
     /// 2.142.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」) 「○○ 가는 길 알려 줘」처럼 길을 물으신 때 — 2분 안에 정한 곳은 가까워도 여정 계획을 짬
@@ -74,6 +74,9 @@ final class MalHagi: ObservableObject {
     private var huboHwagin = false
     private var huboMal = ""      // 2.505.0 찾을 때 하신 말씀(구·군 바로잡기)
     private var huboSedae = 0     // 2.505.0 차 길·랜드마크를 받는 동안 다른 곳을 찾으면 앞 것은 버림
+    /// 2.504.0 (261210-I107, 이사장님 승인 「1」) 두 단계 대답 — 「더 자세한 위치를 말씀드릴까요?」를 여쭌 곳과 미리 받아 둔 자세한 말
+    private var jasehiGot: (h: Jangso, jik: Double, hwagin: Bool)?
+    private var jasehiDeohal: ChatgeunMal.Deohal?
     private var motBeon = 0
     private var motTtae = Date.distantPast
     private var jadongYeolim = 0
@@ -266,8 +269,8 @@ final class MalHagi: ObservableObject {
         dasiHanbeon = false
         if sangtae != .swim { sangtae = .swim }
         // 2.67.0 묻던 말을 거두기 전에 담아 둠 — 통화가 끝나면 다시 여쭘(10월 13일 「아현 전철역 가자」를 여쭙는 사이 전화로 끊겨 목적지가 바뀌지 않은 일)
-        if [.hubo, .mokjeok, .bangsik].contains(mureum), Date().timeIntervalSince(mureumTtae) < 120 {
-            kkeunkin = KkeunkinMureum(mureum: mureum, hubo: hubo, huboI: huboI, huboTalgeot: huboTalgeot, huboHwagin: huboHwagin,
+        if [.hubo, .jasehi, .mokjeok, .bangsik].contains(mureum), Date().timeIntervalSince(mureumTtae) < 120 {
+            kkeunkin = KkeunkinMureum(mureum: mureum == .jasehi ? .hubo : mureum, hubo: hubo, huboI: huboI, huboTalgeot: huboTalgeot, huboHwagin: huboHwagin,
                                      talgeotDaegi: talgeotDaegi, ttae: Date())
         }
         hwaginBiugi()
@@ -1736,6 +1739,21 @@ final class MalHagi: ObservableObject {
                 dap("알겠습니다.", false)
                 return
             }
+        case .jasehi:
+            // 2.504.0 (261210-I107) 「더 자세한 위치를 말씀드릴까요?」 — 예·자세히는 자세한 말, 아니요·됐어는 건너뜀, 다른 곳은 다음 곳
+            if z.contains("다른곳") || z.contains("다른데") {
+                jasehiGot = nil
+                daeumHubo(dap)
+                return
+            }
+            if jjalbeun && (z.contains("자세히") || (ye && !ani)) {
+                jasehiDap(true, dap)
+                return
+            }
+            if jjalbeun && (ani || z.contains("됐어") || z.contains("괜찮아")) {
+                jasehiDap(false, dap)
+                return
+            }
         case .hubo:
             if huboHwagin && ye && !ani && jjalbeun && huboI < hubo.count {
                 huboHwagin = false
@@ -3000,8 +3018,10 @@ final class MalHagi: ObservableObject {
         guard huboI < hubo.count else { return }
         let h = hubo[huboI]
         // 2.26.0 (대표님 지시) "네, 약수역 5번 출구는 1시 방향, 120미터에 있습니다."
-        // 2.505.0 (261210, 이사장님 승인 「1」) 「네, ○○는 9시 방향, 직선 1.2킬로미터. 차로 약 1.8킬로미터, ○○로를 거쳐 약 6분. 근처에 ○○주민센터가 있습니다.」
-        //   말씀하신 구·군이 실제 주소와 다르면 먼저 바로잡음. 차 길·랜드마크는 4초 안에 받은 것만(못 받으면 예전처럼 방향·거리만)
+        // 2.504.0 (261210-I107, 이사장님 승인 「1」) 두 단계 대답 — 음성으로 길게 말하면 듣기 힘듦.
+        //   첫 대답: 「네, 서울맹학교는 9시 방향 약 4킬로미터에 있습니다. (점지도가 있습니다.) 더 자세한 위치를 말씀드릴까요?」
+        //   예: 직선 거리·차로 가는 거리와 지나는 큰길·걸리는 시간·근처 랜드마크. 아니요: 자세한 말 없이 안내(가자) 또는 「여기로 안내할까요?」
+        //   말씀하신 구·군이 실제 주소와 다르면 먼저 바로잡음
         var m = "네, " + h.ireum
         let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso)
         if let w = WichiEngine.shared.jigeum {
@@ -3009,16 +3029,33 @@ final class MalHagi: ObservableObject {
             if d < 30 {
                 m += MalHagi.eun(h.ireum) + " 지금 계신 곳 바로 가까이에 있습니다." + jy
             } else {
-                let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, h.lat, h.lon) - w.banghyang))시 방향, " : ""
-                m += MalHagi.eun(h.ireum) + jy + " \(bang)직선 \(Annae.geoMal(d))."
+                let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, h.lat, h.lon) - w.banghyang))시 방향 " : ""
+                m += MalHagi.eun(h.ireum) + jy + " \(bang)약 \(Annae.geoMal(d))에 있습니다."
                 let sd = huboSedae &+ 1
                 huboSedae = sd
-                let m0 = m
+                jasehiGot = (h, d, hwagin)
+                jasehiDeohal = nil
+                // 자세한 말은 지금부터 미리 받아 둠(「예」 하시면 바로 말씀드리게)
                 Task { @MainActor [weak self] in
                     let dh = await ChatgeunMal.batgi(h, w.lat, w.lon, jik: d)
                     guard let self = self, self.huboSedae == sd else { return }
-                    Girok.shared.namgi("chatgeun_mal", ["cha": dh.cha.isEmpty ? "0" : "1", "geunche": String(dh.geuncheIreum.prefix(20))])
-                    self.huboAnnaeIeoseo(h, m0 + dh.cha + dh.geunche, dap, hwagin: hwagin)
+                    self.jasehiDeohal = dh
+                }
+                let m0 = m
+                Task { @MainActor [weak self] in
+                    // 점지도는 불변의 원칙 — 그곳까지 닿는 점지도가 있으면 첫 대답에 함께(3초 안에 확인한 것만)
+                    let jeom: Bool = await withTaskGroup(of: Bool?.self) { g in
+                        g.addTask { if let hb = await Jeomjido.matneunGilDeul(w, h) { return !hb.isEmpty }; return false }
+                        g.addTask { try? await Task.sleep(nanoseconds: 3_000_000_000); return nil }
+                        let r = await g.next() ?? nil
+                        g.cancelAll()
+                        return r ?? false
+                    }
+                    guard let self = self, self.huboSedae == sd else { return }
+                    Girok.shared.namgi("chatgeun_cheot", ["jeom": jeom ? "1" : "0", "mok": String(h.ireum.prefix(20))])
+                    self.mureum = .jasehi
+                    self.mureumTtae = Date()
+                    dap(m0 + (jeom ? " 점지도가 있습니다." : "") + " 더 자세한 위치를 말씀드릴까요?", true)
                 }
                 return
             }
@@ -3026,6 +3063,25 @@ final class MalHagi: ObservableObject {
             m += "." + jy
         }
         huboAnnaeIeoseo(h, m, dap, hwagin: hwagin)
+    }
+
+    /// 2.504.0 (261210-I107) 「더 자세한 위치를 말씀드릴까요?」의 대답 — 예면 자세한 말, 아니요면 건너뜀. 그 뒤는 예전과 같음(가자면 안내, 아니면 「여기로 안내할까요?」)
+    private func jasehiDap(_ ye: Bool, _ dap: @escaping (String, Bool) -> Void) {
+        guard let jg = jasehiGot else { return }
+        jasehiGot = nil
+        let sd = huboSedae
+        Girok.shared.namgi("chatgeun_jasehi", ["ye": ye ? "1" : "0"])
+        if !ye { huboAnnaeIeoseo(jg.h, "알겠습니다.", dap, hwagin: jg.hwagin); return }
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            var dh = self.jasehiDeohal
+            if dh == nil, let w = WichiEngine.shared.jigeum { dh = await ChatgeunMal.batgi(jg.h, w.lat, w.lon, jik: jg.jik) }
+            guard self.huboSedae == sd else { return }
+            var t = "직선 \(Annae.geoMal(jg.jik))." + (dh?.cha ?? "") + (dh?.geunche ?? "")
+            if (dh?.cha ?? "").isEmpty && (dh?.geunche ?? "").isEmpty { t += " 차 길과 근처 자료는 지금 받지 못했습니다." }
+            Girok.shared.namgi("chatgeun_mal", ["cha": (dh?.cha ?? "").isEmpty ? "0" : "1", "geunche": String((dh?.geuncheIreum ?? "").prefix(20))])
+            self.huboAnnaeIeoseo(jg.h, t, dap, hwagin: jg.hwagin)
+        }
     }
 
     private func huboAnnaeIeoseo(_ h: Jangso, _ m: String, _ dap: @escaping (String, Bool) -> Void, hwagin: Bool) {

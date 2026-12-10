@@ -34,12 +34,18 @@ object ChatgeunMal {
                 if (g != null) {
                     val ga = if (Annae.batchim(g.first) == 0) "가" else "이"
                     dh.geunche = if (g.second < 80) " 바로 옆에 ${g.first}$ga 있습니다." else " 근처에 ${g.first}$ga 있습니다."
+                    gieok[ki(la, lo)] = dh.geunche
                     dh.geuncheIreum = g.first
                 }
             }
             hana()
         }
     }
+
+    /** 도착 알림에 쓰려고 찾은 곳의 랜드마크 말을 기억해 둠(도착할 때 다시 묻지 않음 — 문 안내와 겹치지 않게) */
+    private val gieok = HashMap<String, String>()
+    private fun ki(la: Double, lo: Double) = String.format(java.util.Locale.US, "%.3f,%.3f", la, lo)
+    fun dochakMal(la: Double, lo: Double): String = gieok[ki(la, lo)] ?: ""
 
     private fun chaMal(o: JSONObject?): String {
         if (o == null || !o.optBoolean("ok")) return ""
