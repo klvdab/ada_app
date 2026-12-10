@@ -1771,6 +1771,21 @@ object MalHagi {
             hwalseong?.get()?.cheotHwamyeonEuro(MalgilHwamyeon())
             return true
         }
+        // 2.504.0 (261210-A109, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」, 아이폰과 같음) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실(나스 yeokpyeonui.php)
+        val yeokMat = if (z.contains("편의시설")) Regex("[가-힣]{1,8}역").find(z) else null
+        if (yeokMat != null) {
+            var yeok = yeokMat.value.dropLast(1)
+            if (yeok.startsWith("부산") && yeok.length > 3) yeok = yeok.drop(2)
+            Tongsin.json("yeokpyeonui.php", mapOf("yeok" to yeok), 8000) { o ->
+                val mal = if (o != null && o.optBoolean("ok")) {
+                    if (o.optBoolean("chatum")) o.optString("mal", "")
+                    else "${yeok}역 편의시설 자료는 아직 부산 지하철만 있습니다. 서울 지하철 엘리베이터는 가까운 역의 음성유도기와 승강기라고 말씀하시면 찾아 드립니다."
+                } else ""
+                Girok.namgi("yeokpyeonui", mapOf("yeok" to yeok, "chatum" to (if (mal.startsWith("부산")) "1" else "0")))
+                main.post { dap(if (mal.isEmpty()) "역 편의시설 자료를 지금 받지 못했습니다." else mal, false) }
+            }
+            return true
+        }
         if (z.contains("음성유도기") || z.contains("유도기") || z.contains("승강기") || (z.contains("엘리베이터") && (z.contains("역") || z.contains("어디")))) {
             dap("가까운 역의 음성유도기와 승강기를 찾습니다.", false)
             hwalseong?.get()?.cheotHwamyeonEuro(YudoHwamyeon())
