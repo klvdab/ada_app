@@ -2514,7 +2514,7 @@ final class MalHagi: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.malgil) }
             return true
         }
-        // 2.504.0 (261210-I108, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실(나스 yeokpyeonui.php, 부산교통공사 공공데이터)
+        // 2.504.0 (261210-I108, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실, 서울교통공사 1~8호선 역의 장애인 화장실 자리·도우미 전화·수어 영상전화기(나스 yeokpyeonui.php)
         if z.contains("편의시설"), let rr = z.range(of: "[가-힣]{1,8}역", options: .regularExpression) {
             var yeok = String(String(z[rr]).dropLast())
             if yeok.hasPrefix("부산") && yeok.count > 3 { yeok = String(yeok.dropFirst(2)) }
@@ -2522,9 +2522,9 @@ final class MalHagi: ObservableObject {
                 var mal = ""
                 if let d = try? await Tongsin.shared.getSae("yeokpyeonui.php", ["yeok": yeok]),
                    let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (o["ok"] as? Bool) == true {
-                    mal = (o["chatum"] as? Bool) == true ? ((o["mal"] as? String) ?? "") : "\(yeok)역 편의시설 자료는 아직 부산 지하철만 있습니다. 서울 지하철 엘리베이터는 가까운 역의 음성유도기와 승강기라고 말씀하시면 찾아 드립니다."
+                    mal = (o["chatum"] as? Bool) == true ? ((o["mal"] as? String) ?? "") : "\(yeok)역 편의시설 자료를 찾지 못했습니다. 지금은 부산 도시철도와 서울교통공사 1호선부터 8호선 역이 있습니다."
                 }
-                Girok.shared.namgi("yeokpyeonui", ["yeok": yeok, "chatum": mal.hasPrefix("부산") ? "1" : "0"])
+                Girok.shared.namgi("yeokpyeonui", ["yeok": yeok, "chatum": (mal.hasPrefix("부산") || mal.hasPrefix("서울")) ? "1" : "0"])
                 dap(mal.isEmpty ? "역 편의시설 자료를 지금 받지 못했습니다." : mal, false)
             }
             return true

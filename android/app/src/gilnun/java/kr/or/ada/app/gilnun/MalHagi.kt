@@ -1779,9 +1779,9 @@ object MalHagi {
             Tongsin.json("yeokpyeonui.php", mapOf("yeok" to yeok), 8000) { o ->
                 val mal = if (o != null && o.optBoolean("ok")) {
                     if (o.optBoolean("chatum")) o.optString("mal", "")
-                    else "${yeok}역 편의시설 자료는 아직 부산 지하철만 있습니다. 서울 지하철 엘리베이터는 가까운 역의 음성유도기와 승강기라고 말씀하시면 찾아 드립니다."
+                    else "${yeok}역 편의시설 자료를 찾지 못했습니다. 지금은 부산 도시철도와 서울교통공사 1호선부터 8호선 역이 있습니다."
                 } else ""
-                Girok.namgi("yeokpyeonui", mapOf("yeok" to yeok, "chatum" to (if (mal.startsWith("부산")) "1" else "0")))
+                Girok.namgi("yeokpyeonui", mapOf("yeok" to yeok, "chatum" to (if (mal.startsWith("부산") || mal.startsWith("서울")) "1" else "0")))
                 main.post { dap(if (mal.isEmpty()) "역 편의시설 자료를 지금 받지 못했습니다." else mal, false) }
             }
             return true
