@@ -139,6 +139,9 @@ enum Dulreo {
 
     /// 둘레 찾기 — 종류로, 또는 낱말로(1킬로미터 안)
     static func dulle(_ j: DulleJong) async -> [Got]? {
+        // 2.504.0 (261210-I108, 이사장님 12-11 0시 58분 「공중화장실도 넣고」) 화장실은 행정안전부 공중화장실 공공자료(나스 hwajangsil.php)를 먼저 —
+        //   장애인 칸(남녀), 여는 시간, 비상벨을 목록 줄에 함께. 없으면 예전처럼 카카오 낱말 찾기
+        if j.natmal == "공중화장실", let h = await rows("hwajangsil.php", ["a": "dulle", "m": "1000"]), !h.isEmpty { return h }
         if !j.natmal.isEmpty { return await rows("dulle.php", ["a": "chatgi", "q": j.natmal, "m": "1000"]) }
         return await rows("dulle.php", ["a": j.id, "m": "1000"])
     }

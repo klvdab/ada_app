@@ -264,6 +264,14 @@ object Dulreo {
 
     /** 둘레 찾기 — 종류로, 또는 낱말로(1킬로미터 안) */
     fun dulle(j: DrDulleJong, kkeut: (List<DrGot>?) -> Unit) {
+        // 2.504.0 (261210-A109, 이사장님 12-11 0시 58분 「공중화장실도 넣고」, 아이폰과 같음) 화장실은 행정안전부 공중화장실 공공자료(나스 hwajangsil.php)를 먼저 —
+        //   장애인 칸(남녀), 여는 시간, 비상벨을 목록 줄에 함께. 없으면 예전처럼 카카오 낱말 찾기
+        if (j.natmal == "공중화장실") {
+            rows("hwajangsil.php", mapOf("a" to "dulle", "m" to "1000")) { h ->
+                if (!h.isNullOrEmpty()) kkeut(h) else rows("dulle.php", mapOf("a" to "chatgi", "q" to j.natmal, "m" to "1000"), kkeut)
+            }
+            return
+        }
         if (j.natmal.isNotEmpty()) rows("dulle.php", mapOf("a" to "chatgi", "q" to j.natmal, "m" to "1000"), kkeut)
         else rows("dulle.php", mapOf("a" to j.id, "m" to "1000"), kkeut)
     }
