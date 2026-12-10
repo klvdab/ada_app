@@ -3086,7 +3086,9 @@ final class MalHagi: ObservableObject {
             guard self.huboSedae == sd else { return }
             var t = "직선 \(Annae.geoMal(jg.jik))." + (dh?.cha ?? "") + (dh?.geunche ?? "")
             if (dh?.cha ?? "").isEmpty && (dh?.geunche ?? "").isEmpty { t += " 차 길과 근처 자료는 지금 받지 못했습니다." }
-            Girok.shared.namgi("chatgeun_mal", ["cha": (dh?.cha ?? "").isEmpty ? "0" : "1", "geunche": String((dh?.geuncheIreum ?? "").prefix(20))])
+            let py = ChatgeunMal.pyeonuiMal(jg.h.lat, jg.h.lon)   // 2.504.0 (261210-I108) 장애인 편의시설
+            t += py
+            Girok.shared.namgi("chatgeun_mal", ["cha": (dh?.cha ?? "").isEmpty ? "0" : "1", "geunche": String((dh?.geuncheIreum ?? "").prefix(20)), "pyeonui": py.isEmpty ? "0" : "1"])
             self.huboAnnaeIeoseo(jg.h, t, dap, hwagin: jg.hwagin)
         }
     }

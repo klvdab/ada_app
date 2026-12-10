@@ -17,7 +17,8 @@ enum ChatgeunMal {
 
     /// 지금 자리(wa, wo)에서 찾은 곳(h)까지 — 곧은 거리 jik(미터)
     static func batgi(_ h: Jangso, _ wa: Double, _ wo: Double, jik: Double) async -> Deohal {
-        await withTaskGroup(of: Deohal?.self) { g in
+        pyeonuiMiri(h)
+        return await withTaskGroup(of: Deohal?.self) { g in
             g.addTask {
                 async let c = chaMal(h, wa, wo, jik: jik)
                 async let n = geuncheMal(h)
@@ -75,7 +76,27 @@ enum ChatgeunMal {
     private static let jamgeum = NSLock()
     private static func gieokNeoki(_ k: String, _ v: String) { jamgeum.lock(); gieok[k] = v; jamgeum.unlock() }
     private static func ki(_ la: Double, _ lo: Double) -> String { String(format: "%.3f,%.3f", la, lo) }
-    static func dochakMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return gieok[ki(la, lo)] ?? "" }
+    static func dochakMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return (gieok[ki(la, lo)] ?? "") + (pyeonui[ki(la, lo)] ?? "") }
+
+    // 2.504.0 (261210-I108, 이사장님 12-10 23:29 「할 수 있는 걸 알아서」) 찾은 곳의 장애인 편의시설
+    //   한국사회보장정보원 장애인편의시설 현황(나스 pyeonui.php) — 이름과 자리로 맞는 시설을 찾아 승강기·장애인 화장실·유도·안내 설비 등을 말함.
+    //   받는 데 5~7초 걸려 찾을 때 미리 물어 두고, 「더 자세한 위치」 대답과 도착 알림에 씀(맞는 시설이 없으면 아무 말도 하지 않음).
+    private static var pyeonui: [String: String] = [:]
+    private static func pyeonuiMiri(_ h: Jangso) {
+        let k = ki(h.lat, h.lon)
+        jamgeum.lock(); let itda = pyeonui[k] != nil; jamgeum.unlock()
+        guard !itda, !h.ireum.isEmpty else { return }
+        let q = ["ireum": String(h.ireum.prefix(40)), "lat": String(format: "%.6f", h.lat), "lon": String(format: "%.6f", h.lon)]
+        Task.detached {
+            guard let d = try? await Tongsin.shared.getSae("pyeonui.php", q),
+                  let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (o["ok"] as? Bool) == true,
+                  (o["chatum"] as? Bool) == true, let mal = o["mal"] as? String, !mal.isEmpty else { return }
+            jamgeum.lock(); pyeonui[k] = " " + mal; jamgeum.unlock()
+            Girok.shared.namgi("pyeonui_batum", ["su": String(((o["gotdeul"] as? [Any]) ?? []).count)])
+        }
+    }
+    /// 「더 자세한 위치」 대답에 붙일 편의시설 말(아직 못 받았으면 빈 말)
+    static func pyeonuiMal(_ la: Double, _ lo: Double) -> String { jamgeum.lock(); defer { jamgeum.unlock() }; return pyeonui[ki(la, lo)] ?? "" }
 
     static func goreugi(_ rows: [[String: Any]], _ mok: String) -> (String, Double)? {
         let mz = MalSajeon.ttuk(mok)

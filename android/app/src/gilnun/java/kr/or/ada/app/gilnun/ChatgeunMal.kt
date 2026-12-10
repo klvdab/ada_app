@@ -18,6 +18,7 @@ object ChatgeunMal {
 
     /** 지금 자리(wa, wo)에서 찾은 곳까지 — 곧은 거리 jik(미터). kkeut 는 메인에서 한 번만 */
     fun batgi(ireum: String, la: Double, lo: Double, wa: Double, wo: Double, jik: Double, kkeut: (Deohal) -> Unit) {
+        pyeonuiMiri(ireum, la, lo)
         val dh = Deohal()
         var nameun = 2
         var kkeutnam = false
@@ -45,7 +46,27 @@ object ChatgeunMal {
     /** 도착 알림에 쓰려고 찾은 곳의 랜드마크 말을 기억해 둠(도착할 때 다시 묻지 않음 — 문 안내와 겹치지 않게) */
     private val gieok = HashMap<String, String>()
     private fun ki(la: Double, lo: Double) = String.format(java.util.Locale.US, "%.3f,%.3f", la, lo)
-    fun dochakMal(la: Double, lo: Double): String = gieok[ki(la, lo)] ?: ""
+    fun dochakMal(la: Double, lo: Double): String = (gieok[ki(la, lo)] ?: "") + (pyeonui[ki(la, lo)] ?: "")
+
+    // 2.504.0 (261210-A109, 이사장님 12-10 23:29 「할 수 있는 걸 알아서」, 아이폰과 같음) 찾은 곳의 장애인 편의시설
+    //   한국사회보장정보원 장애인편의시설 현황(나스 pyeonui.php) — 이름과 자리로 맞는 시설을 찾아 승강기·장애인 화장실·유도·안내 설비 등을 말함.
+    //   받는 데 5~7초 걸려 찾을 때 미리 물어 두고, 「더 자세한 위치」 대답과 도착 알림에 씀(맞는 시설이 없으면 아무 말도 하지 않음).
+    private val pyeonui = HashMap<String, String>()
+    private fun pyeonuiMiri(ireum: String, la: Double, lo: Double) {
+        val k = ki(la, lo)
+        if (ireum.isEmpty() || pyeonui.containsKey(k)) return
+        Tongsin.json("pyeonui.php", mapOf("ireum" to ireum.take(40), "lat" to Chatgi.f6(la), "lon" to Chatgi.f6(lo)), 9000) { o ->
+            if (o != null && o.optBoolean("ok") && o.optBoolean("chatum")) {
+                val mal = o.optString("mal", "")
+                if (mal.isNotEmpty()) {
+                    main.post { pyeonui[k] = " $mal" }
+                    Girok.namgi("pyeonui_batum", mapOf("su" to (o.optJSONArray("gotdeul")?.length() ?: 0).toString()))
+                }
+            }
+        }
+    }
+    /** 「더 자세한 위치」 대답에 붙일 편의시설 말(아직 못 받았으면 빈 말) */
+    fun pyeonuiMal(la: Double, lo: Double): String = pyeonui[ki(la, lo)] ?: ""
 
     private fun chaMal(o: JSONObject?): String {
         if (o == null || !o.optBoolean("ok")) return ""

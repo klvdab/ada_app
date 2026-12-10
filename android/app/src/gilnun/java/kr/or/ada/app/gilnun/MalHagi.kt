@@ -2950,7 +2950,9 @@ object MalHagi {
             if (sd == chatgeunSedae) {
                 var t = "직선 ${Jeomjido.geoMal(jd.jik)}." + (dh?.cha ?: "") + (dh?.geunche ?: "")
                 if ((dh?.cha ?: "").isEmpty() && (dh?.geunche ?: "").isEmpty()) t += " 차 길과 근처 자료는 지금 받지 못했습니다."
-                Girok.namgi("chatgeun_mal", mapOf("cha" to (if ((dh?.cha ?: "").isEmpty()) "0" else "1"), "geunche" to (dh?.geuncheIreum ?: "").take(20)))
+                val py = ChatgeunMal.pyeonuiMal(jd.j.lat, jd.j.lon)   // 2.504.0 (261210-A109) 장애인 편의시설
+                t += py
+                Girok.namgi("chatgeun_mal", mapOf("cha" to (if ((dh?.cha ?: "").isEmpty()) "0" else "1"), "geunche" to (dh?.geuncheIreum ?: "").take(20), "pyeonui" to (if (py.isEmpty()) "0" else "1")))
                 jd.ieoseo("$t ")
             }
         }
