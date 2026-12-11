@@ -16,10 +16,10 @@ struct YemaeChapyeon: Equatable {
     var sigan: String    // HH:MM
     var maesu: Int = 1
     var jong: String = "gosok"   // gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
-    var daebon: String { jong == "bae" ? "yemae_bae.js" : (jong == "siwoe" ? "yemae_txbus.js" : "yemae_kobus.js") }
-    var juso: String { jong == "bae" ? "https://island.theksa.co.kr/page/booking" : (jong == "siwoe" ? "https://txbus.t-money.co.kr/main.do" : "https://www.kobus.co.kr/mrs/rotinf.do") }
-    var ireum: String { jong == "bae" ? "여객선" : (jong == "siwoe" ? "시외버스" : "고속버스") }
-    var tal: String { jong == "bae" ? "배" : "차" }
+    // hanggong 비행기(대한항공 누리집, 12-11 9시 「항공기와 여객선은 언제할래」)
+    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js"][jong] ?? "yemae_kobus.js" }
+    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
+    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기"][jong] ?? "고속버스" }
 }
 
 final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -33,7 +33,10 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     @Published var binjari: [Int] = []
     @Published var jariDangye = false
     @Published var jikjeop = false
-    @Published var dongui = false        // 여객선 여정 안내 — 이용자가 듣고 「동의하고 다음」
+    @Published var dongui = false        // 여객선 여정 안내·비행기 비회원 동의 — 이용자가 듣고 「동의하고 다음」
+    @Published var gari: [String] = []   // 누리집 갈림길(비행기 회원으로 진행·비회원으로 진행) — 이용자가 고름
+    /// 말로 찾은 비행기 시각마다 항공사(「6시 30분 비행기 예매해 줘」 때 대한항공 편인지 봄)
+    var hanggongHoesa: [String: [String]] = [:]
     @Published var hwagin: String?       // 직접 답하실 누리집 확인 창
     private var hwaginKkeut: ((Bool) -> Void)?
     private var jadong = true
@@ -41,9 +44,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; jadong = true; hwagin = nil
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
-        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채워 드립니다.")
+        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong == "hanggong" ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
@@ -64,6 +67,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func jariGoreugi(_ n: Int) {
         web?.evaluateJavaScript("window.gilnunJari && window.gilnunJari([\(n)])", completionHandler: nil)
+    }
+
+    func gilGoreugi(_ t: String) {
+        gari = []
+        let q = t.replacingOccurrences(of: "'", with: "")
+        web?.evaluateJavaScript("window.gilnunGoreugi && window.gilnunGoreugi('\(q)')", completionHandler: nil)
     }
 
     func donguiHagi() {
@@ -93,6 +102,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             }
             if dangye == "jikjeop" { self.jikjeop = true }
             self.dongui = dangye == "dongui"
+            self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
             if !mal.isEmpty { SoriEngine.shared.mal(mal) }
         }
@@ -154,6 +164,9 @@ struct YemaeDoumiView: View {
                         }
                     }
                 }
+            }
+            ForEach(d.gari, id: \.self) { g in
+                Button(g) { d.gilGoreugi(g) }.buttonStyle(KeunDanchu())
             }
             if d.dongui {
                 Button("동의하고 다음") { d.donguiHagi() }.buttonStyle(KeunDanchu())

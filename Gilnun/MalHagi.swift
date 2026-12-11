@@ -2521,8 +2521,13 @@ final class MalHagi: ObservableObject {
             var h = Int(hs[0]) ?? -1; let mi = Int(hs.count > 1 ? hs[1].replacingOccurrences(of: "분", with: "") : "") ?? -1
             if (z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12 { h += 12 }
             let hubo = mc.sigan.filter { Int($0.prefix(2)) == h && (mi < 0 || Int($0.suffix(2)) == mi) }
-            let tal = mc.jong == "bae" ? "배" : "차편"
-            guard let sg = hubo.first else { dap("방금 찾은 \(tal)에 \(t) " + (mc.jong == "bae" ? "배가" : "빈자리 차편이") + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
+            let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차편")
+            // 비행기는 아직 대한항공 누리집만 — 그 시각이 다른 항공사 편이면 그 항공사로 안내
+            if mc.jong == "hanggong", let sg0 = hubo.first, let hh = YemaeDoumi.shared.hanggongHoesa[sg0], !hh.contains("대한항공") {
+                dap("\(sg0) 비행기는 \(hh.joined(separator: ", ")) 편입니다. 길눈 예매 도우미는 지금 대한항공만 됩니다. 그 항공사 누리집이나 전화로 예매하시고, 대한항공 편 시각을 말씀하시면 길눈이 도와 드립니다.", false)
+                return true
+            }
+            guard let sg = hubo.first else { dap("방금 찾은 \(tal)에 \(t) " + (mc.jong == "bae" ? "배가" : (mc.jong == "hanggong" ? "비행기가" : "빈자리 차편이")) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("\(mc.chul)에서 \(mc.dochak) 가는 \(sg) \(tal) 예매 화면을 엽니다.", false)
             YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg, jong: mc.jong))
             return true
@@ -2561,6 +2566,17 @@ final class MalHagi: ObservableObject {
                             let sg = ((o["chapyeon"] as? [[String: Any]]) ?? []).filter { ($0["maejin"] as? Bool) != true && (($0["jansuk"] as? Int) ?? 1) > 0 }.compactMap { $0["sigan"] as? String }
                             YemaeDoumi.shared.majimakChatgi = (ck, (o["chul"] as? String) ?? chul, dk, (o["dochak"] as? String) ?? dochak, (o["nal"] as? String) ?? fm.string(from: nal), sg, jong)
                         }
+                        // 비행기도 예매 도우미로(대한항공 편, 12-11 9시)
+                        if jong == "hanggong" {
+                            var hs: [String: [String]] = [:]; var sg: [String] = []
+                            for x in (o["pyeon"] as? [[String: Any]]) ?? [] {
+                                guard let t = x["chul"] as? String, t.count == 5 else { continue }
+                                if hs[t] == nil { sg.append(t) }
+                                hs[t, default: []].append((x["hoesa"] as? String) ?? "")
+                            }
+                            YemaeDoumi.shared.hanggongHoesa = hs
+                            YemaeDoumi.shared.majimakChatgi = ("", (o["chul"] as? String) ?? chul, "", (o["dochak"] as? String) ?? dochak, (o["nal"] as? String) ?? fm.string(from: nal), sg, "hanggong")
+                        }
                         // 여객선도 예매 도우미로(12-11 9시 「항공기와 여객선은 언제할래」) — 「7시 50분 배 예매해 줘」
                         if jong == "bae" {
                             let sg = ((o["pyeon"] as? [[String: Any]]) ?? []).compactMap { $0["ttae"] as? String }.filter { $0.count == 4 }.map { String($0.prefix(2)) + ":" + String($0.suffix(2)) }
@@ -2571,7 +2587,7 @@ final class MalHagi: ObservableObject {
                     break
                 }
                 Girok.shared.namgi("yemae_" + jong, ["chul": chul, "dochak": dochak, "il": String(il)])
-                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오." : (il >= 2 ? " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다."))))), false)
+                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 대한항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 대한항공 예매 화면을 열어 운임까지 골라 드립니다. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오." : (il >= 2 ? " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다."))))), false)
             }
             return true
         }

@@ -1779,8 +1779,11 @@ object MalHagi {
             if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12
             @Suppress("UNCHECKED_CAST") val sigan = mc[5] as List<String>
             val sg = sigan.firstOrNull { it.take(2).toIntOrNull() == h && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) }
-            val tal = if (mc[6] == "bae") "배" else "차편"
-            if (sg == null) { dap("방금 찾은 ${tal}에 ${yr.value} " + (if (mc[6] == "bae") "배가" else "빈자리 차편이") + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
+            val tal = when (mc[6]) { "bae" -> "배"; "hanggong" -> "비행기"; else -> "차편" }
+            // 비행기는 아직 대한항공 누리집만 — 그 시각이 다른 항공사 편이면 그 항공사로 안내
+            val hs0 = if (mc[6] == "hanggong" && sg != null) YemaeDoumi.hanggongHoesa[sg] else null
+            if (hs0 != null && !hs0.contains("대한항공")) { dap("$sg 비행기는 ${hs0.joinToString(", ")} 편입니다. 길눈 예매 도우미는 지금 대한항공만 됩니다. 그 항공사 누리집이나 전화로 예매하시고, 대한항공 편 시각을 말씀하시면 길눈이 도와 드립니다.", false); return true }
+            if (sg == null) { dap("방금 찾은 ${tal}에 ${yr.value} " + (when (mc[6]) { "bae" -> "배가"; "hanggong" -> "비행기가"; else -> "빈자리 차편이" }) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("${mc[1]}에서 ${mc[3]} 가는 $sg $tal 예매 화면을 엽니다.", false)
             YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg, 1, mc[6] as String))
             return true
@@ -1809,6 +1812,13 @@ object MalHagi {
                         if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; if (!x.optBoolean("maejin") && x.optInt("jansuk", 1) > 0) sg.add(x.optString("sigan")) }
                         YemaeDoumi.majimakChatgi = arrayOf(o.optString("chul_k"), o.optString("chul", chul), o.optString("dochak_k"), o.optString("dochak", dochak), o.optString("nal", nal), sg, jong)
                     }
+                    // 비행기도 예매 도우미로(대한항공 편, 12-11 9시)
+                    if (jong == "hanggong" && o != null) {
+                        val hs = LinkedHashMap<String, MutableList<String>>(); val a = o.optJSONArray("pyeon")
+                        if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; val t = x.optString("chul"); if (t.length == 5) hs.getOrPut(t) { ArrayList() }.add(x.optString("hoesa")) }
+                        YemaeDoumi.hanggongHoesa = hs
+                        YemaeDoumi.majimakChatgi = arrayOf("", o.optString("chul", chul), "", o.optString("dochak", dochak), o.optString("nal", nal), ArrayList(hs.keys), "hanggong")
+                    }
                     // 여객선도 예매 도우미로(12-11 9시 「항공기와 여객선은 언제할래」) — 「7시 50분 배 예매해 줘」
                     if (jong == "bae" && o != null) {
                         val sg = ArrayList<String>(); val a = o.optJSONArray("pyeon")
@@ -1816,7 +1826,7 @@ object MalHagi {
                         YemaeDoumi.majimakChatgi = arrayOf("", o.optString("chul", chul), "", o.optString("dochak", dochak), nal, sg, "bae")
                     }
                     val hubo = o?.has("hubo") == true
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 예매는 그 항공사 누리집이나 전화로 하십시오. 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> if (il >= 2) " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." else " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." }
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 대한항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 대한항공 예매 화면을 열어 운임까지 골라 드립니다. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> if (il >= 2) " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." else " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
                 }
             }
