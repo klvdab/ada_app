@@ -895,7 +895,7 @@ final class Iljeong: ObservableObject {
         e.url = URL(string: Iljeong.PYOSI_URL)
         e.startDate = sijak
         e.endDate = sijak.addingTimeInterval(1800)
-        e.notes = "길눈 예매 도우미로 예매한 편입니다. 탈 곳에 \(yb)분 먼저 닿게 떠날 시각을 셉니다(예매 여유 \(yb)분)."
+        e.notes = "길눈 예매 도우미로 예매한 편입니다. 탈 곳에 \(yb)분 먼저 닿게 떠날 시각을 셉니다(예매 여유 \(yb)분)." + Iljeong.gonghangDowum(jangso)
         if let jn = Calendar.current.date(byAdding: .day, value: -1, to: sijak),
            let j19 = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: jn), j19 > Date() {
             e.addAlarm(EKAlarm(absoluteDate: j19))
@@ -912,6 +912,13 @@ final class Iljeong: ObservableObject {
         if ddeonaKyeojim { allimHeorak() }
         ddeonaGyesan(kkok: true)
         return true
+    }
+
+    /// 2.504.0 (이사장님 2026-12-11) 공항이면 도착해 도움을 청할 전화 — 인천공항 대표번호 1577-2600(인천공항 누리집),
+    ///   그 밖의 공항은 한국공항공사 공항 종합안내 1661-2626(김포공항 안내서). 「○○ 전화해 줘」라고 말하시면 길눈이 걺
+    static func gonghangDowum(_ jangso: String) -> String {
+        guard jangso.contains("공항") else { return "" }
+        return jangso.contains("인천") ? " 공항에 닿아 도움이 필요하시면 인천공항 대표번호 1577 2600으로 전화하십시오." : " 공항에 닿아 도움이 필요하시면 한국공항공사 공항 종합안내 1661 2626으로 전화하십시오."
     }
 
     /// 예매 도우미가 넣은 일정이면 그 여유(분), 아니면 0
@@ -1098,7 +1105,7 @@ final class Iljeong: ObservableObject {
     private func ddeonaAllim(_ x: IljeongDdeona, jigeum: Bool) {
         let dochak = "\(sigakMal(x.sijak)) \(x.jemok)"
         if !jigeum {
-            SoriEngine.shared.mal("15분 뒤에 떠나셔야 \(dochak) 시각에 \(x.jangso)에 닿습니다. 지금 자리에서 어림잡은 시각입니다.", .annae)
+            SoriEngine.shared.mal("15분 뒤에 떠나셔야 \(dochak) 시각에 \(x.jangso)에 닿습니다. 지금 자리에서 어림잡은 시각입니다." + Iljeong.gonghangDowum(x.jangso), .annae)
             Girok.shared.namgi("iljeong_ddeona", ["dan": "a"])
         } else {
             Girok.shared.namgi("iljeong_ddeona", ["dan": "b"])

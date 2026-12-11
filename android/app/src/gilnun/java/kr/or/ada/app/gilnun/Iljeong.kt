@@ -419,7 +419,7 @@ object Iljeong {
                 put(CalendarContract.Events.CALENDAR_ID, cal)
                 put(CalendarContract.Events.TITLE, jemok)
                 put(CalendarContract.Events.EVENT_LOCATION, jangso)
-                put(CalendarContract.Events.DESCRIPTION, "$PYOSI\n길눈 예매 도우미로 예매한 편입니다. 탈 곳에 ${yeoyuBun}분 먼저 닿게 떠날 시각을 셉니다(예매 여유 ${yeoyuBun}분).")
+                put(CalendarContract.Events.DESCRIPTION, "$PYOSI\n길눈 예매 도우미로 예매한 편입니다. 탈 곳에 ${yeoyuBun}분 먼저 닿게 떠날 시각을 셉니다(예매 여유 ${yeoyuBun}분)." + gonghangDowum(jangso))
                 put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
                 put(CalendarContract.Events.DTSTART, sijak)
                 put(CalendarContract.Events.DTEND, sijak + 30 * 60_000L)
@@ -447,6 +447,12 @@ object Iljeong {
             Girok.namgi("iljeong_oryu", mapOf("dan" to "yemae", "e" to (e.message ?: "").take(80)))
             false
         }
+    }
+
+    /** 2.504.0 (이사장님 2026-12-11, 아이폰과 같음) 공항이면 도착해 도움을 청할 전화 — 인천공항 1577-2600, 그 밖의 공항은 한국공항공사 공항 종합안내 1661-2626 */
+    fun gonghangDowum(jangso: String): String {
+        if (!jangso.contains("공항")) return ""
+        return if (jangso.contains("인천")) " 공항에 닿아 도움이 필요하시면 인천공항 대표번호 1577 2600으로 전화하십시오." else " 공항에 닿아 도움이 필요하시면 한국공항공사 공항 종합안내 1661 2626으로 전화하십시오."
     }
 
     /** 예매 도우미가 넣은 일정이면 그 여유(분), 아니면 0 */
@@ -751,7 +757,7 @@ object Iljeong {
         Sori.sijak(c)
         val dochak = "${sigakMal(x.sijak)} ${x.jemok}"
         if (!jigeum) {
-            val m = "15분 뒤에 떠나셔야 $dochak 시각에 ${x.jangso}에 닿습니다. 지금 자리에서 어림잡은 시각입니다."
+            val m = "15분 뒤에 떠나셔야 $dochak 시각에 ${x.jangso}에 닿습니다. 지금 자리에서 어림잡은 시각입니다." + gonghangDowum(x.jangso)
             allimOllim(c, 7426, "15분 뒤 떠나실 시각", m, Intent(c, GilnunActivity::class.java))
             Sori.mal(m, MalGeup.ANNAE)
             Girok.namgi("iljeong_ddeona", mapOf("dan" to "a"))
