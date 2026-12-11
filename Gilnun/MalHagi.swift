@@ -1435,7 +1435,7 @@ final class MalHagi: ObservableObject {
         }
         // 1-3. 2.44.0 (261004-I2, 2026-10-04 KTX 부산행, 이사장님 승인) 탈것 바로잡는 말 — "기차 탔어", "기차야", "케이티엑스", "고속버스야", "택시 탔어"
         //      어떤 상태(지하철로 잘못 알고 있을 때 포함)에서도 받음. 장소 찾기("기차역으로 가자")와 섞이지 않게 가자·가줘·까지·으로가 든 말은 뺌
-        if y != nil && z.count <= 14 && !z.contains("가자") && !z.contains("가줘") && !z.contains("까지") && !z.contains("으로") {
+        if y != nil && z.count <= 14 && !z.contains("가자") && !z.contains("가줘") && !z.contains("까지") && !z.contains("으로") && !z.contains("예매") {   // 2.504.0 「6시 KTX 예매해 줘」는 기차 예매로
             let lz = z.lowercased()
             var tk: Talgeot? = nil
             if lz.contains("ktx") || z.contains("케이티엑스") || lz.contains("srt") || z.contains("에스알티")
@@ -2512,6 +2512,13 @@ final class MalHagi: ObservableObject {
             TabGil.shared.tab = 0
             GilGil.shared.cheotHwamyeon()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.malgil) }
+            return true
+        }
+        // 2.504.0 (261211 대클, 이사장님 12-11 14시 1분 「안되는 설명을 달아서 전화로 연결하는 것까지 하자」) 기차 예매 — 코레일이 자동 입력을 막아(12-11 시험, 「자동화된 요청으로 감지되어 차단」)
+        //   왜 안 되는지 말씀드리고 코레일 대표전화 1588-7788(코레일 누리집·철도데이터포털 역사정보의 번호)로 겁니다
+        if z.contains("예매"), ["기차", "케이티엑스", "ktx", "KTX", "열차", "무궁화", "새마을", "itx", "ITX"].contains(where: { z.contains($0) }) {
+            Girok.shared.namgi("gicha_yemae_jeonhwa", [:])
+            kolMutgi(KolBeonho(ireum: "코레일 대표전화", jeonhwa: "15887788", bigo: "기차 예매"), q: "코레일 누리집이 길눈 같은 도우미의 자동 입력을 막고 있어, 기차는 길눈이 예매 화면을 대신 채워 드릴 수 없습니다. 대신 코레일 대표전화 1588 7788로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, 날짜와 시각, 출발역과 도착역, 몇 명인지, 장애인 할인으로 해 달라고 말씀하십시오. 역에서 도움이 필요하시면 그것도 함께 청하십시오. 코레일 대표전화에 전화할까요?")
             return true
         }
         // 2.504.0 (261210-I108, 이사장님 12-11 「예매하고 이용할 수 있게」) 「17시 차 예매해 줘」 — 방금 찾은 고속버스에서 그 시각 차편으로 예매 도우미를 엶
