@@ -19,9 +19,9 @@ import org.json.JSONObject
 // jong: gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
 data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok") {
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 이관, 12-11 9시), hanggong_7c 제주항공(12-11 10시 31분)
-    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; else -> "yemae_kobus.js" }
-    val juso get() = when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
-    val ireum get() = when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx" -> "비행기"; else -> "고속버스" }
+    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; else -> "yemae_kobus.js" }
+    val juso get() = when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
+    val ireum get() = when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs" -> "비행기"; else -> "고속버스" }
 }
 
 object YemaeDoumi {
@@ -47,7 +47,7 @@ object YemaeDoumi {
     fun sijak(c: YemaeChapyeon) {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
-        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
+        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
     }
