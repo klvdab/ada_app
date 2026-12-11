@@ -16,10 +16,10 @@ struct YemaeChapyeon: Equatable {
     var sigan: String    // HH:MM
     var maesu: Int = 1
     var jong: String = "gosok"   // gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
-    // hanggong 비행기(대한항공 누리집, 12-11 9시 「항공기와 여객선은 언제할래」)
-    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js"][jong] ?? "yemae_kobus.js" }
-    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
-    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기"][jong] ?? "고속버스" }
+    // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 대한항공으로 이관, 12-11 9시 「항공기와 여객선은 언제할래」), hanggong_7c 제주항공(12-11 10시 31분 「1 항공사부터하자」)
+    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js"][jong] ?? "yemae_kobus.js" }
+    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
+    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기", "hanggong_7c": "비행기"][jong] ?? "고속버스" }
 }
 
 final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -46,7 +46,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     func sijak(_ c: YemaeChapyeon) {
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
-        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong == "hanggong" ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
+        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
