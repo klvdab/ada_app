@@ -38,13 +38,16 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 말로 찾은 비행기 시각마다 항공사(「6시 30분 비행기 예매해 줘」 때 대한항공 편인지 봄)
     var hanggongHoesa: [String: [String]] = [:]
     @Published var hwagin: String?       // 직접 답하실 누리집 확인 창
+    /// 2.504.0 (이사장님 2026-12-11 13시 39분 「1」) 운임·자리를 고른 뒤 닫으면 일정에 넣을지 여쭘
+    @Published var iljeongMureum = false
+    private var doDal = false
     private var hwaginKkeut: ((Bool) -> Void)?
     private var jadong = true
     private var daebon = ""
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
         SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
@@ -81,8 +84,43 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func dakgi() {
-        chapyeon = nil; web = nil
+        if doDal && !iljeongMureum && chapyeon != nil {
+            iljeongMureum = true
+            SoriEngine.shared.mal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
+            return
+        }
+        chapyeon = nil; web = nil; iljeongMureum = false; doDal = false
         GilGil.shared.cheotHwamyeon()
+    }
+
+    /// 탈 곳 이름 — 길 찾기가 알아듣게(공항·터미널·여객선터미널)
+    static func talGot(_ c: YemaeChapyeon) -> String {
+        let n = c.chul.trimmingCharacters(in: .whitespaces)
+        if c.jong.hasPrefix("hanggong") { return n.hasSuffix("공항") ? n : n + "공항" }
+        if c.jong == "bae" { return n.contains("터미널") ? n : n + " 여객선터미널" }
+        return n.contains("터미널") ? n : n + " 터미널"
+    }
+
+    /// 예매한 편을 일정에 넣고 닫음
+    func iljeongNeoki() {
+        guard let c = chapyeon else { dakgi(); return }
+        let fm = DateFormatter()
+        fm.locale = Locale(identifier: "ko_KR")
+        fm.dateFormat = "yyyyMMddHH:mm"
+        guard let t = fm.date(from: c.nal + c.sigan) else { SoriEngine.shared.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
+        let got = YemaeDoumi.talGot(c)
+        let yb = c.jong == "bae" ? 40 : (c.jong.hasPrefix("hanggong") ? 60 : 20)
+        let jemok = "\(c.sigan) \(c.ireum) \(c.chul)에서 \(c.dochak)"
+        let hagi = {
+            if Iljeong.shared.yemaeNeoki(jemok: jemok, jangso: got, sijak: t, yeoyu: yb) {
+                SoriEngine.shared.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, \(got)에 \(yb)분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
+            } else {
+                SoriEngine.shared.mal("일정에 넣지 못했습니다. 아이폰 설정의 길눈에서 캘린더 허락이 전체 접근인지 확인해 주십시오.")
+            }
+            self.iljeongMureum = true
+            self.dakgi()
+        }
+        if Iljeong.shared.heorak { hagi() } else { Iljeong.shared.heorakCheong { _ in hagi() } }
     }
 
     // MARK: 대본이 보내는 말
@@ -101,6 +139,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
                 self.jariDangye = false
             }
             if dangye == "jikjeop" { self.jikjeop = true }
+            if ["goreugi", "dongui", "jari_dwe"].contains(dangye) { self.doDal = true }
             self.dongui = dangye == "dongui"
             self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
@@ -170,6 +209,10 @@ struct YemaeDoumiView: View {
             }
             if d.dongui {
                 Button("동의하고 다음") { d.donguiHagi() }.buttonStyle(KeunDanchu())
+            }
+            if d.iljeongMureum {
+                Button("일정에 넣기") { d.iljeongNeoki() }.buttonStyle(KeunDanchu())
+                Button("넣지 않고 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
             }
             YemaeWeb()
             Button("예매 도우미 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())

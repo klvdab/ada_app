@@ -39,13 +39,16 @@ object YemaeDoumi {
     var hanggongHoesa: Map<String, List<String>> = emptyMap()
     var jadong = true
     var hwagin: String? = null
+    /** 2.504.0 (이사장님 2026-12-11 13시 39분 「1」) 운임·자리를 고른 뒤 닫으면 일정에 넣을지 여쭘 */
+    var iljeongMureum = false
+    private var doDal = false
     var hwaginKkeut: JsResult? = null
     var daebon = ""
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
 
     fun sijak(c: YemaeChapyeon) {
-        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null
+        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
         Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
@@ -67,7 +70,45 @@ object YemaeDoumi {
 
     fun donguiHagi() { dongui = false; web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
-    fun dakgi() { chapyeon = null; web?.destroy(); web = null; MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null) }
+    fun dakgi() {
+        if (doDal && !iljeongMureum && chapyeon != null) {
+            iljeongMureum = true
+            Sori.mal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
+            MalHagi.hwalseong?.get()?.dasiGeurigi()
+            return
+        }
+        chapyeon = null; web?.destroy(); web = null; iljeongMureum = false; doDal = false
+        MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
+    }
+
+    /** 탈 곳 이름 — 길 찾기가 알아듣게(공항·터미널·여객선터미널) */
+    fun talGot(c: YemaeChapyeon): String {
+        val n = c.chul.trim()
+        if (c.jong.startsWith("hanggong")) return if (n.endsWith("공항")) n else n + "공항"
+        if (c.jong == "bae") return if (n.contains("터미널")) n else "$n 여객선터미널"
+        return if (n.contains("터미널")) n else "$n 터미널"
+    }
+
+    /** 예매한 편을 일정에 넣고 닫음 */
+    fun iljeongNeoki() {
+        val c = chapyeon ?: run { dakgi(); return }
+        val a = MalHagi.hwalseong?.get() ?: return
+        if (!Iljeong.heorak(a)) {
+            Sori.mal("일정에 넣으려면 달력 허락이 있어야 합니다. 허락하신 뒤 일정에 넣기를 다시 누르십시오.")
+            Iljeong.heorakCheong(a)
+            return
+        }
+        val fm = java.text.SimpleDateFormat("yyyyMMddHH:mm", java.util.Locale.KOREA)
+        val t = try { fm.parse(c.nal + c.sigan)?.time } catch (e: Exception) { null }
+        if (t == null) { Sori.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
+        val got = talGot(c)
+        val yb = if (c.jong == "bae") 40 else if (c.jong.startsWith("hanggong")) 60 else 20
+        if (Iljeong.yemaeNeoki(a, "${c.sigan} ${c.ireum} ${c.chul}에서 ${c.dochak}", got, t, yb))
+            Sori.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, ${got}에 ${yb}분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
+        else Sori.mal("일정에 넣지 못했습니다. 폰 설정에서 길눈의 달력 허락을 확인해 주십시오.")
+        iljeongMureum = true
+        dakgi()
+    }
 
     class Dari {
         @JavascriptInterface
@@ -83,6 +124,7 @@ object YemaeDoumi {
                     binjari = l; jariDangye = true
                 } else if (dangye == "jari_dwe" || dangye == "jikjeop") jariDangye = false
                 if (dangye == "jikjeop") jikjeop = true
+                if (dangye == "goreugi" || dangye == "dongui" || dangye == "jari_dwe") doDal = true
                 dongui = dangye == "dongui"
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
@@ -109,6 +151,10 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
         }
         for (g in d.gari) t.danchu(g) { d.gilGoreugi(g) }
         if (d.dongui) t.danchu("동의하고 다음") { d.donguiHagi() }
+        if (d.iljeongMureum) {
+            t.danchu("일정에 넣기") { d.iljeongNeoki() }
+            t.danchu("넣지 않고 닫기") { d.dakgi() }
+        }
         var w = d.web
         if (w == null) {
             w = WebView(t)

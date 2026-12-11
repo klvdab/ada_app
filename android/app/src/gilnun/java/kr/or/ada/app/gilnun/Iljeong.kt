@@ -409,6 +409,49 @@ object Iljeong {
         }
     }
 
+    /** 2.504.0 (261211 대클, 이사장님 승인 2026-12-11 13시 39분 「1」, 아이폰과 같음) 예매 도우미로 예매한 편을 일정에 넣음 —
+     *  탈 곳을 장소로, 전날 저녁 7시와 2시간 전에 달력 알림, 떠날 시각은 탈 곳에 여유(버스 20분·배 40분·비행기 1시간) 먼저 닿게 셈 */
+    fun yemaeNeoki(c: Context, jemok: String, jangso: String, sijak: Long, yeoyuBun: Int): Boolean {
+        if (!heorak(c)) return false
+        val cal = dalryeokId(c) ?: return false
+        return try {
+            val v = ContentValues().apply {
+                put(CalendarContract.Events.CALENDAR_ID, cal)
+                put(CalendarContract.Events.TITLE, jemok)
+                put(CalendarContract.Events.EVENT_LOCATION, jangso)
+                put(CalendarContract.Events.DESCRIPTION, "$PYOSI\n길눈 예매 도우미로 예매한 편입니다. 탈 곳에 ${yeoyuBun}분 먼저 닿게 떠날 시각을 셉니다(예매 여유 ${yeoyuBun}분).")
+                put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+                put(CalendarContract.Events.DTSTART, sijak)
+                put(CalendarContract.Events.DTEND, sijak + 30 * 60_000L)
+                put(CalendarContract.Events.HAS_ALARM, 1)
+            }
+            val u = c.contentResolver.insert(CalendarContract.Events.CONTENT_URI, v) ?: return false
+            val id = ContentUris.parseId(u)
+            val bunDeul = ArrayList<Int>()
+            bunDeul.add(120)
+            val jn = Calendar.getInstance().apply { timeInMillis = sijak; add(Calendar.DAY_OF_MONTH, -1); set(Calendar.HOUR_OF_DAY, 19); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+            if (jn > System.currentTimeMillis()) bunDeul.add(((sijak - jn) / 60_000L).toInt())
+            for (m in bunDeul) {
+                try {
+                    c.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, ContentValues().apply {
+                        put(CalendarContract.Reminders.EVENT_ID, id)
+                        put(CalendarContract.Reminders.MINUTES, m)
+                        put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                    })
+                } catch (_: Exception) {}
+            }
+            Girok.namgi("iljeong_yemae", mapOf("yeoyu" to yeoyuBun))
+            ddeonaGyesan(c, true)
+            true
+        } catch (e: Exception) {
+            Girok.namgi("iljeong_oryu", mapOf("dan" to "yemae", "e" to (e.message ?: "").take(80)))
+            false
+        }
+    }
+
+    /** 예매 도우미가 넣은 일정이면 그 여유(분), 아니면 0 */
+    fun yemaeYeoyu(naeyong: String): Int = Regex("예매 여유 (\\d+)분").find(naeyong)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
     /** 시각·날 바꾸기 — 되풀이 일정은 이 회만 */
     fun bakkugi(c: Context, h: IljeongHang, sijak: Long, kkeut: Long): Boolean {
         if (!heorak(c) || !h.gilnunGeot) return false
@@ -558,7 +601,7 @@ object Iljeong {
             jangsoChatgi(h.jangso) { jr ->
                 if (jr != null) {
                     val bun = eorimBun(Wichi.geori(w.lat, w.lon, jr.first, jr.second))
-                    out.add(IljeongDdeona(h.ki, h.jemok, h.jangso, h.sijak, h.sijak - (bun + yeoyu) * 60_000L, bun))
+                    out.add(IljeongDdeona(h.ki, h.jemok, h.jangso, h.sijak, h.sijak - (bun + yeoyu + yemaeYeoyu(h.naeyong)) * 60_000L, bun))
                 } else {
                     Girok.namgi("iljeong_jangso_mot")
                 }

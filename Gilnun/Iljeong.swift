@@ -883,6 +883,43 @@ final class Iljeong: ObservableObject {
         return true
     }
 
+    /// 2.504.0 (261211 대클, 이사장님 승인 2026-12-11 13시 39분 「1」) 예매 도우미로 예매한 편을 일정에 넣음 —
+    ///   탈 곳을 장소로, 전날 저녁 7시와 2시간 전에 캘린더 알림, 떠날 시각은 탈 곳에 여유(버스 20분·배 40분·비행기 1시간) 먼저 닿게 셈
+    @discardableResult
+    func yemaeNeoki(jemok: String, jangso: String, sijak: Date, yeoyu yb: Int) -> Bool {
+        guard heorak, let c = gilnunDalryeok() else { return false }
+        let e = EKEvent(eventStore: store)
+        e.calendar = c
+        e.title = jemok
+        e.location = jangso
+        e.url = URL(string: Iljeong.PYOSI_URL)
+        e.startDate = sijak
+        e.endDate = sijak.addingTimeInterval(1800)
+        e.notes = "길눈 예매 도우미로 예매한 편입니다. 탈 곳에 \(yb)분 먼저 닿게 떠날 시각을 셉니다(예매 여유 \(yb)분)."
+        if let jn = Calendar.current.date(byAdding: .day, value: -1, to: sijak),
+           let j19 = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: jn), j19 > Date() {
+            e.addAlarm(EKAlarm(absoluteDate: j19))
+        }
+        e.addAlarm(EKAlarm(relativeOffset: -7200))
+        do {
+            try store.save(e, span: .thisEvent, commit: true)
+        } catch {
+            Girok.shared.namgi("iljeong_oryu", ["dan": "yemae", "e": String(error.localizedDescription.prefix(80))])
+            return false
+        }
+        Girok.shared.namgi("iljeong_yemae", ["yeoyu": yb])
+        gaengsin += 1
+        if ddeonaKyeojim { allimHeorak() }
+        ddeonaGyesan(kkok: true)
+        return true
+    }
+
+    /// 예매 도우미가 넣은 일정이면 그 여유(분), 아니면 0
+    static func yemaeYeoyu(_ naeyong: String) -> Int {
+        guard let r = naeyong.range(of: #"예매 여유 (\d+)분"#, options: .regularExpression) else { return 0 }
+        return Int(naeyong[r].filter { $0.isNumber }) ?? 0
+    }
+
     /// 시각·날 바꾸기 — 되풀이 일정은 이 회만
     func bakkugi(_ h: IljeongHang, _ s: Date, _ k: Date) -> Bool {
         guard heorak, h.gilnunGeot else { return false }
@@ -991,7 +1028,7 @@ final class Iljeong: ObservableObject {
                 if let jr = await self.jangsoChatgi(h.jangso) {
                     let bun = Iljeong.eorimBun(WichiEngine.geori(w.lat, w.lon, jr.0, jr.1))
                     out.append(IljeongDdeona(ki: h.id, jemok: h.jemok, jangso: h.jangso, sijak: h.sijak,
-                                             ddeona: h.sijak.addingTimeInterval(-Double((bun + yo) * 60)), bun: bun))
+                                             ddeona: h.sijak.addingTimeInterval(-Double((bun + yo + Iljeong.yemaeYeoyu(h.naeyong)) * 60)), bun: bun))
                 } else {
                     Girok.shared.namgi("iljeong_jangso_mot", [:])
                 }
