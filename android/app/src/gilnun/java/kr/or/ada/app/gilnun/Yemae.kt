@@ -289,7 +289,7 @@ object HanggongJosa {
             val dangye = o.optString("dangye", "")
             Handler(Looper.getMainLooper()).post {
                 if (dangye == "josa") {
-                    val hoesa = o.optString("hoesa", ireumMap[j] ?: "")
+                    val hoesa = o.optString("hoesa", HanggongJosa.ireumMap[j] ?: "")
                     val a = o.optJSONArray("mok"); val l = ArrayList<JosaPyeon>()
                     if (a != null) for (i in 0 until a.length()) {
                         val x = a.optJSONObject(i) ?: continue
