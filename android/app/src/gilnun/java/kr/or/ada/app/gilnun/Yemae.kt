@@ -101,13 +101,34 @@ object YemaeDoumi {
         val fm = java.text.SimpleDateFormat("yyyyMMddHH:mm", java.util.Locale.KOREA)
         val t = try { fm.parse(c.nal + c.sigan)?.time } catch (e: Exception) { null }
         if (t == null) { Sori.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
-        val got = talGot(c)
+        val got0 = talGot(c)
         val yb = if (c.jong == "bae") 40 else if (c.jong.startsWith("hanggong")) 60 else 20
-        if (Iljeong.yemaeNeoki(a, "${c.sigan} ${c.ireum} ${c.chul}에서 ${c.dochak}", got, t, yb))
-            Sori.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, ${got}에 ${yb}분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
-        else Sori.mal("일정에 넣지 못했습니다. 폰 설정에서 길눈의 달력 허락을 확인해 주십시오.")
-        iljeongMureum = true
-        dakgi()
+        Sori.mal("$got0 자리와 안내 전화를 찾아 일정에 넣습니다.")
+        talGotChatgi(c, got0) { got, dowum ->
+            main.post {
+                val aa = MalHagi.hwalseong?.get() ?: a
+                if (Iljeong.yemaeNeoki(aa, "${c.sigan} ${c.ireum} ${c.chul}에서 ${c.dochak}", got, t, yb, dowum))
+                    Sori.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, ${got}에 ${yb}분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
+                else Sori.mal("일정에 넣지 못했습니다. 폰 설정에서 길눈의 달력 허락을 확인해 주십시오.")
+                iljeongMureum = true
+                dakgi()
+            }
+        }
+    }
+
+    /** 탈 곳을 길 찾기로 찾아 정확한 이름으로 바꾸고, 도착해 도움을 청할 전화를 붙임(아이폰과 같음) —
+     *  공항은 공식 안내(인천공항 대표번호 1577-2600, 그 밖은 한국공항공사 공항 종합안내 1661-2626), 터미널은 둘레 찾기에 나오는 그 터미널 전화 */
+    private fun talGotChatgi(c: YemaeChapyeon, got0: String, kkeut: (String, String) -> Unit) {
+        if (c.jong.startsWith("hanggong")) {
+            kkeut(got0, if (got0.contains("인천")) "인천공항 대표번호 1577-2600" else "한국공항공사 공항 종합안내 1661-2626"); return
+        }
+        Chatgi.jangso(got0) { l ->
+            if (l.isNullOrEmpty()) { kkeut(got0, ""); return@jangso }
+            val j = l.firstOrNull { it.ireum.contains("터미널") && !it.ireum.contains("화장실") } ?: l[0]
+            Chatgi.anaeJeonhwa(j.ireum, j.lat, j.lon) { p ->
+                if (p != null) kkeut(p.first, "${p.first} ${p.second}") else kkeut(j.ireum, "")
+            }
+        }
     }
 
     class Dari {

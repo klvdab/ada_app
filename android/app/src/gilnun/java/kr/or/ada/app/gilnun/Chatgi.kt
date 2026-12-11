@@ -58,6 +58,20 @@ object Chatgi {
         }
     }
 
+    /** 2.504.0 (이사장님 2026-12-11 「1」 5번, 아이폰과 같음) 그 곳 이름으로 둘레 찾기(dulle.php)를 물어 안내 전화를 받음 — 이름, 전화 */
+    fun anaeJeonhwa(ireum: String, lat: Double, lon: Double, kkeut: (Pair<String, String>?) -> Unit) {
+        Tongsin.json("dulle.php", mapOf("a" to "chatgi", "q" to ireum, "lat" to f6(lat), "lon" to f6(lon))) { o ->
+            val rows = o?.optJSONArray("rows")
+            var hit: Pair<String, String>? = null
+            if (rows != null) for (i in 0 until rows.length()) {
+                val r = rows.optJSONObject(i) ?: continue
+                val ph = r.optString("jeonhwa", ""); val nm = r.optString("ireum", "")
+                if (ph.isNotEmpty() && nm.replace(" ", "").contains(ireum.replace(" ", ""))) { hit = nm to ph; break }
+            }
+            kkeut(hit)
+        }
+    }
+
     /** 좌표를 주소로 — 못 받거나 비면 null */
     fun juso(lat: Double, lon: Double, kkeut: (String?) -> Unit) {
         Tongsin.json("jeom.php", mapOf("a" to "jimyeong", "lat" to f6(lat), "lon" to f6(lon))) { o ->

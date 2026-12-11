@@ -108,11 +108,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         fm.locale = Locale(identifier: "ko_KR")
         fm.dateFormat = "yyyyMMddHH:mm"
         guard let t = fm.date(from: c.nal + c.sigan) else { SoriEngine.shared.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
-        let got = YemaeDoumi.talGot(c)
+        let got0 = YemaeDoumi.talGot(c)
         let yb = c.jong == "bae" ? 40 : (c.jong.hasPrefix("hanggong") ? 60 : 20)
         let jemok = "\(c.sigan) \(c.ireum) \(c.chul)에서 \(c.dochak)"
-        let hagi = {
-            if Iljeong.shared.yemaeNeoki(jemok: jemok, jangso: got, sijak: t, yeoyu: yb) {
+        let hagi = { (got: String, dowum: String) in
+            if Iljeong.shared.yemaeNeoki(jemok: jemok, jangso: got, sijak: t, yeoyu: yb, dowum: dowum) {
                 SoriEngine.shared.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, \(got)에 \(yb)분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
             } else {
                 SoriEngine.shared.mal("일정에 넣지 못했습니다. 아이폰 설정의 길눈에서 캘린더 허락이 전체 접근인지 확인해 주십시오.")
@@ -120,7 +120,26 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             self.iljeongMureum = true
             self.dakgi()
         }
-        if Iljeong.shared.heorak { hagi() } else { Iljeong.shared.heorakCheong { _ in hagi() } }
+        SoriEngine.shared.mal("\(got0) 자리와 안내 전화를 찾아 일정에 넣습니다.")
+        Task {
+            let (got, dowum) = await YemaeDoumi.talGotChatgi(c, got0)
+            await MainActor.run {
+                if Iljeong.shared.heorak { hagi(got, dowum) } else { Iljeong.shared.heorakCheong { _ in hagi(got, dowum) } }
+            }
+        }
+    }
+
+    /// 탈 곳을 길 찾기로 찾아 정확한 이름으로 바꾸고, 도착해 도움을 청할 전화를 붙임 —
+    ///   공항은 공식 안내(인천공항 대표번호 1577-2600 인천공항 누리집, 그 밖은 한국공항공사 공항 종합안내 1661-2626 김포공항 안내서),
+    ///   터미널은 둘레 찾기에 나오는 그 터미널 전화
+    static func talGotChatgi(_ c: YemaeChapyeon, _ got0: String) async -> (String, String) {
+        if c.jong.hasPrefix("hanggong") {
+            return (got0, got0.contains("인천") ? "인천공항 대표번호 1577-2600" : "한국공항공사 공항 종합안내 1661-2626")
+        }
+        guard let l = await Chatgi.jangso(got0), !l.isEmpty else { return (got0, "") }
+        let j = l.first(where: { $0.ireum.contains("터미널") && !$0.ireum.contains("화장실") }) ?? l[0]
+        if let p = await Chatgi.anaeJeonhwa(j.ireum, j.lat, j.lon) { return (p.0, "\(p.0) \(p.1)") }
+        return (j.ireum, "")
     }
 
     // MARK: 대본이 보내는 말

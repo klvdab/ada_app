@@ -75,10 +75,10 @@ sealed class IljeongMureum {
 }
 
 /** 떠날 시각 하나 */
-class IljeongDdeona(val ki: String, val jemok: String, val jangso: String, val sijak: Long, val ddeona: Long, val bun: Int) {
-    fun json(): JSONObject = JSONObject().put("ki", ki).put("jemok", jemok).put("jangso", jangso).put("sijak", sijak).put("ddeona", ddeona).put("bun", bun)
+class IljeongDdeona(val ki: String, val jemok: String, val jangso: String, val sijak: Long, val ddeona: Long, val bun: Int, val dowum: String = "") {
+    fun json(): JSONObject = JSONObject().put("ki", ki).put("jemok", jemok).put("jangso", jangso).put("sijak", sijak).put("ddeona", ddeona).put("bun", bun).put("dowum", dowum)
     companion object {
-        fun bat(o: JSONObject) = IljeongDdeona(o.optString("ki"), o.optString("jemok"), o.optString("jangso"), o.optLong("sijak"), o.optLong("ddeona"), o.optInt("bun"))
+        fun bat(o: JSONObject) = IljeongDdeona(o.optString("ki"), o.optString("jemok"), o.optString("jangso"), o.optLong("sijak"), o.optLong("ddeona"), o.optInt("bun"), o.optString("dowum", ""))
     }
 }
 
@@ -411,7 +411,7 @@ object Iljeong {
 
     /** 2.504.0 (261211 대클, 이사장님 승인 2026-12-11 13시 39분 「1」, 아이폰과 같음) 예매 도우미로 예매한 편을 일정에 넣음 —
      *  탈 곳을 장소로, 전날 저녁 7시와 2시간 전에 달력 알림, 떠날 시각은 탈 곳에 여유(버스 20분·배 40분·비행기 1시간) 먼저 닿게 셈 */
-    fun yemaeNeoki(c: Context, jemok: String, jangso: String, sijak: Long, yeoyuBun: Int): Boolean {
+    fun yemaeNeoki(c: Context, jemok: String, jangso: String, sijak: Long, yeoyuBun: Int, dowum: String): Boolean {
         if (!heorak(c)) return false
         val cal = dalryeokId(c) ?: return false
         return try {
@@ -419,7 +419,7 @@ object Iljeong {
                 put(CalendarContract.Events.CALENDAR_ID, cal)
                 put(CalendarContract.Events.TITLE, jemok)
                 put(CalendarContract.Events.EVENT_LOCATION, jangso)
-                put(CalendarContract.Events.DESCRIPTION, "$PYOSI\n길눈 예매 도우미로 예매한 편입니다. 탈 곳에 ${yeoyuBun}분 먼저 닿게 떠날 시각을 셉니다(예매 여유 ${yeoyuBun}분)." + gonghangDowum(jangso))
+                put(CalendarContract.Events.DESCRIPTION, "$PYOSI\n길눈 예매 도우미로 예매한 편입니다. 탈 곳에 ${yeoyuBun}분 먼저 닿게 떠날 시각을 셉니다(예매 여유 ${yeoyuBun}분)." + (if (dowum.isEmpty()) "" else " 도움 전화: $dowum."))
                 put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
                 put(CalendarContract.Events.DTSTART, sijak)
                 put(CalendarContract.Events.DTEND, sijak + 30 * 60_000L)
@@ -449,11 +449,8 @@ object Iljeong {
         }
     }
 
-    /** 2.504.0 (이사장님 2026-12-11, 아이폰과 같음) 공항이면 도착해 도움을 청할 전화 — 인천공항 1577-2600, 그 밖의 공항은 한국공항공사 공항 종합안내 1661-2626 */
-    fun gonghangDowum(jangso: String): String {
-        if (!jangso.contains("공항")) return ""
-        return if (jangso.contains("인천")) " 공항에 닿아 도움이 필요하시면 인천공항 대표번호 1577 2600으로 전화하십시오." else " 공항에 닿아 도움이 필요하시면 한국공항공사 공항 종합안내 1661 2626으로 전화하십시오."
-    }
+    /** 예매 도우미가 적어 둔 도움 전화(「도움 전화: … .」), 없으면 빈 글 */
+    fun dowumBbaegi(naeyong: String): String = Regex("도움 전화: ([^.]+)").find(naeyong)?.groupValues?.get(1) ?: ""
 
     /** 예매 도우미가 넣은 일정이면 그 여유(분), 아니면 0 */
     fun yemaeYeoyu(naeyong: String): Int = Regex("예매 여유 (\\d+)분").find(naeyong)?.groupValues?.get(1)?.toIntOrNull() ?: 0
@@ -607,7 +604,7 @@ object Iljeong {
             jangsoChatgi(h.jangso) { jr ->
                 if (jr != null) {
                     val bun = eorimBun(Wichi.geori(w.lat, w.lon, jr.first, jr.second))
-                    out.add(IljeongDdeona(h.ki, h.jemok, h.jangso, h.sijak, h.sijak - (bun + yeoyu + yemaeYeoyu(h.naeyong)) * 60_000L, bun))
+                    out.add(IljeongDdeona(h.ki, h.jemok, h.jangso, h.sijak, h.sijak - (bun + yeoyu + yemaeYeoyu(h.naeyong)) * 60_000L, bun, dowumBbaegi(h.naeyong)))
                 } else {
                     Girok.namgi("iljeong_jangso_mot")
                 }
@@ -757,7 +754,7 @@ object Iljeong {
         Sori.sijak(c)
         val dochak = "${sigakMal(x.sijak)} ${x.jemok}"
         if (!jigeum) {
-            val m = "15분 뒤에 떠나셔야 $dochak 시각에 ${x.jangso}에 닿습니다. 지금 자리에서 어림잡은 시각입니다." + gonghangDowum(x.jangso)
+            val m = "15분 뒤에 떠나셔야 $dochak 시각에 ${x.jangso}에 닿습니다. 지금 자리에서 어림잡은 시각입니다." + (if (x.dowum.isEmpty()) "" else " 닿으셔서 도움이 필요하시면 ${x.dowum}으로 전화하십시오.")
             allimOllim(c, 7426, "15분 뒤 떠나실 시각", m, Intent(c, GilnunActivity::class.java))
             Sori.mal(m, MalGeup.ANNAE)
             Girok.namgi("iljeong_ddeona", mapOf("dan" to "a"))

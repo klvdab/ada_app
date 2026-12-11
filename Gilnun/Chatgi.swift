@@ -41,6 +41,19 @@ enum Chatgi {
         }
     }
 
+    /// 2.504.0 (이사장님 2026-12-11 「1」 5번) 그 곳 이름으로 둘레 찾기(dulle.php)를 물어 안내 전화를 받음 — 이름, 전화
+    static func anaeJeonhwa(_ ireum: String, _ lat: Double, _ lon: Double) async -> (String, String)? {
+        let q = ["a": "chatgi", "q": ireum, "lat": String(format: "%.6f", lat), "lon": String(format: "%.6f", lon)]
+        guard let o = await json("dulle.php", q) else { return nil }
+        let rows = (o["rows"] as? [[String: Any]]) ?? []
+        for r in rows {
+            let ph = (r["jeonhwa"] as? String) ?? ""
+            let nm = (r["ireum"] as? String) ?? ""
+            if !ph.isEmpty, nm.replacingOccurrences(of: " ", with: "").contains(ireum.replacingOccurrences(of: " ", with: "")) { return (nm, ph) }
+        }
+        return nil
+    }
+
     /// 이름이나 주소로 곳 찾기 — 못 받으면 nil, 없으면 빈 목록
     static func jangso(_ mal: String) async -> [Jangso]? {
         var q = ["a": "jangso", "q": mal]
