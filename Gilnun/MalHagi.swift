@@ -4444,7 +4444,7 @@ extension MalHagi {
     static func buteoTteokgi(_ s0: String, gilMureum: Bool = true) -> (String, String)? {
         var s = s0.trimmingCharacters(in: .whitespaces)
         for a in ["길눈아 ", "길눈 ", "하이 길눈 "] where s.hasPrefix(a) { s = String(s.dropFirst(a.count)) }
-        for b in ["가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면"] where s.hasSuffix(b) {
+        for b in ["가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면", "갈려면", "갈라면"] where s.hasSuffix(b) {
             s = String(s.dropLast(b.count)).trimmingCharacters(in: .whitespaces); break
         }
         // 길 묻는 말(가는 길·어떻게 가)이 아니면 「○○에서 △△까지」로 끝날 때만(「집에서 가까운 약국」은 아님)

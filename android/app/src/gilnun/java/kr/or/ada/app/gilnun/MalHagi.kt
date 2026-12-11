@@ -2364,7 +2364,7 @@ object MalHagi {
     fun buteoTteokgi(s0: String, gilMureum: Boolean = true): Pair<String, String>? {
         var s = s0.trim()
         for (a in listOf("길눈아 ", "길눈 ", "하이 길눈 ")) if (s.startsWith(a)) s = s.removePrefix(a)
-        for (b in listOf("가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면")) if (s.endsWith(b)) { s = s.removeSuffix(b).trim(); break }
+        for (b in listOf("가는 길 알려 줘", "가는 길 알려줘", "가는 길", "가자고", "가자", "가고 싶어", "갈래", "가려고 해", "가려면", "갈려면", "갈라면")) if (s.endsWith(b)) { s = s.removeSuffix(b).trim(); break }
         if (!gilMureum && !s.endsWith("까지")) return null   // 「집에서 가까운 약국」은 아님
         val k = s.indexOf("에서 ")
         if (k < 0) return null
