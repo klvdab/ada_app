@@ -318,6 +318,8 @@ object SinhogiEngine {
         }
         val gongyong = rec?.serviceUuids?.contains(ParcelUuid(SERVICE)) == true
         if (!ireum.startsWith(AP_MAL) && !gongyong) return
+        // 2.504.0 (261211 대클) 현대·기아 차 디지털 키(G80·카니발 등)가 같은 서비스 번호를 내보내 신호기로 잘못 잡힘 — 이름에 Digital Key가 들면 뺌
+        if (ireum.contains("Digital Key", ignoreCase = true)) return
         if (salpigiJung) salpigiDam(id, "sinhogi", rssi)   // 2.13.0 주변 신호기 살피기
         chatgiNamgi("sinhogi", ireum, id, rssi)
         chajeun[id] = Chajeun(r.device, rssi, now)
@@ -343,7 +345,9 @@ object SinhogiEngine {
         }
         val sp = silpae[id]?.let { if (now - it.cheot > 180000) { silpae.remove(id); null } else it }
         val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && rssi >= sp.rssi + 5)
-        if (rssi >= -80 && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
+        // 2.504.0 (261211 대클) AHG001은 세기 -72보다 약하면 붙기 실패가 잦음(12-09~11 기록: -71~-80에서 28번 중 8번만 됨, -70 이상은 14번 중 11번) — 가까워진 뒤 첫 시도. BHG001은 약해도 잘 붙어 -80 그대로
+        val cheotSegi = if (ireum.startsWith(AP_MAL)) -72 else -80
+        if (rssi >= cheotSegi && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
             lastWichi[id] = now
             jadongBonaegi(1, r.device, rssi)
             return

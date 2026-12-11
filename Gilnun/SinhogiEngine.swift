@@ -350,6 +350,8 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         }
         let gongyong = ((ad[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []).contains(SinhogiEngine.serviceUUID)
         guard name.hasPrefix(SinhogiEngine.apMal) || gongyong else { return }
+        // 2.504.0 (261211 대클) 현대·기아 차 디지털 키(G80·카니발 등)가 같은 서비스 번호를 내보내 신호기로 잘못 잡힘 — 이름에 Digital Key가 들면 뺌
+        if name.range(of: "Digital Key", options: .caseInsensitive) != nil { return }
         majimakBom = now
         if salpigiJung { salpigiDam(p.identifier, "sinhogi", r) }   // 2.45.0 주변 신호기 살피기
         girokNamgi(p, name, r, "sinhogi")
@@ -374,7 +376,9 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         } else if r < -72 {
             gakkaSince[id] = nil
         }
-        if r >= -80, now.timeIntervalSince(lastWichi[id] ?? .distantPast) > 180 {
+        // 2.504.0 (261211 대클) AHG001은 -72보다 약하면 붙기 실패가 잦음 — 가까워진 뒤 첫 시도(BHG001·이름 없는 것은 -80 그대로)
+        let cheotSegi = name.hasPrefix(SinhogiEngine.apMal) ? -72 : -80
+        if r >= cheotSegi, now.timeIntervalSince(lastWichi[id] ?? .distantPast) > 180 {
             lastWichi[id] = now
             jadongBonaegi(1, p)
             return
