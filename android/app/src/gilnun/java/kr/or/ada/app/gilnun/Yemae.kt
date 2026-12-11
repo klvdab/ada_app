@@ -16,10 +16,11 @@ import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import org.json.JSONObject
 
+// jong: gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
 data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok") {
-    val daebon get() = if (jong == "siwoe") "yemae_txbus.js" else "yemae_kobus.js"
-    val juso get() = if (jong == "siwoe") "https://txbus.t-money.co.kr/main.do" else "https://www.kobus.co.kr/mrs/rotinf.do"
-    val ireum get() = if (jong == "siwoe") "시외버스" else "고속버스"
+    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; else -> "yemae_kobus.js" }
+    val juso get() = when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
+    val ireum get() = when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; else -> "고속버스" }
 }
 
 object YemaeDoumi {
@@ -31,6 +32,7 @@ object YemaeDoumi {
     var binjari: List<Int> = emptyList()
     var jariDangye = false
     var jikjeop = false
+    var dongui = false          // 여객선 여정 안내 — 이용자가 듣고 「동의하고 다음」
     var jadong = true
     var hwagin: String? = null
     var hwaginKkeut: JsResult? = null
@@ -39,9 +41,9 @@ object YemaeDoumi {
     private val main = Handler(Looper.getMainLooper())
 
     fun sijak(c: YemaeChapyeon) {
-        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; jadong = true; hwagin = null
+        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; jadong = true; hwagin = null
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
-        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 차편과 자리까지 채워 드립니다.")
+        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
     }
@@ -56,6 +58,8 @@ object YemaeDoumi {
     fun jariGoreugi(n: Int) { web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
 
     fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
+
+    fun donguiHagi() { dongui = false; web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun dakgi() { chapyeon = null; web?.destroy(); web = null; MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null) }
 
@@ -73,6 +77,7 @@ object YemaeDoumi {
                     binjari = l; jariDangye = true
                 } else if (dangye == "jari_dwe" || dangye == "jikjeop") jariDangye = false
                 if (dangye == "jikjeop") jikjeop = true
+                dongui = dangye == "dongui"
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
                 if (mal.isNotEmpty()) Sori.mal(mal)
                 MalHagi.hwalseong?.get()?.dasiGeurigi()
@@ -81,7 +86,7 @@ object YemaeDoumi {
     }
 }
 
-class YemaeHwamyeon : Hwamyeon("버스 예매 도우미") {
+class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예매 도우미") {
     @SuppressLint("SetJavaScriptEnabled")
     override fun chaeugi(t: GilnunActivity) {
         val d = YemaeDoumi
@@ -95,6 +100,7 @@ class YemaeHwamyeon : Hwamyeon("버스 예매 도우미") {
             t.geul("빈 자리 ${d.binjari.size}석 — 번호를 누르시면 그 자리를 잡습니다")
             for (n in d.binjari.take(28)) t.danchu("${n}번") { d.jariGoreugi(n) }
         }
+        if (d.dongui) t.danchu("동의하고 다음") { d.donguiHagi() }
         var w = d.web
         if (w == null) {
             w = WebView(t)
