@@ -17,9 +17,9 @@ struct YemaeChapyeon: Equatable {
     var maesu: Int = 1
     var jong: String = "gosok"   // gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 대한항공으로 이관, 12-11 9시 「항공기와 여객선은 언제할래」), hanggong_7c 제주항공·hanggong_lj 진에어(12-11 10시 31분 「1 항공사부터하자」)
-    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js"][jong] ?? "yemae_kobus.js" }
-    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
-    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기", "hanggong_7c": "비행기", "hanggong_lj": "비행기", "hanggong_tw": "비행기", "hanggong_bx": "비행기", "hanggong_rs": "비행기"][jong] ?? "고속버스" }
+    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js"][jong] ?? "yemae_kobus.js" }
+    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
+    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기", "hanggong_7c": "비행기", "hanggong_lj": "비행기", "hanggong_tw": "비행기", "hanggong_bx": "비행기", "hanggong_rs": "비행기", "hanggong_ze": "비행기"][jong] ?? "고속버스" }
 }
 
 final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
