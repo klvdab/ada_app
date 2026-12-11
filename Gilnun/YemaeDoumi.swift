@@ -251,3 +251,151 @@ struct YemaeDoumiView: View {
         .navigationTitle("\(d.chapyeon?.ireum ?? "버스") 예매 도우미")
     }
 }
+
+// MARK: - 2.504.0 (이사장님 2026-12-11 15시 44분 「그래」) 비행기표 한꺼번에 찾기
+//   「18일 김포에서 제주 가는 비행기표 있는지 찾아 줘」 — 그 노선 항공사 누리집을 폰 안에서 화면 없이 한꺼번에 열어
+//   조사만 하고(GILNUN_P.josa), 자리 있는 편과 값을 모아 싼 순서로 읽어 드림. 고르기·로그인·결제는 하지 않음.
+//   좁히기(오전만·대한항공만·10만 원 아래)와 「1번 예매해 줘」는 말로 하기에서.
+struct JosaPyeon {
+    let hoesa: String; let jong: String; let sigan: String; let pm: String; let unim: String; let won: Int; let seok: Int?; let unhang: String
+}
+
+final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    static let shared = HanggongJosa()
+    /// 항공사 이름 → 예매 도우미 종류(대본)
+    static let jongMap: [String: String] = ["대한항공": "hanggong", "아시아나항공": "hanggong", "제주항공": "hanggong_7c", "진에어": "hanggong_lj", "티웨이항공": "hanggong_tw", "트리니티항공": "hanggong_tw", "에어부산": "hanggong_bx", "에어서울": "hanggong_rs", "이스타항공": "hanggong_ze", "파라타항공": "hanggong_we", "플라이강원": "hanggong_we"]
+    static let ireumMap: [String: String] = ["hanggong": "대한항공", "hanggong_7c": "제주항공", "hanggong_lj": "진에어", "hanggong_tw": "트리니티항공", "hanggong_bx": "에어부산", "hanggong_rs": "에어서울", "hanggong_ze": "이스타항공", "hanggong_we": "파라타항공"]
+
+    private var webs: [WKWebView] = []
+    private var jongOf: [ObjectIdentifier: String] = [:]
+    private var daebon: [String: String] = [:]
+    private var namun: Set<String> = []
+    private var mok: [JosaPyeon] = []
+    private var mot: [String] = []
+    private var pJson = ""
+    private var kkeut: ((String) -> Void)?
+    private var bun = 0
+    private(set) var dolgo = false
+    /// 마지막 결과(싼 순)와 지금 좁힌 목록·읽은 자리
+    var gyeolgwa: [JosaPyeon] = []
+    var boyeojun: [JosaPyeon] = []
+    var ilgeunSu = 0
+    var gyeolgwaTtae = Date.distantPast
+    var chul = "", dochak = "", nal = ""
+
+    /// hoesa: 그 노선에서 찾은 항공사 이름들. kkeut: 다 모은 뒤 읽을 말
+    func sijak(chul: String, dochak: String, nal: String, hoesa: [String], kkeut: @escaping (String) -> Void) {
+        if dolgo { kkeut("지금 항공사들을 찾고 있습니다. 조금만 기다려 주십시오."); return }
+        var jongs: [String] = []
+        for h in hoesa { if let j = HanggongJosa.jongMap[h], !jongs.contains(j) { jongs.append(j) } }
+        if jongs.isEmpty { jongs = ["hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"] }
+        self.chul = chul; self.dochak = dochak; self.nal = nal
+        self.kkeut = kkeut; mok = []; mot = []; namun = Set(jongs); dolgo = true; bun += 1
+        let p: [String: Any] = ["chul": chul, "dochak": dochak, "nal": nal, "sigan": "", "maesu": "1", "josa": true]
+        pJson = (try? JSONSerialization.data(withJSONObject: p)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        Girok.shared.namgi("josa_sijak", ["chul": chul, "dochak": dochak, "su": String(jongs.count)])
+        let myBun = bun
+        for j in jongs {
+            let c = YemaeChapyeon(chulK: "", chul: chul, dochakK: "", dochak: dochak, nal: nal, sigan: "", jong: j)
+            Task {
+                if self.daebon[j] == nil, let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) { await MainActor.run { self.daebon[j] = s } }
+                await MainActor.run { if self.bun == myBun { self.yeolgi(j, c.juso) } }
+            }
+        }
+        // 1분 15초가 지나도 안 온 항공사는 이번에 보지 못한 것으로
+        DispatchQueue.main.asyncAfter(deadline: .now() + 75) { [weak self] in
+            guard let self = self, self.bun == myBun, self.dolgo else { return }
+            for j in self.namun { self.mot.append(HanggongJosa.ireumMap[j] ?? j) }
+            self.namun = []; self.majim()
+        }
+    }
+
+    /// 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 누리집이 크기를 재야 해서 실제 크기로
+    private func yeolgi(_ j: String, _ juso: String) {
+        guard daebon[j] != nil, let u = URL(string: juso) else { wanryo(j, nil); return }
+        let cf = WKWebViewConfiguration()
+        cf.userContentController.add(self, name: "gilnun")
+        cf.websiteDataStore = .nonPersistent()   // 조사는 로그인과 상관없이
+        let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: cf)
+        w.navigationDelegate = self; w.uiDelegate = self
+        w.isUserInteractionEnabled = false; w.accessibilityElementsHidden = true; w.alpha = 0.01
+        if let win = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first { win.insertSubview(w, at: 0) }
+        jongOf[ObjectIdentifier(w)] = j
+        webs.append(w)
+        w.load(URLRequest(url: u))
+    }
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        guard let j = jongOf[ObjectIdentifier(w)], let s = daebon[j] else { return }
+        w.evaluateJavaScript("window.GILNUN_P = \(pJson);\n" + s, completionHandler: nil)
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) { completionHandler(true) }
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) { completionHandler() }
+
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let w = m.webView, let j = jongOf[ObjectIdentifier(w)], let s = m.body as? String, let d = s.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        let dangye = (o["dangye"] as? String) ?? ""
+        DispatchQueue.main.async {
+            if dangye == "josa" {
+                let hoesa = (o["hoesa"] as? String) ?? (HanggongJosa.ireumMap[j] ?? "")
+                let l = ((o["mok"] as? [[String: Any]]) ?? []).map { x in
+                    JosaPyeon(hoesa: hoesa, jong: j, sigan: (x["sigan"] as? String) ?? "", pm: (x["pm"] as? String) ?? "", unim: (x["unim"] as? String) ?? "",
+                              won: (x["won"] as? NSNumber)?.intValue ?? 0, seok: (x["seok"] as? NSNumber)?.intValue, unhang: (x["unhang"] as? String) ?? "")
+                }
+                self.wanryo(j, l)
+            } else if dangye == "jikjeop" || dangye == "eopseum" {
+                self.wanryo(j, [])   // 그 항공사엔 이 노선·날짜가 없음
+            }
+        }
+    }
+
+    /// 한 항공사 끝 — l이 nil이면 보지 못함
+    private func wanryo(_ j: String, _ l: [JosaPyeon]?) {
+        guard namun.contains(j) else { return }
+        namun.remove(j)
+        if let l = l { mok += l } else { mot.append(HanggongJosa.ireumMap[j] ?? j) }
+        if let i = webs.firstIndex(where: { jongOf[ObjectIdentifier($0)] == j }) { let w = webs.remove(at: i); dateum(w) }
+        if namun.isEmpty { majim() }
+    }
+
+    private func dateum(_ w: WKWebView) {
+        w.stopLoading(); w.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun"); w.removeFromSuperview()
+        jongOf[ObjectIdentifier(w)] = nil
+    }
+
+    private func majim() {
+        guard dolgo else { return }
+        dolgo = false
+        for w in webs { dateum(w) }
+        webs = []
+        gyeolgwa = mok.sorted { $0.won != $1.won ? $0.won < $1.won : $0.sigan < $1.sigan }
+        boyeojun = gyeolgwa; ilgeunSu = 0; gyeolgwaTtae = Date()
+        Girok.shared.namgi("josa_kkeut", ["su": String(gyeolgwa.count), "mot": mot.joined(separator: ",")])
+        var m = gyeolgwa.isEmpty ? "그날 \(chul)에서 \(dochak) 가는 비행기 가운데 인터넷으로 자리가 남은 편을 찾지 못했습니다." : ilgeum(meori: "\(chul)에서 \(dochak), ")
+        if !mot.isEmpty { m += " \(mot.joined(separator: ", "))은 이번에 보지 못했습니다." }
+        kkeut?(m); kkeut = nil
+    }
+
+    static func wonMal(_ n: Int) -> String { let f = NumberFormatter(); f.numberStyle = .decimal; return (f.string(from: NSNumber(value: n)) ?? "\(n)") + "원" }
+    static func siganMal(_ s: String) -> String {
+        let p = s.split(separator: ":"); guard p.count == 2, let h = Int(p[0]), let mi = Int(p[1]) else { return s }
+        return "\(h)시" + (mi > 0 ? " \(mi)분" : "")
+    }
+    /// 지금 좁힌 목록에서 다음 다섯을 읽음
+    func ilgeum(meori: String) -> String {
+        guard !boyeojun.isEmpty else { return meori + "그 조건에 맞는 편이 없습니다. 전체 다시라고 하시면 모두 다시 읽어 드립니다." }
+        let si = ilgeunSu
+        let ggeut = min(si + 5, boyeojun.count)
+        var hang: [String] = []
+        for i in si..<ggeut {
+            let x = boyeojun[i]
+            hang.append("\(i + 1)번, \(x.hoesa)" + (x.unhang.isEmpty ? "" : "(\(x.unhang) 운항)") + " \(HanggongJosa.siganMal(x.sigan)), \(x.unim.isEmpty ? "" : x.unim + " ")\(HanggongJosa.wonMal(x.won))" + (x.seok != nil ? ", \(x.seok!)석" : ""))
+        }
+        ilgeunSu = ggeut
+        var m = meori + (si == 0 ? "자리가 남은 편이 \(boyeojun.count)개입니다. 싼 순서로 " : "") + hang.joined(separator: ". ") + "."
+        if ggeut < boyeojun.count { m += " 더 들으시려면 더 알려 줘라고 하십시오." }
+        if si == 0 { m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하시려면 1번 예매해 줘처럼 말씀하십시오." }
+        return m
+    }
+}

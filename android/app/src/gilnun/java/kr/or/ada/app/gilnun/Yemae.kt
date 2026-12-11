@@ -215,3 +215,139 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
         t.danchu("예매 도우미 닫기") { d.dakgi() }
     }
 }
+
+// 2.504.0 (이사장님 2026-12-11 15시 44분 「그래」, 아이폰 YemaeDoumi.swift HanggongJosa와 같음) 비행기표 한꺼번에 찾기
+//   그 노선 항공사 누리집을 폰 안에서 화면 뒤에 보이지 않게 한꺼번에 열어 조사만 하고(GILNUN_P.josa), 자리 있는 편과 값을 싼 순서로 읽어 드림.
+//   고르기·로그인·결제는 하지 않음. 좁히기(오전만·대한항공만·10만 원 아래)와 「1번 예매해 줘」는 말로 하기에서.
+data class JosaPyeon(val hoesa: String, val jong: String, val sigan: String, val pm: String, val unim: String, val won: Int, val seok: Int?, val unhang: String)
+
+object HanggongJosa {
+    val jongMap = mapOf("대한항공" to "hanggong", "아시아나항공" to "hanggong", "제주항공" to "hanggong_7c", "진에어" to "hanggong_lj", "티웨이항공" to "hanggong_tw", "트리니티항공" to "hanggong_tw", "에어부산" to "hanggong_bx", "에어서울" to "hanggong_rs", "이스타항공" to "hanggong_ze", "파라타항공" to "hanggong_we", "플라이강원" to "hanggong_we")
+    val ireumMap = mapOf("hanggong" to "대한항공", "hanggong_7c" to "제주항공", "hanggong_lj" to "진에어", "hanggong_tw" to "트리니티항공", "hanggong_bx" to "에어부산", "hanggong_rs" to "에어서울", "hanggong_ze" to "이스타항공", "hanggong_we" to "파라타항공")
+    private val main = Handler(Looper.getMainLooper())
+    private val webs = ArrayList<Pair<String, WebView>>()
+    private val daebon = HashMap<String, String>()
+    private var namun = HashSet<String>()
+    private val mok = ArrayList<JosaPyeon>()
+    private val mot = ArrayList<String>()
+    private var pJson = "{}"
+    private var kkeut: ((String) -> Unit)? = null
+    private var bun = 0
+    var dolgo = false
+    var gyeolgwa: List<JosaPyeon> = emptyList()
+    var boyeojun: List<JosaPyeon> = emptyList()
+    var ilgeunSu = 0
+    var gyeolgwaTtae = 0L
+    var chul = ""; var dochak = ""; var nal = ""
+
+    fun sijak(chul: String, dochak: String, nal: String, hoesa: List<String>, kkeut: (String) -> Unit) {
+        if (dolgo) { kkeut("지금 항공사들을 찾고 있습니다. 조금만 기다려 주십시오."); return }
+        val jongs = ArrayList<String>()
+        for (h in hoesa) { val j = jongMap[h]; if (j != null && !jongs.contains(j)) jongs.add(j) }
+        if (jongs.isEmpty()) jongs.addAll(listOf("hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"))
+        this.chul = chul; this.dochak = dochak; this.nal = nal
+        this.kkeut = kkeut; mok.clear(); mot.clear(); namun = HashSet(jongs); dolgo = true; bun++
+        pJson = JSONObject().put("chul", chul).put("dochak", dochak).put("nal", nal).put("sigan", "").put("maesu", "1").put("josa", true).toString()
+        Girok.namgi("josa_sijak", mapOf("chul" to chul, "dochak" to dochak, "su" to jongs.size.toString()))
+        val myBun = bun
+        for (j in jongs) {
+            val c = YemaeChapyeon("", chul, "", dochak, nal, "", 1, j)
+            if (daebon[j] != null) main.post { if (bun == myBun) yeolgi(j, c.juso) }
+            else Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun) yeolgi(j, c.juso) } }
+        }
+        // 1분 15초가 지나도 안 온 항공사는 이번에 보지 못한 것으로
+        main.postDelayed({ if (bun == myBun && dolgo) { for (j in namun) mot.add(ireumMap[j] ?: j); namun.clear(); majim() } }, 75000)
+    }
+
+    /** 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 누리집이 크기를 재야 해서 실제 화면 크기로 */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun yeolgi(j: String, juso: String) {
+        val a = MalHagi.hwalseong?.get()
+        val d = daebon[j]
+        if (d == null || a == null) { wanryo(j, null); return }
+        val w = WebView(a)
+        w.settings.javaScriptEnabled = true
+        w.settings.domStorageEnabled = true
+        w.alpha = 0.01f; w.isClickable = false; w.isFocusable = false
+        w.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        w.addJavascriptInterface(Dari(j), "GilnunAndroid")
+        w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { v.evaluateJavascript("window.GILNUN_P = $pJson;\n$d", null) } }
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean { result.confirm(); return true }
+            override fun onJsAlert(v: WebView, url: String, message: String, result: JsResult): Boolean { result.confirm(); return true }
+        }
+        val dm = a.resources.displayMetrics
+        (a.window.decorView as ViewGroup).addView(w, 0, ViewGroup.LayoutParams(dm.widthPixels, dm.heightPixels))
+        webs.add(j to w)
+        w.loadUrl(juso)
+    }
+
+    class Dari(private val j: String) {
+        @JavascriptInterface
+        fun bonae(s: String) {
+            val o = try { JSONObject(s) } catch (e: Exception) { return }
+            val dangye = o.optString("dangye", "")
+            Handler(Looper.getMainLooper()).post {
+                if (dangye == "josa") {
+                    val hoesa = o.optString("hoesa", ireumMap[j] ?: "")
+                    val a = o.optJSONArray("mok"); val l = ArrayList<JosaPyeon>()
+                    if (a != null) for (i in 0 until a.length()) {
+                        val x = a.optJSONObject(i) ?: continue
+                        l.add(JosaPyeon(hoesa, j, x.optString("sigan"), x.optString("pm"), x.optString("unim"), x.optInt("won", 0), if (x.isNull("seok")) null else x.optInt("seok"), x.optString("unhang", "")))
+                    }
+                    HanggongJosa.wanryo(j, l)
+                } else if (dangye == "jikjeop" || dangye == "eopseum") HanggongJosa.wanryo(j, emptyList())   // 그 항공사엔 이 노선·날짜가 없음
+            }
+        }
+    }
+
+    /** 한 항공사 끝 — l이 null이면 보지 못함 */
+    fun wanryo(j: String, l: List<JosaPyeon>?) {
+        if (!namun.contains(j)) return
+        namun.remove(j)
+        if (l != null) mok.addAll(l) else mot.add(ireumMap[j] ?: j)
+        val i = webs.indexOfFirst { it.first == j }
+        if (i >= 0) dateum(webs.removeAt(i).second)
+        if (namun.isEmpty()) majim()
+    }
+
+    private fun dateum(w: WebView) {
+        try { w.stopLoading(); (w.parent as? ViewGroup)?.removeView(w); w.destroy() } catch (_: Exception) {}
+    }
+
+    private fun majim() {
+        if (!dolgo) return
+        dolgo = false
+        for (p in webs) dateum(p.second)
+        webs.clear()
+        gyeolgwa = mok.sortedWith(compareBy({ it.won }, { it.sigan }))
+        boyeojun = gyeolgwa; ilgeunSu = 0; gyeolgwaTtae = System.currentTimeMillis()
+        Girok.namgi("josa_kkeut", mapOf("su" to gyeolgwa.size.toString(), "mot" to mot.joinToString(",")))
+        var m = if (gyeolgwa.isEmpty()) "그날 ${chul}에서 ${dochak} 가는 비행기 가운데 인터넷으로 자리가 남은 편을 찾지 못했습니다." else ilgeum("${chul}에서 ${dochak}, ")
+        if (mot.isNotEmpty()) m += " ${mot.joinToString(", ")}은 이번에 보지 못했습니다."
+        kkeut?.invoke(m); kkeut = null
+    }
+
+    fun wonMal(n: Int) = java.text.NumberFormat.getNumberInstance(java.util.Locale.KOREA).format(n) + "원"
+    fun siganMal(s: String): String {
+        val p = s.split(":"); if (p.size != 2) return s
+        val h = p[0].toIntOrNull() ?: return s; val mi = p[1].toIntOrNull() ?: return s
+        return "${h}시" + (if (mi > 0) " ${mi}분" else "")
+    }
+
+    /** 지금 좁힌 목록에서 다음 다섯을 읽음 */
+    fun ilgeum(meori: String): String {
+        if (boyeojun.isEmpty()) return meori + "그 조건에 맞는 편이 없습니다. 전체 다시라고 하시면 모두 다시 읽어 드립니다."
+        val si = ilgeunSu
+        val ggeut = minOf(si + 5, boyeojun.size)
+        val hang = (si until ggeut).map { i ->
+            val x = boyeojun[i]
+            "${i + 1}번, ${x.hoesa}" + (if (x.unhang.isEmpty()) "" else "(${x.unhang} 운항)") + " ${siganMal(x.sigan)}, " + (if (x.unim.isEmpty()) "" else "${x.unim} ") + wonMal(x.won) + (if (x.seok != null) ", ${x.seok}석" else "")
+        }
+        ilgeunSu = ggeut
+        var m = meori + (if (si == 0) "자리가 남은 편이 ${boyeojun.size}개입니다. 싼 순서로 " else "") + hang.joinToString(". ") + "."
+        if (ggeut < boyeojun.size) m += " 더 들으시려면 더 알려 줘라고 하십시오."
+        if (si == 0) m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하시려면 1번 예매해 줘처럼 말씀하십시오."
+        return m
+    }
+}

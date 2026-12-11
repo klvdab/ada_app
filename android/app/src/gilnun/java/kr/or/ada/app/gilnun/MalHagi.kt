@@ -1777,6 +1777,47 @@ object MalHagi {
             kolMutgi(NnKol.Kol("코레일 대표전화", "15887788", "기차 예매"), "코레일 누리집이 길눈 같은 도우미의 자동 입력을 막고 있어, 기차는 길눈이 예매 화면을 대신 채워 드릴 수 없습니다. 대신 코레일 대표전화 1588 7788로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, 날짜와 시각, 출발역과 도착역, 몇 명인지, 장애인 할인으로 해 달라고 말씀하십시오. 역에서 도움이 필요하시면 그것도 함께 청하십시오. 코레일 대표전화에 전화할까요?")
             return true
         }
+        // 2.504.0 (이사장님 2026-12-11 15시 44분 「그래」, 아이폰과 같음) 비행기표 한꺼번에 찾기 — 「자리 있는 거 찾아 줘」, 결과 좁히기·더 듣기·「1번 예매해 줘」
+        val hj = HanggongJosa
+        val mcJ = YemaeDoumi.majimakChatgi
+        if (!z.contains("에서") && listOf("자리", "좌석", "표", "값", "가격", "싼", "비교").any { z.contains(it) } && listOf("찾", "비교", "알려", "있", "뒤져").any { z.contains(it) } && !z.contains("예매") && mcJ != null && mcJ[6] == "hanggong") {
+            val hs = YemaeDoumi.hanggongHoesa.values.flatten().distinct()
+            dap("${mcJ[1]}에서 ${mcJ[3]} 가는 비행기의 남은 자리와 값을 항공사마다 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
+            hj.sijak(mcJ[1] as String, mcJ[3] as String, mcJ[4] as String, hs) { m -> dap(m, false) }
+            return true
+        }
+        if (hj.gyeolgwa.isNotEmpty() && !z.contains("에서") && System.currentTimeMillis() - hj.gyeolgwaTtae < 1800000L) {
+            val bm = if (z.contains("예매") && !z.contains("시")) Regex("([0-9]{1,2})번").find(z) else null
+            if (bm != null) {
+                val n = bm.groupValues[1].toInt()
+                if (n < 1 || n > hj.boyeojun.size) { dap("${n}번은 목록에 없습니다. 1번부터 ${hj.boyeojun.size}번 가운데 말씀해 주십시오.", false); return true }
+                val x = hj.boyeojun[n - 1]
+                dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기 예매 화면을 엽니다.", false)
+                YemaeDoumi.sijak(YemaeChapyeon("", hj.chul, "", hj.dochak, hj.nal, x.sigan, 1, x.jong))
+                return true
+            }
+            if (listOf("더알려", "더읽어", "다음거", "더들려").any { z.contains(it) }) {
+                dap(if (hj.ilgeunSu >= hj.boyeojun.size) "다 읽어 드렸습니다. 전체 다시라고 하시면 처음부터 읽어 드립니다." else hj.ilgeum(""), false); return true
+            }
+            if (listOf("전체다시", "처음부터", "다시읽").any { z.contains(it) }) {
+                hj.boyeojun = hj.gyeolgwa; hj.ilgeunSu = 0; dap(hj.ilgeum(""), false); return true
+            }
+            val hoesaJul = listOf("대한항공" to "대한항공", "아시아나" to "대한항공", "대한" to "대한항공", "제주항공" to "제주항공", "진에어" to "진에어", "트리니티" to "트리니티항공", "티웨이" to "트리니티항공", "에어부산" to "에어부산", "에어서울" to "에어서울", "이스타" to "이스타항공", "파라타" to "파라타항공")
+            val gol = hoesaJul.firstOrNull { z.contains(it.first) }?.second
+            val ojeon = z.contains("오전") || z.contains("아침")
+            val ohu = z.contains("오후") || z.contains("저녁")
+            val hm = Regex("([0-9]+)만원?(아래|이하|밑|안쪽|까지|안)").find(z)
+            val hando = hm?.groupValues?.get(1)?.toIntOrNull()?.let { it * 10000 }
+            val pyeonMal = listOf("만", "편", "거", "것", "비행기").any { z.contains(it) }
+            if (!z.contains("예매") && ((gol != null && z.contains("만")) || ((ojeon || ohu) && pyeonMal) || hando != null)) {
+                hj.boyeojun = hj.gyeolgwa.filter { x ->
+                    val h = x.sigan.take(2).toIntOrNull() ?: 0
+                    (gol == null || x.hoesa == gol) && (!ojeon || h < 12) && (!ohu || h >= 12) && (hando == null || x.won <= hando)
+                }
+                hj.ilgeunSu = 0
+                dap(hj.ilgeum(""), false); return true
+            }
+        }
         // 2.504.0 (261210-A109, 이사장님 12-11 「예매하고 이용할 수 있게」, 아이폰과 같음) 「17시 차 예매해 줘」 — 방금 찾은 고속버스에서 그 시각 차편으로 예매 도우미를 엶
         val mc = YemaeDoumi.majimakChatgi
         val yr = if (z.contains("예매") && !z.contains("에서") && mc != null) Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(z) else null
@@ -1801,7 +1842,7 @@ object MalHagi {
             return true
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
-        val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
+        val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("항공권") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
             Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
         if (gosokMat != null) {
             val chul = gosokMat.groupValues[1]; val dochak = gosokMat.groupValues[2]
@@ -1838,11 +1879,22 @@ object MalHagi {
                         YemaeDoumi.majimakChatgi = arrayOf("", o.optString("chul", chul), "", o.optString("dochak", dochak), nal, sg, "bae")
                     }
                     val hubo = o?.has("hubo") == true
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공, 에어부산, 에어서울, 이스타항공, 파라타항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 그 항공사 예매 화면을 열어 운임까지 골라 드립니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오."; else -> if (il >= 2) " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." else " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." }
+                    // 2.504.0 (이사장님 12-11 15시 44분) 「비행기표 있는지」·「자리」·「값」을 물으시면 항공사마다 남은 자리와 값을 한꺼번에 알아봄
+                    val mcA = YemaeDoumi.majimakChatgi
+                    if (jong == "hanggong" && !hubo && YemaeDoumi.hanggongHoesa.isNotEmpty() && mcA != null && listOf("표", "자리", "좌석", "값", "가격", "싼", "비교", "항공권").any { z.contains(it) }) {
+                        val hs = YemaeDoumi.hanggongHoesa.values.flatten().distinct()
+                        @Suppress("UNCHECKED_CAST") val sgs = mcA[5] as List<String>
+                        main.post {
+                            dap("${mcA[1]}에서 ${mcA[3]} 가는 비행기 ${sgs.size}개 시각을 찾았습니다. 이제 ${hs.joinToString(", ")} 누리집에서 남은 자리와 값을 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
+                            HanggongJosa.sijak(mcA[1] as String, mcA[3] as String, mcA[4] as String, hs) { m -> dap(m, false) }
+                        }
+                        return@json
+                    }
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공, 에어부산, 에어서울, 이스타항공, 파라타항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 그 항공사 예매 화면을 열어 운임까지 골라 드립니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il >= 2) " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." else " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
                 }
             }
-            mutgi(if (z.contains("비행기") || z.contains("항공편")) "hanggong" else if (z.contains("여객선") || z.contains("배편") || z.contains("가는배")) "bae" else if (z.contains("시외버스")) "siwoe" else "gosok", true)
+            mutgi(if (z.contains("비행기") || z.contains("항공편") || z.contains("항공권")) "hanggong" else if (z.contains("여객선") || z.contains("배편") || z.contains("가는배")) "bae" else if (z.contains("시외버스")) "siwoe" else "gosok", true)
             return true
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 0시 52분 「기능 넣기 계속하자」, 아이폰과 같음) 「서면역 편의시설」 — 부산 도시철도 역의 엘리베이터·에스컬레이터·유도로·장애인 화장실(나스 yeokpyeonui.php)
