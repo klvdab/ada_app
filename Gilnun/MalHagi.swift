@@ -2526,13 +2526,13 @@ final class MalHagi: ObservableObject {
             var jongG = mc.jong
             if mc.jong == "hanggong", let sg0 = hubo.first {
                 let hh = YemaeDoumi.shared.hanggongHoesa[sg0] ?? []
-                let doum = ["대한항공", "아시아나항공", "제주항공", "진에어", "티웨이항공", "트리니티항공", "에어부산", "에어서울", "이스타항공", "파라타항공"]
+                let doum = ["대한항공", "아시아나항공", "제주항공", "진에어", "티웨이항공", "트리니티항공", "에어부산", "에어서울", "이스타항공", "파라타항공", "플라이강원"]
                 let gol = doum.first { hh.contains($0) && (z.contains($0) || ($0 == "아시아나항공" && z.contains("아시아나")) || ($0 == "이스타항공" && z.contains("이스타")) || ($0 == "파라타항공" && z.contains("파라타")) || ($0.hasPrefix("티웨이") || $0.hasPrefix("트리니티")) && (z.contains("티웨이") || z.contains("트리니티"))) } ?? doum.first { hh.contains($0) }
                 guard let g = gol else {
                     dap("\(sg0) 비행기는 \(hh.joined(separator: ", ")) 편입니다. 길눈 예매 도우미는 지금 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공(옛 티웨이항공), 에어부산, 에어서울, 이스타항공, 파라타항공 편만 됩니다. 그 항공사 누리집이나 전화로 예매하시고, 도와 드리는 항공사 편 시각을 말씀하시면 길눈이 도와 드립니다.", false)
                     return true
                 }
-                jongG = g == "제주항공" ? "hanggong_7c" : (g == "진에어" ? "hanggong_lj" : (g == "티웨이항공" || g == "트리니티항공" ? "hanggong_tw" : (g == "에어부산" ? "hanggong_bx" : (g == "에어서울" ? "hanggong_rs" : (g == "이스타항공" ? "hanggong_ze" : (g == "파라타항공" ? "hanggong_we" : "hanggong"))))))
+                jongG = g == "제주항공" ? "hanggong_7c" : (g == "진에어" ? "hanggong_lj" : (g == "티웨이항공" || g == "트리니티항공" ? "hanggong_tw" : (g == "에어부산" ? "hanggong_bx" : (g == "에어서울" ? "hanggong_rs" : (g == "이스타항공" ? "hanggong_ze" : (g == "파라타항공" || g == "플라이강원" ? "hanggong_we" : "hanggong"))))))
             }
             guard let sg = hubo.first else { dap("방금 찾은 \(tal)에 \(t) " + (mc.jong == "bae" ? "배가" : (mc.jong == "hanggong" ? "비행기가" : "빈자리 차편이")) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("\(mc.chul)에서 \(mc.dochak) 가는 \(sg) \(tal) 예매 화면을 엽니다.", false)
