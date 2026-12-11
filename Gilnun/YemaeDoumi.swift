@@ -41,13 +41,15 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 (이사장님 2026-12-11 13시 39분 「1」) 운임·자리를 고른 뒤 닫으면 일정에 넣을지 여쭘
     @Published var iljeongMureum = false
     private var doDal = false
+    /// 2.504.0 (이사장님 2026-12-11 14시 4분 「1」 보완 1 로그인 유지) 로그인 화면 첫 안내 때 한 번만 덧붙임
+    private var loginTip = false
     private var hwaginKkeut: ((Bool) -> Void)?
     private var jadong = true
     private var daebon = ""
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
         SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
@@ -162,9 +164,18 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             self.dongui = dangye == "dongui"
             self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
-            if !mal.isEmpty { SoriEngine.shared.mal(mal) }
+            var m = mal
+            if dangye == "jikjeop", !self.loginTip, mal.contains("로그인") {
+                self.loginTip = true
+                m += " " + YemaeDoumi.LOGIN_TIP
+                self.allim = m
+            }
+            if !m.isEmpty { SoriEngine.shared.mal(m) }
         }
     }
+
+    /// 앱 안 누리집은 아이폰의 기본 저장소(WKWebsiteDataStore.default)를 써 로그인이 남음 — 그 안내
+    static let LOGIN_TIP = "회원 로그인은 한 번 하시면 이 폰의 길눈 안에 기억되어 다음 예매 때 다시 하지 않으셔도 됩니다. 폰의 비밀번호 자동 채우기에 저장해 두시면 아이디와 비밀번호를 치지 않고 넣으실 수 있습니다. 길눈은 아이디와 비밀번호를 보지도 저장하지도 않습니다."
 
     // MARK: 누리집
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) { neoki(w) }

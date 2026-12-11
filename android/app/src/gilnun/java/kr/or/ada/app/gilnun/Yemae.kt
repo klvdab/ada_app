@@ -8,6 +8,7 @@ import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
@@ -42,13 +43,16 @@ object YemaeDoumi {
     /** 2.504.0 (이사장님 2026-12-11 13시 39분 「1」) 운임·자리를 고른 뒤 닫으면 일정에 넣을지 여쭘 */
     var iljeongMureum = false
     private var doDal = false
+    /** 2.504.0 (이사장님 2026-12-11 14시 4분 「1」 보완 1 로그인 유지) 로그인 화면 첫 안내 때 한 번만 덧붙임 */
+    private var loginTip = false
+    const val LOGIN_TIP = "회원 로그인은 한 번 하시면 이 폰의 길눈 안에 기억되어 다음 예매 때 다시 하지 않으셔도 됩니다. 폰의 비밀번호 자동 채우기에 저장해 두시면 아이디와 비밀번호를 치지 않고 넣으실 수 있습니다. 길눈은 아이디와 비밀번호를 보지도 저장하지도 않습니다."
     var hwaginKkeut: JsResult? = null
     var daebon = ""
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
 
     fun sijak(c: YemaeChapyeon) {
-        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false
+        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
         Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
@@ -77,6 +81,7 @@ object YemaeDoumi {
             MalHagi.hwalseong?.get()?.dasiGeurigi()
             return
         }
+        try { CookieManager.getInstance().flush() } catch (_: Exception) {}   // 로그인이 폰 안에 남게
         chapyeon = null; web?.destroy(); web = null; iljeongMureum = false; doDal = false
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
     }
@@ -149,7 +154,9 @@ object YemaeDoumi {
                 dongui = dangye == "dongui"
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
-                if (mal.isNotEmpty()) Sori.mal(mal)
+                var m = mal
+                if (dangye == "jikjeop" && !loginTip && mal.contains("로그인")) { loginTip = true; m = "$mal $LOGIN_TIP"; allim = m }
+                if (m.isNotEmpty()) Sori.mal(m)
                 MalHagi.hwalseong?.get()?.dasiGeurigi()
             }
         }
@@ -181,6 +188,10 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             w = WebView(t)
             w.settings.javaScriptEnabled = true
             w.settings.domStorageEnabled = true
+            // 2.504.0 보완 1 — 로그인 쿠키를 받아 두고(제3자 쿠키 포함), 폰의 자동 채우기가 로그인 칸에 붙게 함
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+            if (android.os.Build.VERSION.SDK_INT >= 26) w.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
             w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
             w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.neoki(v) } }
             w.webChromeClient = object : WebChromeClient() {
