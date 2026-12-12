@@ -877,7 +877,9 @@ final class MalHagi: ObservableObject {
         }
         Girok.shared.namgi("pyo_mureum", ["dochak": dochak, "tal": tal, "mal": String(t.prefix(50))])
         if tal == "기차" {
-            cheoriSok([(dochak.isEmpty ? "" : "\(dochak) 가는 ") + "기차 예매해 줘"], dap)
+            let gm = (dochak.isEmpty ? "" : "\(dochak) ") + "기차 예매해 줘"
+            if myeongryeong([gm], MalSajeon.ttuk(gm), nil, dap) { return }
+            cheoriSok([gm], dap)
             return
         }
         if dochak.count < 2 {
@@ -1253,8 +1255,10 @@ final class MalHagi: ObservableObject {
                 var chul = t.replacingOccurrences(of: "(에서|부터)?\\s*(출발|떠나)?\\s*(해요|해|할게요|할게|합니다|하려고|이요|요|입니다)?\\s*$", with: "", options: .regularExpression)
                 chul = chul.replacingOccurrences(of: "\\s", with: "", options: .regularExpression).replacingOccurrences(of: "^(여기|지금)", with: "", options: .regularExpression)
                 if chul.count >= 2 && chul.count <= 12 && !chul.contains("에서") {
-                    let s2 = "\(pm.nal) \(chul)에서 \(pm.dochak) 가는 \(pm.tal) 찾아 줘".trimmingCharacters(in: .whitespaces)
+                    // 「찾아 줘」는 곳 찾기로 읽혀 못 알아듣던 일(12-12 15시 17분 시험) — 표 찾기 말로 짓고 명령 쪽으로 곧장 보냄
+                    let s2 = "\(pm.nal) \(chul)에서 \(pm.dochak) 가는 \(pm.tal) 알아봐 줘".trimmingCharacters(in: .whitespaces)
                     Girok.shared.namgi("pyo_chul", ["chul": chul, "dochak": pm.dochak, "tal": pm.tal])
+                    if myeongryeong([s2], MalSajeon.ttuk(s2), nil, dap) { return }
                     cheoriSok([s2], dap)
                     return
                 }

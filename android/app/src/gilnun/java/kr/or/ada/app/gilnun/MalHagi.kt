@@ -812,7 +812,11 @@ object MalHagi {
             if (dochak in listOf("오늘", "내일", "모레", "새벽", "아침", "오전", "오후", "저녁", "밤", "어디", "거기", "여기")) dochak = ""
         }
         Girok.namgi("pyo_mureum", mapOf("dochak" to dochak, "tal" to tal, "mal" to t.take(50)))
-        if (tal == "기차") { cheoriSok(listOf((if (dochak.isEmpty()) "" else "$dochak 가는 ") + "기차 예매해 줘"), dap); return }
+        if (tal == "기차") {
+            val gm = (if (dochak.isEmpty()) "" else "$dochak ") + "기차 예매해 줘"
+            if (myeongryeong(listOf(gm), MalSajeon.ttuk(gm), dap)) return
+            cheoriSok(listOf(gm), dap); return
+        }
         if (dochak.length < 2) {
             dap("길눈은 비행기, 고속버스, 시외버스, 여객선 표를 찾아 드리고 예매 화면까지 채워 드립니다. 내일 김포에서 제주 가는 비행기표 찾아 줘처럼 떠나는 곳과 가실 곳을 함께 말씀해 주십시오. 기차는 코레일 대표전화로 이어 드립니다.", true)
             return
@@ -911,8 +915,10 @@ object MalHagi {
                 var chul = t.replace(Regex("(에서|부터)?\\s*(출발|떠나)?\\s*(해요|해|할게요|할게|합니다|하려고|이요|요|입니다)?\\s*$"), "")
                 chul = chul.replace(Regex("\\s"), "").replace(Regex("^(여기|지금)"), "")
                 if (chul.length in 2..12 && !chul.contains("에서")) {
-                    val s2 = "${pm[2]} ${chul}에서 ${pm[0]} 가는 ${pm[1]} 찾아 줘".trim()
+                    // 「찾아 줘」는 곳 찾기로 읽혀 못 알아듣던 일(12-12 15시 17분 아이폰 시험) — 표 찾기 말로 짓고 명령 쪽으로 곧장 보냄
+                    val s2 = "${pm[2]} ${chul}에서 ${pm[0]} 가는 ${pm[1]} 알아봐 줘".trim()
                     Girok.namgi("pyo_chul", mapOf("chul" to chul, "dochak" to pm[0], "tal" to pm[1]))
+                    if (myeongryeong(listOf(s2), MalSajeon.ttuk(s2), dap)) return
                     cheoriSok(listOf(s2), dap)
                     return
                 }
