@@ -1359,6 +1359,8 @@ object MalHagi {
             if (tk != null) {
                 mureumChoGihwa()
                 dap("", false)
+                // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(아이폰과 같음)
+                if (tk == Talgeot.CHA && z.contains("택시") && AnnaeSeoljeong.deuraibing) TaxiMiteo.sijak()
                 AnnaeEngine.talgeotBarojapgi(tk)
                 return
             }
@@ -1934,6 +1936,26 @@ object MalHagi {
             Girok.namgi("deuraibing_kyeogi", mapOf("on" to on))
             dap(if (on) "드라이빙 모드를 켭니다. 차로 가는 길 안내가 시작되면 지나는 큰길과 다리, 걸리는 시간을 미리 들려 드리고, 더 빠르거나 짧은 길이 있으면 함께 알려 드립니다."
                 else "드라이빙 모드를 끕니다. 길 미리 들려 줘, 다른 길 알려 줘라고 말씀하시면 언제든 들려 드립니다.", false)
+            return true
+        }
+        // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 드라이빙 모드 더하기 — 속도, 다음 휴게소·졸음쉼터, 택시 요금
+        if (Deuraibing.sokdoMal(z)) { dap(DeuraibingAllim.sokdoMal(), false); return true }
+        if (Deuraibing.hyugeMal(z)) {
+            malHam("찾는 중입니다.")
+            DeuraibingAllim.hyugeMal(z.contains("졸음쉼터") && !z.contains("휴게소")) { t -> main.post { dap(t, false) } }
+            return true
+        }
+        if (Deuraibing.taxiSijakMal(z)) {
+            TaxiMiteo.sijak()
+            dap("택시 요금을 세기 시작합니다. 택시비 얼마야라고 물으시면 지금까지 요금을, 택시 내렸어라고 하시면 다 센 요금을 말씀드립니다.", false)
+            return true
+        }
+        if (Deuraibing.taxiKkeutMal(z)) { dap(TaxiMiteo.kkeut(), false); return true }
+        if (Deuraibing.yogeumMal(z)) {
+            val yy = YeojeongEngine.jigeum
+            if (TaxiMiteo.doljung || yy == null) { dap(TaxiMiteo.jigeumMal(), false); return true }
+            malHam("요금을 알아보는 중입니다.")
+            Deuraibing.yogeum(yy.mokjeok.lat, yy.mokjeok.lon, yy.mokjeok.ireum) { t -> main.post { dap(t, false) } }
             return true
         }
         if (Deuraibing.miriMal(z) || Deuraibing.gyeonMal(z)) {

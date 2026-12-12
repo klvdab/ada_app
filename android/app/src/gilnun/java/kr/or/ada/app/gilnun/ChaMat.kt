@@ -308,7 +308,9 @@ object ChaMat {
                 hacha100 = true
                 val mp = munJari(g)
                 val bang = sigye(head, bearing(la, lo, mp.first, mp.second))
-                mal("곧 " + (if (bang.isNotEmpty()) "${bang}에 " else "") + mokNm() + "입니다. 내리실 준비를 하십시오.", true, malHagi)   // 2.48.0 100미터에서는 내릴 준비
+                // 2.504.0 택시 요금을 세는 중이면 내리실 때 요금도 함께
+                val yo = if (TaxiMiteo.doljung) " " + TaxiMiteo.jigeumMal() else ""
+                mal("곧 " + (if (bang.isNotEmpty()) "${bang}에 " else "") + mokNm() + "입니다. 내리실 준비를 하십시오." + yo, true, malHagi)   // 2.48.0 100미터에서는 내릴 준비
                 return true
             }
             // 2.48.0 (261015-A36, 이사장님 승인 2026-10-15 「1」) 30미터 앞 — 내리셔도 좋다고, 내리시면 점지도를 살핀다고(아이폰 2.77.0과 같음)
@@ -335,10 +337,12 @@ object ChaMat {
             }
             // 꺾을 곳 미리 알림 — 보통은 마지막 꺾는 곳만, 자세히는 꺾는 곳마다
             val gds = g.guides
+            // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 드라이빙 모드를 켜 두셨으면 안내 정도와 상관없이 꺾는 곳마다 미리 알림
+            val lvGd = if (AnnaeSeoljeong.deuraibing && !gicha) 3 else lv
             for (k in gds.indices) {
-                if (lv < 2) break
+                if (lvGd < 2) break
                 val majimak = k == gds.size - 1
-                if (lv == 2 && !majimak) continue
+                if (lvGd == 2 && !majimak) continue
                 val ga = gds[k].optDouble("lat"); val go = gds[k].optDouble("lon")
                 val dg = dist(la, lo, ga, go)
                 val ap = max(120.0, min(300.0, (if (sokM > 0) sokM else 10.0) * 12))
@@ -356,6 +360,12 @@ object ChaMat {
                 }
                 if (lv == 3 && dg <= 25 && gdMal[k] == "1" && gd0 < 40) { gdMal[k] = "2"; mal("길대로 가고 있습니다.", false, malHagi); return true }
             }
+        }
+
+        // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 드라이빙 모드 — 앞쪽 단속카메라·구간 단속·과속방지턱·휴게소·졸음쉼터
+        if (AnnaeSeoljeong.deuraibing && !gicha && t - banEum >= 6000) {
+            val x = DeuraibingAllim.salpim(w, head)
+            if (x != null) { mal(x, false, malHagi); return true }
         }
 
         // 멀어짐 — 보통 이상. 30초 넘게 거리가 200미터 넘게 늘면

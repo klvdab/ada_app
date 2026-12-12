@@ -1725,6 +1725,8 @@ final class MalHagi: ObservableObject {
             if let tk = tk {
                 mureum = .eopseum
                 dap("", false)
+                // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작
+                if tk == .cha && z.contains("택시") && Seoljeong.shared.deuraibing { TaxiMiteo.shared.sijak() }
                 AnnaeEngine.shared.talgeotBarojapgi(tk)
                 return
             }
@@ -3034,12 +3036,14 @@ final class MalHagi: ObservableObject {
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(그 말로 4.9킬로미터 걷기가 시작된 일)
         if !MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts)) {
+            // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 택시 요금을 세던 중이면 다 센 요금을 말씀드림
+            let yo = TaxiMiteo.shared.kkeut(jadong: true)
             if let yy = y, yy.danggye == .taneunJung || yy.danggye == .taneunGotKkaji {
-                dap("", false)
+                dap(yo, false)
                 AnnaeEngine.shared.naeryeotda()
                 GilGil.shared.cheotHwamyeon()
             } else {
-                dap("지금 타고 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다.", false)
+                dap(yo.isEmpty ? "지금 타고 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다." : yo, false)
             }
             return true
         }
@@ -3068,6 +3072,8 @@ final class MalHagi: ObservableObject {
                 || ["신분당", "경의중앙", "공항철도", "수인분당", "경춘선", "우이신설", "신림선", "김포골드", "서해선"].contains(where: { z.contains($0) })
             let beoseuMal = !jihaMal && z.contains("버스") && !z.contains("고속버스")
             let chaMal = !jihaMal && !beoseuMal && (z.contains("차") || z.contains("택시"))
+            // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(시간거리병산제·심야 할증)
+            if chaMal && z.contains("택시") && Seoljeong.shared.deuraibing { TaxiMiteo.shared.sijak() }
             if let yy = y {
                 dap("", false)
                 if jihaMal {
@@ -3106,6 +3112,29 @@ final class MalHagi: ObservableObject {
             Girok.shared.namgi("deuraibing_kyeogi", ["on": on])
             dap(on ? "드라이빙 모드를 켭니다. 차로 가는 길 안내가 시작되면 지나는 큰길과 다리, 걸리는 시간을 미리 들려 드리고, 더 빠르거나 짧은 길이 있으면 함께 알려 드립니다."
                    : "드라이빙 모드를 끕니다. 길 미리 들려 줘, 다른 길 알려 줘라고 말씀하시면 언제든 들려 드립니다.", false)
+            return true
+        }
+        // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 드라이빙 모드 더하기 — 속도, 다음 휴게소·졸음쉼터, 택시 요금
+        if Deuraibing.sokdoMal(z) { dap(DeuraibingAllim.shared.sokdoMal(), false); return true }
+        if Deuraibing.hyugeMal(z) {
+            malHamMan("찾는 중입니다.")
+            let swim = z.contains("졸음쉼터") && !z.contains("휴게소")
+            Task { @MainActor in dap(await DeuraibingAllim.shared.hyugeMal(swimteoMan: swim), false) }
+            return true
+        }
+        if Deuraibing.taxiSijakMal(z) {
+            TaxiMiteo.shared.sijak()
+            dap("택시 요금을 세기 시작합니다. 택시비 얼마야라고 물으시면 지금까지 요금을, 택시 내렸어라고 하시면 다 센 요금을 말씀드립니다.", false)
+            return true
+        }
+        if Deuraibing.taxiKkeutMal(z) { dap(TaxiMiteo.shared.kkeut(), false); return true }
+        if Deuraibing.yogeumMal(z) {
+            if TaxiMiteo.shared.doljung { dap(TaxiMiteo.shared.jigeumMal(), false); return true }
+            guard let yy = y else { dap(TaxiMiteo.shared.jigeumMal(), false); return true }
+            malHamMan("요금을 알아보는 중입니다.")
+            Task { @MainActor in
+                dap(await Deuraibing.yogeum(mokLat: yy.mokjeok.lat, mokLon: yy.mokjeok.lon, mok: yy.mokjeok.ireum), false)
+            }
             return true
         }
         // 2.132.0 (261121-I86, 이사장님 승인 2026-11-21 「1,2,3」) 드라이빙 모드 — 「길 미리 들려 줘」, 「다른 길 알려 줘」(가시는 곳이 정해져 있을 때)

@@ -204,12 +204,14 @@ object YeojeongMal {
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님, 아이폰과 같음)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(아이폰과 같음)
         if (!MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || s.naoatdaMal(alts))) {
+            // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 택시 요금을 세던 중이면 다 센 요금을 말씀드림
+            val yo = TaxiMiteo.kkeut(true)
             if (y != null && (y.danggye == Danggye.TANEUN_JUNG || y.danggye == Danggye.TANEUN_GOT_KKAJI)) {
-                dap("", false)
+                dap(yo, false)
                 AnnaeEngine.naeryeotda()
                 hwalseong()?.cheotHwamyeonEuro(null)
             } else {
-                dap("지금 타고 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다.", false)
+                dap(if (yo.isEmpty()) "지금 타고 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다." else yo, false)
             }
             return true
         }
@@ -238,6 +240,8 @@ object YeojeongMal {
                 listOf("신분당", "경의중앙", "공항철도", "수인분당", "경춘선", "우이신설", "신림선", "김포골드", "서해선").any { z.contains(it) }
             val beoseuMal = !jihaMal && z.contains("버스") && !z.contains("고속버스")
             val chaMal = !jihaMal && !beoseuMal && (z.contains("차") || z.contains("택시"))
+            // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(아이폰과 같음)
+            if (chaMal && z.contains("택시") && AnnaeSeoljeong.deuraibing) TaxiMiteo.sijak()
             if (y != null) {
                 dap("", false)
                 when {
