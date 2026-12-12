@@ -62,7 +62,7 @@ targets:
           TeamID: $(DEVELOPMENT_TEAM)
           Analytics:
             OptOut: true
-        UIBackgroundModes: [bluetooth-central, bluetooth-peripheral, processing]
+        UIBackgroundModes: [bluetooth-central, bluetooth-peripheral]   # processing 은 BGTask 를 안 써서 뺌(올리기 거절됨)
         NSBluetoothAlwaysUsageDescription: 메타 안경과 이어 안경 카메라로 보려고 블루투스를 씁니다.
         NSBluetoothPeripheralUsageDescription: 메타 안경과 이어 안경 카메라로 보려고 블루투스를 씁니다.
         NSLocalNetworkUsageDescription: 메타 안경 카메라 장면을 와이파이로 받으려고 안경이 여는 네트워크에 잇습니다.
