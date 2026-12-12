@@ -48,6 +48,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private var hwaginKkeut: ((Bool) -> Void)?
     private var jadong = true
     private var daebon = ""
+    /// 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음
+    private var chaeumDaebon = ""
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
@@ -61,6 +63,10 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             if let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) {
                 await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
             }
+            let pilyo = await MainActor.run { self.chaeumDaebon.isEmpty }
+            if pilyo, let d = try? await Tongsin.shared.getSae("yemae_chaeum.js", [:]), let s = String(data: d, encoding: .utf8) {
+                await MainActor.run { self.chaeumDaebon = s; if let w = self.web { self.neoki(w) } }
+            }
         }
     }
 
@@ -69,7 +75,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         guard let c = chapyeon, !daebon.isEmpty else { return }
         let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu)]
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
-        w.evaluateJavaScript("window.GILNUN_P = \(ps);\n" + daebon, completionHandler: nil)
+        w.evaluateJavaScript("window.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon, completionHandler: nil)
     }
 
     func jariGoreugi(_ n: Int) {
@@ -112,6 +118,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     func seungaekJikjeop() {
         seungaekMureum = false
         SoriEngine.shared.mal("탑승객 정보를 직접 넣으십시오.")
+        web?.evaluateJavaScript("window.gilnunSeungaek && window.gilnunSeungaek(null)", completionHandler: nil)   // 대본이 다음 물음(할인 등)으로
     }
 
     /// 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로

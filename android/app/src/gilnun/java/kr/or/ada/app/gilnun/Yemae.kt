@@ -50,6 +50,8 @@ object YemaeDoumi {
     const val LOGIN_TIP = "회원 로그인은 한 번 하시면 이 폰의 길눈 안에 기억되어 다음 예매 때 다시 하지 않으셔도 됩니다. 폰의 비밀번호 자동 채우기에 저장해 두시면 아이디와 비밀번호를 치지 않고 넣으실 수 있습니다. 길눈은 아이디와 비밀번호를 보지도 저장하지도 않습니다."
     var hwaginKkeut: JsResult? = null
     var daebon = ""
+    /** 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음 */
+    private var chaeumDaebon = ""
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -58,6 +60,7 @@ object YemaeDoumi {
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
         Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
+        if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
     }
 
@@ -65,7 +68,7 @@ object YemaeDoumi {
         val c = chapyeon ?: return
         if (daebon.isEmpty()) return
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
-        w.evaluateJavascript("window.GILNUN_P = $p;\n$daebon", null)
+        w.evaluateJavascript("window.GILNUN_P = $p;\n$chaeumDaebon\n$daebon", null)
     }
 
     fun jariGoreugi(n: Int) { web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
@@ -98,7 +101,7 @@ object YemaeDoumi {
         MalHagi.hwalseong?.get()?.dasiGeurigi()
     }
 
-    fun seungaekJikjeop() { seungaekMureum = false; Sori.mal("탑승객 정보를 직접 넣으십시오."); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+    fun seungaekJikjeop() { seungaekMureum = false; Sori.mal("탑승객 정보를 직접 넣으십시오."); web?.evaluateJavascript("window.gilnunSeungaek && window.gilnunSeungaek(null)", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     /** 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로 */
     const val GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
