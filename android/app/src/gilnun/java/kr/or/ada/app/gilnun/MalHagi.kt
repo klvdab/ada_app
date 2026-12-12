@@ -1673,9 +1673,27 @@ object MalHagi {
             if (o == null) NnKol.batgi {}
             val l = KolJiyeok.mok(o)
             Girok.namgi("malhagi_taeksi", mapOf("mal" to (alts.firstOrNull() ?: "").take(60)))
-            if (l.isEmpty()) dap("일반 택시를 부르거나 예약하는 기능은 아직 길눈에 없습니다. " + KolJiyeok.mal(o), false)
-            else dap("일반 택시를 부르거나 예약하는 기능은 아직 길눈에 없습니다. 이 지역에서 전화로 부를 수 있는 콜은 " +
-                l.take(4).joinToString(", ") { it.ireum } + "입니다. 전화하시려면 ${l.first().ireum}에 전화해 줘처럼 말씀해 주십시오.", false)
+            // 2.504.0 (261212, 이사장님 승인 「카카오택시 부르기부터」 「동시에」, 아이폰과 같음) 카카오 T 앱을 열고 가실 곳 이름을 복사해 둠 —
+            //   호출·결제는 카카오 T에서 본인이. 장애인 콜도 함께. 카카오 T가 없으면 플레이 스토어의 카카오 T를 엶
+            val mok = YeojeongEngine.jigeum?.mokjeok?.ireum ?: ""
+            val c = ctx
+            if (mok.isNotEmpty() && c != null) try {
+                (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("가실 곳", mok))
+            } catch (e: Exception) {}
+            val kolMal = if (l.isEmpty()) KolJiyeok.mal(o) else "장애인 콜은 " + l.take(3).joinToString(", ") { it.ireum } + "입니다. ${l.first().ireum}에 전화해 줘처럼 말씀하시면 전화를 겁니다."
+            dap("카카오 T 앱을 엽니다. " + (if (mok.isEmpty()) "" else "가실 곳 $mok 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ") +
+                "호출과 결제는 카카오 T에서 하시고, 타시면 길눈에서 택시 탔어라고 말씀해 주십시오. " + kolMal, false)
+            main.postDelayed({
+                val cc = ctx ?: return@postDelayed
+                var ok = true
+                try {
+                    cc.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.kakao.taxi").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    ok = false
+                    try { cc.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.kakao.taxi")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) {}
+                }
+                Girok.namgi("kakaot_yeolgi", mapOf("ok" to ok))
+            }, 6000)
             return
         }
 

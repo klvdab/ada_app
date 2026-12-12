@@ -2251,11 +2251,18 @@ final class MalHagi: ObservableObject {
         if EopneunGineung.taeksiBureum(z) {
             let l = sajeon.kolDeul()
             Girok.shared.namgi("malhagi_taeksi", ["mal": String((alts.first ?? "").prefix(60))])
-            if l.isEmpty {
-                dap("일반 택시를 부르거나 예약하는 기능은 아직 길눈에 없습니다. " + sajeon.kolJiyeokMal(), false)
-            } else {
-                dap("일반 택시를 부르거나 예약하는 기능은 아직 길눈에 없습니다. 이 지역에서 전화로 부를 수 있는 콜은 " +
-                    l.prefix(4).map { $0.ireum }.joined(separator: ", ") + "입니다. 전화하시려면 \(l[0].ireum)에 전화해 줘처럼 말씀해 주십시오.", false)
+            // 2.504.0 (261212, 이사장님 승인 「카카오택시 부르기부터」 「동시에」) 카카오 T 앱을 열고 가실 곳 이름을 복사해 둠 —
+            //   호출·결제는 카카오 T에서 본인이. 장애인 콜도 함께 알려 드림. 카카오 T가 없으면 앱스토어의 카카오 T를 엶
+            let mok = YeojeongEngine.shared.jigeum?.mokjeok.ireum ?? ""
+            if !mok.isEmpty { UIPasteboard.general.string = mok }
+            let kolMal = l.isEmpty ? sajeon.kolJiyeokMal() : "장애인 콜은 " + l.prefix(3).map { $0.ireum }.joined(separator: ", ") + "입니다. \(l[0].ireum)에 전화해 줘처럼 말씀하시면 전화를 겁니다."
+            dap("카카오 T 앱을 엽니다. " + (mok.isEmpty ? "" : "가실 곳 \(mok) 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ")
+                + "호출과 결제는 카카오 T에서 하시고, 타시면 길눈에서 택시 탔어라고 말씀해 주십시오. " + kolMal, false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                UIApplication.shared.open(URL(string: "kakaot://")!) { ok in
+                    Girok.shared.namgi("kakaot_yeolgi", ["ok": ok])
+                    if !ok { UIApplication.shared.open(URL(string: "https://apps.apple.com/kr/app/id981110422")!) }
+                }
             }
             return
         }
