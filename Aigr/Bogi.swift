@@ -6,7 +6,8 @@
 //   1. 카메라 장면을 살피는 간격: 보통 0.7초(폰이 뜨거우면 늘림, Jaewon 이 알려 줌)
 //   2. 장면이 바뀌었을 때만 묻기(16×16 회색 그림을 견줌). 바뀌지 않아도 6초가 지나면 한 번 물음(다가오는 것을 놓치지 않게)
 //   3. 묻기는 2.5초에 한 번까지(AI 서비스 요청 한도), 한 번에 하나만, 5초 넘게 늦으면 버리고 새 장면으로
-//   4. 서버가 「요청이 많다」(429)고 하면 5초 쉼
+//   4. 서버가 「요청이 많다」(429)고 하면 쉼 — 0.2.1(이사장님 2026-12-12 11시 13분 「1」): 5초·10초·20초·40초·60초로 점점 늘리고,
+//      처음 한 번만 「해설이 잠시 밀려 기다립니다」라고 말씀드림. 다시 답이 오면 「다시 해설합니다」 한 번
 //   5. 답이 「-」이면 말하지 않음. 바로 앞에 말한 세 줄(즉시 겹이 말한 것 포함)을 서버에 함께 보내 두 번 말하지 않게
 //   6. 장면은 긴 쪽 384점, JPEG 0.6(웹과 같음) — 폰 안에서만 만들고 곧바로 버림(메모리에 쌓지 않음)
 import AVFoundation
@@ -33,6 +34,8 @@ final class Bogi {
     private var salpinT = Date.distantPast
     private var mureunT = Date.distantPast
     private var swimT = Date.distantPast
+    /// 0.2.1 잇따라 거절된 수 — 쉬는 시간을 늘리고, 알림은 처음 한 번만
+    private var geojeolSu = 0
     private var mutneunJung = false
     private var majimakGeurim: [UInt8] = []
     private var ap: [String] = []
@@ -52,6 +55,8 @@ final class Bogi {
             self.majimakGeurim = []
             self.ap = []
             self.sijakT = Date()
+            self.geojeolSu = 0
+            self.swimT = Date.distantPast
         }
     }
 
@@ -138,11 +143,25 @@ final class Bogi {
             self.bq.async {
                 self.mutneunJung = false
                 guard self.kyeojim else { return }
-                if code == 429 { self.swimT = Date().addingTimeInterval(5); Girok.shared.namgi("bogi_429") ; return }
+                if code == 429 {
+                    self.geojeolSu += 1
+                    let swim = min(60.0, 5.0 * pow(2.0, Double(min(self.geojeolSu, 5) - 1)))
+                    self.swimT = Date().addingTimeInterval(swim)
+                    Girok.shared.namgi("bogi_429", ["su": self.geojeolSu, "swim": Int(swim)])
+                    if self.geojeolSu == 1 {
+                        DispatchQueue.main.async { self.malhae?("해설이 잠시 밀려 기다립니다. 곧 다시 말씀드립니다.") }
+                    }
+                    return
+                }
                 if err != nil || geul.isEmpty {
                     self.beorinSu += 1
                     if err != nil { Girok.shared.namgi("bogi_neujeum", ["ms": Int(Date().timeIntervalSince(bonaen) * 1000)]) }
                     return
+                }
+                if self.geojeolSu > 0 {
+                    Girok.shared.namgi("bogi_429_kkeut", ["su": self.geojeolSu])
+                    self.geojeolSu = 0
+                    DispatchQueue.main.async { self.malhae?("다시 해설합니다.") }
                 }
                 self.dapSu += 1
                 self.msHap += Int(Date().timeIntervalSince(bonaen) * 1000)
