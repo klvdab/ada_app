@@ -584,6 +584,26 @@ enum Seoryuham {
     static func jeokeun(_ k: String) -> String { Yeolsoe.ilgi("seoryu_" + k) ?? "" }
     static func jeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("seoryu_" + k, v) }
 
+    /// 2.504.0 (이사장님 2026-12-12 17시 5분 「한 번 가입하고서는 길눈에 등록해 놓으면 회원번호를 말해야 할 때나 입력해야 할 때 음성과 텍스트로」)
+    ///   회원번호 적어 두기 — 키체인에(폰 안에만). (열쇠, 이름, 부르는 말)
+    static let hoewon: [(String, String, [String])] = [
+        ("korail", "코레일 회원번호", ["코레일", "기차", "케이티엑스", "ktx", "철도"]),
+        ("skypass", "대한항공 스카이패스 번호", ["대한항공", "스카이패스"]),
+        ("asiana", "아시아나항공 회원번호", ["아시아나"]),
+        ("jejuair", "제주항공 회원번호", ["제주항공"]),
+        ("jinair", "진에어 회원번호", ["진에어"]),
+        ("tway", "트리니티항공(옛 티웨이항공) 회원번호", ["티웨이", "트리니티"]),
+        ("airbusan", "에어부산 회원번호", ["에어부산"]),
+        ("bus", "고속·시외버스 예매 아이디", ["고속버스", "시외버스", "버스", "티머니"]),
+        ("seom", "여객선(가보고싶은섬) 아이디", ["여객선", "가보고싶은섬", "배표", "배편"]),
+        ("gita", "그 밖의 회원번호", ["그밖의", "그밖", "기타"])]
+    static func hoewonEun(_ k: String) -> String { Yeolsoe.ilgi("hoewon_" + k) ?? "" }
+    static func hoewonJeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("hoewon_" + k, v) }
+    /// 말로 읽기 좋게 — 숫자는 한 자씩 띄움
+    static func hoewonIlkgi(_ v: String) -> String {
+        v.allSatisfy({ $0.isNumber || $0 == "-" || $0 == " " }) ? v.filter { $0.isNumber }.map(String.init).joined(separator: " ") : v
+    }
+
     static var jeokeunGeul: String {
         var t: [String] = []
         for x in jeokgi {

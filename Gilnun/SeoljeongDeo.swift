@@ -402,6 +402,7 @@ struct SeoryuhamView: View {
     @State private var sajinham = false
     @State private var gaeng = 0
     @State private var jeok: [String: String] = [:]
+    @State private var hoe: [String: String] = [:]
     @State private var jiulGeot: String?
 
     private var kolDeul: [KolBeonho] { MalSajeon.shared.kolDeul() }
@@ -478,6 +479,24 @@ struct SeoryuhamView: View {
                     }
                 }
                 .font(.title3)
+                // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
+                DisclosureGroup("회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("한 번 가입하신 회원번호를 적어 두시면, 길눈에게 「코레일 회원번호 알려 줘」라고 하실 때 말과 글로 알려 드립니다. 전화 예매 때 상담원에게 불러 주실 수 있습니다. 이 폰 안에만 있습니다.").font(.body)
+                        ForEach(Seoryuham.hoewon, id: \.0) { x in
+                            TextField(x.1, text: Binding(get: { hoe[x.0] ?? "" }, set: { hoe[x.0] = $0 }))
+                                .textFieldStyle(.roundedBorder)
+                                .font(.title3)
+                        }
+                        Button("회원번호 담기") {
+                            for (k, _, _) in Seoryuham.hoewon { Seoryuham.hoewonJeokgi(k, (hoe[k] ?? "").trimmingCharacters(in: .whitespaces)) }
+                            SoriEngine.shared.mal("회원번호를 담았습니다. 이 폰 안에만 있습니다.")
+                            gaeng += 1
+                        }
+                        .buttonStyle(KeunDanchu())
+                    }
+                }
+                .font(.title3)
             }
             .padding()
             .id(gaeng)
@@ -485,6 +504,7 @@ struct SeoryuhamView: View {
         .sokHwamyeon("내 서류 보관함")
         .onAppear {
             for (k, _) in Seoryuham.jeokgi { jeok[k] = Seoryuham.jeokeun(k) }
+            for (k, _, _) in Seoryuham.hoewon { hoe[k] = Seoryuham.hoewonEun(k) }
         }
         .fullScreenCover(isPresented: $kamera) {
             KameraJjikgi { img in

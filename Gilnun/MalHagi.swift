@@ -100,7 +100,13 @@ final class MalHagi: ObservableObject {
     // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 명령 차례 번호 — 전화가 오거나 편집을 시작하면 하나 올려 늦게 온 대답을 버림
     private var myeongBeon = 0
     /// 2.504.0 (12-12) 떠나는 곳을 여쭌 표 찾기 — (가실 곳, 탈것 말, 날짜·시각 말, 여쭌 때)
-    private var pyoMureum: (dochak: String, tal: String, nal: String, ttae: Date)?
+    /// 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」) 표 예매 묻고 답하기 — 언제 → 어디로(공항·터미널·항구 고르기) → 어디서(가까운 순 고르기) → 좌석 확인
+    private struct PyoJul {
+        var tal: String; var jong: String; var nal = ""; var nalMal = ""; var dochak = ""; var dochakIreum = ""; var chul = ""
+        var dan = 0; var hubo: [(ireum: String, chatgi: String)] = []; var mureum = ""; var ttae = Date()
+    }
+    private var pyoJul: PyoJul?
+    private var pyoSijakTtae: Date?
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「알아보는 중입니다」를 기다리는 명령 번호(대답이 나오면 0)
     private var araboGidarim = 0
     /// 2.140.0 (261125, 이사장님 승인 2026-11-25 「1」) 말씀을 다 들은 때 — 말벗 대답은 이때부터 6초까지만 기다림
@@ -838,7 +844,10 @@ final class MalHagi: ObservableObject {
             }
             Girok.shared.namgi("nujeun_dap", ["gil": t.count, "gidarim": beon])
             self.myeongBeon += 1
-            self.dapHagi(t, mutneun)
+            // 표 예매 묻고 답하기 뒤의 첫 결과 — 「예매 가능성을 확인하고 예매를 시작하겠습니다」(이사장님 스토리 11)
+            var m = t
+            if let st = self.pyoSijakTtae, Date().timeIntervalSince(st) < 200 { self.pyoSijakTtae = nil; m = "예매 가능성을 확인하고 예매를 시작하겠습니다. " + t }
+            self.dapHagi(m, mutneun)
         }
     }
     /// 오래 걸리는 일의 중간 알림 — 말씀하시는 중이면 건너뜀
@@ -883,12 +892,163 @@ final class MalHagi: ObservableObject {
             cheoriSok([gm], dap)
             return
         }
-        if dochak.count < 2 {
-            dap("길눈은 비행기, 고속버스, 시외버스, 여객선 표를 찾아 드리고 예매 화면까지 채워 드립니다. 내일 김포에서 제주 가는 비행기표 찾아 줘처럼 떠나는 곳과 가실 곳을 함께 말씀해 주십시오. 기차는 코레일 대표전화로 이어 드립니다.", true)
+        let jong = tal == "비행기표" ? "hanggong" : (tal == "배편" ? "bae" : (tal == "시외버스표" ? "siwoe" : "gosok"))
+        var pj = PyoJul(tal: tal, jong: jong)
+        if let n = MalHagi.pyoNalPuri(t) { pj.nal = n.mal; pj.nalMal = n.ilk }
+        pj.dochak = dochak.count >= 2 ? dochak : ""
+        pyoJul = pj
+        if pj.nal.isEmpty {
+            pyoMutgi(1, "\(tal.replacingOccurrences(of: "표", with: "")) 표 예매를 도와 드리겠습니다. 언제 이동하실 건가요? 년, 월, 일로 답해 주세요. 예를 들어 27년 4월 13일 오후 3시처럼 말씀해 주십시오.", dap)
+        } else if pj.dochak.isEmpty {
+            pyoMutgi(2, "\(pj.nalMal)에 떠나십니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap)
+        } else {
+            pyoHuboChatgi(pj.dochak, false, "", dap)
+        }
+    }
+
+    /// 「제주국제공항으로」·「센트럴시티로」 — 받침 따라 으로/로(ㄹ 받침은 로), 괄호는 뺌
+    static func euro(_ w0: String) -> String {
+        let w = w0.replacingOccurrences(of: "\\s*\\(.*\\)", with: "", options: .regularExpression)
+        guard let c = w.unicodeScalars.last, (0xAC00...0xD7A3).contains(c.value) else { return w + "로" }
+        let bat = (c.value - 0xAC00) % 28
+        return w + ((bat == 0 || bat == 8) ? "로" : "으로")
+    }
+
+    /// 코레일 전화 앞에 — 적어 둔 회원번호를 읽어 드리거나 적는 법을 알려 드림
+    static func korailHoewon() -> String {
+        let v = Seoryuham.hoewonEun("korail")
+        return v.isEmpty ? "회원번호를 길눈에 적어 두시면 통화 전에 읽어 드립니다. 코레일 회원번호 1234 5678 적어 줘처럼 말씀하십시오. " : "적어 두신 코레일 회원번호는 \(Seoryuham.hoewonIlkgi(v))입니다. 상담원이 물으면 불러 주십시오. "
+    }
+
+    /// 회원번호 말 — 읽기·적기. 회원번호 말이 아니면 nil
+    static func hoewonMal(_ t: String, _ z0: String) -> String? {
+        let z = z0.lowercased()
+        let hoe = z.contains("회원번호") || z.contains("스카이패스") || z.contains("멤버십번호") || (z.contains("아이디") && Seoryuham.hoewon.contains { h in h.2.contains { z.contains($0) } })
+        guard hoe, z.count <= 40 else { return nil }
+        let k = Seoryuham.hoewon.first { h in h.2.contains { z.contains($0) } }
+        let jeok = ["적어", "저장", "등록", "기억", "넣어", "담아"].contains { z.contains($0) }
+        let sutja = t.filter { $0.isNumber }
+        if jeok {
+            guard let k = k else { return "어느 회원번호인지 함께 말씀해 주십시오. 코레일 회원번호 1234 5678 적어 줘처럼요." }
+            guard sutja.count >= 4 else { return "\(k.1)를 숫자로 말씀해 주십시오. 영문이 섞인 아이디는 설정의 내 서류 보관함, 회원번호 적어 두기에 적어 주십시오." }
+            Seoryuham.hoewonJeokgi(k.0, sutja)
+            return "\(k.1)를 \(Seoryuham.hoewonIlkgi(sutja))로 적어 두었습니다. 이 폰 안에만 있습니다. 회원번호 알려 줘라고 하시면 읽어 드립니다."
+        }
+        if let k = k {
+            let v = Seoryuham.hoewonEun(k.0)
+            if v.isEmpty { return "\(k.1)가 적혀 있지 않습니다. \(k.2[0]) 회원번호 1234 5678 적어 줘처럼 말씀하시거나, 설정의 내 서류 보관함, 회원번호 적어 두기에 적어 주십시오." }
+            return "\(k.1)는 \(Seoryuham.hoewonIlkgi(v))입니다. 글자로는 \(v)입니다."
+        }
+        let da = Seoryuham.hoewon.compactMap { h -> String? in let v = Seoryuham.hoewonEun(h.0); return v.isEmpty ? nil : "\(h.1)는 \(Seoryuham.hoewonIlkgi(v))" }
+        if da.isEmpty { return "적어 두신 회원번호가 없습니다. 코레일 회원번호 1234 5678 적어 줘처럼 말씀하시거나, 설정의 내 서류 보관함, 회원번호 적어 두기에 적어 주십시오." }
+        return da.joined(separator: ". ") + "입니다."
+    }
+
+    /// 표 예매 물음 — 단계와 물은 말을 남겨 「다시」에 되풀이
+    private func pyoMutgi(_ dan: Int, _ m: String, _ dap: @escaping (String, Bool) -> Void) {
+        pyoJul?.dan = dan; pyoJul?.mureum = m; pyoJul?.ttae = Date()
+        Girok.shared.namgi("pyo_dan", ["dan": dan, "tal": pyoJul?.tal ?? ""])
+        dap(m, true)
+    }
+
+    /// 「27년 4월 13일 오후 3시」·「내일 아침 9시」 → 찾기 말(4월13일 오후 3시)과 읽는 말(2027년 4월 13일 오후 3시)
+    static func pyoNalPuri(_ t0: String) -> (mal: String, ilk: String)? {
+        let t = t0.replacingOccurrences(of: " ", with: "")
+        let cal = Calendar.current; let onul = cal.startOfDay(for: Date())
+        var dc = cal.dateComponents([.year, .month, .day], from: onul)
+        var ikkeum = false
+        if let r = t.range(of: "([0-9]{1,2})월([0-9]{1,2})일", options: .regularExpression) {
+            let ps = t[r].replacingOccurrences(of: "일", with: "").components(separatedBy: "월")
+            guard ps.count == 2, let mo = Int(ps[0]), let da = Int(ps[1]), (1...12).contains(mo), (1...31).contains(da) else { return nil }
+            dc.month = mo; dc.day = da; ikkeum = true
+            if let yr = t.range(of: "([0-9]{2,4})년", options: .regularExpression), var y = Int(t[yr].dropLast()) {
+                if y < 100 { y += 2000 }
+                dc.year = y
+            } else if let d = cal.date(from: dc), d < onul { dc.year = (dc.year ?? 2026) + 1 }
+        } else if t.contains("모레") { dc = cal.dateComponents([.year, .month, .day], from: cal.date(byAdding: .day, value: 2, to: onul)!); ikkeum = true }
+        else if t.contains("내일") { dc = cal.dateComponents([.year, .month, .day], from: cal.date(byAdding: .day, value: 1, to: onul)!); ikkeum = true }
+        else if t.contains("오늘") { ikkeum = true }
+        guard ikkeum, let nal = cal.date(from: dc), nal >= onul else { return nil }
+        var ttae = ""
+        for w in ["새벽", "아침", "오전", "오후", "저녁", "밤"] where t.contains(w) { ttae = w; break }
+        var si = ""
+        if let r = t.range(of: "[0-9]{1,2}시([0-9]{1,2}분|반)?", options: .regularExpression) { si = String(t[r]) }
+        let mal = "\(dc.month!)월\(dc.day!)일" + (ttae.isEmpty ? "" : " \(ttae)") + (si.isEmpty ? "" : " \(si)")
+        let ilk = "\(dc.year!)년 \(dc.month!)월 \(dc.day!)일" + (ttae.isEmpty ? "" : " \(ttae)") + (si.isEmpty ? "" : " " + si.replacingOccurrences(of: "시", with: "시 ").trimmingCharacters(in: .whitespaces))
+        return (mal, ilk)
+    }
+
+    /// 고른 말 — 「1번」·「일 번」·「첫 번째」·「둘째」 또는 이름의 일부
+    static func pyoGorim(_ t: String, _ hubo: [(ireum: String, chatgi: String)]) -> Int? {
+        let z = t.replacingOccurrences(of: " ", with: "")
+        if let r = z.range(of: "[0-9]{1,2}", options: .regularExpression), let n = Int(z[r]), n >= 1, n <= hubo.count { return n - 1 }
+        let su: [(String, Int)] = [("첫", 1), ("하나", 1), ("일번", 1), ("두번", 2), ("둘", 2), ("이번", 2), ("세번", 3), ("셋", 3), ("삼번", 3), ("네번", 4), ("넷", 4), ("사번", 4), ("다섯", 5), ("오번", 5), ("여섯", 6), ("육번", 6)]
+        for (w, n) in su where z.contains(w) && n <= hubo.count { return n - 1 }
+        let zz = z.replacingOccurrences(of: "(으로|로|에서|요|할게|해줘|해|이요)$", with: "", options: .regularExpression)
+        guard zz.count >= 2 else { return nil }
+        if let i = hubo.firstIndex(where: { $0.ireum.replacingOccurrences(of: " ", with: "").contains(zz) || zz.contains($0.chatgi.replacingOccurrences(of: "\\(.*\\)", with: "", options: .regularExpression)) }) { return i }
+        return nil
+    }
+
+    /// 나스 yemae.php a=hubo — 가실 곳(chul=false)·떠나는 곳(chul=true)의 공항·터미널·항구를 가까운 순으로 받아 읽음
+    private func pyoHuboChatgi(_ mal: String, _ chul: Bool, _ dwiMal: String, _ dap: @escaping (String, Bool) -> Void) {
+        guard let pj = pyoJul else { return }
+        let gotMal = pj.jong == "hanggong" ? "공항" : (pj.jong == "bae" ? "항구" : "터미널")
+        let eun = pj.jong == "bae" ? "는" : "은", eul = pj.jong == "bae" ? "를" : "을"
+        var q = ["a": "hubo", "jong": pj.jong, "mal": mal]
+        if chul, let w = WichiEngine.shared.jigeum { q["lat"] = String(w.lat); q["lon"] = String(w.lon) }
+        Task { @MainActor in
+            var hubo: [(ireum: String, chatgi: String)] = []
+            if let d = try? await Tongsin.shared.getSae("yemae.php", q),
+               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let hh = o["hubo"] as? [[String: Any]] {
+                hubo = hh.compactMap { h in
+                    guard let i = h["ireum"] as? String, let c = h["chatgi"] as? String else { return nil }
+                    return (i, c)
+                }
+            }
+            Girok.shared.namgi("pyo_hubo", ["chul": chul, "jong": pj.jong, "su": hubo.count])
+            guard self.pyoJul != nil else { return }
+            if hubo.isEmpty {
+                self.pyoMutgi(chul ? 4 : 2, dwiMal + "\(mal) 근처의 \(gotMal)\(eul) 찾지 못했습니다. 가까운 큰 도시 이름으로 다시 말씀해 주십시오.", dap)
+                return
+            }
+            self.pyoJul?.hubo = Array(hubo.prefix(6))
+            if hubo.count == 1 {
+                self.pyoGoreun(0, chul, dwiMal + "\(mal)의 \(gotMal)\(eun) \(hubo[0].ireum) 한 곳입니다. ", dap)
+                return
+            }
+            let mok = self.pyoJul!.hubo.enumerated().map { "\($0.offset + 1)번 \($0.element.ireum)" }.joined(separator: ", ")
+            let ap = chul ? "가까운 순서로 " : ""
+            self.pyoMutgi(chul ? 5 : 3, dwiMal + "\(mal)의 \(gotMal)\(eul) \(ap)말씀드립니다. \(mok). 번호나 이름으로 골라 주십시오.", dap)
+        }
+    }
+
+    /// 고른 곳을 복창하고 다음으로 — 가실 곳이면 「어디서 출발하시나요」, 떠나는 곳이면 좌석 확인
+    private func pyoGoreun(_ i: Int, _ chul: Bool, _ ap: String, _ dap: @escaping (String, Bool) -> Void) {
+        guard var pj = pyoJul, i < pj.hubo.count else { return }
+        let h = pj.hubo[i]
+        let ck = h.chatgi.replacingOccurrences(of: "\\(.*\\)", with: "", options: .regularExpression).replacingOccurrences(of: "[^가-힣]", with: "", options: .regularExpression)
+        if !chul {
+            pj.dochak = ck; pj.dochakIreum = h.ireum; pj.hubo = []; pyoJul = pj
+            pyoMutgi(4, ap + "\(MalHagi.euro(h.ireum)) 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
             return
         }
-        pyoMureum = (dochak, tal, nal.joined(separator: " "), Date())
-        dap("\(dochak) 가는 \(tal.replacingOccurrences(of: "표", with: "")) 찾겠습니다. 어디에서 출발하세요? 김포처럼 떠나는 곳을 말씀해 주십시오.", true)
+        pj.chul = ck; pyoJul = nil
+        let s2 = "\(pj.nal) \(ck)에서 \(pj.dochak) 가는 \(pj.tal == "배편" ? "여객선 표" : pj.tal) 알아봐 줘"
+        Girok.shared.namgi("pyo_chul", ["chul": ck, "dochak": pj.dochak, "tal": pj.tal])
+        let apMal = ap + "\(h.ireum)에서 \(MalHagi.euro(pj.dochakIreum)), \(pj.nalMal)입니다. 이제 좌석이 있는지 확인하겠습니다. "
+        pyoSijakTtae = Date()
+        var cheot = true
+        let dap2: (String, Bool) -> Void = { m, ieo in
+            if cheot {
+                cheot = false
+                let gidarim = m.contains("걸립니다") || m.contains("살피는")
+                if !gidarim { MalHagi.shared.pyoSijakTtae = nil }
+                dap(apMal + (gidarim ? "" : "예매 가능성을 확인하고 예매를 시작하겠습니다. ") + m, ieo)
+            } else { dap(m, ieo) }
+        }
+        if myeongryeong([s2], MalSajeon.ttuk(s2), nil, dap2) { return }
+        cheoriSok([s2], dap2)
     }
 
     private func dapHagi(_ t: String, _ mutneun: Bool) {
@@ -1249,21 +1409,51 @@ final class MalHagi: ObservableObject {
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
         Girok.shared.namgi("malhagi", ["mal": String(t.prefix(60))])
         let z = MalSajeon.ttuk(t)
-        // 2.504.0 (이사장님 12-12 13시 25분 시험) 떠나는 곳을 여쭌 뒤의 대답 — 「김포」·「김포공항에서」·「서울역에서 출발해」를 받아 표 찾기로 이어 감
-        if let pm = pyoMureum {
-            pyoMureum = nil
-            if Date().timeIntervalSince(pm.ttae) < 90, !["그만", "취소", "아니", "됐어", "안해"].contains(where: { z.hasPrefix($0) }) {
-                var chul = t.replacingOccurrences(of: "(에서|부터)?\\s*(출발|떠나)?\\s*(해요|해|할게요|할게|합니다|하려고|이요|요|입니다)?\\s*$", with: "", options: .regularExpression)
-                chul = chul.replacingOccurrences(of: "\\s", with: "", options: .regularExpression).replacingOccurrences(of: "^(여기|지금)", with: "", options: .regularExpression)
-                if chul.count >= 2 && chul.count <= 12 && !chul.contains("에서") {
-                    // 「찾아 줘」는 곳 찾기로 읽혀 못 알아듣던 일(12-12 15시 17분 시험) — 표 찾기 말로 짓고 명령 쪽으로 곧장 보냄
-                    let s2 = "\(pm.nal) \(chul)에서 \(pm.dochak) 가는 \(pm.tal) 알아봐 줘".trimmingCharacters(in: .whitespaces)
-                    Girok.shared.namgi("pyo_chul", ["chul": chul, "dochak": pm.dochak, "tal": pm.tal])
-                    if myeongryeong([s2], MalSajeon.ttuk(s2), nil, dap) { return }
-                    cheoriSok([s2], dap)
+        // 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」) 표 예매 묻고 답하기의 대답 — 언제·어디로·고르기·어디서·고르기
+        if var pj = pyoJul {
+            if Date().timeIntervalSince(pj.ttae) > 180 { pyoJul = nil }
+            else if ["그만", "취소", "됐어", "안해", "필요없"].contains(where: { z.hasPrefix($0) || z.hasSuffix($0) }) && z.count <= 10 {
+                pyoJul = nil
+                dap("표 예매를 그만두겠습니다.", false)
+                return
+            } else if z.count <= 12 && (z.hasPrefix("다시") || z.contains("다시말") || z.contains("다시읽") || z.contains("뭐라고")) {
+                Girok.shared.namgi("pyo_dasi", ["dan": pj.dan])
+                pyoMutgi(pj.dan, pj.mureum, dap)
+                return
+            } else {
+                switch pj.dan {
+                case 1:
+                    if let n = MalHagi.pyoNalPuri(t) {
+                        pj.nal = n.mal; pj.nalMal = n.ilk; pyoJul = pj
+                        if pj.dochak.isEmpty { pyoMutgi(2, "\(n.ilk)에 떠나십니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap) }
+                        else { pyoHuboChatgi(pj.dochak, false, "\(n.ilk)에 떠나십니다. ", dap) }
+                    } else {
+                        pyoMutgi(1, "날짜를 알아듣지 못했습니다. 27년 4월 13일 오후 3시처럼 년, 월, 일로 말씀해 주십시오. 지난 날짜는 예매할 수 없습니다.", dap)
+                    }
                     return
+                case 2, 4:
+                    var mal = t.replacingOccurrences(of: "(에서|으로|로|에)?\\s*(출발|떠나|가)?\\s*(요|해요|해|할게요|할게|합니다|입니다|이요|예요|야)?\\s*$", with: "", options: .regularExpression)
+                    mal = mal.replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
+                    if mal.count < 2 { mal = t.replacingOccurrences(of: "\\s", with: "", options: .regularExpression) }   // 「동해」처럼 끝이 「해」인 곳
+                    if mal.count >= 2 && mal.count <= 14 {
+                        pyoHuboChatgi(mal, pj.dan == 4, "", dap)
+                    } else {
+                        pyoMutgi(pj.dan, pj.dan == 2 ? "어디로 가시는지 도시 이름으로 말씀해 주십시오. 제주, 부산처럼요." : "어디서 출발하시는지 도시 이름으로 말씀해 주십시오. 서울, 수원처럼요.", dap)
+                    }
+                    return
+                case 3, 5:
+                    if let i = MalHagi.pyoGorim(t, pj.hubo) { pyoGoreun(i, pj.dan == 5, "", dap) }
+                    else { pyoMutgi(pj.dan, "고르신 곳을 알아듣지 못했습니다. " + pj.mureum, dap) }
+                    return
+                default: pyoJul = nil
                 }
             }
+        }
+        // 2.504.0 (이사장님 12-12 17시 5분) 「코레일 회원번호 알려 줘」·「코레일 회원번호 1234 적어 줘」 — 적어 둔 회원번호를 말과 글로
+        if let hm = MalHagi.hoewonMal(t, z) {
+            Girok.shared.namgi("hoewon_mal", [:])
+            dap(hm, false)
+            return
         }
         // 2.502.0 (261206, 이사장님 승인 「그래」) 「변경된 사항 알려줘」 — 12-06 9시 12분 새 판을 받으시고 물으셨는데 알아듣지 못한 일. 이번 판에서 달라진 점을 읽음
         if ["변경된사항", "변경사항", "바뀐거", "바뀐것", "바뀐점", "달라진", "새기능", "새로운기능", "업데이트내용", "업그레이드내용", "새판"].contains(where: { z.contains($0) }),
@@ -2607,7 +2797,7 @@ final class MalHagi: ObservableObject {
         //   왜 안 되는지 말씀드리고 코레일 대표전화 1588-7788(코레일 누리집·철도데이터포털 역사정보의 번호)로 겁니다
         if z.contains("예매"), ["기차", "케이티엑스", "ktx", "KTX", "열차", "무궁화", "새마을", "itx", "ITX"].contains(where: { z.contains($0) }) {
             Girok.shared.namgi("gicha_yemae_jeonhwa", [:])
-            kolMutgi(KolBeonho(ireum: "코레일 대표전화", jeonhwa: "15887788", bigo: "기차 예매"), q: "코레일 누리집이 길눈 같은 도우미의 자동 입력을 막고 있어, 기차는 길눈이 예매 화면을 대신 채워 드릴 수 없습니다. 대신 코레일 대표전화 1588 7788로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, 날짜와 시각, 출발역과 도착역, 몇 명인지, 장애인 할인으로 해 달라고 말씀하십시오. 역에서 도움이 필요하시면 그것도 함께 청하십시오. 코레일 대표전화에 전화할까요?")
+            kolMutgi(KolBeonho(ireum: "코레일 대표전화", jeonhwa: "15887788", bigo: "기차 예매"), q: "코레일 누리집이 길눈 같은 도우미의 자동 입력을 막고 있어, 기차는 길눈이 예매 화면을 대신 채워 드릴 수 없습니다. 대신 코레일 대표전화 1588 7788로 예매하실 수 있습니다. 전화 예매는 코레일 회원만 됩니다. " + MalHagi.korailHoewon() + "연결되면 시각장애인이라고 먼저 말씀하시고, 날짜와 시각, 출발역과 도착역, 몇 명인지, 장애인 할인으로 해 달라고 말씀하십시오. 역에서 도움이 필요하시면 그것도 함께 청하십시오. 코레일 대표전화에 전화할까요?")
             return true
         }
         // 2.504.0 (이사장님 2026-12-11 15시 44분 「그래」) 비행기표 한꺼번에 찾기 — 「자리 있는 거 찾아 줘」, 결과 좁히기·더 듣기·「1번 예매해 줘」

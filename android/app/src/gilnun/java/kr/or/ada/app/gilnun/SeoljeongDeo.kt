@@ -473,6 +473,32 @@ internal object NnSeoryuham {
 
     private fun jeokgiPail(c: Context) = File(got(c), "jeokgi.json")
 
+    /** 2.504.0 (이사장님 2026-12-12 17시 5분, 아이폰과 같음) 회원번호 적어 두기 — 따로 된 파일(적어 두기 담기에 지워지지 않게). (열쇠, 이름, 부르는 말) */
+    val hoewon: List<Triple<String, String, List<String>>> = listOf(
+        Triple("korail", "코레일 회원번호", listOf("코레일", "기차", "케이티엑스", "ktx", "철도")),
+        Triple("skypass", "대한항공 스카이패스 번호", listOf("대한항공", "스카이패스")),
+        Triple("asiana", "아시아나항공 회원번호", listOf("아시아나")),
+        Triple("jejuair", "제주항공 회원번호", listOf("제주항공")),
+        Triple("jinair", "진에어 회원번호", listOf("진에어")),
+        Triple("tway", "트리니티항공(옛 티웨이항공) 회원번호", listOf("티웨이", "트리니티")),
+        Triple("airbusan", "에어부산 회원번호", listOf("에어부산")),
+        Triple("bus", "고속·시외버스 예매 아이디", listOf("고속버스", "시외버스", "버스", "티머니")),
+        Triple("seom", "여객선(가보고싶은섬) 아이디", listOf("여객선", "가보고싶은섬", "배표", "배편")),
+        Triple("gita", "그 밖의 회원번호", listOf("그밖의", "그밖", "기타")))
+    private fun hoewonPail(c: Context) = File(got(c), "hoewon.json")
+    fun hoewonEun(c: Context, k: String): String = try {
+        val f = hoewonPail(c)
+        if (f.exists()) JSONObject(f.readText()).optString(k, "") else ""
+    } catch (e: Exception) { "" }
+    fun hoewonJeokgi(c: Context, k: String, v: String) {
+        val o = try { val f = hoewonPail(c); if (f.exists()) JSONObject(f.readText()) else JSONObject() } catch (e: Exception) { JSONObject() }
+        o.put(k, v)
+        try { hoewonPail(c).writeText(o.toString()) } catch (e: Exception) {}
+    }
+    /** 말로 읽기 좋게 — 숫자는 한 자씩 띄움 */
+    fun hoewonIlkgi(v: String): String =
+        if (v.all { it.isDigit() || it == '-' || it == ' ' }) v.filter { it.isDigit() }.toList().joinToString(" ") else v
+
     fun jeokeun(c: Context, k: String): String = try {
         val f = jeokgiPail(c)
         if (f.exists()) JSONObject(f.readText()).optString(k, "") else ""
@@ -533,6 +559,8 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
     private var damgiPyeol = false
     private var jeokPyeol = false
     private val jeok = HashMap<String, String>()
+    private var hoePyeol = false
+    private val hoe = HashMap<String, String>()
     private var cheotBoim = true
 
     override fun chaeugi(t: GilnunActivity) {
@@ -540,6 +568,7 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
             cheotBoim = false
             NnSeoryuham.bonaegiChiugi(t)
             for ((k, _) in NnSeoryuham.jeokgi) jeok[k] = NnSeoryuham.jeokeun(t, k)
+            for ((k, _, _) in NnSeoryuham.hoewon) hoe[k] = NnSeoryuham.hoewonEun(t, k)
         }
         t.geul("여기에 담긴 것은 이 폰 안에만 있습니다. 서버로 올라가지 않고 폰 백업에도 넣지 않습니다. 폰을 바꾸시면 다시 담으셔야 합니다.")
         nnPyeolchigi(t, "복지콜·교통약자 콜 번호 펼치기 — 지금 계신 지역", "복지콜·교통약자 콜 번호 접기", kolPyeol) { kolPyeol = !kolPyeol }
@@ -598,6 +627,17 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
                     val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, NnSeoryuham.jeokeunGeul(t))
                     try { t.startActivity(Intent.createChooser(i, "적어 둔 것 보내기")) } catch (e: Exception) { Sori.mal("보낼 앱을 찾지 못했습니다.") }
                 }
+            }
+        }
+        // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
+        nnPyeolchigi(t, "회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선", "회원번호 적어 두기 접기", hoePyeol) { hoePyeol = !hoePyeol }
+        if (hoePyeol) {
+            t.geul("한 번 가입하신 회원번호를 적어 두시면, 길눈에게 「코레일 회원번호 알려 줘」라고 하실 때 말과 글로 알려 드립니다. 전화 예매 때 상담원에게 불러 주실 수 있습니다. 이 폰 안에만 있습니다.")
+            for ((k, nm, _) in NnSeoryuham.hoewon) nnKan(t, nm, hoe[k] ?: "", sutja = false) { hoe[k] = it }
+            t.danchu("회원번호 담기") {
+                for ((k, _, _) in NnSeoryuham.hoewon) NnSeoryuham.hoewonJeokgi(t, k, (hoe[k] ?: "").trim())
+                Sori.mal("회원번호를 담았습니다. 이 폰 안에만 있습니다.")
+                t.dasiGeurigi()
             }
         }
     }
