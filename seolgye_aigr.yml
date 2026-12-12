@@ -20,6 +20,8 @@ targets:
       - package: MetaWearablesDAT
         product: MWDATCamera
       - package: MetaWearablesDAT
+        product: MWDATInputs
+      - package: MetaWearablesDAT
         product: MWDATMockDevice
     entitlements:
       path: Aigr/AigrApp.entitlements

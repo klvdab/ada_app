@@ -11,6 +11,7 @@ import CoreMedia
 import CoreImage
 import MWDATCore
 import MWDATCamera
+import MWDATInputs
 import MWDATMockDevice
 
 @MainActor
