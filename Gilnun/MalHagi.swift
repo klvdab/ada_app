@@ -860,7 +860,8 @@ final class MalHagi: ObservableObject {
         else { tal = "고속버스표" }
         // 날짜·시각 말
         var nal: [String] = []
-        for w in ["오늘", "내일", "모레"] where t.contains(w) { nal.append(w); break }
+        if let r = t.range(of: "[0-9]{1,2}월\\s*[0-9]{1,2}일", options: .regularExpression) { nal.append(String(t[r]).replacingOccurrences(of: " ", with: "")) }
+        else { for w in ["오늘", "내일", "모레"] where t.contains(w) { nal.append(w); break } }
         for w in ["새벽", "아침", "오전", "오후", "저녁", "밤"] where t.contains(w) { nal.append(w); break }
         if let r = t.range(of: "[0-9]{1,2}시(\\s*[0-9]{1,2}분)?", options: .regularExpression) { nal.append(String(t[r]).replacingOccurrences(of: " ", with: "")) }
         // 가실 곳 — 「가는·갈·가자·가려고·행」 앞의 낱말(날짜·시각 말은 건너뜀)
@@ -2677,7 +2678,7 @@ final class MalHagi: ObservableObject {
         // 2.504.0 (261210-I108, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
         //   나스 yemae.php 가 고속버스통합예매 노선조회를 대신 물어 빈자리 있는 차편 셋(시각·등급·빈자리·요금)을 말함. 로그인·결제는 하지 않음
         if (z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("항공권") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")),
-           case let zz = z.replacingOccurrences(of: "(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)", with: "|", options: .regularExpression),
+           case let zz = z.replacingOccurrences(of: "([0-9]{1,2}월[0-9]{1,2}일(에|날)?|오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)", with: "|", options: .regularExpression),
            let m = zz.range(of: "([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)", options: .regularExpression) {
             let ss = String(zz[m])
             let chul = ss.components(separatedBy: "에서").first ?? ""
@@ -2685,6 +2686,18 @@ final class MalHagi: ObservableObject {
             for x in ["가는", "까지", "행", "으로", "로"] where dochak.hasSuffix(x) { dochak = String(dochak.dropLast(x.count)); break }
             var il = 0
             if z.contains("모레") { il = 2 } else if z.contains("내일") { il = 1 }
+            // 2.504.0 (이사장님 12-12 15시 19분 「1월 3일에 제주 갈 비행기표」) 「○월 ○일」 — 지난 날짜면 다음 해로
+            if let dr = z.range(of: "([0-9]{1,2})월([0-9]{1,2})일", options: .regularExpression) {
+                let ps = z[dr].replacingOccurrences(of: "일", with: "").components(separatedBy: "월")
+                if ps.count == 2, let mo = Int(ps[0]), let da = Int(ps[1]), (1...12).contains(mo), (1...31).contains(da) {
+                    let cal = Calendar.current; let onul = cal.startOfDay(for: Date())
+                    var dc = DateComponents(); dc.year = cal.component(.year, from: onul); dc.month = mo; dc.day = da
+                    if var d = cal.date(from: dc) {
+                        if d < onul { dc.year = dc.year! + 1; d = cal.date(from: dc) ?? d }
+                        il = cal.dateComponents([.day], from: onul, to: d).day ?? il
+                    }
+                }
+            }
             let nal = Calendar.current.date(byAdding: .day, value: il, to: Date()) ?? Date()
             let fm = DateFormatter(); fm.dateFormat = "yyyyMMdd"; fm.locale = Locale(identifier: "ko_KR")
             var si = ""

@@ -796,7 +796,8 @@ object MalHagi {
             else -> "고속버스표"
         }
         val nal = ArrayList<String>()
-        listOf("오늘", "내일", "모레").firstOrNull { t.contains(it) }?.let { nal.add(it) }
+        val wolil = Regex("[0-9]{1,2}월\\s*[0-9]{1,2}일").find(t)
+        if (wolil != null) nal.add(wolil.value.replace(" ", "")) else listOf("오늘", "내일", "모레").firstOrNull { t.contains(it) }?.let { nal.add(it) }
         listOf("새벽", "아침", "오전", "오후", "저녁", "밤").firstOrNull { t.contains(it) }?.let { nal.add(it) }
         Regex("[0-9]{1,2}시(\\s*[0-9]{1,2}분)?").find(t)?.let { nal.add(it.value.replace(" ", "")) }
         val ttui = t.replace(Regex("([가-힣]{2,})행(\\s|$)"), "$1 가는$2").split(" ").filter { it.isNotEmpty() }
@@ -1924,10 +1925,20 @@ object MalHagi {
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
         val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("항공권") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
-            Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("(오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
+            Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("([0-9]{1,2}월[0-9]{1,2}일(에|날)?|오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
         if (gosokMat != null) {
             val chul = gosokMat.groupValues[1]; val dochak = gosokMat.groupValues[2]
-            val il = if (z.contains("모레")) 2 else if (z.contains("내일")) 1 else 0
+            var il = if (z.contains("모레")) 2 else if (z.contains("내일")) 1 else 0
+            // 2.504.0 (이사장님 12-12 15시 19분, 아이폰과 같음) 「○월 ○일」 — 지난 날짜면 다음 해로
+            Regex("([0-9]{1,2})월([0-9]{1,2})일").find(z)?.let { dm ->
+                val mo = dm.groupValues[1].toInt(); val da = dm.groupValues[2].toInt()
+                if (mo in 1..12 && da in 1..31) {
+                    val onul = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    val d = (onul.clone() as java.util.Calendar).apply { set(java.util.Calendar.MONTH, mo - 1); set(java.util.Calendar.DAY_OF_MONTH, da) }
+                    if (d.before(onul)) d.add(java.util.Calendar.YEAR, 1)
+                    il = ((d.timeInMillis - onul.timeInMillis + 43200000L) / 86400000L).toInt()
+                }
+            }
             val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, il) }
             val nal = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.KOREA).format(cal.time)
             var si = ""
