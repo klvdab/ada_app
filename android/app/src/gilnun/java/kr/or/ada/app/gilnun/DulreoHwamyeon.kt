@@ -184,17 +184,25 @@ class GotMokrokHwamyeon(private val cheo: DrGotCheo) : Hwamyeon(cheo.jemok) {
                 val b = t.danchu(g.julMal) { gotEuroGagi(t, g.jangso) }
                 drDongjak(t, b, listOf(
                     (if (g.jeonhwa.isNotEmpty()) "전화 걸기 — ${g.jeonhwa}" else "전화 걸기") to { jeonhwa(t, g) },
+                    "메뉴·가격·영업시간 보기" to { gageBogi(t, g) },   // 2.504.0 (261213, 이사장님 승인 「1」, 아이폰과 같음)
                     "주소 듣기" to { Sori.mal(if (g.juso.isEmpty()) "주소가 없습니다." else g.juso) }
                 ))
                 b
             }
-            t.geul("이름을 두드리시면 그곳까지 안내합니다. 전화와 주소는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
+            t.geul("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 주소 듣기는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
         } else if (mot.isNotEmpty()) {
             t.geul(mot, true)
             t.danchu("다시 찾기") { chatgi(t) }
         } else {
             t.geul("${cheo.jemok}${drEul(cheo.jemok)} 찾는 중입니다.", true)
         }
+    }
+
+    /** 2.504.0 (261213, 이사장님 승인 「1」 공식 통로만) 카카오맵의 그 가게 쪽을 앱 안 웹 화면으로 — 메뉴·가격·영업시간·후기, 톡주문이 되는 가게는 주문까지 */
+    private fun gageBogi(t: GilnunActivity, g: DrGot) {
+        if (g.url.isEmpty()) { Sori.mal("이곳은 카카오맵 가게 정보가 없습니다. 전화 걸기로 여쭤 보십시오."); return }
+        Girok.namgi("gage_bogi", mapOf("galae" to g.galae.substringAfterLast(">").trim()))
+        HaeseolBogi.yeolgi(t, g.url)
     }
 
     private fun jeonhwa(t: GilnunActivity, g: DrGot) {

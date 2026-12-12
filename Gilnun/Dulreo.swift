@@ -21,6 +21,8 @@ struct Got: Identifiable, Hashable {
     let meter: Double?
     let cheo: String
     let kkeut: String
+    /// 2.504.0 (261213, 이사장님 승인 「1」 공식 통로만) 카카오맵 가게 쪽 주소 — 메뉴·가격·영업시간은 그 화면에서
+    var url: String = ""
     var id: String { "\(ireum)|\(lat)|\(lon)" }
     var jangso: Jangso { Jangso(ireum: ireum, juso: juso, lat: lat, lon: lon) }
 
@@ -61,7 +63,8 @@ struct Got: Identifiable, Hashable {
                    lat: la, lon: lo,
                    meter: Chatgi.su(r["meter"]) ?? Chatgi.su(r["m"]),
                    cheo: (r["cheo"] as? String) ?? "",
-                   kkeut: (r["kkeut"] as? String) ?? "")
+                   kkeut: (r["kkeut"] as? String) ?? "",
+                   url: (r["url"] as? String) ?? "")
     }
 }
 

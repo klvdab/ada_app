@@ -39,7 +39,9 @@ data class DrGot(
     val lon: Double,
     val meter: Double?,
     val cheo: String,
-    val kkeut: String
+    val kkeut: String,
+    /** 2.504.0 (261213, 이사장님 승인 「1」 공식 통로만, 아이폰과 같음) 카카오맵 가게 쪽 주소 — 메뉴·가격·영업시간은 그 화면에서 */
+    val url: String = ""
 ) {
     val id: String get() = "$ireum|$lat|$lon"
     val jangso: Jangso get() = Jangso(ireum, juso, lat, lon)
@@ -86,7 +88,7 @@ data class DrGot(
             return DrGot(
                 Jeomjido.gul(r, "ireum"), Jeomjido.gul(r, "juso"), Jeomjido.gul(r, "jeonhwa"), Jeomjido.gul(r, "galae"),
                 la, lo, Jeomjido.su(r, "meter") ?: Jeomjido.su(r, "m"),
-                Jeomjido.gul(r, "cheo"), Jeomjido.gul(r, "kkeut")
+                Jeomjido.gul(r, "cheo"), Jeomjido.gul(r, "kkeut"), Jeomjido.gul(r, "url")
             )
         }
     }

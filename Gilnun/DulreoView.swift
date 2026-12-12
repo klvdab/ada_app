@@ -324,6 +324,7 @@ struct GotMokrokView: View {
     let cheo: GotCheo
     @State private var mokrok: [Got]?
     @State private var mot = ""
+    @State private var gage: HaeseolJuso?   // 2.504.0 카카오맵 가게 쪽(앱 안 웹 화면)
 
     var body: some View {
         ScrollView {
@@ -333,13 +334,15 @@ struct GotMokrokView: View {
                         Button(g.julMal) { gotEuroGagi(g.jangso) }
                             .buttonStyle(KeunDanchu())
                             .accessibilityAction(named: "전화 걸기") { jeonhwa(g) }
+                            .accessibilityAction(named: "메뉴·가격·영업시간 보기") { gageBogi(g) }   // 2.504.0 (261213, 이사장님 승인 「1」)
                             .accessibilityAction(named: "주소 듣기") { SoriEngine.shared.mal(g.juso.isEmpty ? "주소가 없습니다." : g.juso) }
                             .contextMenu {
                                 if !g.jeonhwa.isEmpty { Button("전화 걸기 — \(g.jeonhwa)") { jeonhwa(g) } }
+                                if !g.url.isEmpty { Button("메뉴·가격·영업시간 보기") { gageBogi(g) } }
                                 Button("주소 듣기") { SoriEngine.shared.mal(g.juso.isEmpty ? "주소가 없습니다." : g.juso) }   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 주소가 없으면 빈 말 대신
                             }
                     }
-                    Text("이름을 두드리시면 그곳까지 안내합니다. 전화와 주소는 이름에서 위아래로 쓸어 고르십시오.").font(.body)
+                    Text("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 주소 듣기는 이름에서 위아래로 쓸어 고르십시오.").font(.body)
                 } else if !mot.isEmpty {
                     Text(mot).font(.title3)
                     Button("다시 찾기") { chatgi() }.buttonStyle(KeunDanchu())
@@ -351,6 +354,15 @@ struct GotMokrokView: View {
         }
         .sokHwamyeon(cheo.jemok)
         .task { if mokrok == nil { chatgi() } }
+        .sheet(item: $gage) { SafariBogi(url: $0.url).ignoresSafeArea() }
+    }
+
+    /// 2.504.0 (261213, 이사장님 승인 「1」 공식 통로만) 카카오맵의 그 가게 쪽을 앱 안에서 엶 — 메뉴·가격·영업시간·후기, 톡주문이 되는 가게는 주문까지.
+    ///   닫으면 목록으로 돌아오고, 같은 줄의 「전화 걸기」로 바로 주문 전화
+    private func gageBogi(_ g: Got) {
+        guard !g.url.isEmpty, let u = URL(string: g.url) else { SoriEngine.shared.mal("이곳은 카카오맵 가게 정보가 없습니다. 전화 걸기로 여쭤 보십시오."); return }
+        Girok.shared.namgi("gage_bogi", ["galae": g.galae.components(separatedBy: ">").last?.trimmingCharacters(in: .whitespaces) ?? ""])
+        gage = HaeseolJuso(url: u)
     }
 
     private func jeonhwa(_ g: Got) {
