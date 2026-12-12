@@ -417,7 +417,9 @@ class YeogiJeomgeomHwamyeon : Hwamyeon("여기서 점검") {
 internal object NnSeoryuham {
     val jongryu: List<Pair<String, String>> = listOf("bokji_ap" to "복지카드 앞면", "bokji_dwi" to "복지카드 뒷면", "sinbun" to "신분증",
         "jangae" to "장애정도 결정 통지서", "geubak" to "그 밖의 서류")
-    val jeokgi: List<Pair<String, String>> = listOf("ireum" to "이름", "saengil" to "생년월일 (여덟 자리)", "yeonrak" to "연락처", "juso" to "주소")
+    /** 2.504.0 (이사장님 2026-12-12 「1」, 아이폰과 같음) 성별·이메일·장애 정도를 더함 — 예매 때 여쭌 뒤 탑승객 정보 칸에 씀 */
+    val jeokgi: List<Pair<String, String>> = listOf("ireum" to "이름", "saengil" to "생년월일 (여덟 자리)", "yeonrak" to "연락처", "juso" to "주소",
+        "seongbyeol" to "성별 (남 또는 여)", "imeil" to "이메일", "jangae" to "장애 정도 (심한 장애 또는 심하지 않은 장애)")
 
     fun got(c: Context): File {
         val f = File(c.noBackupFilesDir, "gilnun_seoryu")

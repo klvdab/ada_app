@@ -577,7 +577,9 @@ enum Seoryuham {
     static func jiugi(_ k: String) { try? FileManager.default.removeItem(at: pail(k)) }
 
     // 적어 두기 — 키체인에(폰 안에만)
-    static let jeokgi: [(String, String)] = [("ireum", "이름"), ("saengil", "생년월일 (여덟 자리)"), ("yeonrak", "연락처"), ("juso", "주소")]
+    // 2.504.0 (이사장님 2026-12-12 12시 13분 「1」 — 신분증·카드는 폰 안 금고에, 예매 때 여쭌 뒤 채움) 성별·이메일·장애 정도를 더함 — 탑승객 정보 칸에 씀
+    static let jeokgi: [(String, String)] = [("ireum", "이름"), ("saengil", "생년월일 (여덟 자리)"), ("yeonrak", "연락처"), ("juso", "주소"),
+                                            ("seongbyeol", "성별 (남 또는 여)"), ("imeil", "이메일"), ("jangae", "장애 정도 (심한 장애 또는 심하지 않은 장애)")]
 
     static func jeokeun(_ k: String) -> String { Yeolsoe.ilgi("seoryu_" + k) ?? "" }
     static func jeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("seoryu_" + k, v) }

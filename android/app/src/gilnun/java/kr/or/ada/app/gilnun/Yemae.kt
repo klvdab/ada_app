@@ -35,6 +35,8 @@ object YemaeDoumi {
     var jariDangye = false
     var jikjeop = false
     var dongui = false          // 여객선 여정 안내·비행기 비회원 동의 — 이용자가 듣고 「동의하고 다음」
+    /** 2.504.0 (이사장님 2026-12-12 「1」, 아이폰과 같음) 탑승객 칸 화면에서 「내 정보로 채울까요?」를 여쭌 때 */
+    var seungaekMureum = false
     var gari: List<String> = emptyList()   // 누리집 갈림길(비행기 회원으로 진행·비회원으로 진행)
     /** 말로 찾은 비행기 시각마다 항공사(「6시 30분 비행기 예매해 줘」 때 대한항공 편인지 봄) */
     var hanggongHoesa: Map<String, List<String>> = emptyMap()
@@ -52,7 +54,7 @@ object YemaeDoumi {
     private val main = Handler(Looper.getMainLooper())
 
     fun sijak(c: YemaeChapyeon) {
-        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false
+        chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
         Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
@@ -71,6 +73,35 @@ object YemaeDoumi {
     fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun gilGoreugi(t: String) { gari = emptyList(); web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+
+    /** 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안) — 이름·생년월일이 있어야 채움 */
+    fun naJeongbo(): Map<String, String> {
+        val c = MalHagi.hwalseong?.get() ?: return emptyMap()
+        return NnSeoryuham.jeokgi.mapNotNull { (k, _) -> val v = NnSeoryuham.jeokeun(c, k).trim(); if (v.isEmpty()) null else k to v }.toMap()
+    }
+
+    fun seungaekMal(): String {
+        val o = naJeongbo()
+        val ir = o["ireum"]
+        if (ir == null || o["saengil"] == null) return "탑승객 칸을 길눈이 채우려면 설정의 내 서류 보관함, 적어 두기에 이름, 생년월일, 성별, 연락처, 이메일을 한 번 적어 두십시오. 지금은 직접 넣으십시오."
+        val hang = listOf("saengil" to "생년월일", "seongbyeol" to "성별", "yeonrak" to "연락처", "imeil" to "이메일").filter { o[it.first] != null }.joinToString(", ") { it.second }
+        return "내 서류 보관함에 적어 두신 ${ir}님의 ${hang}로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오. 길눈은 결제 단추를 누르지 않습니다."
+    }
+
+    /** 2.504.0 이용자가 「내 정보로 채우기」를 누르신 때만 누리집에 넘김(넘긴 값은 기록에 남기지 않음) */
+    fun seungaekChaeugi() {
+        seungaekMureum = false
+        val o = naJeongbo()
+        if (o["ireum"] == null) { Sori.mal(seungaekMal()); MalHagi.hwalseong?.get()?.dasiGeurigi(); return }
+        Girok.namgi("yemae_seungaek", mapOf("kan" to o.size))
+        web?.evaluateJavascript("window.gilnunSeungaek && window.gilnunSeungaek(${JSONObject(o)})", null)
+        MalHagi.hwalseong?.get()?.dasiGeurigi()
+    }
+
+    fun seungaekJikjeop() { seungaekMureum = false; Sori.mal("탑승객 정보를 직접 넣으십시오."); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+
+    /** 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로 */
+    const val GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
 
     fun donguiHagi() { dongui = false; web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
@@ -112,7 +143,7 @@ object YemaeDoumi {
         talGotChatgi(c, got0) { got, dowum ->
             main.post {
                 val aa = MalHagi.hwalseong?.get() ?: a
-                if (Iljeong.yemaeNeoki(aa, "${c.sigan} ${c.ireum} ${c.chul}에서 ${c.dochak}", got, t, yb, dowum))
+                if (Iljeong.yemaeNeoki(aa, "${c.sigan} ${c.ireum} ${c.chul}에서 ${c.dochak}" + (if (c.jong.startsWith("hanggong") || c.jong == "bae") " — 신분증·복지카드 챙기기" else ""), got, t, yb, dowum))   // 2.504.0 (이사장님 12-12 「1」, 아이폰과 같음)
                     Sori.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, ${got}에 ${yb}분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
                 else Sori.mal("일정에 넣지 못했습니다. 폰 설정에서 길눈의 달력 허락을 확인해 주십시오.")
                 iljeongMureum = true
@@ -152,9 +183,14 @@ object YemaeDoumi {
                 if (dangye == "jikjeop") jikjeop = true
                 if (dangye == "goreugi" || dangye == "dongui" || dangye == "jari_dwe") doDal = true
                 dongui = dangye == "dongui"
+                // 2.504.0 탑승객 칸 화면 — 내 정보로 채울지 여쭘 / 결제 화면 — 간편결제 안내(아이폰과 같음)
+                var deo = ""
+                if (dangye == "seungaek_yocheong") { seungaekMureum = true; doDal = true; deo = seungaekMal() }
+                if (dangye == "gyeolje") { doDal = true; deo = GYEOLJE_TIP }
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
-                var m = mal
+                var m = if (deo.isEmpty()) mal else if (mal.isEmpty()) deo else "$mal $deo"
+                if (deo.isNotEmpty()) allim = m
                 if (dangye == "jikjeop" && !loginTip && mal.contains("로그인")) { loginTip = true; m = "$mal $LOGIN_TIP"; allim = m }
                 if (m.isNotEmpty()) Sori.mal(m)
                 MalHagi.hwalseong?.get()?.dasiGeurigi()
@@ -179,6 +215,7 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
         }
         for (g in d.gari) t.danchu(g) { d.gilGoreugi(g) }
         if (d.dongui) t.danchu("동의하고 다음") { d.donguiHagi() }
+        if (d.seungaekMureum) { t.danchu("내 정보로 채우기") { d.seungaekChaeugi() }; t.danchu("직접 넣기") { d.seungaekJikjeop() } }
         if (d.iljeongMureum) {
             t.danchu("일정에 넣기") { d.iljeongNeoki() }
             t.danchu("넣지 않고 닫기") { d.dakgi() }

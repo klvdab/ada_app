@@ -519,7 +519,7 @@ object DulreoMal {
     fun myeongryeong(z: String, gojangMal: Boolean, masilMal: Boolean, sajinMal: Boolean, dap: (String, Boolean) -> Unit): Boolean {
         val a = Kamera.hwalseongEotgi() ?: MalHagi.hwalseong?.get()
         // 카메라 눈(아이폰 2.17.0~2.23.0 — b3 이 옮긴 빛·사람·글자·문·QR 은 b3 줄에서)
-        if (z.contains("무슨색") || z.contains("색깔") || z.contains("색알려") || z.contains("색이뭐") || z.contains("지폐") || z.contains("얼마짜리")) {
+        if (z.contains("무슨색") || z.contains("색깔") || z.contains("색알려") || z.contains("색이뭐") || z.contains("지폐") || z.contains("얼마짜리") || z.contains("무슨카드") || z.contains("어느카드") || z.contains("카드뭐") || z.contains("무슨신분증")) {
             dap("지폐와 색깔 알아보기를 엽니다.", false)
             a?.let { KameraNun.dulreoYeolgi(it, JipyeSaekHwamyeon()) }
             return true

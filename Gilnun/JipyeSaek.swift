@@ -144,7 +144,8 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
         var don: String? = nil
         if beon % 2 == 0 {
             let (juldeul, _) = GeulIlgi.ilgi(px, .right)
-            let d = JipyeSaek.jipyeGalla(juldeul)
+            // 2.504.0 카드가 먼저(카드 번호의 숫자를 지폐로 잘못 읽지 않게) — 카드는 「카드:」를 붙여 넘김
+            let d = JipyeSaek.kadeuGalla(juldeul).map { "카드:" + $0 } ?? JipyeSaek.jipyeGalla(juldeul)
             // 두 번 잇달아 같은 지폐로 읽혀야 알림(가격표 숫자 헛읽기 줄이기)
             if let d = d, d == apDon { don = d }
             apDon = d ?? ""
@@ -163,10 +164,10 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
                 donMalT = now
                 saeT = now
                 SoriEngine.shared.sori(.hwaksin)
-                let m = d + " 지폐입니다."
+                let m = d.hasPrefix("카드:") ? String(d.dropFirst(3)) + "입니다." : d + " 지폐입니다."
                 majimak = m; sangtae = m
                 mal(m, .annae)   // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자와 확신음으로만
-                Girok.shared.namgi("jipyesaek", ["jipye": d])
+                Girok.shared.namgi("jipyesaek", ["jipye": d.hasPrefix("카드:") ? "kadeu" : d])
                 return
             }
         }
@@ -196,6 +197,26 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
     private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
         if !Seoljeong.shared.kameraMal && !sseuGi { return }
         SoriEngine.shared.mal(t, g)
+    }
+
+    // MARK: 카드 가르기 — 2.504.0 (이사장님 2026-12-12 12시 13분 「1」) 지갑 속 카드가 무엇인지만(번호·날짜는 읽지도 말하지도 않음)
+    static let kadeuHoesa: [(String, String)] = [("카카오뱅크", "카카오뱅크"), ("케이뱅크", "케이뱅크"), ("토스", "토스"), ("신한", "신한"), ("SHINHAN", "신한"), ("국민", "국민"), ("KB", "국민"),
+        ("삼성", "삼성"), ("SAMSUNG", "삼성"), ("현대", "현대"), ("HYUNDAI", "현대"), ("롯데", "롯데"), ("LOTTE", "롯데"), ("우리", "우리"), ("WOORI", "우리"),
+        ("하나", "하나"), ("HANA", "하나"), ("농협", "농협"), ("NH", "농협"), ("비씨", "비씨"), ("BC", "비씨"), ("기업", "기업은행"), ("IBK", "기업은행"),
+        ("씨티", "씨티"), ("CITI", "씨티"), ("우체국", "우체국"), ("새마을", "새마을금고"), ("신협", "신협"), ("수협", "수협"), ("SC제일", "SC제일")]
+    static func kadeuGalla(_ juldeul: [String]) -> String? {
+        let t = juldeul.joined(separator: "").replacingOccurrences(of: " ", with: "").uppercased()
+        if t.contains("한국은행") { return nil }
+        if t.contains("장애인등록증") || t.contains("복지카드") || (t.contains("장애") && t.contains("등록")) { return "복지카드(장애인등록증)" }
+        if t.contains("주민등록증") { return "주민등록증" }
+        if t.contains("운전면허") { return "운전면허증" }
+        if t.contains("여권") || t.contains("PASSPORT") { return "여권" }
+        if t.contains("청소년증") { return "청소년증" }
+        let pyo = ["카드", "CARD", "VISA", "MASTER", "UNIONPAY", "AMEX", "JCB", "CHECK", "체크"]
+        guard pyo.contains(where: { t.contains($0) }) else { return nil }
+        let chek = t.contains("체크") || t.contains("CHECK")
+        if let h = kadeuHoesa.first(where: { t.contains($0.0) }) { return "\(h.1) \(chek ? "체크카드" : "카드")" }
+        return chek ? "체크카드" : "카드(어느 회사인지는 읽지 못했습니다)"
     }
 
     // MARK: 지폐 가르기 — 지폐에 적힌 숫자·글자로(오만 원을 만 원보다, 오천 원을 천 원보다 먼저 봄)
@@ -327,7 +348,7 @@ struct JipyeSaekView: View {
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건에 한 뼘쯤 떨어뜨려 대시면, 가운데 색을 진한 남색, 연한 하늘색, 밝은 빨강처럼 늘 쓰는 색 이름으로 알려 드립니다. 무늬가 있으면 흰색 바탕에 검정 무늬처럼 바탕색과 무늬 색을 나누어 알려 드립니다. 색은 바뀔 때만, 3초에 한 번까지 말씀드립니다. 지폐를 대시면 숫자가 보이는 쪽을 카메라로 향해 주십시오. 천 원, 오천 원, 만 원, 오만 원을 확신음 한 번과 함께 알려 드리고, 같은 지폐는 10초 안에 되풀이하지 않습니다. 너무 어두우면 조금 더 밝은 곳에서 대 주십시오라고 먼저 알려 드립니다. 색은 불빛에 따라 달라 보여 노란 전등 아래에서는 조금 다르게 들릴 수 있습니다. 옷 맞춰 입기, 양말 짝 맞추기, 과일 익은 정도 보기에 쓰실 수 있습니다. 방금 것 다시 듣기를 누르시면 마지막으로 알린 것을 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 무슨 색이야, 지폐 알려 줘, 얼마짜리야라고 하셔도 열립니다. 폰 안에서만 살피며 사진은 담지도 보내지도 않습니다.")
+                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건에 한 뼘쯤 떨어뜨려 대시면, 가운데 색을 진한 남색, 연한 하늘색, 밝은 빨강처럼 늘 쓰는 색 이름으로 알려 드립니다. 무늬가 있으면 흰색 바탕에 검정 무늬처럼 바탕색과 무늬 색을 나누어 알려 드립니다. 색은 바뀔 때만, 3초에 한 번까지 말씀드립니다. 지폐를 대시면 숫자가 보이는 쪽을 카메라로 향해 주십시오. 천 원, 오천 원, 만 원, 오만 원을 확신음 한 번과 함께 알려 드리고, 같은 지폐는 10초 안에 되풀이하지 않습니다. 카드를 대시면 복지카드, 주민등록증, 운전면허증, 여권, 신한 카드, 국민 체크카드처럼 무슨 카드인지만 알려 드립니다. 카드 번호와 날짜는 읽지도 말씀드리지도 않습니다. 앞면 글자가 보이게 대 주십시오. 말로 하기에서 무슨 카드야라고 하셔도 열립니다. 너무 어두우면 조금 더 밝은 곳에서 대 주십시오라고 먼저 알려 드립니다. 색은 불빛에 따라 달라 보여 노란 전등 아래에서는 조금 다르게 들릴 수 있습니다. 옷 맞춰 입기, 양말 짝 맞추기, 과일 익은 정도 보기에 쓰실 수 있습니다. 방금 것 다시 듣기를 누르시면 마지막으로 알린 것을 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 무슨 색이야, 지폐 알려 줘, 얼마짜리야라고 하셔도 열립니다. 폰 안에서만 살피며 사진은 담지도 보내지도 않습니다.")
                         .font(.body)
                 }
                 .font(.title3)

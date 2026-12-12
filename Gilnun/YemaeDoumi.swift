@@ -40,6 +40,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     @Published var hwagin: String?       // 직접 답하실 누리집 확인 창
     /// 2.504.0 (이사장님 2026-12-11 13시 39분 「1」) 운임·자리를 고른 뒤 닫으면 일정에 넣을지 여쭘
     @Published var iljeongMureum = false
+    /// 2.504.0 (이사장님 2026-12-12 12시 13분 「1」 — 신분증·카드는 폰 안 금고에, 예매 때 여쭌 뒤 채움) 탑승객 칸 화면에서 「내 정보로 채울까요?」를 여쭌 때
+    @Published var seungaekMureum = false
     private var doDal = false
     /// 2.504.0 (이사장님 2026-12-11 14시 4분 「1」 보완 1 로그인 유지) 로그인 화면 첫 안내 때 한 번만 덧붙임
     private var loginTip = false
@@ -49,7 +51,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     weak var web: WKWebView?
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
         SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
@@ -79,6 +81,41 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         let q = t.replacingOccurrences(of: "'", with: "")
         web?.evaluateJavaScript("window.gilnunGoreugi && window.gilnunGoreugi('\(q)')", completionHandler: nil)
     }
+
+    /// 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안 키체인) — 이름·생년월일이 있어야 채움
+    static func naJeongbo() -> [String: String] {
+        var o: [String: String] = [:]
+        for (k, _) in Seoryuham.jeokgi { let v = Seoryuham.jeokeun(k).trimmingCharacters(in: .whitespaces); if !v.isEmpty { o[k] = v } }
+        return o
+    }
+
+    static func seungaekMal() -> String {
+        let o = naJeongbo()
+        guard let ir = o["ireum"], o["saengil"] != nil else {
+            return "탑승객 칸을 길눈이 채우려면 설정의 내 서류 보관함, 적어 두기에 이름, 생년월일, 성별, 연락처, 이메일을 한 번 적어 두십시오. 지금은 직접 넣으십시오."
+        }
+        let it = [("saengil", "생년월일"), ("seongbyeol", "성별"), ("yeonrak", "연락처"), ("imeil", "이메일")].filter { o[$0.0] != nil }.map { $0.1 }
+        return "내 서류 보관함에 적어 두신 \(ir)님의 \(it.joined(separator: ", "))로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오. 길눈은 결제 단추를 누르지 않습니다."
+    }
+
+    /// 2.504.0 이용자가 「내 정보로 채우기」를 누르신 때만 누리집에 넘김(넘긴 값은 기록에 남기지 않음)
+    func seungaekChaeugi() {
+        seungaekMureum = false
+        let o = YemaeDoumi.naJeongbo()
+        guard o["ireum"] != nil, let d = try? JSONSerialization.data(withJSONObject: o), let js = String(data: d, encoding: .utf8) else {
+            SoriEngine.shared.mal(YemaeDoumi.seungaekMal()); return
+        }
+        Girok.shared.namgi("yemae_seungaek", ["kan": o.count])
+        web?.evaluateJavaScript("window.gilnunSeungaek && window.gilnunSeungaek(\(js))", completionHandler: nil)
+    }
+
+    func seungaekJikjeop() {
+        seungaekMureum = false
+        SoriEngine.shared.mal("탑승객 정보를 직접 넣으십시오.")
+    }
+
+    /// 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로
+    static let GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
 
     func donguiHagi() {
         dongui = false
@@ -112,7 +149,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         guard let t = fm.date(from: c.nal + c.sigan) else { SoriEngine.shared.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
         let got0 = YemaeDoumi.talGot(c)
         let yb = c.jong == "bae" ? 40 : (c.jong.hasPrefix("hanggong") ? 60 : 20)
-        let jemok = "\(c.sigan) \(c.ireum) \(c.chul)에서 \(c.dochak)"
+        // 2.504.0 (이사장님 12-12 「1」) 비행기·배는 신분증이 있어야 타므로 알림 제목에 챙길 것을 붙임
+        let jemok = "\(c.sigan) \(c.ireum) \(c.chul)에서 \(c.dochak)" + (c.jong.hasPrefix("hanggong") || c.jong == "bae" ? " — 신분증·복지카드 챙기기" : "")
         let hagi = { (got: String, dowum: String) in
             if Iljeong.shared.yemaeNeoki(jemok: jemok, jangso: got, sijak: t, yeoyu: yb, dowum: dowum) {
                 SoriEngine.shared.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, \(got)에 \(yb)분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
@@ -162,9 +200,14 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             if dangye == "jikjeop" { self.jikjeop = true }
             if ["goreugi", "dongui", "jari_dwe"].contains(dangye) { self.doDal = true }
             self.dongui = dangye == "dongui"
+            // 2.504.0 탑승객 칸 화면 — 내 정보로 채울지 여쭘 / 결제 화면 — 간편결제 안내
+            var deo = ""
+            if dangye == "seungaek_yocheong" { self.seungaekMureum = true; self.doDal = true; deo = YemaeDoumi.seungaekMal() }
+            if dangye == "gyeolje" { self.doDal = true; deo = YemaeDoumi.GYEOLJE_TIP }
             self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
-            var m = mal
+            var m = deo.isEmpty ? mal : (mal.isEmpty ? deo : mal + " " + deo)
+            if !deo.isEmpty { self.allim = m }
             if dangye == "jikjeop", !self.loginTip, mal.contains("로그인") {
                 self.loginTip = true
                 m += " " + YemaeDoumi.LOGIN_TIP
@@ -239,6 +282,10 @@ struct YemaeDoumiView: View {
             }
             if d.dongui {
                 Button("동의하고 다음") { d.donguiHagi() }.buttonStyle(KeunDanchu())
+            }
+            if d.seungaekMureum {
+                Button("내 정보로 채우기") { d.seungaekChaeugi() }.buttonStyle(KeunDanchu())
+                Button("직접 넣기") { d.seungaekJikjeop() }.buttonStyle(KeunDanchu())
             }
             if d.iljeongMureum {
                 Button("일정에 넣기") { d.iljeongNeoki() }.buttonStyle(KeunDanchu())
