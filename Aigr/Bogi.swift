@@ -53,6 +53,7 @@ final class Bogi {
         bq.async {
             self.kyeojim = true
             self.majimakGeurim = []
+            JangmyeonPumjil.shared.cheoeumuro()
             self.ap = []
             self.sijakT = Date()
             self.geojeolSu = 0
@@ -105,6 +106,10 @@ final class Bogi {
         let ci = CIImage(cvPixelBuffer: pb).oriented(bh)
         // 바뀌었는지 — 16×16 회색 그림을 견줌
         let jageun = Bogi.hoesaek16(ci, ciCtx)
+        // 0.3.1 장면 품질(새방클 261212) — 가려짐·어두움·너무 가까움·번짐은 서버에 보내지 않고, 바뀔 때 한 번만 고칠 방법을 말함
+        let (bonaelMan, pumMal) = JangmyeonPumjil.shared.jaegi(ci, jageun, ciCtx)
+        if let m = pumMal { DispatchQueue.main.async { self.malhae?(m) } }
+        guard bonaelMan else { return }
         let bakkwim = Bogi.chai(jageun, majimakGeurim)
         let orae = jigeum.timeIntervalSince(mureunT) > 6
         guard majimakGeurim.isEmpty || bakkwim > 10 || orae else { return }
@@ -124,7 +129,7 @@ final class Bogi {
         func deo(_ s: String) { body.append(s.data(using: .utf8)!) }
         let kan: [String: String] = ["jong": "bogi", "sanghwang": sanghwang, "ap": ap.joined(separator: "\n"),
                                      "sid": sid, "sigak": String(format: "%.1f", Date().timeIntervalSince(sijakT)),
-                                     "pan": "app-" + Pan.PAN]
+                                     "pan": "app-" + Pan.PAN, "pumjil": JangmyeonPumjil.shared.majimakGap]
         for (n, v) in kan { deo("--\(gyeong)\r\nContent-Disposition: form-data; name=\"\(n)\"\r\n\r\n\(v)\r\n") }
         deo("--\(gyeong)\r\nContent-Disposition: form-data; name=\"jangmyeon\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n")
         body.append(jpg)

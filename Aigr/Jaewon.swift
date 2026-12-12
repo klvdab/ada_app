@@ -87,6 +87,7 @@ final class Jaewon: NSObject, CXCallObserverDelegate {
         let baesu: Double = (y == .serious || jeojeon) ? 2 : 1
         Bogi.shared.baesu = baesu
         Jeukssi.shared.baesu = baesu
+        KameraNun.shared.baesu = baesu   // 0.3.0 카메라 눈도 함께
         let neomu = (y == .critical)
         if neomu != ddeugeoum {
             ddeugeoum = neomu

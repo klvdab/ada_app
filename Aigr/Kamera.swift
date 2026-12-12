@@ -22,6 +22,12 @@ private let ciCtx = CIContext()
 
 /// 장면이 올 때마다 즉시 겹에 넘김(vq 위에서 부름)
 var jangmyeonBatgi: ((CVPixelBuffer, CGImagePropertyOrientation) -> Void)?
+/// 0.4.0 메타 안경 카메라로 보는 중 — 참이면 폰 카메라를 켜지 않고 안경 장면을 받음
+var angyeongJung = false
+/// 안경 장면 방향(안경은 늘 바로 선 장면)
+var angyeongBh: CGImagePropertyOrientation = .up
+/// 0.4.0 안경이 찍는 선명한 사진 한 장(메인에서 부름, 못 찍으면 nil) — MetaAngyeong 이 붙임
+var angyeongSajin: ((@escaping (Data?) -> Void) -> Void)?
 
 static var heorakSangtae: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .video) }
 
@@ -35,6 +41,7 @@ default: f(false)
 
 /// 카메라를 켬 — 켜졌으면 참
 func kyeogi(_ f: @escaping (Bool) -> Void) {
+if angyeongJung { f(true); return }   // 0.4.0 안경 카메라가 장면을 대 줌
 heorak { ok in
 guard ok else { f(false); return }
 self.q.async {
@@ -95,7 +102,18 @@ default: return .right
 
 /// 마지막 장면을 사진(JPEG)으로 — 셔터 소리 없음
 func jjikgi(_ f: @escaping (Data?) -> Void) {
-let bh = Kamera.banghyang() // 늘 화면 쪽(main)에서 부름
+// 0.4.0 안경이면 영상 한 장면보다 선명한 안경 사진을 먼저 청하고, 못 받으면 마지막 장면으로
+if angyeongJung, let g = angyeongSajin {
+g { d in
+if let d = d, let im = UIImage(data: d), let j = Kamera.julida(im) { f(j) } else { self.jangmyeonJjikgi(f) }
+}
+return
+}
+jangmyeonJjikgi(f)
+}
+
+private func jangmyeonJjikgi(_ f: @escaping (Data?) -> Void) {
+let bh = angyeongJung ? angyeongBh : Kamera.banghyang() // 늘 화면 쪽(main)에서 부름
 vq.async {
 guard let pb = self.majimakPB else { DispatchQueue.main.async { f(nil) }; return }
 let ci = CIImage(cvPixelBuffer: pb).oriented(bh)
@@ -116,13 +134,30 @@ let im2 = UIGraphicsImageRenderer(size: sz, format: fmt).image { _ in img.draw(i
 return im2.jpegData(compressionQuality: 0.85)
 }
 
+/// 0.4.0 메타 안경 장면 받기 — 폰 카메라 장면과 똑같이 보는 대로 읽기·바로 알림·카메라 눈으로 보냄
+func angyeongJangmyeon(_ pb: CVPixelBuffer) {
+vq.async { self.badeum(pb, self.angyeongBh, nil) }
+}
+
 func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+if angyeongJung { return }
 guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+// 0.3.0 카메라 눈 — 빛 알아보기는 카메라가 붙인 장면 밝기를 씀(길눈과 같음)
+var bv: Double? = nil
+if KameraNun.shared.bitJung, let att = CMCopyDictionaryOfAttachments(allocator: nil, target: sampleBuffer, attachmentMode: kCMAttachmentMode_ShouldPropagate) as? [String: Any],
+let exif = att[kCGImagePropertyExifDictionary as String] as? [String: Any] {
+bv = (exif[kCGImagePropertyExifBrightnessValue as String] as? NSNumber)?.doubleValue
+}
+badeum(pb, Jeukssi.shared.banghyang, bv)
+}
+
+/// 장면 하나 받기(카메라 줄 vq 에서)
+private func badeum(_ pb: CVPixelBuffer, _ bh0: CGImagePropertyOrientation, _ bv: Double?) {
 majimakPB = pb
 majimakT = Date()
 if let f = jangmyeonBatgi {
-let bh: CGImagePropertyOrientation = Jeukssi.shared.banghyang
-f(pb, bh)
+f(pb, bh0)
 }
+KameraNun.shared.jangmyeon(pb, bh0, bv)
 }
 }

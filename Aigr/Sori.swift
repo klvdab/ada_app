@@ -29,10 +29,14 @@ syn.delegate = self
 @discardableResult
 func jariYeolgi() -> Bool {
 let s = AVAudioSession.sharedInstance()
-let o: AVAudioSession.CategoryOptions = [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP]
+var o: AVAudioSession.CategoryOptions = [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP]
+// 0.4.0 안경으로 보는 중이면 안경 마이크(블루투스 HFP)로 듣고 안경 스피커로 말함
+if Kamera.shared.angyeongJung { o.insert(.allowBluetooth) }
 do {
 try s.setCategory(.playAndRecord, mode: .default, options: o)
 try s.setActive(true)
+if Kamera.shared.angyeongJung, let bt = s.availableInputs?.first(where: { $0.portType == .bluetoothHFP }) { try? s.setPreferredInput(bt) }
+else if !Kamera.shared.angyeongJung { try? s.setPreferredInput(nil) }
 return true
 } catch {
 let code = (error as NSError).code

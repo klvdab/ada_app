@@ -10,8 +10,8 @@ import UIKit
 import AVFoundation
 
 enum Pan {
-static let PAN = "0.2.1" // 0.2.1(261212) 대클 보는 대로 읽기 서버 거절(429) 때 한 번 알림·쉬는 시간 늘림(이사장님 2026-12-12 「1」) / 0.2.0(261209-AG3) 새방클 0.2.0 보는 대로 읽기·상황 저절로·폰 살림 지키기와 재기·말 명령 바꿈(이사장님 승인 2026-12-09 「1」)에 대클 0.2.0(261208-AG2) 아는 얼굴·빠른 해설을 합침 / 0.1.0(261208-AG1) 첫 판(새방클)
-static let BILD = "261212-AG4"
+static let PAN = "0.4.0" // 0.4.0(261212-AG7) 새방클 메타 안경 카메라를 이 앱의 눈으로(진짜 안경·모의 안경) / 0.3.1(261212-AG6) 새방클 장면 품질 재기·가리키기 더·알약 글자 읽기·우리 서버 상품 찾기(가려짐·어두움·너무 가까움·번짐은 보내지 않고 고칠 방법을 한 번만 말함) / 0.2.1(261212) 대클 보는 대로 읽기 서버 거절(429) 때 한 번 알림·쉬는 시간 늘림(이사장님 2026-12-12 「1」) / 0.3.0(261212-AG5) 새방클 길눈 카메라 눈 아홉 가지 / 0.2.0(261209-AG3) 새방클 0.2.0 보는 대로 읽기·상황 저절로·폰 살림 지키기와 재기·말 명령 바꿈(이사장님 승인 2026-12-09 「1」)에 대클 0.2.0(261208-AG2) 아는 얼굴·빠른 해설을 합침 / 0.1.0(261208-AG1) 첫 판(새방클)
+static let BILD = "261213-AG7"
 }
 
 @main
@@ -24,7 +24,9 @@ Bburi()
 UIDevice.current.beginGeneratingDeviceOrientationNotifications()
 Girok.shared.sijak()
 Sangtae.shared.cheoeum()
+Task { @MainActor in MetaAngyeong.shared.junbi() }   // 0.4.0 메타 안경 도구 준비
 }
+.onOpenURL { u in Task { @MainActor in MetaAngyeong.shared.urlBatgi(u) } }   // 메타 AI 앱에서 돌아올 때
 }
 }
 }
@@ -93,6 +95,7 @@ struct Bburi: View {
 @State private var bimil = ""
 @State private var doumal = false
 @State private var jiulEolgul: AneunEolgul? = nil
+@State private var chatGeul = ""
 @AccessibilityFocusState private var haeseolChokjeom: Bool
 @FocusState private var bimilChokjeom: Bool
 
@@ -141,6 +144,57 @@ Meori(geul: "바로 알림 (서버 없이 폰 안에서)")
 Toggle("글자 바로 읽기", isOn: Binding(get: { s.geulKyeojim }, set: { s.geulBakkugi($0) }))
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 Toggle("사람 알림", isOn: Binding(get: { s.saramKyeojim }, set: { s.saramBakkugi($0) }))
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+}
+
+// 0.4.0 메타 안경 — 안경 카메라를 이 앱의 눈으로(진짜 안경, 또는 폰 카메라로 흉내 낸 모의 안경)
+Group {
+Meori(geul: "메타 안경")
+if s.angyeongKyeojim {
+Danchu("메타 안경 끊기") { s.angyeongKkeugi() }
+} else {
+Danchu("메타 안경 연결") { s.angyeongKyeogi(moui: false) }
+Danchu("모의 안경으로 시험") { s.angyeongKyeogi(moui: true) }
+.accessibilityHint("안경이 없을 때 폰 뒤 카메라를 안경 카메라처럼 써서 시험합니다")
+}
+if !s.angyeongGeul.isEmpty {
+Text(s.angyeongGeul).font(.title3).foregroundStyle(.white)
+}
+}
+
+// 0.3.0 카메라 눈 — 길눈 카메라 눈 여덟 가지(한 번에 한 가지만)
+Group {
+Meori(geul: "카메라 눈 (한 번에 한 가지)")
+if !s.nunIl.isEmpty {
+Danchu(s.nunIl + " 끄기", keun: true, norang: true) { s.nunKkeugi() }
+.accessibilityHint("말로 그만이라고 하셔도 됩니다")
+}
+TextField("찾을 글자 (보기: 105호, 약국)", text: $chatGeul)
+.font(.title3).padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+.foregroundStyle(Saek.geom)
+.accessibilityLabel("찾을 글자. 받아쓰기로 말하셔도 됩니다")
+.submitLabel(.search)
+.onSubmit { nunChatgi() }
+Danchu("이 글자 찾기") { nunChatgi() }
+Danchu("화장실 표지 찾기") { s.nunKyeogi(.geulChatgi, chatneun: ("화장실 표지", ["화장실", "TOILET", "RESTROOM", "WC"])) }
+Danchu("엘리베이터 표지 찾기") { s.nunKyeogi(.geulChatgi, chatneun: ("엘리베이터 표지", ["엘리베이터", "승강기", "ELEVATOR", "LIFT"])) }
+Danchu("문 찾기") { s.nunKyeogi(.mun) }
+Danchu("가리키고 말하기") { s.nunKyeogi(.gariki) }
+Danchu("지폐와 색깔 알아보기") { s.nunKyeogi(.jipye) }
+}
+Group {
+Danchu("빛 알아보기") { s.nunKyeogi(.bit) }
+Danchu("상품 바코드 읽기") { s.nunKyeogi(.barcode) }
+Danchu("알약 글자 읽기") { s.nunKyeogi(.yak) }
+Danchu("QR 찾기") { s.nunKyeogi(.qr) }
+Danchu("한마디 설명") { s.nunKyeogi(.hanmadi) }
+Danchu("발 앞 계단·턱 알림") { s.nunKyeogi(.teok) }
+Danchu("카메라 눈 방금 것 다시 듣기") { KameraNun.shared.dasiDeutgi() }
+Toggle("카메라 눈 말소리", isOn: $s.nunMalSori)
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+.accessibilityHint("끄시면 찾았을 때와 도착 같은 큰 알림과 소리만 냅니다")
+Toggle("빛 알아보기 높낮이 소리", isOn: $s.bitNopnaji)
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 }
 
@@ -251,6 +305,15 @@ SajinBogi(id: s.sajinBogi ?? "", k: s.K)
 Button("지우기", role: .destructive) { if let e = jiulEolgul { s.eolgulJiugi(e) }; jiulEolgul = nil }
 Button("그대로 두기", role: .cancel) { jiulEolgul = nil }
 }
+}
+
+/// 0.3.0 찾을 글자 칸 — 「105호」처럼 넣으면 길눈과 같은 셈으로 찾음(호수는 B105호·105 꼴도 함께)
+private func nunChatgi() {
+let t = chatGeul.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !t.isEmpty else { s.allim("찾을 글자를 먼저 넣어 주십시오."); return }
+let z = t.replacingOccurrences(of: " ", with: "")
+if let r = NunSem.chatneunMal(z + "찾"), !r.1.isEmpty { s.nunKyeogi(.geulChatgi, chatneun: r) }
+else { s.nunKyeogi(.geulChatgi, chatneun: (t, [t])) }
 }
 }
 

@@ -12,6 +12,10 @@ import Speech
 
 enum Myeongryeong {
 case jjigeo, jadongSijak, jadongGeuman, daeum, dasiDeutgi, eumseongKkeut, bogiSijak, bogiGeuman
+// 0.3.0 카메라 눈(길눈과 같은 말) — 켜기·찾는 글자·그만
+case nun(KameraIl), chatgi(String, [String]), nunGeuman
+// 0.4.0 「길눈아」 부르기 — 부르면 대답하고, 이어 한 말이 명령이 아니면 물음으로 찍어 보냄
+case bureum, jilmun(String)
 }
 
 final class MalDeutgi {
@@ -26,6 +30,12 @@ private var chuli = 0 // 이번 받아쓰기에서 이미 살펴본 글자 수
 private var mukT = Date.distantPast
 private var saeroTimer: Timer?
 private(set) var kyeojim = false
+/// 0.4.0 「길눈아」로 부른 뒤 물음을 받는 때(이때까지)
+private var yeollimT = Date.distantPast
+private var jilmunTimer: Timer?
+private var jilmunGeul = ""
+/// 대답(「네, 말씀하세요」)을 마친 뒤부터 10초 동안 물음을 받음
+func bureumYeolgi() { yeollimT = Date().addingTimeInterval(10) }
 var batgi: ((Myeongryeong) -> Void)?
 var mot: ((String) -> Void)?
 
@@ -82,7 +92,7 @@ return false
 let q = SFSpeechAudioBufferRecognitionRequest()
 q.shouldReportPartialResults = true
 if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
-q.contextualStrings = ["읽어", "읽어줘", "보여줘", "알려줘", "읽기 시작", "보는 대로", "읽기 그만", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝"]
+q.contextualStrings = ["길눈아", "하이 길눈", "헤이 길눈", "읽어", "읽어줘", "보여줘", "알려줘", "읽기 시작", "보는 대로", "읽기 그만", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝", "찾아 줘", "문 찾아 줘", "가리키는 거 읽어 줘", "지폐 알려 줘", "얼마짜리야", "무슨 색이야", "색깔 알려 줘", "빛 알려 줘", "밝은 쪽 찾아 줘", "불 켜져 있어", "바코드 읽어 줘", "QR 찾아 줘", "이게 뭐야", "한마디 설명", "발 앞 알려 줘", "계단 알려 줘", "그만", "카메라 그만"]
 req = q
 inp.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak q] buf, _ in q?.append(buf) }
 engine.prepare()
@@ -117,11 +127,32 @@ if Date() < mukT || Sori.shared.malhaneunJung {
 chuli = modu.count // 폰이 말하는 동안 들린 말은 버림
 } else if let m = MalDeutgi.al(sae) {
 chuli = modu.count
+jilmunTimer?.invalidate(); jilmunGeul = ""
+if case .bureum = m {} else { yeollimT = .distantPast }
 Girok.shared.namgi("mal_myeongryeong", ["m": "\(m)"])
 batgi?(m)
+} else if Date() < yeollimT || MalDeutgi.bureumItda(sae) {
+// 0.4.0 부른 뒤 한 말(또는 「길눈아 앞에 뭐 있어」처럼 한숨에 한 말) — 말이 1.3초 멈추면 물음으로 보냄
+if Date() >= yeollimT { yeollimT = Date().addingTimeInterval(10) }
+var jeon = t
+for ireum in ["하이 길눈", "헤이 길눈", "하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야", "길눈"] {
+if let r = jeon.range(of: ireum, options: .backwards) { jeon = String(jeon[r.upperBound...]); break }
+}
+jeon = jeon.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+jilmunGeul = jeon
+jilmunTimer?.invalidate()
+if !jeon.isEmpty {
+jilmunTimer = Timer.scheduledTimer(withTimeInterval: 1.3, repeats: false) { [weak self] _ in
+guard let self = self, b0 == self.beon else { return }
+self.chuli = modu.count
+self.jilmunBonaegi()
+}
+}
 }
 }
 if kkeut {
+// 받아쓰기가 끝나 새로 시작하기 전에, 받던 물음이 있으면 바로 보냄
+if jilmunTimer?.isValid == true { jilmunTimer?.invalidate(); jilmunBonaegi() }
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
 guard let self = self, self.kyeojim, b0 == self.beon else { return }
 if !self.sijak() { self.mot?("말 듣기가 멈췄습니다. 말로 찍기를 다시 켜 주십시오."); self.kkeugi() }
@@ -129,19 +160,62 @@ if !self.sijak() { self.mot?("말 듣기가 멈췄습니다. 말로 찍기를 �
 }
 }
 
+/// 0.3.0 카메라 눈 말 — 길눈 말로 하기(2.13.0~2.128.0)와 같은 말을 알아들음
+static func nunMal(_ s: String) -> Myeongryeong? {
+let l = s.lowercased()
+// 끄기 — 「그만」「카메라 그만」「찾기 그만」「카메라 꺼」(읽기 그만·찍기 그만은 앞에서 따로)
+if s == "그만" || s == "그만해" || s.contains("찾기그만") || s.contains("카메라그만") || s.contains("카메라꺼") || s.contains("카메라눈그만") || s.contains("카메라눈꺼") { return .nunGeuman }
+if s.contains("가리키") || s.contains("가리킨") { return .nun(.gariki) }
+if l.contains("qr") || s.contains("큐알") || s.contains("큐아르") { return .nun(.qr) }
+if s.contains("불켜") || s.contains("불꺼") || s.contains("빛알") || s.contains("빛찾") || s.contains("밝은쪽") || s.contains("창문어느") { return .nun(.bit) }
+if s.contains("무슨색") || s.contains("색깔") || s.contains("색알려") || s.contains("색이뭐") || s.contains("지폐") || s.contains("얼마짜리") { return .nun(.jipye) }
+if s.contains("알약") || s.contains("무슨약") || s.contains("약글자") { return .nun(.yak) }
+if s.contains("바코드") || s.contains("상품뭐") || s.contains("무슨상품") || s.contains("상품이름") || s.contains("상품읽") { return .nun(.barcode) }
+if s.contains("이게뭐") || s.contains("이거뭐") || s.contains("뭐가보여") || s.contains("무엇이보여") || s.contains("한마디") { return .nun(.hanmadi) }
+if s.contains("발앞") || s.contains("턱알려") || (s.contains("계단") && s.contains("알려")) { return .nun(.teok) }
+if s.hasPrefix("문찾") || s.contains("출입문찾") || s.contains("문어디") || s.contains("문을찾") { return .nun(.mun) }
+if s.contains("찾아") || s.contains("찾아줘") || s.contains("찾아봐") {
+if let c = KameraNun.chatneunMal(s) { return .chatgi(c.0, c.1) }
+}
+return nil
+}
+
 /// 들린 말에서 명령 찾기 — 띄어 말해도 붙여 말해도 같음. 긴 명령을 먼저 봄
 static func al(_ s0: String) -> Myeongryeong? {
-let s = s0.filter { $0.isLetter || $0.isNumber } // 받아쓰기가 붙이는 마침표·물음표 빼기
+var s = s0.filter { $0.isLetter || $0.isNumber } // 받아쓰기가 붙이는 마침표·물음표 빼기
+// 0.4.0 「길눈아」·「하이 길눈」 — 부르는 말만이면 대답, 뒤에 명령이 붙으면 그 명령
+for ireum in ["하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야", "길눈"] where s.hasPrefix(ireum) {
+s = String(s.dropFirst(ireum.count))
+if s.isEmpty { return .bureum }
+break
+}
 if s.contains("읽기시작") || s.contains("보는대로") { return .bogiSijak }
 if s.contains("읽기그만") { return .bogiGeuman }
 if s.contains("찍기시작") { return .jadongSijak }
 if s.contains("찍기그만") { return .jadongGeuman }
 if s.contains("음성끝") { return .eumseongKkeut }
+// 0.3.0 카메라 눈 — 길눈과 같은 말. 「바코드 읽어 줘」처럼 「읽어줘」로 끝나는 말이 한 장 찍기로 가지 않게 그보다 먼저 봄
+if let i = MalDeutgi.nunMal(s) { return i }
 if s.contains("다시들려") || s.contains("다시말해") || s.contains("다시읽어") { return .dasiDeutgi }
 if s.contains("다음") || s.contains("자세히") { return .daeum }
 // 한 장 찍기 — 짧은 말(7자 이하) 끝에 올 때만(웹 1.5.1과 같은 규칙, 받아쓰기가 흔히 틀리는 꼴도 받음)
 let kkeut = ["읽어줘", "읽어", "일어줘", "일어", "일거", "보여줘", "보여죠", "알려줘", "알려죠"]
 if s.count <= 7 && kkeut.contains(where: { s.hasSuffix($0) }) { return .jjigeo }
 return nil
+}
+
+private func jilmunBonaegi() {
+let q = jilmunGeul
+jilmunGeul = ""
+yeollimT = .distantPast
+guard !q.isEmpty else { return }
+Girok.shared.namgi("mal_jilmun", ["geulja": q.count])
+batgi?(.jilmun(q))
+}
+
+/// 0.4.0 「길눈아」로 시작하는 말인가(붙여 쓴 꼴)
+static func bureumItda(_ s0: String) -> Bool {
+let s = s0.filter { $0.isLetter || $0.isNumber }
+return ["하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야"].contains(where: { s.hasPrefix($0) })
 }
 }
