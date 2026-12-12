@@ -474,7 +474,7 @@ object YeojeongMal {
     fun talgeotChatgi(z: String): Talgeot? {
         if (z.contains("지하철") || z.contains("전철")) return Talgeot.JIHACHEOL
         if (z.contains("버스") && !z.contains("버스터미널") && !z.contains("고속버스")) return Talgeot.BEOSEU
-        if (z.contains("걸어") || z.contains("도보") || z.contains("걷자")) return Talgeot.GEOREUM
+        if (z.contains("걸어") || z.contains("도보") || z.contains("걷자")) { AnnaeEngine.georeoMalTtae = System.currentTimeMillis(); return Talgeot.GEOREUM }
         if (z.contains("택시") || z.contains("차타고") || z.startsWith("차로") || z.contains("차로가") || z.contains("타고가")) return Talgeot.CHA
         return null
     }

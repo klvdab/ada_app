@@ -2100,14 +2100,14 @@ final class MalHagi: ObservableObject {
             if jigeumGot {
                 // 지금 가시는 곳의 교통편을 물으시면 그곳으로 여정 계획, 아니면 그대로 아래로(남은 길 대답)
                 if gyotongMal, let yy = y, let w = WichiEngine.shared.jigeum,
-                   WichiEngine.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 1200,
+                   WichiEngine.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 200,   // 2.504.0 (12-12 이사장님) 가까워도 차를 타실 수 있음 — 1200미터에서 200미터로
                    gyehoekJean(Jangso(ireum: yy.mokjeok.ireum, juso: yy.mokjeok.juso, lat: yy.mokjeok.lat, lon: yy.mokjeok.lon), dap, apMal: "") { return }
             } else if gz.count >= 2 && !MalHagi.geunyangMal(gz) {
                 gilMureumTtae = Date()
                 tMok = gq + " 가자"
                 Girok.shared.namgi("gil_mureum", ["mok": String(gq.prefix(30))])
             } else if gyotongMal, let yy = y, let w = WichiEngine.shared.jigeum,
-                      WichiEngine.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 1200 {
+                      WichiEngine.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 200 {
                 Girok.shared.namgi("gil_mureum", ["mok": "", "yeojeong": String(yy.mokjeok.ireum.prefix(30))])
                 if gyehoekJean(Jangso(ireum: yy.mokjeok.ireum, juso: yy.mokjeok.juso, lat: yy.mokjeok.lat, lon: yy.mokjeok.lon), dap, apMal: "") { return }
             }
@@ -3315,6 +3315,12 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.504.0 (261212, 이사장님 말씀 「길눈의 기준은 3킬로로 해 놓고 항상 다르게 요청해도 즉시 받아들일 수 있도록」)
+    ///   걷기 관문에서 3킬로미터가 넘는데 걸어서 가자고 하지 않으셨으면, 걷기 대신 지하철·버스 길을 짜서 「이 길로 안내할까요?」로 여쭘
+    func meonGilGyehoek(_ j: Jangso, apMal: String) -> Bool {
+        return gyehoekJean(j, { [weak self] t, m in self?.dapHagi(t, m) }, apMal: apMal)
+    }
+
     private func gyehoekJean(_ j: Jangso, _ dap: @escaping (String, Bool) -> Void, apMal: String) -> Bool {
         guard let w = WichiEngine.shared.jigeum else { return false }
         let l = GilGyehoek.jjagi(w.lat, w.lon, j)
@@ -3395,6 +3401,7 @@ final class MalHagi: ObservableObject {
                 self.dapHagi(mal + "\(tg.ireum)에 타시면 안내를 이어 갑니다.", false)
                 return
             }
+            if tg == .georeum { AnnaeEngine.georeoMalTtae = Date() }   // 2.504.0 여정 계획의 걷는 차례는 이미 정한 길 — 3킬로미터 관문에서 다시 여쭙지 않음
             self.gagi(j, tg, dap, apMal: mal)
         }
         // 갈아타는 곳(역·공항·항구)은 이름으로 다시 찾아 바른 자리로 — 표에 적은 자리에서 3킬로미터 안의 것만
@@ -4287,7 +4294,7 @@ final class MalHagi: ObservableObject {
         let z = MalSajeon.ttuk(alts.first ?? "")
         if z.contains("지하철") || z.contains("전철") { return .jihacheol }
         if z.contains("버스") && !z.contains("버스터미널") && !z.contains("고속버스") { return .beoseu }
-        if z.contains("걸어") || z.contains("도보") || z.contains("걷자") { return .georeum }
+        if z.contains("걸어") || z.contains("도보") || z.contains("걷자") { AnnaeEngine.georeoMalTtae = Date(); return .georeum }
         if z.contains("택시") || z.contains("차타고") || z.hasPrefix("차로") || z.contains("차로가") || z.contains("타고가") { return .cha }
         return nil
     }

@@ -1516,7 +1516,7 @@ object MalHagi {
             val jigeumGot = yy != null && gz.isNotEmpty() && MalSajeon.ttuk(yy.mokjeok.ireum).let { mz -> mz.contains(gz) || gz.contains(mz) }
             val gyotongMal = listOf("교통편", "뭐타", "뭘타", "무엇을타", "차편", "코스", "여정짜").any { z.contains(it) }
             val w = Wichi.jigeum
-            val meon = yy != null && w != null && Wichi.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 1200
+            val meon = yy != null && w != null && Wichi.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) > 200   // 2.504.0 (12-12 이사장님, 아이폰과 같음) 가까워도 차를 타실 수 있음
             if (jigeumGot || (gz.length < 2 && gyotongMal)) {
                 if (gyotongMal && meon && yy != null) {
                     Girok.namgi("gil_mureum", mapOf("mok" to "", "yeojeong" to yy.mokjeok.ireum.take(30)))
@@ -2378,6 +2378,11 @@ object MalHagi {
         return Pair(bu, mo)
     }
 
+    /** 2.504.0 (261212, 이사장님 말씀, 아이폰과 같음) 걷기 관문에서 3킬로미터가 넘는데 걸어서 가자고 하지 않으셨으면 지하철·버스 길을 짜서 여쭘 */
+    fun meonGilGyehoek(j: Jangso, apMal: String): Boolean {
+        return gyehoekJean(j, { t, m -> main.post { sedae += 1; dapHagi(sedae, t, m) } }, apMal)
+    }
+
     fun gyehoekJean(j: Jangso, dap: (String, Boolean) -> Unit, apMal: String): Boolean {
         val w = Wichi.jigeum ?: return false
         val l = GilGyehoek.jjagi(w.lat, w.lon, j)
@@ -2480,6 +2485,7 @@ object MalHagi {
                         AnnaeEngine.talgeotRoGagi(j, tg)
                         dap(mal + "${tg.ireum}에 타시면 안내를 이어 갑니다.", false)
                     } else {
+                        if (tg == Talgeot.GEOREUM) AnnaeEngine.georeoMalTtae = System.currentTimeMillis()   // 2.504.0 여정 계획의 걷는 차례는 이미 정한 길 — 3킬로미터 관문에서 다시 여쭙지 않음
                         YeojeongMal.gagi(j, tg, dap, mal)
                     }
                 }

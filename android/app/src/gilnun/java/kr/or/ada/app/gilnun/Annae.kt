@@ -361,6 +361,8 @@ object AnnaeEngine {
 
     /** 2.106.0 (261126, 아이폰 2.141.0과 같음) 걸어서 가기에 너무 먼 곳(10킬로미터 넘게)은 한 번 여쭙고, 1분 안에 다시 걸어서 가자고 하셔야 시작함 */
     private var meonGilMureun = 0L
+    /** 2.504.0 (261212) 이용자가 「걸어서」, 「걷자」, 「도보」라고 말씀하신 때 — 2분 안이면 멀어도 곧바로 걷기 안내(점지도를 먼저 살피는 동안도 넉넉하게, 아이폰과 같음) */
+    var georeoMalTtae = 0L
     /** 2.109.0 (261126 이사장님 지시 「앞으로 어디서든 안내가 시작되면 점지도가 있는지를 먼저 확인하고 없을 때만 위성을 연결」, 아이폰 2.144.0과 같음)
      *  걷는 안내는 어느 길로 시작하든 이 관문을 지남 — 점지도를 살피지 않고 왔으면 먼저 점지도 엔진에 넘김 */
     fun georeoGagi(jeomHwakin: Boolean = false) {
@@ -373,15 +375,21 @@ object AnnaeEngine {
         }
         var meon = yy.yegeori ?: 0.0
         Wichi.jigeum?.let { w -> meon = Wichi.geori(w.lat, w.lon, yy.mokjeok.lat, yy.mokjeok.lon) }
-        if (meon > 10_000) {
-            val now = System.currentTimeMillis()
-            if (meonGilMureun > 0 && now - meonGilMureun < 60_000) {
-                meonGilMureun = 0
+        // 2.504.0 (261212, 이사장님 말씀 「길눈의 기준은 3킬로로 해 놓고 항상 다르게 요청해도 즉시 받아들일 수 있도록」, 아이폰과 같음)
+        //   3킬로미터가 넘으면 걷기 대신 지하철·버스 길을 여쭘. 「걸어서 가자」라고 또렷이 말씀하신 때(2분 안)만 멀어도 곧바로 걷기
+        //   (12-12 08:51 16킬로미터 식당을 다시 고르시자 20킬로미터 걷는 길을 시작했던 일)
+        if (meon > 3_000) {
+            val km = Math.round(meon / 100) / 10.0
+            val kmMal = if (km >= 10) "${Math.round(km)}" else String.format(java.util.Locale.KOREA, "%.1f", km)
+            if (System.currentTimeMillis() - georeoMalTtae < 120_000) {
+                georeoMalTtae = 0
                 Girok.namgi("meon_georeum", mapOf("km" to (meon / 1000).toInt(), "ne" to true))
             } else {
-                meonGilMureun = now
                 Girok.namgi("meon_georeum", mapOf("km" to (meon / 1000).toInt(), "ne" to false))
-                malHagi("${yy.mokjeok.ireum}까지는 ${Math.round(meon / 1000)}킬로미터입니다. 걸어서 가시기에는 너무 멉니다. 그래도 걸어서 가시려면 1분 안에 한 번 더 걸어서 가자라고 말씀해 주십시오.")
+                val j = Jangso(yy.mokjeok.ireum, yy.mokjeok.juso, yy.mokjeok.lat, yy.mokjeok.lon)
+                val ap = "${yy.mokjeok.ireum}까지는 ${kmMal}킬로미터라 걷기에는 멉니다. 탈것으로 가는 길을 말씀드립니다. 걸어서 가시려면 걸어서 가자라고 말씀해 주십시오. "
+                if (MalHagi.meonGilGyehoek(j, ap)) return
+                malHagi("${yy.mokjeok.ireum}까지는 ${kmMal}킬로미터라 걷기에는 멉니다. 지하철이나 버스로 가시려면 교통편 알려 줘, 걸어서 가시려면 걸어서 가자라고 말씀해 주십시오.")
                 return
             }
         }
