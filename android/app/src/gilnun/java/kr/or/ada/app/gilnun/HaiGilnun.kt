@@ -57,7 +57,52 @@ object HaiGilnun {
         return (c.code - 0xAC00) / 588 in listOf(0, 2, 5, 15)
     }
 
-    fun bureumMal(t0: String): Boolean = haiMal(t0) || meoriMal(t0) != null || gilnunHanmadi(t0)
+    fun bureumMal(t0: String): Boolean = haiMal(t0) || meoriMal(t0) != null || gilnunHanmadi(t0) || gilnunaKkori(t0)   // 2.504.0 「길눈아」는 어디서든
+
+    /** 2.504.0 (261212, 이사장님 승인 「1」, 아이폰과 같음) 「길눈아」로 들린 말 */
+    val gilnunaPyogi = listOf("길눈아", "길는아", "기루나", "길누나", "길룬아", "기룬아", "길루나", "길문아", "길운아", "길론아", "기론아",
+        "길눈야", "길는야", "기눈아", "기누나", "질눈아", "귀눈아", "길륜아", "기른아", "길른아")
+    /** 「길눈아」와 자모 하나 차이지만 부름이 아닌 말(토씨) */
+    private val gilnunaAnim = listOf("길눈이", "길눈은", "길눈을", "길눈에", "길눈의", "길눈도", "길눈앱", "길눈과", "길눈만", "길눈앞", "길눈안")
+    /** 2.504.0 말 어디서든 「길눈아」 — 막 들린 끝 여덟 글자 안에 있으면 부름(자모 하나 차이 포함, 토씨는 뺌) */
+    fun gilnunaKkori(t: String): Boolean {
+        val k = MalSajeon.ttuk(t).takeLast(8)
+        if (k.length < 3) return false
+        val bon = MalSajeon.jamo("길눈아")
+        for (s in 0..(k.length - 3)) {
+            val w = k.substring(s, s + 3)
+            if (w in gilnunaPyogi) return true
+            if (w in gilnunaAnim) continue
+            if (MalSajeon.geori(MalSajeon.jamo(w), bon) <= 1) return true
+        }
+        return false
+    }
+    /** 2.504.0 「길눈아」에 가깝게 들린 말(자모 둘 차이, 첫소리 ㄱ·ㄲ·ㅋ·ㅈ) — 그 자리부터 끝까지 */
+    fun gilnunaGeunjeop(t: String): String? {
+        val k = MalSajeon.ttuk(t).takeLast(8)
+        if (k.length < 3) return null
+        val bon = MalSajeon.jamo("길눈아")
+        for (s in 0..(k.length - 3)) {
+            val w = k.substring(s, s + 3)
+            if (w in gilnunaAnim) continue
+            val c = k[s].code
+            if (c < 0xAC00 || c > 0xD7A3 || (c - 0xAC00) / 588 !in listOf(0, 1, 12, 15)) continue
+            val d = MalSajeon.geori(MalSajeon.jamo(w), bon)
+            if (d == 2) return k.substring(s)
+        }
+        return null
+    }
+    private var geunjeopT = 0L
+    private var geunjeopMal = ""
+    /** 2.504.0 놓친 부름을 숫자로 보려고 — 같은 말은 한 번, 5초 간격, 라디오 중엔 남기지 않음 */
+    private fun geunjeopGirok(t: String) {
+        if (Bangsong.itda || System.currentTimeMillis() - geunjeopT < 5000) return
+        val m = gilnunaGeunjeop(t) ?: return
+        if (m == geunjeopMal) return
+        geunjeopT = System.currentTimeMillis(); geunjeopMal = m
+        beorimT = geunjeopT; beorimMal = m
+        Girok.namgi("bureum_geunjeop", mapOf("mal" to m))
+    }
 
     /** 「하이 길눈」 — 말 어디에 있어도 부름(전과 같음) */
     fun haiMal(t0: String): Boolean {
@@ -83,14 +128,14 @@ object HaiGilnun {
         val z = MalSajeon.ttuk(u)
         if (z.length < 3) return null
         val ap3 = z.take(3)
-        if (ap3 == "길눈아" || ap3 == "길는아" || ap3 == "기루나" || ap3 == "길누나") return "gilnuna"
+        if (ap3 in gilnunaPyogi) return "gilnuna"   // 2.504.0 비슷하게 들린 말 더
         val p = gilnunPyogi.firstOrNull { z.startsWith(it) }
         if (p != null) {
             val dwi = z.drop(p.length)
             if (gilnunDwiMal.any { dwi.startsWith(it) }) return "gilnun"
             return null
         }
-        if (ap3 in listOf("길눈이", "길눈은", "길눈을", "길눈에", "길눈의", "길눈도")) return null
+        if (ap3 in gilnunaAnim) return null
         if (MalSajeon.geori(MalSajeon.jamo(ap3), MalSajeon.jamo("길눈아")) <= 1) return "gilnuna"
         return null
     }
@@ -225,6 +270,8 @@ object HaiGilnun {
             if (m.length <= 4 && listOf("하이", "헤이", "아이", "길눈", "기룬", "길누").any { m.startsWith(it) }) Bangsong.jamkkanJurim(4.0, "hai_meori")
         }
         var kind: String? = if (ls.any { haiMal(it) }) "hai" else meoriMal(u)
+        // 2.504.0 (261212, 이사장님 승인 「1」, 아이폰과 같음) 「길눈아」를 말 맨 앞이 아니어도 받음
+        if (kind == null && ls.any { gilnunaKkori(it) }) kind = "gilnuna_jung"
         // 2.103.0 라디오에 묻혀 「하이에나」·「하이힐」·「하이에」로 들린 부름 — 말머리에서만
         if (kind == null && !Sori.jegaBureumMal && u.length <= 5 && listOf("하이에나", "하이힐", "하이에", "헤이에").any { u.startsWith(it) }) kind = "hai"
         // 2.104.0 (261125 20시 48분 시험, 아이폰 2.139.0과 같음) 라디오가 나오는 동안에만 말머리 「하이」·「아이」·「헤이」 + ㄱ·ㅋ·ㄴ·ㄹ 첫소리 글자면 부름
@@ -249,6 +296,7 @@ object HaiGilnun {
         if (kind != null && Sori.jegaBureumMal) kind = null
         if (kind != null) { bureumBadeum(kind); return }
         beorimGirok()
+        if (!Sori.jegaBureumMal) geunjeopGirok(ls.firstOrNull() ?: "")   // 2.504.0
         if (kkeut) { datgi(); dasiTtae = System.currentTimeMillis() + 300 }
     }
 

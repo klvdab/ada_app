@@ -135,7 +135,8 @@ final class MalDeutgi: NSObject {
         engine.inputNode.removeTap(onBus: 0)
         engine = AVAudioEngine()
         recog = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR"))
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // 2.504.0 (261212, 이사장님 승인 「1」) 길눈이 뒤에 있으면 소리 자리를 끄지 않음 — 끄면 아이폰이 다시 열어 주지 않음
+        if MalDeutgi.apIda { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         let ok = maikYeolgi(b)
         Girok.shared.namgi("maldeutgi_saero", ["kkadak": kkadak, "ok": ok])
     }
@@ -230,6 +231,9 @@ final class MalDeutgi: NSObject {
             self?.salpigiSigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.maikSalpigi() }
         }
     }
+
+    /// 2.504.0 길눈이 앞에 있는가(뒤에 있거나 폰이 잠겼으면 거짓)
+    static var apIda: Bool { UIApplication.shared.applicationState == .active }
 
     // MARK: 허락
 
@@ -482,7 +486,7 @@ final class MalDeutgi: NSObject {
             inp = engine.inputNode
             fmt = inp.inputFormat(forBus: 0)
             if fmt.sampleRate <= 0 || fmt.channelCount == 0 {
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                if MalDeutgi.apIda { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }   // 2.504.0 뒤에서는 끄지 않음
                 try? sesyeon(b, seokgi: true)
                 engine = AVAudioEngine()
                 inp = engine.inputNode
@@ -504,7 +508,10 @@ final class MalDeutgi: NSObject {
             Girok.shared.namgi("maldeutgi_mot", ["kkadak": "engine", "code": (error as NSError).code])
             // 2.502.0 (261207, 이사장님 승인 「1」) 엔진이 서지 못하면 소리 자리를 껐다 켜고 엔진을 새로 만들어 한 번 더 —
             //   (12-07 11시~12시 59분 「하이 길눈」 귀가 27번 모두 열리지 못함, 엔진 오류 2003329396. 묵은 엔진을 그대로 다시 쓰고 있었음)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            // 2.504.0 (261212, 이사장님 승인 「1」) 12-12 19시 14분 전화를 마친 뒤 폰이 잠긴 채 엔진이 한 번 서지 못하자 여기서 소리 자리를 꺼 버려,
+            //   그 뒤로는 아이폰이 마이크를 다시 열어 주지 않아(!int) 하이 길눈이 밤까지 쉬던 일 — 길눈이 뒤에 있으면 소리 자리를 켠 채로 엔진만 새로
+            if MalDeutgi.apIda { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+            Girok.shared.namgi("maik_saeengine", ["dan": "engine_sijak", "ap": MalDeutgi.apIda])
             guard (try? sesyeon(b, seokgi: true)) != nil else { return false }
             engine = AVAudioEngine()
             let inp2 = engine.inputNode
@@ -655,6 +662,9 @@ final class MalDeutgi: NSObject {
             }
             var kind: String? = nil
             if ls.contains(where: { MalDeutgi.haiMal($0) }) { kind = "hai" } else if let k = MalDeutgi.meoriMal(u) { kind = k }
+            // 2.504.0 (261212, 이사장님 승인 「1」 — 「길눈아는 거의 못 알아듣는 것 같다」) 「길눈아」를 말 맨 앞이 아니어도 받음 — 막 들린 끝 여덟 글자 안에서
+            //   (12-12 하루 「길눈아」로 받은 것 4번, 하이 길눈 8번. 앞말이 붙어 들리면 말머리로 보지 않아 놓쳤음)
+            if kind == nil, !jegaMalham, (sae != nil && MalDeutgi.gilnunaKkori(saeModu)) || ls.contains(where: { MalDeutgi.gilnunaKkori($0) }) { kind = "gilnuna_jung" }
             // 2.138.0 라디오에 묻혀 「하이에나」·「하이힐」·「하이에」로 들린 부름 — 말머리에서만(라디오 말 가운데 섞인 것은 받지 않음)
             if kind == nil, !jegaMalham, ["하이에나", "하이힐", "하이에", "헤이에"].contains(where: { u.hasPrefix($0) }), u.count <= 5 { kind = "hai" }
             // 2.139.0 (261125 20시 48분 시험 — 라디오 중 「아이클」·「하이클론」·「아이론」으로 들려 세 번 놓침)
@@ -674,7 +684,7 @@ final class MalDeutgi: NSObject {
                     }
                 }
             }
-            if !jegaMalham, kind == nil { beorimGirok(u) }
+            if !jegaMalham, kind == nil { beorimGirok(u); geunjeopGirok(sae != nil ? saeModu : (ls.first ?? "")) }
             if !jegaMalham, let kind = kind {
                 bureumBadeum(kind)
                 return
@@ -784,10 +794,60 @@ final class MalDeutgi: NSObject {
         Girok.shared.namgi("bureum_beorim", ["mal": beorimMal, "kkadak": kkadak])
     }
 
+    /// 2.504.0 (261212, 이사장님 승인 「1」) 「길눈아」에 가깝게 들렸는데 받지 않은 말 — 놓친 부름을 숫자로 보려고(같은 말은 한 번, 5초 간격, 라디오 중엔 남기지 않음).
+    ///   8초 안에 다시 부르시면 「bureum_nochim」으로도 남음
+    private var geunjeopT = Date.distantPast
+    private var geunjeopMal = ""
+    private func geunjeopGirok(_ t: String) {
+        guard !BangsongEngine.shared.itda, Date().timeIntervalSince(geunjeopT) > 5,
+              let m = MalDeutgi.gilnunaGeunjeop(t), m != geunjeopMal else { return }
+        geunjeopT = Date()
+        geunjeopMal = m
+        beorimT = Date()
+        beorimMal = m
+        Girok.shared.namgi("bureum_geunjeop", ["mal": m])
+    }
+
+    /// 2.504.0 「길눈아」로 들린 말(아이폰 받아쓰기가 적는 꼴)
+    static let gilnunaPyogi = ["길눈아", "길는아", "기루나", "길누나", "길룬아", "기룬아", "길루나", "길문아", "길운아", "길론아", "기론아",
+                               "길눈야", "길는야", "기눈아", "기누나", "질눈아", "귀눈아", "길륜아", "기른아", "길른아"]
+    /// 「길눈아」와 자모 하나 차이지만 부름이 아닌 말(토씨)
+    static let gilnunaAnim = ["길눈이", "길눈은", "길눈을", "길눈에", "길눈의", "길눈도", "길눈앱", "길눈과", "길눈만", "길눈앞", "길눈안"]
+    /// 2.504.0 말 어디서든 「길눈아」 — 막 들린 끝 여덟 글자 안에 있으면 부름(비슷하게 들린 말·자모 하나 차이 포함, 토씨는 뺌)
+    static func gilnunaKkori(_ t: String) -> Bool {
+        let z = MalSajeon.ttuk(t)
+        guard z.count >= 3 else { return false }
+        let k = Array(z.suffix(8))
+        let bon = MalSajeon.jamo("길눈아")
+        for s in 0...(k.count - 3) {
+            let w = String(k[s..<(s + 3)])
+            if gilnunaPyogi.contains(w) { return true }
+            if gilnunaAnim.contains(w) { continue }
+            if MalSajeon.geori(MalSajeon.jamo(w), bon) <= 1 { return true }
+        }
+        return false
+    }
+    /// 2.504.0 「길눈아」에 가깝게 들린 말(자모 둘 차이, 첫소리 ㄱ·ㄲ·ㅋ·ㅈ) — 그 자리부터 끝까지
+    static func gilnunaGeunjeop(_ t: String) -> String? {
+        let z = MalSajeon.ttuk(t)
+        guard z.count >= 3 else { return nil }
+        let k = Array(z.suffix(8))
+        let bon = MalSajeon.jamo("길눈아")
+        for s in 0...(k.count - 3) {
+            let w = String(k[s..<(s + 3)])
+            if gilnunaAnim.contains(w) { continue }
+            guard let v = String(k[s]).unicodeScalars.first?.value, v >= 0xAC00, v <= 0xD7A3,
+                  [0, 1, 12, 15].contains((Int(v) - 0xAC00) / 588) else { continue }
+            let d = MalSajeon.geori(MalSajeon.jamo(w), bon)
+            if d == 2 { return String(k[s...]) }
+        }
+        return nil
+    }
+
     /// 명령 앞에 붙은 부름말이 여기서 끝나나 — 명령 부분만 떼어 내려고
     static func bureumKkeut(_ t: String) -> Bool {
         let z = MalSajeon.ttuk(t)
-        return haiMal(z) || z.hasSuffix("길눈아") || z.hasSuffix("길눈") || z.hasSuffix("기루나") || z.hasSuffix("길누나")
+        return haiMal(z) || gilnunaPyogi.contains(where: { z.hasSuffix($0) }) || z.hasSuffix("길눈")   // 2.504.0 비슷하게 들린 「길눈아」도
     }
 
     private func myeongryeongMaechim() {
@@ -816,11 +876,11 @@ final class MalDeutgi: NSObject {
     }
 
     /// 부름말인가 — 받아 적은 말 하나(명령으로 들은 말 등)를 통째로 볼 때
-    /// 2.129.0 (261120-I83, 이사장님 승인 2026-11-20 「1」) 「하이 길눈」은 어디서든, 「길눈아」는 말머리에서만, 「길눈」 한 마디는 말머리에서 토씨 없이
+    /// 2.129.0 (261120-I83, 이사장님 승인 2026-11-20 「1」) 「하이 길눈」은 어디서든, 「길눈」 한 마디는 말머리에서 토씨 없이. 2.504.0 「길눈아」도 어디서든
     static func bureumMal(_ t: String) -> Bool {
         let z = MalSajeon.ttuk(t)
         if z.isEmpty { return false }
-        return haiMal(z) || meoriMal(z) != nil || gilnunHanmadi(z)
+        return haiMal(z) || meoriMal(z) != nil || gilnunHanmadi(z) || gilnunaKkori(z)   // 2.504.0 「길눈아」는 어디서든
     }
 
     /// 「하이 길눈」 — 말 어디에 있어도 부름(전과 같음). 끝부분만 보고, 발음이 조금 달라도 알아들음
@@ -874,7 +934,7 @@ final class MalDeutgi: NSObject {
         let z = MalSajeon.ttuk(u)
         if z.count < 3 { return nil }
         let ap3 = String(z.prefix(3))
-        if ap3 == "길눈아" || ap3 == "길는아" || ap3 == "기루나" || ap3 == "길누나" { return "gilnuna" }
+        if gilnunaPyogi.contains(ap3) { return "gilnuna" }   // 2.504.0 비슷하게 들린 말 더
         if let p = gilnunPyogi.first(where: { z.hasPrefix($0) }) {
             let dwi = String(z.dropFirst(p.count))
             if gilnunTossi.contains(where: { dwi.hasPrefix($0) }) && !gilnunDwiMal.contains(where: { dwi.hasPrefix($0) }) { return nil }
@@ -882,7 +942,7 @@ final class MalDeutgi: NSObject {
             return nil
         }
         // 비슷하게 들린 「길눈아」 — 자모 하나까지(길눈이처럼 토씨로 끝나면 아님)
-        if ["길눈이", "길눈은", "길눈을", "길눈에", "길눈의", "길눈도"].contains(ap3) { return nil }
+        if gilnunaAnim.contains(ap3) { return nil }
         if MalSajeon.geori(MalSajeon.jamo(ap3), MalSajeon.jamo("길눈아")) <= 1 { return "gilnuna" }
         return nil
     }
