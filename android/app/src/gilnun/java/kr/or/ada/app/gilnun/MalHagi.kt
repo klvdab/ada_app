@@ -77,6 +77,8 @@ object MalHagi {
 
     /** 새 명령마다 하나씩 — 늦게 온 대답은 버림 */
     private var sedae = 0
+    /** 2.504.0 (12-12, 아이폰과 같음) 떠나는 곳을 여쭌 표 찾기 — 가실 곳, 탈것 말, 날짜·시각 말, 여쭌 때 */
+    private var pyoMureum: Array<Any>? = null
     private var jadongYeolim = 0
     // 2.71.0 (261021-A59, 이사장님 승인 2026-10-21, 아이폰 2.103.0과 같음) 소리 관리 — 마이크에 소리가 하나도 들어오지 않은 일이 두 번 잇달면 까닭을 한 번(10분에 한 번) 말씀드리고 저절로 듣기를 쉼
     private var makhimYeonsok = 0
@@ -766,6 +768,59 @@ object MalHagi {
     /** 2.94.0 「목적지 바꿔」라고 하신 때 — 이때 말씀하신 곳은 5분 안이라도 여쭘 */
     private var bakkumCheongTtae = 0L
 
+    /** 2.504.0 (이사장님 12-12 14시 40분 「항공사 이름만 나오고 30초에서 1분 걸린다는 말 이후로는 아무 변화가 없다」, 아이폰과 같음)
+     *  늦게 오는 대답(비행기표 한꺼번에 찾기 결과) — 첫 대답 뒤라 버려지던 것을 따로 말씀드림. 말씀하시는 중이면 끝날 때까지(최대 40초) 기다림 */
+    fun nujeunDap(t: String, mutneun: Boolean = true, beon: Int = 0) {
+        main.post {
+            if ((sangtae == MalSangtae.DEUTNEUN || sangtae == MalSangtae.ARABONEUN) && beon < 20) {
+                main.postDelayed({ nujeunDap(t, mutneun, beon + 1) }, 2000)
+            } else {
+                Girok.namgi("nujeun_dap", mapOf("gil" to t.length, "gidarim" to beon))
+                sedae += 1
+                dapHagi(sedae, t, mutneun)
+            }
+        }
+    }
+    /** 오래 걸리는 일의 중간 알림 — 말씀하시는 중이면 건너뜀 */
+    fun jungganMal(t: String) {
+        main.post { if (sangtae == MalSangtae.SWIM) { Girok.namgi("junggan_mal"); Sori.mal(t, MalGeup.JEONGBO) } }
+    }
+
+    /** 2.504.0 (12-12, 아이폰과 같음) 표 찾기에서 떠나는 곳이 빠진 말 — 가실 곳·탈것·날짜를 뽑아 두고 떠나는 곳만 여쭘 */
+    private fun pyoMureumHagi(t: String, z: String, dap: (String, Boolean) -> Unit) {
+        val tal = when {
+            z.contains("비행기") || z.contains("항공") -> "비행기표"
+            listOf("기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx").any { z.contains(it) } -> "기차"
+            z.contains("여객선") || z.contains("배편") || z.contains("가는배") || z.contains("뱃표") -> "배편"
+            z.contains("시외버스") -> "시외버스표"
+            else -> "고속버스표"
+        }
+        val nal = ArrayList<String>()
+        listOf("오늘", "내일", "모레").firstOrNull { t.contains(it) }?.let { nal.add(it) }
+        listOf("새벽", "아침", "오전", "오후", "저녁", "밤").firstOrNull { t.contains(it) }?.let { nal.add(it) }
+        Regex("[0-9]{1,2}시(\\s*[0-9]{1,2}분)?").find(t)?.let { nal.add(it.value.replace(" ", "")) }
+        val ttui = t.replace(Regex("([가-힣]{2,})행(\\s|$)"), "$1 가는$2").split(" ").filter { it.isNotEmpty() }
+        var dochak = ""
+        val gaMal = listOf("갈", "가는", "가자", "가려고", "가려", "가고", "갈려고", "갈라고", "가요", "갈건데", "갈거야", "가려는데", "가는데")
+        val i = ttui.indexOfFirst { w -> gaMal.any { w.startsWith(it) } }
+        if (i > 0) {
+            var k = i - 1
+            val sigan = Regex("^(오늘|내일|모레|새벽|아침|오전|오후|저녁|밤|[0-9]{1,2}시|[0-9]{1,2}분)(에)?$")
+            while (k > 0 && sigan.matches(ttui[k])) k -= 1
+            dochak = ttui[k].replace(Regex("(으로|에는|에|를|을|로)$"), "")
+            if (dochak == "제주도") dochak = "제주"
+            if (dochak in listOf("오늘", "내일", "모레", "새벽", "아침", "오전", "오후", "저녁", "밤", "어디", "거기", "여기")) dochak = ""
+        }
+        Girok.namgi("pyo_mureum", mapOf("dochak" to dochak, "tal" to tal, "mal" to t.take(50)))
+        if (tal == "기차") { cheoriSok(listOf((if (dochak.isEmpty()) "" else "$dochak 가는 ") + "기차 예매해 줘"), dap); return }
+        if (dochak.length < 2) {
+            dap("길눈은 비행기, 고속버스, 시외버스, 여객선 표를 찾아 드리고 예매 화면까지 채워 드립니다. 내일 김포에서 제주 가는 비행기표 찾아 줘처럼 떠나는 곳과 가실 곳을 함께 말씀해 주십시오. 기차는 코레일 대표전화로 이어 드립니다.", true)
+            return
+        }
+        pyoMureum = arrayOf(dochak, tal, nal.joinToString(" "), System.currentTimeMillis())
+        dap("$dochak 가는 ${tal.replace("표", "")} 찾겠습니다. 어디에서 출발하세요? 김포처럼 떠나는 곳을 말씀해 주십시오.", true)
+    }
+
     private fun dapHagi(sd: Int, t: String, mutneun: Boolean) {
         if (sd != sedae) return
         bakkum(MalSangtae.SWIM)
@@ -849,6 +904,20 @@ object MalHagi {
         if (t == null) { dap("말씀이 들리지 않았습니다.", false); return }
         val s = MalSajeon
         val z = MalSajeon.ttuk(t)
+        // 2.504.0 (이사장님 12-12 13시 25분 시험, 아이폰과 같음) 떠나는 곳을 여쭌 뒤의 대답 — 「김포」·「김포공항에서」를 받아 표 찾기로 이어 감
+        pyoMureum?.let { pm ->
+            pyoMureum = null
+            if (System.currentTimeMillis() - (pm[3] as Long) < 90000L && listOf("그만", "취소", "아니", "됐어", "안해").none { z.startsWith(it) }) {
+                var chul = t.replace(Regex("(에서|부터)?\\s*(출발|떠나)?\\s*(해요|해|할게요|할게|합니다|하려고|이요|요|입니다)?\\s*$"), "")
+                chul = chul.replace(Regex("\\s"), "").replace(Regex("^(여기|지금)"), "")
+                if (chul.length in 2..12 && !chul.contains("에서")) {
+                    val s2 = "${pm[2]} ${chul}에서 ${pm[0]} 가는 ${pm[1]} 찾아 줘".trim()
+                    Girok.namgi("pyo_chul", mapOf("chul" to chul, "dochak" to pm[0], "tal" to pm[1]))
+                    cheoriSok(listOf(s2), dap)
+                    return
+                }
+            }
+        }
         // 2.502.0 (261206, 아이폰과 같음) 「변경된 사항 알려줘」 — 이번 판에서 달라진 점을 읽음
         if (z.length <= 16 && listOf("변경된사항", "변경사항", "바뀐거", "바뀐것", "바뀐점", "달라진", "새기능", "새로운기능", "업데이트내용", "업그레이드내용", "새판").any { z.contains(it) }) {
             val g = Pan.girok.firstOrNull()
@@ -1247,7 +1316,7 @@ object MalHagi {
         if (bq != null) {
             Bangsong.biseutQ = null
             if (now - Bangsong.biseutTtae < 120000 && majimak == "eumak") {
-                if (ye) { Bangsong.malChatgi(bq) { m -> dap(m, false) }; return }
+                if (ye) { Bangsong.malChatgi(bq) { m -> nujeunDap(m) }; return }
                 if (ani) { dap("알겠습니다.", false); return }
             }
         }
@@ -1543,6 +1612,11 @@ object MalHagi {
         }
         // 6-1. 2.83.0 (261027-A71, 이사장님 승인 2026-10-27 「1」, 아이폰 2.118.0과 같음) 길눈에 없는 기능(메일·전등·목록·요리법·주식 등)은
         //   곳 이름으로 찾지 않고 정직하게 말씀드림 — 되는 기능을 모두 살핀 뒤 맨 끝에서만 봄
+        // 2.504.0 (이사장님 12-12 13시 25분, 아이폰과 같음) 표 찾기·예매는 이제 됨 — 「없는 기능」 대신 떠나는 곳을 여쭙고 이어서 찾음
+        if (!gagiMal && (EopneunGineung.galrae(z) == "표 예매" || ((z.contains("예매") || z.contains("예약")) && listOf("표", "기차", "비행기", "버스", "배편", "여객선", "항공").any { z.contains(it) }))) {
+            pyoMureumHagi(t, z, dap)
+            return
+        }
         if (!gagiMal) {
             val ep = EopneunGineung.dap(z)
             if (ep != null) {
@@ -1693,7 +1767,8 @@ object MalHagi {
             MalgilEngine.dasiDeutgi()
             return true
         }
-        if (s.itda(alts, "dasi") && z.length <= 10) {
+        // 2.504.0 (이사장님 12-12 「다시 해줘」·「다시 설명해줘」·「하던거 마저 해야지」를 못 알아들은 일, 아이폰과 같음)
+        if ((s.itda(alts, "dasi") && z.length <= 10) || (z.length <= 18 && listOf("다시해", "다시설명", "다시말", "다시알려", "다시들려", "다시읽", "마저해", "마저말", "마저설명", "하던거마저", "하던말").any { z.contains(it) } && !z.contains("찾아") && !z.contains("틀어"))) {
             dap(if (ijeonMal.isEmpty()) "다시 들려 드릴 말이 없습니다." else ijeonMal, false)
             return true
         }
@@ -1783,7 +1858,7 @@ object MalHagi {
         if (!z.contains("에서") && listOf("자리", "좌석", "표", "값", "가격", "싼", "비교").any { z.contains(it) } && listOf("찾", "비교", "알려", "있", "뒤져").any { z.contains(it) } && !z.contains("예매") && mcJ != null && mcJ[6] == "hanggong") {
             val hs = YemaeDoumi.hanggongHoesa.values.flatten().distinct()
             dap("${mcJ[1]}에서 ${mcJ[3]} 가는 비행기의 남은 자리와 값을 항공사마다 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
-            hj.sijak(mcJ[1] as String, mcJ[3] as String, mcJ[4] as String, hs) { m -> dap(m, false) }
+            hj.sijak(mcJ[1] as String, mcJ[3] as String, mcJ[4] as String, hs) { m -> nujeunDap(m) }
             return true
         }
         if (hj.gyeolgwa.isNotEmpty() && !z.contains("에서") && System.currentTimeMillis() - hj.gyeolgwaTtae < 1800000L) {
@@ -1886,7 +1961,7 @@ object MalHagi {
                         @Suppress("UNCHECKED_CAST") val sgs = mcA[5] as List<String>
                         main.post {
                             dap("${mcA[1]}에서 ${mcA[3]} 가는 비행기 ${sgs.size}개 시각을 찾았습니다. 이제 ${hs.joinToString(", ")} 누리집에서 남은 자리와 값을 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
-                            HanggongJosa.sijak(mcA[1] as String, mcA[3] as String, mcA[4] as String, hs) { m -> dap(m, false) }
+                            HanggongJosa.sijak(mcA[1] as String, mcA[3] as String, mcA[4] as String, hs) { m -> nujeunDap(m) }
                         }
                         return@json
                     }
@@ -1921,7 +1996,7 @@ object MalHagi {
         if (s.itda(alts, "mok_bakkum")) {
             val a = hwalseong?.get()
             if (a == null) { dap("지금은 목소리를 바꿀 수 없습니다.", false); return true }
-            SeoljeongDeo.moksoriBakkugi(a) { m -> dap(m, false) }
+            SeoljeongDeo.moksoriBakkugi(a) { m -> nujeunDap(m) }
             return true
         }
         // 2.7.0 카메라 눈(묶음 b3) — 아이폰 MalHagi 2.22.0·2.18.0·2.16.0·2.15.0·2.13.0 과 같은 말

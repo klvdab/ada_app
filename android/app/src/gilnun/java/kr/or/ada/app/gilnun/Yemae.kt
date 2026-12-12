@@ -296,7 +296,10 @@ object HanggongJosa {
             else Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun) yeolgi(j, c.juso) } }
         }
         // 1분 15초가 지나도 안 온 항공사는 이번에 보지 못한 것으로
-        main.postDelayed({ if (bun == myBun && dolgo) { for (j in namun) mot.add(ireumMap[j] ?: j); namun.clear(); majim() } }, 75000)
+        // 2.504.0 (12-12, 아이폰과 같음) 45초에 「지금까지 몇 곳」을 한 번 알리고, 1분 50초까지 기다림(폰에서 1분 15초 안에 여러 곳이 못 들어와 늘림)
+        val moduSu = jongs.size
+        main.postDelayed({ if (bun == myBun && dolgo && namun.isNotEmpty()) MalHagi.jungganMal("아직 항공사 누리집을 살피는 중입니다. ${moduSu}곳 가운데 ${moduSu - namun.size}곳을 마쳤습니다. 조금만 더 기다려 주십시오.") }, 45000)
+        main.postDelayed({ if (bun == myBun && dolgo) { for (j in namun) mot.add(ireumMap[j] ?: j); namun.clear(); majim() } }, 110000)
     }
 
     /** 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 누리집이 크기를 재야 해서 실제 화면 크기로 */

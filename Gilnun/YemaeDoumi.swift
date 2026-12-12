@@ -245,9 +245,19 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     func hwaginDap(_ ye: Bool) { hwaginKkeut?(ye); hwaginKkeut = nil; hwagin = nil }
 }
 
+/// 2.504.0 (이사장님 12-12 14시 42분 「처음 예매할 때 위치 허용을 묻는 질문이 3개쯤 나왔다」) 예매·조사 누리집이 위치를 물어
+///   아이폰이 「위치를 사용하도록 허용하겠습니까」를 누리집마다 띄우던 일 — 예매에는 위치가 필요 없어, 누리집의 위치 묻기를 길눈이 먼저 조용히 거절함
+enum YemaeWichiMakgi {
+    static let js = "(function(){try{var n=function(s,e){if(e)setTimeout(function(){e({code:1,message:'denied',PERMISSION_DENIED:1})},0);return 0;};if(navigator.geolocation){navigator.geolocation.getCurrentPosition=n;navigator.geolocation.watchPosition=n;navigator.geolocation.clearWatch=function(){};}}catch(x){}})();"
+    static func butigi(_ cf: WKWebViewConfiguration) {
+        cf.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+    }
+}
+
 struct YemaeWeb: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let cf = WKWebViewConfiguration()
+        YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
         let w = WKWebView(frame: .zero, configuration: cf)
         w.navigationDelegate = YemaeDoumi.shared
@@ -356,8 +366,14 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                 await MainActor.run { if self.bun == myBun { self.yeolgi(j, c.juso) } }
             }
         }
-        // 1분 15초가 지나도 안 온 항공사는 이번에 보지 못한 것으로
-        DispatchQueue.main.asyncAfter(deadline: .now() + 75) { [weak self] in
+        // 1분 50초가 지나도 안 온 항공사는 이번에 보지 못한 것으로(12-12 폰 시험에서 1분 15초 안에 여섯·일곱 곳이 못 들어와 늘림)
+        // 45초에 아직 찾는 중이면 「지금까지 몇 곳」을 한 번 알림 — 조용히 기다리게 하지 않음(이사장님 12-12 14시 40분)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            guard let self = self, self.bun == myBun, self.dolgo, !self.namun.isEmpty else { return }
+            let da = jongs.count - self.namun.count
+            MalHagi.shared.jungganMal("아직 항공사 누리집을 살피는 중입니다. \(jongs.count)곳 가운데 \(da)곳을 마쳤습니다. 조금만 더 기다려 주십시오.")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 110) { [weak self] in
             guard let self = self, self.bun == myBun, self.dolgo else { return }
             for j in self.namun { self.mot.append(HanggongJosa.ireumMap[j] ?? j) }
             self.namun = []; self.majim()
@@ -368,6 +384,7 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     private func yeolgi(_ j: String, _ juso: String) {
         guard daebon[j] != nil, let u = URL(string: juso) else { wanryo(j, nil); return }
         let cf = WKWebViewConfiguration()
+        YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(self, name: "gilnun")
         cf.websiteDataStore = .nonPersistent()   // 조사는 로그인과 상관없이
         let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: cf)

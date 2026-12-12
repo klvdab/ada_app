@@ -99,6 +99,8 @@ final class MalHagi: ObservableObject {
     private var sijakham = false
     // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 명령 차례 번호 — 전화가 오거나 편집을 시작하면 하나 올려 늦게 온 대답을 버림
     private var myeongBeon = 0
+    /// 2.504.0 (12-12) 떠나는 곳을 여쭌 표 찾기 — (가실 곳, 탈것 말, 날짜·시각 말, 여쭌 때)
+    private var pyoMureum: (dochak: String, tal: String, nal: String, ttae: Date)?
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「알아보는 중입니다」를 기다리는 명령 번호(대답이 나오면 0)
     private var araboGidarim = 0
     /// 2.140.0 (261125, 이사장님 승인 2026-11-25 「1」) 말씀을 다 들은 때 — 말벗 대답은 이때부터 6초까지만 기다림
@@ -824,6 +826,68 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.504.0 (이사장님 12-12 14시 40분 「항공사 이름만 쭉 나오고 30초에서 1분 걸린다는 말 이후로는 아무 변화가 없다」)
+    ///   늦게 오는 대답(비행기표 한꺼번에 찾기 결과) — 첫 대답(「30초에서 1분쯤 걸립니다」)을 한 뒤라 한 번만 받는 대답 자리에서 버려지던 것을,
+    ///   따로 말씀드림. 그 사이 말씀하시는 중이면 끝날 때까지(최대 40초) 기다렸다가. 결과 뒤에는 「더 알려 줘」·「1번 예매해 줘」를 바로 들음
+    func nujeunDap(_ t: String, _ mutneun: Bool = true, _ beon: Int = 0) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if (self.sangtae == .deutneun || self.sangtae == .araboneun) && beon < 20 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.nujeunDap(t, mutneun, beon + 1) }
+                return
+            }
+            Girok.shared.namgi("nujeun_dap", ["gil": t.count, "gidarim": beon])
+            self.myeongBeon += 1
+            self.dapHagi(t, mutneun)
+        }
+    }
+    /// 오래 걸리는 일의 중간 알림 — 말씀하시는 중이면 건너뜀
+    func jungganMal(_ t: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.sangtae == .swim else { return }
+            Girok.shared.namgi("junggan_mal", [:])
+            self.malHamMan(t)
+        }
+    }
+
+    /// 2.504.0 (12-12) 표 찾기에서 떠나는 곳이 빠진 말 — 가실 곳·탈것·날짜를 뽑아 두고 떠나는 곳만 여쭘
+    private func pyoMureumHagi(_ t: String, _ z: String, _ dap: @escaping (String, Bool) -> Void) {
+        let tal: String
+        if z.contains("비행기") || z.contains("항공") { tal = "비행기표" }
+        else if ["기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx"].contains(where: { z.contains($0) }) { tal = "기차" }
+        else if z.contains("여객선") || z.contains("배편") || z.contains("가는배") || z.contains("뱃표") { tal = "배편" }
+        else if z.contains("시외버스") { tal = "시외버스표" }
+        else { tal = "고속버스표" }
+        // 날짜·시각 말
+        var nal: [String] = []
+        for w in ["오늘", "내일", "모레"] where t.contains(w) { nal.append(w); break }
+        for w in ["새벽", "아침", "오전", "오후", "저녁", "밤"] where t.contains(w) { nal.append(w); break }
+        if let r = t.range(of: "[0-9]{1,2}시(\\s*[0-9]{1,2}분)?", options: .regularExpression) { nal.append(String(t[r]).replacingOccurrences(of: " ", with: "")) }
+        // 가실 곳 — 「가는·갈·가자·가려고·행」 앞의 낱말(날짜·시각 말은 건너뜀)
+        let ttui = t.replacingOccurrences(of: "([가-힣]{2,})행(\\s|$)", with: "$1 가는$2", options: .regularExpression).split(separator: " ").map(String.init)
+        var dochak = ""
+        let gaMal = ["갈", "가는", "가자", "가려고", "가려", "가고", "갈려고", "갈라고", "가요", "갈건데", "갈거야", "가려는데", "가는데"]
+        if let i = ttui.firstIndex(where: { w in gaMal.contains(where: { w.hasPrefix($0) }) }), i > 0 {
+            var k = i - 1
+            let sigan = try? NSRegularExpression(pattern: "^(오늘|내일|모레|새벽|아침|오전|오후|저녁|밤|[0-9]{1,2}시|[0-9]{1,2}분)(에)?$")
+            while k > 0, let re = sigan, re.firstMatch(in: ttui[k], range: NSRange(ttui[k].startIndex..., in: ttui[k])) != nil { k -= 1 }
+            dochak = ttui[k].replacingOccurrences(of: "(으로|에는|에|를|을|로)$", with: "", options: .regularExpression)
+            if dochak == "제주도" { dochak = "제주" }
+            if ["오늘", "내일", "모레", "새벽", "아침", "오전", "오후", "저녁", "밤", "어디", "거기", "여기"].contains(dochak) { dochak = "" }
+        }
+        Girok.shared.namgi("pyo_mureum", ["dochak": dochak, "tal": tal, "mal": String(t.prefix(50))])
+        if tal == "기차" {
+            cheoriSok([(dochak.isEmpty ? "" : "\(dochak) 가는 ") + "기차 예매해 줘"], dap)
+            return
+        }
+        if dochak.count < 2 {
+            dap("길눈은 비행기, 고속버스, 시외버스, 여객선 표를 찾아 드리고 예매 화면까지 채워 드립니다. 내일 김포에서 제주 가는 비행기표 찾아 줘처럼 떠나는 곳과 가실 곳을 함께 말씀해 주십시오. 기차는 코레일 대표전화로 이어 드립니다.", true)
+            return
+        }
+        pyoMureum = (dochak, tal, nal.joined(separator: " "), Date())
+        dap("\(dochak) 가는 \(tal.replacingOccurrences(of: "표", with: "")) 찾겠습니다. 어디에서 출발하세요? 김포처럼 떠나는 곳을 말씀해 주십시오.", true)
+    }
+
     private func dapHagi(_ t: String, _ mutneun: Bool) {
         sangtae = .swim
         // 2.142.0 (261126, 이사장님 승인 「네」) 기다리는 동안 연 부름 귀를 대답 앞에서 내려놓음 —
@@ -1182,6 +1246,20 @@ final class MalHagi: ObservableObject {
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
         Girok.shared.namgi("malhagi", ["mal": String(t.prefix(60))])
         let z = MalSajeon.ttuk(t)
+        // 2.504.0 (이사장님 12-12 13시 25분 시험) 떠나는 곳을 여쭌 뒤의 대답 — 「김포」·「김포공항에서」·「서울역에서 출발해」를 받아 표 찾기로 이어 감
+        if let pm = pyoMureum {
+            pyoMureum = nil
+            if Date().timeIntervalSince(pm.ttae) < 90, !["그만", "취소", "아니", "됐어", "안해"].contains(where: { z.hasPrefix($0) }) {
+                var chul = t.replacingOccurrences(of: "(에서|부터)?\\s*(출발|떠나)?\\s*(해요|해|할게요|할게|합니다|하려고|이요|요|입니다)?\\s*$", with: "", options: .regularExpression)
+                chul = chul.replacingOccurrences(of: "\\s", with: "", options: .regularExpression).replacingOccurrences(of: "^(여기|지금)", with: "", options: .regularExpression)
+                if chul.count >= 2 && chul.count <= 12 && !chul.contains("에서") {
+                    let s2 = "\(pm.nal) \(chul)에서 \(pm.dochak) 가는 \(pm.tal) 찾아 줘".trimmingCharacters(in: .whitespaces)
+                    Girok.shared.namgi("pyo_chul", ["chul": chul, "dochak": pm.dochak, "tal": pm.tal])
+                    cheoriSok([s2], dap)
+                    return
+                }
+            }
+        }
         // 2.502.0 (261206, 이사장님 승인 「그래」) 「변경된 사항 알려줘」 — 12-06 9시 12분 새 판을 받으시고 물으셨는데 알아듣지 못한 일. 이번 판에서 달라진 점을 읽음
         if ["변경된사항", "변경사항", "바뀐거", "바뀐것", "바뀐점", "달라진", "새기능", "새로운기능", "업데이트내용", "업그레이드내용", "새판"].contains(where: { z.contains($0) }),
            z.count <= 16, let g = Pan.girok.first {
@@ -2132,6 +2210,12 @@ final class MalHagi: ObservableObject {
         }
         // 6-1. 2.118.0 (261027-I72, 이사장님 승인 2026-10-27 「1」, 안드로이드 2.83.0과 같음) 길눈에 없는 기능(메일·전등·목록·요리법·주식 등)은
         //   곳 이름으로 찾지 않고 정직하게 말씀드림 — 되는 기능을 모두 살핀 뒤 맨 끝에서만 봄
+        // 2.504.0 (이사장님 12-12 13시 25분 「제주도를 내일 갈 생각이야 비행기표 알아봐 줘」에 「아직 없는 기능」이라 답한 일) 표 찾기·예매는 이제 됨 —
+        //   떠나는 곳이 빠졌으면 여쭙고 이어서 찾음. 기차는 코레일 전화로, 가실 곳도 없으면 말하는 법을 알려 드림
+        if !gagiMal, EopneunGineung.galrae(z) == "표 예매" || ((z.contains("예매") || z.contains("예약")) && ["표", "기차", "비행기", "버스", "배편", "여객선", "항공"].contains(where: { z.contains($0) })) {
+            pyoMureumHagi(t, z, dap)
+            return
+        }
         if !gagiMal, let ep = EopneunGineung.dap(z) {
             Girok.shared.namgi("malhagi_eopneun", ["k": EopneunGineung.galrae(z) ?? "", "mal": String((alts.first ?? "").prefix(60))])
             dap(ep, false)
@@ -2528,7 +2612,7 @@ final class MalHagi: ObservableObject {
            let mc = YemaeDoumi.shared.majimakChatgi, mc.jong == "hanggong" {
             let hs = Array(Set(YemaeDoumi.shared.hanggongHoesa.values.flatMap { $0 }))
             dap("\(mc.chul)에서 \(mc.dochak) 가는 비행기의 남은 자리와 값을 항공사마다 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
-            hj.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in dap(m, false) }
+            hj.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in MalHagi.shared.nujeunDap(m) }
             return true
         }
         if !hj.gyeolgwa.isEmpty, !z.contains("에서"), Date().timeIntervalSince(hj.gyeolgwaTtae) < 1800 {
@@ -2646,7 +2730,7 @@ final class MalHagi: ObservableObject {
                    ["표", "자리", "좌석", "값", "가격", "싼", "비교", "항공권"].contains(where: { z.contains($0) }) {
                     let hs = Array(Set(YemaeDoumi.shared.hanggongHoesa.values.flatMap { $0 }))
                     dap("\(mc.chul)에서 \(mc.dochak) 가는 비행기 \(mc.sigan.count)개 시각을 찾았습니다. 이제 \(hs.joined(separator: ", ")) 누리집에서 남은 자리와 값을 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
-                    HanggongJosa.shared.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in dap(m, false) }
+                    HanggongJosa.shared.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in MalHagi.shared.nujeunDap(m) }
                     return
                 }
                 dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공, 에어부산, 에어서울, 이스타항공, 파라타항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 그 항공사 예매 화면을 열어 운임까지 골라 드립니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il >= 2 ? " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다."))))), false)
@@ -2703,7 +2787,8 @@ final class MalHagi: ObservableObject {
             MalgilEngine.shared.dasiDeutgi()
             return true
         }
-        if s.itda(alts, "dasi") && z.count <= 10 {
+        // 2.504.0 (이사장님 12-12 13시 28분 「다시 해줘」·「부산 가는 길 다시 설명해줘」·「설명 하던거 마저 해야지」를 못 알아들은 일) 다시·마저 말도 앞 말을 다시
+        if (s.itda(alts, "dasi") && z.count <= 10) || (z.count <= 18 && ["다시해", "다시설명", "다시말", "다시알려", "다시들려", "다시읽", "마저해", "마저말", "마저설명", "하던거마저", "하던말"].contains(where: { z.contains($0) }) && !z.contains("찾아") && !z.contains("틀어")) {
             dap(ijeonMal.isEmpty ? "다시 들려 드릴 말이 없습니다." : ijeonMal, false)
             return true
         }
