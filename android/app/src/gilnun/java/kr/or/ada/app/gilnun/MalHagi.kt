@@ -1786,7 +1786,8 @@ object MalHagi {
         var q = talgeotTteokgi(q0)
         val (q2, g2, _) = s.mokjeokMal(q)
         if (g2 && MalSajeon.ttuk(q2).length >= 2) q = q2
-        if ((!gagiMal || MalSajeon.ttuk(q).length <= 2) && myeongryeong(alts, z, dap)) return
+        // 2.504.0 (261212) 「드라이빙 모드로 가자」는 가는 곳이 아니라 명령(아이폰과 같음)
+        if ((!gagiMal || MalSajeon.ttuk(q).length <= 2 || z.contains("드라이빙") || z.contains("드라이브모드")) && myeongryeong(alts, z, dap)) return
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) "그럼 가자", "어 가자" — 가자를 떼고 남은 것이 한 마디(맞장구)이거나 없으면 찾지 않고 이름을 여쭘(아이폰과 같음)
         val qz0 = MalSajeon.ttuk(q)
         if (gagiMal && YeojeongMal.talgeotChatgi(z) == null && (qz0.isEmpty() || geunyangMal(qz0))) {
@@ -1919,8 +1920,16 @@ object MalHagi {
         }
         // 2.97.0 (261121-A85, 이사장님 승인 2026-11-21 「1,2,3」, 아이폰 2.132.0과 같음) 드라이빙 모드 — 「길 미리 들려 줘」, 「다른 길 알려 줘」(가시는 곳이 정해져 있을 때)
         // 2.99.0 (261123) 「드라이빙 모드 켜 줘」, 「드라이빙 모드 꺼 줘」(아이폰 2.134.0과 같음)
-        if (z.contains("드라이빙") && (z.contains("켜") || z.contains("꺼") || z.contains("끄"))) {
-            val on = z.contains("켜")
+        // 2.504.0 (261212, 이사장님 승인 「1」, 아이폰과 같음) 「켜」·「꺼」가 없어도 드라이빙 모드 말이면 켬, 「켜져 있어?」면 지금 상태를 말씀드림
+        if ((z.contains("드라이빙") || z.contains("드라이브모드")) && z.length <= 16) {
+            if (listOf("켜져", "꺼져", "켜졌", "꺼졌", "상태").any { z.contains(it) }) {
+                val jigeum = AnnaeSeoljeong.deuraibing
+                Girok.namgi("deuraibing_mureum", mapOf("on" to jigeum))
+                dap(if (jigeum) "드라이빙 모드는 지금 켜져 있습니다. 끄시려면 드라이빙 모드 꺼 줘라고 말씀하십시오."
+                    else "드라이빙 모드는 지금 꺼져 있습니다. 켜시려면 드라이빙 모드 켜 줘라고 말씀하십시오.", false)
+                return true
+            }
+            val on = !listOf("꺼", "끄", "그만", "해제").any { z.contains(it) }
             AnnaeSeoljeong.deuraibing = on
             Girok.namgi("deuraibing_kyeogi", mapOf("on" to on))
             dap(if (on) "드라이빙 모드를 켭니다. 차로 가는 길 안내가 시작되면 지나는 큰길과 다리, 걸리는 시간을 미리 들려 드리고, 더 빠르거나 짧은 길이 있으면 함께 알려 드립니다."

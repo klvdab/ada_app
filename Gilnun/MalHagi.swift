@@ -2394,7 +2394,8 @@ final class MalHagi: ObservableObject {
         let (q2, g2, _) = sajeon.mokjeokMal(q)
         if g2 && MalSajeon.ttuk(q2).count >= 2 { q = q2 }
         // "지금 가는 길 알려 줘"처럼 떼고 나서 남는 것이 없으면 명령으로 봄
-        if (!gagiMal || MalSajeon.ttuk(q).count <= 2) && myeongryeong(alts, z, tg, dap) { return }
+        // 2.504.0 (261212) 「드라이빙 모드로 가자」는 가는 곳이 아니라 명령
+        if (!gagiMal || MalSajeon.ttuk(q).count <= 2 || z.contains("드라이빙") || z.contains("드라이브모드")) && myeongryeong(alts, z, tg, dap) { return }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) "그럼 가자", "어 가자" — 가자를 떼고 남은 것이 한 마디(맞장구)이거나 없으면 찾지 않고 이름을 여쭘
         let qz0 = MalSajeon.ttuk(q)
         if gagiMal && tg == nil && (qz0.isEmpty || MalHagi.geunyangMal(qz0)) {
@@ -3090,8 +3091,17 @@ final class MalHagi: ObservableObject {
             return true
         }
         // 2.134.0 (261123) 「드라이빙 모드 켜 줘」, 「드라이빙 모드 꺼 줘」
-        if z.contains("드라이빙") && (z.contains("켜") || z.contains("꺼") || z.contains("끄")) {
-            let on = z.contains("켜")
+        // 2.504.0 (261212, 이사장님 승인 「1」) 12-12 19시 37분 「드라이빙 모드」·「드라이빙 모드로 가자」를 알아듣지 못하고 곳 이름으로 찾던 일 —
+        //   「켜」·「꺼」가 없어도 드라이빙 모드 말이면 켬. 「켜져 있어?」처럼 물으시면 지금 켜졌는지 꺼졌는지 말씀드림
+        if (z.contains("드라이빙") || z.contains("드라이브모드")) && z.count <= 16 {
+            if z.contains("켜져") || z.contains("꺼져") || z.contains("켜졌") || z.contains("꺼졌") || z.contains("상태") {
+                let jigeum = Seoljeong.shared.deuraibing
+                Girok.shared.namgi("deuraibing_mureum", ["on": jigeum])
+                dap(jigeum ? "드라이빙 모드는 지금 켜져 있습니다. 끄시려면 드라이빙 모드 꺼 줘라고 말씀하십시오."
+                           : "드라이빙 모드는 지금 꺼져 있습니다. 켜시려면 드라이빙 모드 켜 줘라고 말씀하십시오.", false)
+                return true
+            }
+            let on = !(z.contains("꺼") || z.contains("끄") || z.contains("그만") || z.contains("해제"))
             Seoljeong.shared.deuraibing = on
             Girok.shared.namgi("deuraibing_kyeogi", ["on": on])
             dap(on ? "드라이빙 모드를 켭니다. 차로 가는 길 안내가 시작되면 지나는 큰길과 다리, 걸리는 시간을 미리 들려 드리고, 더 빠르거나 짧은 길이 있으면 함께 알려 드립니다."
