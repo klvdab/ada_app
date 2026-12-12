@@ -907,7 +907,7 @@ final class MalHagi: ObservableObject {
     }
 
     /// 「제주국제공항으로」·「센트럴시티로」 — 받침 따라 으로/로(ㄹ 받침은 로), 괄호는 뺌
-    static func euro(_ w0: String) -> String {
+    static func malEuro(_ w0: String) -> String {
         let w = w0.replacingOccurrences(of: "\\s*\\(.*\\)", with: "", options: .regularExpression)
         guard let c = w.unicodeScalars.last, (0xAC00...0xD7A3).contains(c.value) else { return w + "로" }
         let bat = (c.value - 0xAC00) % 28
@@ -1030,13 +1030,13 @@ final class MalHagi: ObservableObject {
         let ck = h.chatgi.replacingOccurrences(of: "\\(.*\\)", with: "", options: .regularExpression).replacingOccurrences(of: "[^가-힣]", with: "", options: .regularExpression)
         if !chul {
             pj.dochak = ck; pj.dochakIreum = h.ireum; pj.hubo = []; pyoJul = pj
-            pyoMutgi(4, ap + "\(MalHagi.euro(h.ireum)) 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
+            pyoMutgi(4, ap + "\(MalHagi.malEuro(h.ireum)) 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
             return
         }
         pj.chul = ck; pyoJul = nil
         let s2 = "\(pj.nal) \(ck)에서 \(pj.dochak) 가는 \(pj.tal == "배편" ? "여객선 표" : pj.tal) 알아봐 줘"
         Girok.shared.namgi("pyo_chul", ["chul": ck, "dochak": pj.dochak, "tal": pj.tal])
-        let apMal = ap + "\(h.ireum)에서 \(MalHagi.euro(pj.dochakIreum)), \(pj.nalMal)입니다. 이제 좌석이 있는지 확인하겠습니다. "
+        let apMal = ap + "\(h.ireum)에서 \(MalHagi.malEuro(pj.dochakIreum)), \(pj.nalMal)입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = Date()
         var cheot = true
         let dap2: (String, Bool) -> Void = { m, ieo in

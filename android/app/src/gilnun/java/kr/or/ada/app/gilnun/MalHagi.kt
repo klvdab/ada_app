@@ -840,7 +840,7 @@ object MalHagi {
     }
 
     /** 「제주국제공항으로」·「센트럴시티로」 — 받침 따라 으로/로(ㄹ 받침은 로), 괄호는 뺌 */
-    private fun euro(w0: String): String {
+    private fun malEuro(w0: String): String {
         val w = w0.replace(Regex("\\s*\\(.*\\)"), "")
         val c = w.lastOrNull() ?: return w
         if (c !in '\uAC00'..'\uD7A3') return w + "로"
@@ -962,13 +962,13 @@ object MalHagi {
         val ck = h.second.replace(Regex("\\(.*\\)"), "").replace(Regex("[^가-힣]"), "")
         if (!chul) {
             pj.dochak = ck; pj.dochakIreum = h.first; pj.hubo = emptyList()
-            pyoMutgi(4, ap + "${euro(h.first)} 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
+            pyoMutgi(4, ap + "${malEuro(h.first)} 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
             return
         }
         pyoJul = null
         val s2 = "${pj.nal} ${ck}에서 ${pj.dochak} 가는 ${if (pj.tal == "배편") "여객선 표" else pj.tal} 알아봐 줘"
         Girok.namgi("pyo_chul", mapOf("chul" to ck, "dochak" to pj.dochak, "tal" to pj.tal))
-        val apMal = ap + "${h.first}에서 ${euro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
+        val apMal = ap + "${h.first}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = System.currentTimeMillis()
         var cheot = true
         val dap2: (String, Boolean) -> Unit = { m, ieo ->
