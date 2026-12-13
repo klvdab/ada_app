@@ -106,6 +106,8 @@ final class MalHagi: ObservableObject {
         var dan = 0; var hubo: [(ireum: String, chatgi: String)] = []; var mureum = ""; var ttae = Date()
     }
     private var pyoJul: PyoJul?
+    /// 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 탈것 말 없이 「제주 가는 거 예매해 줘」 — 무엇으로 가실지 여쭌 처음 말과 때
+    private var talMureum: (mal: String, ttae: Date)?
     private var pyoSijakTtae: Date?
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「알아보는 중입니다」를 기다리는 명령 번호(대답이 나오면 0)
     private var araboGidarim = 0
@@ -863,9 +865,38 @@ final class MalHagi: ObservableObject {
     ///   ①번호만(「1번」, 「1번이요」), 내용만(「대한항공 10시」, 「10시 거」), 둘 다(「1번 대한항공 10시」 — 번호를 따름) — 「1번」이 곳 찾기로 빠지던 일
     ///   ②찾은 뒤 「예매해 줘」만 하시면 새 표 묻기를 시작하지 않고 찾은 결과를 지킨 채 무엇을 고를지 여쭘 — 찾은 결과가 지워지던 일
     private func chajeunGoreugi(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
+        // 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만(앞서 찾은 목록의 다른 편을 다시 열던 일)
+        let yd = YemaeDoumi.shared
+        if yd.chapyeon != nil, yd.web != nil {
+            let kkeunMal = ["예매끝", "예매그만", "예매취소", "예매닫", "창닫", "닫아", "닫기", "그만"].contains(where: { z.contains($0) }) && z.count <= 10
+            if kkeunMal {
+                Girok.shared.namgi("yemae_mal_dakgi", [:])
+                yd.dakgi()
+                dap(yd.chapyeon == nil ? "예매 창을 닫았습니다." : "", false)   // 고른 뒤면 일정에 넣을지 여쭘(그 말은 예매 도우미가 함)
+                return true
+            }
+            if !yd.gari.isEmpty {
+                var gol: String? = nil
+                if z.contains("비회원") { gol = yd.gari.first { $0.contains("비회원") } }
+                else if z.contains("회원") { gol = yd.gari.first { $0.contains("회원") && !$0.contains("비회원") } }
+                else if let r = z.range(of: "^[0-9]{1,2}", options: .regularExpression), let n = Int(z[r]), n >= 1, n <= yd.gari.count { gol = yd.gari[n - 1] }
+                if let g = gol {
+                    Girok.shared.namgi("yemae_mal_goreum", ["gol": g])
+                    dap("\(g)을 고릅니다.", false)
+                    yd.gilGoreugi(g)
+                    return true
+                }
+            }
+            if z.range(of: "^[0-9]{1,2}번?", options: .regularExpression) != nil || z.range(of: "[0-9]{1,2}시", options: .regularExpression) != nil {
+                dap("지금은 \(yd.chapyeon?.ireum ?? "") 예매 창이 열려 있습니다." + (yd.gari.isEmpty ? "" : " 화면 위 고르기는 \(yd.gari.joined(separator: ", ")) 가운데 말씀해 주십시오.") + " 다른 편을 고르시려면 먼저 예매 끝이라고 말씀하십시오.", true)
+                return true
+            }
+            return false
+        }
         if z.contains("에서") { return false }
         let hj = HanggongJosa.shared
-        let josa = !hj.gyeolgwa.isEmpty && Date().timeIntervalSince(hj.gyeolgwaTtae) < 1800
+        // 2.504.0 (261213-I113) 가장 나중에 찾은 결과만 — 비행기를 한꺼번에 찾은 뒤 버스를 새로 찾았으면 비행기 목록은 쓰지 않음
+        let josa = !hj.gyeolgwa.isEmpty && Date().timeIntervalSince(hj.gyeolgwaTtae) < 1800 && hj.gyeolgwaTtae >= YemaeDoumi.shared.majimakTtae
         let ttanJul = ["출구", "버스", "호선", "게이트", "번지", "번길", "번째", "번호", "방", "칸", "문"]
         if josa {
             if hj.boyeojun.isEmpty { hj.boyeojun = hj.gyeolgwa }
@@ -915,7 +946,7 @@ final class MalHagi: ObservableObject {
                 }
             }
             // ② 「예매해 줘」만 — 찾은 결과를 지키고 여쭘
-            if z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil {
+            if z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫"].contains(where: { z.contains($0) }) {
                 Girok.shared.namgi("josa_goreum_yeojjum", [:])
                 dap("어느 편을 예매할까요? 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다.", true); return true
             }
@@ -923,7 +954,7 @@ final class MalHagi: ObservableObject {
         }
         // ② 버스·배·비행기 시각 찾기 뒤 20분 안에 「예매해 줘」만 — 찾은 결과를 지키고 몇 시를 고를지 여쭘
         if let mc = YemaeDoumi.shared.majimakChatgi, Date().timeIntervalSince(YemaeDoumi.shared.majimakTtae) < 1200,
-           z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil,
+           z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫"].contains(where: { z.contains($0) }),
            !["기차", "케이티엑스", "ktx", "열차"].contains(where: { z.lowercased().contains($0) }) {
             let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차")
             if mc.sigan.isEmpty { return false }
@@ -937,6 +968,16 @@ final class MalHagi: ObservableObject {
 
     /// 2.504.0 (12-12) 표 찾기에서 떠나는 곳이 빠진 말 — 가실 곳·탈것·날짜를 뽑아 두고 떠나는 곳만 여쭘
     private func pyoMureumHagi(_ t: String, _ z: String, _ dap: @escaping (String, Bool) -> Void) {
+        // 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 탈것 말이 없으면 고속버스로 정하지 않음 — 공항이면 비행기, 섬이면 비행기·여객선 가운데, 모르면 넷 가운데 여쭘(「제주공항 가는 거 예매해 줘」를 고속버스로 찾던 일)
+        let talMal = ["비행기", "항공", "기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx", "여객선", "배편", "가는배", "뱃표", "배표", "시외버스", "고속버스", "버스"]
+        if !talMal.contains(where: { z.lowercased().contains($0) }) {
+            if z.contains("공항") { pyoMureumHagi(t + " 비행기표", z + "비행기표", dap); return }
+            let seom = ["제주", "울릉", "백령", "흑산", "홍도", "거문도", "연평", "덕적", "추자", "우도", "독도"].contains(where: { z.contains($0) })
+            talMureum = (t, Date())
+            Girok.shared.namgi("pyo_tal_mureum", ["seom": seom])
+            dap(seom ? "비행기와 여객선 가운데 무엇으로 가십니까?" : "비행기, 고속버스, 시외버스, 여객선 가운데 무엇으로 가십니까?", true)
+            return
+        }
         let tal: String
         if z.contains("비행기") || z.contains("항공") { tal = "비행기표" }
         else if ["기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx"].contains(where: { z.contains($0) }) { tal = "기차" }
@@ -1543,6 +1584,18 @@ final class MalHagi: ObservableObject {
             return
         }
         // 2.504.0 (261213-I110, 이사장님 15시 18분 「1」) 찾은 결과에서 고르기 — 번호만·내용만·둘 다, 「예매해 줘」만 하시면 찾은 결과를 지키고 여쭘
+        // 2.504.0 (261213-I113) 무엇으로 가실지 여쭌 대답
+        if let tm = talMureum {
+            talMureum = nil
+            if Date().timeIntervalSince(tm.ttae) < 120 {
+                if z.contains("그만") || z.contains("취소") { dap("표 예매를 그만두겠습니다.", false); return }
+                let dap2: String? = (z.contains("비행기") || z.contains("항공")) ? "비행기표" : (z.contains("시외") ? "시외버스표" : (z.contains("고속") || z.contains("버스") ? "고속버스표" : (z.contains("배") || z.contains("여객선") ? "여객선" : nil)))
+                if let d = dap2 { let t2 = tm.mal + " " + d; pyoMureumHagi(t2, MalSajeon.ttuk(t2), dap); return }
+                talMureum = (tm.mal, Date())
+                dap("비행기, 고속버스, 시외버스, 여객선 가운데 하나로 말씀해 주십시오.", true)
+                return
+            }
+        }
         if pyoJul == nil, chajeunGoreugi(z, dap) { return }
         // 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」) 표 예매 묻고 답하기의 대답 — 언제·어디로·고르기·어디서·고르기
         if var pj = pyoJul {
