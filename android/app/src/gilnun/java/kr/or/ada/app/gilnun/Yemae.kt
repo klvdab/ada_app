@@ -57,11 +57,34 @@ object YemaeDoumi {
     private var chaeumDaebon = ""
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
+    /** 2.504.0 (261213-A111, 이사장님 15시 53분·56분 「1」, 아이폰과 같음) 항공사 창을 연 뒤 길눈이 채우는 동안 — 「만지지 마시고 기다려 주세요」, 가운데 음 1초마다, 손이 닿아도 받지 않음 */
+    var gidarim = false
+    private var gidarimBun = 0
+    /** 이용자 차례가 된 단계 — 여기서 기다림을 끝냄 */
+    private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum")
+
+    private fun gidarimSijak() {
+        gidarim = true; gidarimBun++
+        val my = gidarimBun
+        fun dolgi() { main.postDelayed({ if (gidarim && my == gidarimBun) { Eum.josaDan(4); dolgi() } }, 1000) }
+        main.postDelayed({ if (gidarim && my == gidarimBun) { Eum.josaDan(4); dolgi() } }, 4000)
+        main.postDelayed({
+            if (gidarim && my == gidarimBun) {
+                Girok.namgi("yemae_gidarim_sigan", mapOf("jong" to (chapyeon?.jong ?: "")))
+                gidarimKkeut()
+                Sori.mal("길눈이 더 진행하지 못했습니다. 이제 화면을 직접 쓰셔도 됩니다.")
+            }
+        }, 120000)
+    }
+
+    fun gidarimKkeut() { if (gidarim) { gidarim = false; gidarimBun++ } }
 
     fun sijak(c: YemaeChapyeon) {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
-        Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
+        gidarimKkeut()
+        if (c.jong.startsWith("hanggong")) { Sori.mal("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요."); gidarimSijak() }
+        else Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
@@ -118,6 +141,7 @@ object YemaeDoumi {
             MalHagi.hwalseong?.get()?.dasiGeurigi()
             return
         }
+        gidarimKkeut()
         try { CookieManager.getInstance().flush() } catch (_: Exception) {}   // 로그인이 폰 안에 남게
         chapyeon = null; web?.destroy(); web = null; iljeongMureum = false; doDal = false
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
@@ -181,6 +205,7 @@ object YemaeDoumi {
             Handler(Looper.getMainLooper()).post {
                 jadong = o.optBoolean("jadong", false)
                 allim = mal
+                if (gidarim && dangye in isyongjaDangye) gidarimKkeut()   // 2.504.0 (261213-A111) 이용자 차례 — 음 멈춤, 화면 받음
                 if (dangye == "jari") {
                     val a = o.optJSONArray("binjari"); val l = ArrayList<Int>()
                     if (a != null) for (i in 0 until a.length()) l.add(a.optInt(i))
@@ -235,11 +260,20 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
             if (android.os.Build.VERSION.SDK_INT >= 26) w.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
+            // 2.504.0 (261213-A111, 이사장님 15시 56분 「1」) 항공사 예매 화면도 컴퓨터 화면으로 — 휴대폰이면 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 함
+            if (d.chapyeon?.jong?.startsWith("hanggong") == true) {
+                w.settings.userAgentString = HanggongJosa.KEOM_UA
+                w.settings.useWideViewPort = true
+                w.settings.loadWithOverviewMode = true
+            }
+            // 2.504.0 (261213-A111) 길눈이 채우는 동안에는 손이 닿아도 받지 않음
+            w.setOnTouchListener { _, _ -> d.gidarim }
             w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
             w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.neoki(v) } }
             w.webChromeClient = object : WebChromeClient() {
                 override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean {
                     if (d.jadong && !d.jikjeop) { result.confirm(); return true }
+                    d.gidarimKkeut()
                     d.hwaginKkeut = result; d.hwagin = message
                     Sori.mal("누리집이 묻습니다. $message 예 또는 아니요를 누르십시오.")
                     MalHagi.hwalseong?.get()?.dasiGeurigi()
@@ -270,7 +304,7 @@ object HanggongJosa {
     /** 2.504.0 (261213-A111, 이사장님 12-13 14시 57분 「1」, 아이폰과 같음) 서버가 찾는 곳 — 나머지는 항공사가 서버를 막아 폰이 찾음 */
     private val seobeoJong = setOf("hanggong", "hanggong_rs")
     /** 2.504.0 (261213-A111) 폰은 컴퓨터 화면으로 엶(크롬 「데스크톱 사이트」와 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일 */
-    private const val KEOM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    const val KEOM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     private const val GIDARIM = 110000L
     private val main = Handler(Looper.getMainLooper())
     private val webs = ArrayList<Pair<String, WebView>>()

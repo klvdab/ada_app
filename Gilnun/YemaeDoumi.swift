@@ -53,11 +53,23 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음
     private var chaeumDaebon = ""
     weak var web: WKWebView?
+    /// 2.504.0 (261213-I110, 이사장님 15시 53분·56분 「1」) 항공사 창을 연 뒤 길눈이 채우는 동안 — 「만지지 마시고 기다려 주세요」, 가운데 음 1초마다, 손이 닿아도 받지 않음
+    @Published var gidarim = false
+    private var gidarimTimer: Timer?
+    private var gidarimBun = 0
+    /// 이용자 차례가 된 단계(고르기·동의·직접·자리·탑승객·결제·없음) — 여기서 기다림을 끝냄
+    static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum"]
 
     func sijak(_ c: YemaeChapyeon) {
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
-        SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
+        gidarimKkeut()
+        if c.jong.hasPrefix("hanggong") {
+            SoriEngine.shared.mal("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
+            gidarimSijak()
+        } else {
+            SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채워 드립니다.")
+        }
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
@@ -70,6 +82,34 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
                 await MainActor.run { self.chaeumDaebon = s; if let w = self.web { self.neoki(w) } }
             }
         }
+    }
+
+    /// 2.504.0 (261213-I110) 기다림 시작 — 말이 끝날 즈음(4초 뒤)부터 가운데 음(솔)을 1초마다, 2분이 지나도 이용자 차례가 오지 않으면 풀고 알림
+    private func gidarimSijak() {
+        gidarim = true; gidarimBun += 1
+        let my = gidarimBun
+        web?.isUserInteractionEnabled = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self = self, self.gidarim, self.gidarimBun == my else { return }
+            self.gidarimTimer?.invalidate()
+            self.gidarimTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                guard let self = self, self.gidarim else { return }
+                SoriEngine.shared.sori(.josaDan(4))
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
+            guard let self = self, self.gidarim, self.gidarimBun == my else { return }
+            Girok.shared.namgi("yemae_gidarim_sigan", ["jong": self.chapyeon?.jong ?? ""])
+            self.gidarimKkeut()
+            SoriEngine.shared.mal("길눈이 더 진행하지 못했습니다. 이제 화면을 직접 쓰셔도 됩니다.")
+        }
+    }
+
+    /// 2.504.0 (261213-I110) 기다림 끝 — 음을 멈추고 화면을 다시 받음
+    func gidarimKkeut() {
+        gidarimTimer?.invalidate(); gidarimTimer = nil
+        if gidarim { gidarim = false; gidarimBun += 1 }
+        web?.isUserInteractionEnabled = true
     }
 
     /// 누리집 화면마다 값과 대본을 넣음
@@ -137,6 +177,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             SoriEngine.shared.mal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
             return
         }
+        gidarimKkeut()
         chapyeon = nil; web = nil; iljeongMureum = false; doDal = false
         GilGil.shared.cheotHwamyeon()
     }
@@ -200,6 +241,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
             self.allim = mal
+            if self.gidarim && YemaeDoumi.isyongjaDangye.contains(dangye) { self.gidarimKkeut() }   // 2.504.0 (261213-I110) 이용자 차례 — 음 멈춤, 화면 받음
             if dangye == "jari" {
                 self.binjari = ((o["binjari"] as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.intValue ?? Int("\($0)") }
                 self.jariDangye = true
@@ -235,6 +277,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         if jadong && !jikjeop { completionHandler(true); return }
+        gidarimKkeut()
         hwaginKkeut = completionHandler
         hwagin = message
         SoriEngine.shared.mal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
@@ -261,9 +304,14 @@ struct YemaeWeb: UIViewRepresentable {
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
+        // 2.504.0 (261213-I110, 이사장님 15시 56분 「1」) 항공사 예매 화면도 컴퓨터 화면으로 — 휴대폰이면 에어부산·트리니티·파라타가 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 함
+        let hanggong = YemaeDoumi.shared.chapyeon?.jong.hasPrefix("hanggong") ?? false
+        if hanggong { cf.defaultWebpagePreferences.preferredContentMode = .desktop }
         let w = WKWebView(frame: .zero, configuration: cf)
+        if hanggong { w.customUserAgent = HanggongJosa.keomUA }
         w.navigationDelegate = YemaeDoumi.shared
         w.uiDelegate = YemaeDoumi.shared
+        w.isUserInteractionEnabled = !YemaeDoumi.shared.gidarim
         YemaeDoumi.shared.web = w
         if let u = URL(string: YemaeDoumi.shared.chapyeon?.juso ?? "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
         return w

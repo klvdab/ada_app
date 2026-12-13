@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261213-A111"
+    const val bild = "261213-A112"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261213-A112", "2026-12-13", listOf(
+            "에어부산 예매 시험(이사장님 2026-12-13 15시 49분)에서 고친 것(이사장님 15시 56분 「1」)",
+            "⑧항공사 예매 화면도 컴퓨터 화면으로 엶 — 휴대폰 화면이면 에어부산이 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 하던 일(12-13 15시 47분 시험)",
+            "⑨항공사 창을 열면 「창을 열었습니다. 화면을 만지지 마시고 기다려 주세요」, 길눈이 채우는 동안 가운데 음을 1초마다, 그동안 화면에 손이 닿아도 받지 않음. 이용자 차례(회원·비회원 고르기, 로그인 등)가 되면 음을 멈추고 화면을 받음. 2분이 지나도 차례가 오지 않으면 풀고 알림(이사장님 15시 53분)"
+        )),
         Gochim("2.504.0", "261213-A111", "2026-12-13", listOf(
             "비행기 빈자리 찾기 고침(이사장님 2026-12-13 14시 57분·15시 4분 「1」)",
             "①대한항공·에어서울은 협회 서버가 찾음(나머지 항공사는 서버를 막아 폰이 찾음). 서버가 답하지 않으면 그 두 곳도 폰이 직접 엶",
