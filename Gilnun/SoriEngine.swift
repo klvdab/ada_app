@@ -12,7 +12,7 @@ enum MalGeup: Int {
     case gyeonggo = 2  // 경고 — 줄 맨 앞, 끌 수 없음
 }
 
-enum SoriJong {
+enum SoriJong: Equatable {
     case hwaksin   // 제대로 가고 있음
     case gyeonggo  // 조심
     case dochak    // 도착
@@ -24,6 +24,9 @@ enum SoriJong {
     case bikyeo    // 반 걸음 비켜남 — 가운데 소리
     case beoseo    // 한 걸음 벗어남 — 낮은 두 소리
     case doraom    // 점지도 위로 돌아옴 — 오르는 두 소리
+    // 2.504.0 (261213-I110, 이사장님 12-13 15시 4분 「1」) 비행기 빈자리 찾기 진행 음향 — 항공사 하나 끝날 때마다 한 단계 높게, 늦으면 같은 음을 1초마다
+    case josaDan(Int)  // 0~7 단계(도·레·미·파·솔·라·시·높은 도)
+    case josaKkeut     // 다 찾음 — 오르는 세 음
 }
 
 final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
@@ -617,12 +620,17 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         case .bikyeo: data = SoriEngine.wav([(700, 0.12)]); gil = 0.15
         case .beoseo: data = SoriEngine.wav([(330, 0.2), (0, 0.07), (247, 0.26)]); gil = 0.55
         case .doraom: data = SoriEngine.wav([(880, 0.08), (0, 0.04), (1320, 0.1)]); gil = 0.25
+        case .josaDan(let d):
+            let gyeong: [Double] = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5]
+            data = SoriEngine.wav([(gyeong[max(0, min(7, d))], 0.12)]); gil = 0.15
+        case .josaKkeut: data = SoriEngine.wav([(1046.5, 0.1), (0, 0.03), (1318.5, 0.1), (0, 0.03), (1568.0, 0.25)]); gil = 0.55
         }
         DispatchQueue.main.async {
             // 명령을 듣는 동안에는 걷는 안내의 작은 소리를 내지 않음(마이크를 지킴) — 경고와 말로 하기 소리는 냄
             if self.myeongryeongDeutneunJung && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong { return }
             // 2.12.0 짧은 확신음은 하이 길눈 듣기를 닫지 않고, 듣는 중이면 소리 자리도 건드리지 않음
-            let jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin)
+            var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin)
+            if case .josaDan = j { jjalbeun = true }   // 2.504.0 (261213-I110) 찾기 진행 음향도 짧은 소리 — 듣기(「그만」)를 닫지 않음
             let deutneun = jjalbeun && MalDeutgi.shared.dolgoItda
             if j != .deutgi && j != .ttaeng && j != .dingdong && !jjalbeun { self.hanunMal = ""; self.malSijakHook?() }
             if deutneun {

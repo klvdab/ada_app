@@ -61,7 +61,31 @@ object Eum {
             if (Sori.malAnham) return@post   // 2.6.0 긴급통화 중에는 알림 소리도 내지 않음(아이폰과 같음)
             if (Sori.deutneunJung && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG) return@post
             val s = gotgan.getOrPut(j) { mandeulgi(jogak(j)) }
-            if (s.isEmpty()) return@post
+            teulgi(s)
+        }
+    }
+
+    // 2.504.0 (261213-A111, 이사장님 12-13 15시 4분 「1」, 아이폰 SoriJong.josaDan·josaKkeut 과 같은 값) 비행기 빈자리 찾기 진행 음향
+    //   항공사 하나 끝날 때마다 한 단계 높게(도·레·미·파·솔·라·시·높은 도), 그사이 같은 음을 1초마다. 다 찾으면 오르는 세 음
+    private val josaGyeong = doubleArrayOf(523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5)
+    private val josaGotgan = HashMap<Int, ShortArray>()
+    fun josaDan(d: Int) {
+        main.post {
+            if (Sori.malAnham || Sori.deutneunJung) return@post   // 말씀을 듣는 동안(「그만」)은 쉼
+            val k = d.coerceIn(0, 7)
+            teulgi(josaGotgan.getOrPut(k) { mandeulgi(listOf(josaGyeong[k] to 0.12)) })
+        }
+    }
+    fun josaKkeut() {
+        main.post {
+            if (Sori.malAnham) return@post
+            teulgi(josaGotgan.getOrPut(99) { mandeulgi(listOf(1046.5 to 0.1, 0.0 to 0.03, 1318.5 to 0.1, 0.0 to 0.03, 1568.0 to 0.25)) })
+        }
+    }
+
+    private fun teulgi(s: ShortArray) {
+        run {
+            if (s.isEmpty()) return
             try {
                 val t = AudioTrack.Builder()
                     .setAudioAttributes(

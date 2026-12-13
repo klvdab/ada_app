@@ -331,16 +331,29 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     /// 항공사 이름 → 예매 도우미 종류(대본)
     static let jongMap: [String: String] = ["대한항공": "hanggong", "아시아나항공": "hanggong", "제주항공": "hanggong_7c", "진에어": "hanggong_lj", "티웨이항공": "hanggong_tw", "트리니티항공": "hanggong_tw", "에어부산": "hanggong_bx", "에어서울": "hanggong_rs", "이스타항공": "hanggong_ze", "파라타항공": "hanggong_we", "플라이강원": "hanggong_we"]
     static let ireumMap: [String: String] = ["hanggong": "대한항공", "hanggong_7c": "제주항공", "hanggong_lj": "진에어", "hanggong_tw": "트리니티항공", "hanggong_bx": "에어부산", "hanggong_rs": "에어서울", "hanggong_ze": "이스타항공", "hanggong_we": "파라타항공"]
+    /// 2.504.0 (261213-I110, 이사장님 12-13 14시 57분 「1」) 서버가 찾는 곳 — 나머지는 항공사가 서버를 막아 폰이 찾음
+    static let seobeoJong: Set<String> = ["hanggong", "hanggong_rs"]
+    /// 2.504.0 (261213-I110) 폰은 컴퓨터 화면으로 엶(사파리 「데스크톱 웹사이트 요청」과 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일
+    static let keomUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
+    static let gidarimCho = 110.0
 
     private var webs: [WKWebView] = []
     private var jongOf: [ObjectIdentifier: String] = [:]
     private var daebon: [String: String] = [:]
     private var namun: Set<String> = []
+    private var moduSu = 0
     private var mok: [JosaPyeon] = []
     private var mot: [String] = []
     private var pJson = ""
-    private var kkeut: ((String) -> Void)?
+    private var kkeut: ((String) -> Void)? = nil
     private var bun = 0
+    private var sigyeBun = 0
+    private var seobeoGidarim = false
+    private var eumTimer: Timer? = nil
+    private var jeonIdle = false
+    private var dwiroGam = false
+    private var jusoOf: [String: String] = [:]
+    private var seobeoBon: Set<String> = []
     private(set) var dolgo = false
     /// 마지막 결과(싼 순)와 지금 좁힌 목록·읽은 자리
     var gyeolgwa: [JosaPyeon] = []
@@ -349,47 +362,176 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     var gyeolgwaTtae = Date.distantPast
     var chul = "", dochak = "", nal = ""
 
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(dwiroGa), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(apeuroOm), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
     /// hoesa: 그 노선에서 찾은 항공사 이름들. kkeut: 다 모은 뒤 읽을 말
     func sijak(chul: String, dochak: String, nal: String, hoesa: [String], kkeut: @escaping (String) -> Void) {
-        if dolgo { kkeut("지금 항공사들을 찾고 있습니다. 조금만 기다려 주십시오."); return }
+        if dolgo { kkeut("지금 빈자리를 찾고 있습니다. 조금만 기다려 주십시오."); return }
         var jongs: [String] = []
         for h in hoesa { if let j = HanggongJosa.jongMap[h], !jongs.contains(j) { jongs.append(j) } }
         if jongs.isEmpty { jongs = ["hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"] }
         self.chul = chul; self.dochak = dochak; self.nal = nal
-        self.kkeut = kkeut; mok = []; mot = []; namun = Set(jongs); dolgo = true; bun += 1
+        self.kkeut = kkeut; mok = []; mot = []; namun = Set(jongs); moduSu = jongs.count; dolgo = true; bun += 1; dwiroGam = false; jusoOf = [:]
         let p: [String: Any] = ["chul": chul, "dochak": dochak, "nal": nal, "sigan": "", "maesu": "1", "josa": true]
         pJson = (try? JSONSerialization.data(withJSONObject: p)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         Girok.shared.namgi("josa_sijak", ["chul": chul, "dochak": dochak, "su": String(jongs.count)])
+        // 2.504.0 (261213-I110) 찾는 동안 화면이 꺼지지 않게(꺼지면 아이폰이 누리집을 멈춤)
+        jeonIdle = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        eumSijak()
         let myBun = bun
-        for j in jongs {
-            let c = YemaeChapyeon(chulK: "", chul: chul, dochakK: "", dochak: dochak, nal: nal, sigan: "", jong: j)
-            Task {
-                if self.daebon[j] == nil, let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) { await MainActor.run { self.daebon[j] = s } }
-                await MainActor.run { if self.bun == myBun { self.yeolgi(j, c.juso) } }
-            }
-        }
-        // 1분 50초가 지나도 안 온 항공사는 이번에 보지 못한 것으로(12-12 폰 시험에서 1분 15초 안에 여섯·일곱 곳이 못 들어와 늘림)
-        // 45초에 아직 찾는 중이면 「지금까지 몇 곳」을 한 번 알림 — 조용히 기다리게 하지 않음(이사장님 12-12 14시 40분)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
-            guard let self = self, self.bun == myBun, self.dolgo, !self.namun.isEmpty else { return }
-            let da = jongs.count - self.namun.count
-            MalHagi.shared.jungganMal("아직 항공사 누리집을 살피는 중입니다. \(jongs.count)곳 가운데 \(da)곳을 마쳤습니다. 조금만 더 기다려 주십시오.")
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 110) { [weak self] in
-            guard let self = self, self.bun == myBun, self.dolgo else { return }
-            for j in self.namun { self.mot.append(HanggongJosa.ireumMap[j] ?? j) }
-            self.namun = []; self.majim()
+        let seobeo = jongs.filter { HanggongJosa.seobeoJong.contains($0) }
+        let pon = jongs.filter { !HanggongJosa.seobeoJong.contains($0) }
+        for j in pon { ponYeolgi(j, myBun) }
+        if !seobeo.isEmpty { seobeoChatgi(seobeo, myBun) }
+        sigyeGeolgi(myBun)
+    }
+
+    /// 2.504.0 (261213-I110) 「그만」 — 찾기를 멈추고 아무것도 읽지 않음
+    func geuman() {
+        guard dolgo else { return }
+        bun += 1
+        dolgo = false; seobeoGidarim = false
+        for w in webs { dateum(w) }
+        webs = []; namun = []
+        eumKkeum()
+        UIApplication.shared.isIdleTimerDisabled = jeonIdle
+        kkeut = nil
+        Girok.shared.namgi("josa_geuman", [:])
+    }
+
+    private func ponYeolgi(_ j: String, _ myBun: Int) {
+        let c = YemaeChapyeon(chulK: "", chul: chul, dochakK: "", dochak: dochak, nal: nal, sigan: "", jong: j)
+        jusoOf[j] = c.juso
+        Task {
+            if self.daebon[j] == nil, let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) { await MainActor.run { self.daebon[j] = s } }
+            await MainActor.run { if self.bun == myBun && self.namun.contains(j) { self.yeolgi(j, c.juso) } }
         }
     }
 
-    /// 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 누리집이 크기를 재야 해서 실제 크기로
+    /// 기다리는 시간(1분 50초) — 길눈으로 돌아오면 다시 셈
+    private func sigyeGeolgi(_ myBun: Int) {
+        sigyeBun += 1
+        let mySigye = sigyeBun
+        DispatchQueue.main.asyncAfter(deadline: .now() + HanggongJosa.gidarimCho) { [weak self] in
+            guard let self = self, self.bun == myBun, self.sigyeBun == mySigye, self.dolgo else { return }
+            for j in self.namun { self.mot.append(HanggongJosa.ireumMap[j] ?? j) }
+            self.namun = []; self.seobeoGidarim = false; self.majim()
+        }
+    }
+
+    // MARK: 2.504.0 (261213-I110) 서버에 묻기(대한항공·에어서울) — 안 되면 폰이 직접 엶
+
+    private func seobeoChatgi(_ seobeo: [String], _ myBun: Int) {
+        seobeoGidarim = true
+        Task {
+            var id = ""
+            if let d = try? await Tongsin.shared.getSae("/hanggong/sijak", ["chul": self.chul, "dochak": self.dochak, "nal": self.nal]),
+               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let i = o["id"] as? String { id = i }
+            if id.isEmpty {
+                await MainActor.run { self.seobeoMot(seobeo, myBun, "sijak") }
+                return
+            }
+            Girok.shared.namgi("josa_seobeo_sijak", ["su": String(seobeo.count)])
+            await MainActor.run { self.seobeoBon = [] }
+            let sijakTtae = Date()
+            while Date().timeIntervalSince(sijakTtae) < HanggongJosa.gidarimCho - 5 {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if await MainActor.run(body: { self.bun != myBun || !self.dolgo }) { return }
+                guard let d = try? await Tongsin.shared.getSae("/hanggong/bogi", ["id": id]),
+                      let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                let kk = (o["kkeut"] as? [[String: Any]]) ?? []
+                let da = (o["da"] as? Bool) ?? false
+                let l = ((o["mok"] as? [[String: Any]]) ?? []).map { x in
+                    JosaPyeon(hoesa: (x["hoesa"] as? String) ?? "", jong: (x["jong"] as? String) ?? "", sigan: (x["sigan"] as? String) ?? "", pm: (x["pm"] as? String) ?? "",
+                              unim: (x["unim"] as? String) ?? "", won: (x["won"] as? NSNumber)?.intValue ?? 0, seok: (x["seok"] as? NSNumber)?.intValue, unhang: (x["unhang"] as? String) ?? "")
+                }
+                let stop: Bool = await MainActor.run {
+                    guard self.bun == myBun, self.dolgo else { return true }
+                    for k in kk {
+                        guard let j = k["jong"] as? String, !self.seobeoBon.contains(j) else { continue }
+                        self.seobeoBon.insert(j)
+                        if (k["sangtae"] as? String) == "mot" { self.ponYeolgi(j, myBun) }   // 서버가 못 본 곳은 폰이 다시
+                        else { self.namun.remove(j); self.danOllim() }
+                    }
+                    if da {
+                        self.mok += l
+                        self.seobeoGidarim = false
+                        Girok.shared.namgi("josa_seobeo_kkeut", ["su": String(l.count)])
+                        if self.namun.isEmpty { self.majim() }
+                        return true
+                    }
+                    return false
+                }
+                if stop { return }
+            }
+            await MainActor.run { self.seobeoMot(seobeo.filter { !self.seobeoBon.contains($0) }, myBun, "sigan") }
+        }
+    }
+
+    private func seobeoMot(_ js: [String], _ myBun: Int, _ wae: String) {
+        guard bun == myBun, dolgo else { return }
+        Girok.shared.namgi("josa_seobeo_mot", ["wae": wae])
+        seobeoGidarim = false
+        for j in js where namun.contains(j) { ponYeolgi(j, myBun) }
+        if namun.isEmpty { majim() }
+    }
+
+    // MARK: 2.504.0 (261213-I110) 앞화면 지키기 — 뒤로 가거나 잠기면 아이폰이 누리집을 멈추므로, 돌아오면 남은 곳을 다시 엶
+
+    @objc private func dwiroGa() {
+        if dolgo { dwiroGam = true; Girok.shared.namgi("josa_dwiro", ["namun": String(namun.count)]) }
+    }
+
+    @objc private func apeuroOm() {
+        guard dolgo, dwiroGam else { return }
+        dwiroGam = false
+        let myBun = bun
+        let dasi = webs.compactMap { jongOf[ObjectIdentifier($0)] }
+        for w in webs { dateum(w) }
+        webs = []
+        for j in dasi where namun.contains(j) { if let u = jusoOf[j] { yeolgi(j, u) } }
+        sigyeGeolgi(myBun)
+        Girok.shared.namgi("josa_dasi", ["su": String(dasi.count)])
+        MalHagi.shared.jungganMal("화면을 켜 두셔야 찾을 수 있습니다.")
+    }
+
+    // MARK: 2.504.0 (261213-I110) 진행 음향 — 한 곳 끝날 때마다 한 단계 높게, 그사이 같은 음을 1초마다
+
+    private var danSu: Int { max(0, moduSu - namun.count) }
+    private func eumDan() -> Int { moduSu <= 1 ? 0 : min(7, danSu * 7 / max(1, moduSu - 1)) }
+
+    private func eumSijak() {
+        eumTimer?.invalidate()
+        SoriEngine.shared.sori(.josaDan(0))
+        eumTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self = self, self.dolgo else { return }
+            SoriEngine.shared.sori(.josaDan(self.eumDan()))
+        }
+    }
+
+    private func danOllim() {
+        guard dolgo, !namun.isEmpty else { return }
+        eumTimer?.fireDate = Date().addingTimeInterval(1.0)
+        SoriEngine.shared.sori(.josaDan(eumDan()))
+    }
+
+    private func eumKkeum() { eumTimer?.invalidate(); eumTimer = nil }
+
+    /// 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 2.504.0 (261213-I110) 컴퓨터 화면 크기·데스크톱 누리집으로
     private func yeolgi(_ j: String, _ juso: String) {
         guard daebon[j] != nil, let u = URL(string: juso) else { wanryo(j, nil); return }
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(self, name: "gilnun")
         cf.websiteDataStore = .nonPersistent()   // 조사는 로그인과 상관없이
-        let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: cf)
+        cf.defaultWebpagePreferences.preferredContentMode = .desktop
+        let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 1280, height: 900), configuration: cf)
+        w.customUserAgent = HanggongJosa.keomUA
         w.navigationDelegate = self; w.uiDelegate = self
         w.isUserInteractionEnabled = false; w.accessibilityElementsHidden = true; w.alpha = 0.01
         if let win = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first { win.insertSubview(w, at: 0) }
@@ -429,7 +571,8 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         namun.remove(j)
         if let l = l { mok += l } else { mot.append(HanggongJosa.ireumMap[j] ?? j) }
         if let i = webs.firstIndex(where: { jongOf[ObjectIdentifier($0)] == j }) { let w = webs.remove(at: i); dateum(w) }
-        if namun.isEmpty { majim() }
+        danOllim()
+        if namun.isEmpty && !seobeoGidarim { majim() }
     }
 
     private func dateum(_ w: WKWebView) {
@@ -442,12 +585,17 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         dolgo = false
         for w in webs { dateum(w) }
         webs = []
+        eumKkeum()
+        UIApplication.shared.isIdleTimerDisabled = jeonIdle
         gyeolgwa = mok.sorted { $0.won != $1.won ? $0.won < $1.won : $0.sigan < $1.sigan }
         boyeojun = gyeolgwa; ilgeunSu = 0; gyeolgwaTtae = Date()
         Girok.shared.namgi("josa_kkeut", ["su": String(gyeolgwa.count), "mot": mot.joined(separator: ",")])
         var m = gyeolgwa.isEmpty ? "그날 \(chul)에서 \(dochak) 가는 비행기 가운데 인터넷으로 자리가 남은 편을 찾지 못했습니다." : ilgeum(meori: "\(chul)에서 \(dochak), ")
         if !mot.isEmpty { m += " \(mot.joined(separator: ", "))은 이번에 보지 못했습니다." }
-        kkeut?(m); kkeut = nil
+        // 2.504.0 (261213-I110) 마침 음을 내고 결과를 읽음
+        SoriEngine.shared.sori(.josaKkeut)
+        let k = kkeut; kkeut = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { k?(m) }
     }
 
     static func wonMal(_ n: Int) -> String { let f = NumberFormatter(); f.numberStyle = .decimal; return (f.string(from: NSNumber(value: n)) ?? "\(n)") + "원" }

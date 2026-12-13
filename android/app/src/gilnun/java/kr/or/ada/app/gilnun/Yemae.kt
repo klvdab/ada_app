@@ -267,15 +267,28 @@ data class JosaPyeon(val hoesa: String, val jong: String, val sigan: String, val
 object HanggongJosa {
     val jongMap = mapOf("대한항공" to "hanggong", "아시아나항공" to "hanggong", "제주항공" to "hanggong_7c", "진에어" to "hanggong_lj", "티웨이항공" to "hanggong_tw", "트리니티항공" to "hanggong_tw", "에어부산" to "hanggong_bx", "에어서울" to "hanggong_rs", "이스타항공" to "hanggong_ze", "파라타항공" to "hanggong_we", "플라이강원" to "hanggong_we")
     val ireumMap = mapOf("hanggong" to "대한항공", "hanggong_7c" to "제주항공", "hanggong_lj" to "진에어", "hanggong_tw" to "트리니티항공", "hanggong_bx" to "에어부산", "hanggong_rs" to "에어서울", "hanggong_ze" to "이스타항공", "hanggong_we" to "파라타항공")
+    /** 2.504.0 (261213-A111, 이사장님 12-13 14시 57분 「1」, 아이폰과 같음) 서버가 찾는 곳 — 나머지는 항공사가 서버를 막아 폰이 찾음 */
+    private val seobeoJong = setOf("hanggong", "hanggong_rs")
+    /** 2.504.0 (261213-A111) 폰은 컴퓨터 화면으로 엶(크롬 「데스크톱 사이트」와 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일 */
+    private const val KEOM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    private const val GIDARIM = 110000L
     private val main = Handler(Looper.getMainLooper())
     private val webs = ArrayList<Pair<String, WebView>>()
     private val daebon = HashMap<String, String>()
+    private val jusoOf = HashMap<String, String>()
     private var namun = HashSet<String>()
+    private var moduSu = 0
     private val mok = ArrayList<JosaPyeon>()
     private val mot = ArrayList<String>()
     private var pJson = "{}"
     private var kkeut: ((String) -> Unit)? = null
     private var bun = 0
+    private var sigyeBun = 0
+    private var seobeoGidarim = false
+    private val seobeoBon = HashSet<String>()
+    private var dwiroGam = false
+    private var saengae: android.app.Application.ActivityLifecycleCallbacks? = null
+    private var hwaMyeonJikim: android.app.Activity? = null
     var dolgo = false
     var gyeolgwa: List<JosaPyeon> = emptyList()
     var boyeojun: List<JosaPyeon> = emptyList()
@@ -284,28 +297,160 @@ object HanggongJosa {
     var chul = ""; var dochak = ""; var nal = ""
 
     fun sijak(chul: String, dochak: String, nal: String, hoesa: List<String>, kkeut: (String) -> Unit) {
-        if (dolgo) { kkeut("지금 항공사들을 찾고 있습니다. 조금만 기다려 주십시오."); return }
+        if (dolgo) { kkeut("지금 빈자리를 찾고 있습니다. 조금만 기다려 주십시오."); return }
         val jongs = ArrayList<String>()
         for (h in hoesa) { val j = jongMap[h]; if (j != null && !jongs.contains(j)) jongs.add(j) }
         if (jongs.isEmpty()) jongs.addAll(listOf("hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"))
         this.chul = chul; this.dochak = dochak; this.nal = nal
-        this.kkeut = kkeut; mok.clear(); mot.clear(); namun = HashSet(jongs); dolgo = true; bun++
+        this.kkeut = kkeut; mok.clear(); mot.clear(); namun = HashSet(jongs); moduSu = jongs.size; dolgo = true; bun++; dwiroGam = false; jusoOf.clear()
         pJson = JSONObject().put("chul", chul).put("dochak", dochak).put("nal", nal).put("sigan", "").put("maesu", "1").put("josa", true).toString()
         Girok.namgi("josa_sijak", mapOf("chul" to chul, "dochak" to dochak, "su" to jongs.size.toString()))
+        hwaMyeonJikigi()
+        eumSijak()
         val myBun = bun
-        for (j in jongs) {
-            val c = YemaeChapyeon("", chul, "", dochak, nal, "", 1, j)
-            if (daebon[j] != null) main.post { if (bun == myBun) yeolgi(j, c.juso) }
-            else Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun) yeolgi(j, c.juso) } }
-        }
-        // 1분 15초가 지나도 안 온 항공사는 이번에 보지 못한 것으로
-        // 2.504.0 (12-12, 아이폰과 같음) 45초에 「지금까지 몇 곳」을 한 번 알리고, 1분 50초까지 기다림(폰에서 1분 15초 안에 여러 곳이 못 들어와 늘림)
-        val moduSu = jongs.size
-        main.postDelayed({ if (bun == myBun && dolgo && namun.isNotEmpty()) MalHagi.jungganMal("아직 항공사 누리집을 살피는 중입니다. ${moduSu}곳 가운데 ${moduSu - namun.size}곳을 마쳤습니다. 조금만 더 기다려 주십시오.") }, 45000)
-        main.postDelayed({ if (bun == myBun && dolgo) { for (j in namun) mot.add(ireumMap[j] ?: j); namun.clear(); majim() } }, 110000)
+        for (j in jongs.filter { it !in seobeoJong }) ponYeolgi(j, myBun)
+        val seobeo = jongs.filter { it in seobeoJong }
+        if (seobeo.isNotEmpty()) seobeoChatgi(seobeo, myBun)
+        sigyeGeolgi(myBun)
     }
 
-    /** 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 누리집이 크기를 재야 해서 실제 화면 크기로 */
+    /** 2.504.0 (261213-A111) 「그만」 — 찾기를 멈추고 아무것도 읽지 않음 */
+    fun geuman() {
+        if (!dolgo) return
+        bun++
+        dolgo = false; seobeoGidarim = false
+        for (p in webs) dateum(p.second)
+        webs.clear(); namun.clear()
+        eumKkeum(); hwaMyeonPulgi()
+        kkeut = null
+        Girok.namgi("josa_geuman", emptyMap())
+    }
+
+    private fun ponYeolgi(j: String, myBun: Int) {
+        val c = YemaeChapyeon("", chul, "", dochak, nal, "", 1, j)
+        jusoOf[j] = c.juso
+        if (daebon[j] != null) main.post { if (bun == myBun && namun.contains(j)) yeolgi(j, c.juso) }
+        else Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun && namun.contains(j)) yeolgi(j, c.juso) } }
+    }
+
+    /** 기다리는 시간(1분 50초) — 길눈으로 돌아오면 다시 셈 */
+    private fun sigyeGeolgi(myBun: Int) {
+        sigyeBun++
+        val mySigye = sigyeBun
+        main.postDelayed({
+            if (bun == myBun && sigyeBun == mySigye && dolgo) { for (j in namun) mot.add(ireumMap[j] ?: j); namun.clear(); seobeoGidarim = false; majim() }
+        }, GIDARIM)
+    }
+
+    // 2.504.0 (261213-A111) 서버에 묻기(대한항공·에어서울) — 안 되면 폰이 직접 엶
+    private fun seobeoChatgi(seobeo: List<String>, myBun: Int) {
+        seobeoGidarim = true
+        seobeoBon.clear()
+        Tongsin.json("/hanggong/sijak", mapOf("chul" to chul, "dochak" to dochak, "nal" to nal)) { o ->
+            val id = o?.optString("id", "") ?: ""
+            if (id.isEmpty()) { seobeoMot(seobeo, myBun, "sijak"); return@json }
+            Girok.namgi("josa_seobeo_sijak", mapOf("su" to seobeo.size.toString()))
+            seobeoBogi(id, seobeo, myBun, System.currentTimeMillis())
+        }
+    }
+
+    private fun seobeoBogi(id: String, seobeo: List<String>, myBun: Int, sijakTtae: Long) {
+        main.postDelayed({
+            if (bun != myBun || !dolgo) return@postDelayed
+            if (System.currentTimeMillis() - sijakTtae > GIDARIM - 5000) { seobeoMot(seobeo.filter { it !in seobeoBon }, myBun, "sigan"); return@postDelayed }
+            Tongsin.json("/hanggong/bogi", mapOf("id" to id)) { o ->
+                if (bun != myBun || !dolgo) return@json
+                if (o == null) { seobeoBogi(id, seobeo, myBun, sijakTtae); return@json }
+                val kk = o.optJSONArray("kkeut")
+                if (kk != null) for (i in 0 until kk.length()) {
+                    val k = kk.optJSONObject(i) ?: continue
+                    val j = k.optString("jong", "")
+                    if (j.isEmpty() || seobeoBon.contains(j)) continue
+                    seobeoBon.add(j)
+                    if (k.optString("sangtae") == "mot") ponYeolgi(j, myBun)   // 서버가 못 본 곳은 폰이 다시
+                    else { namun.remove(j); danOllim() }
+                }
+                if (o.optBoolean("da", false)) {
+                    val a = o.optJSONArray("mok")
+                    if (a != null) for (i in 0 until a.length()) {
+                        val x = a.optJSONObject(i) ?: continue
+                        mok.add(JosaPyeon(x.optString("hoesa"), x.optString("jong"), x.optString("sigan"), x.optString("pm"), x.optString("unim"), x.optInt("won", 0), if (x.isNull("seok")) null else x.optInt("seok"), x.optString("unhang", "")))
+                    }
+                    seobeoGidarim = false
+                    Girok.namgi("josa_seobeo_kkeut", mapOf("su" to (a?.length() ?: 0).toString()))
+                    if (namun.isEmpty()) majim()
+                } else seobeoBogi(id, seobeo, myBun, sijakTtae)
+            }
+        }, 2000)
+    }
+
+    private fun seobeoMot(js: List<String>, myBun: Int, wae: String) {
+        if (bun != myBun || !dolgo) return
+        Girok.namgi("josa_seobeo_mot", mapOf("wae" to wae))
+        seobeoGidarim = false
+        for (j in js) if (namun.contains(j)) ponYeolgi(j, myBun)
+        if (namun.isEmpty()) majim()
+    }
+
+    // 2.504.0 (261213-A111) 앞화면 지키기 — 찾는 동안 화면을 켜 두고, 뒤로 갔다 돌아오면 남은 곳을 다시 엶
+    private fun hwaMyeonJikigi() {
+        val a = MalHagi.hwalseong?.get() ?: return
+        a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hwaMyeonJikim = a
+        if (saengae == null) {
+            val cb = object : android.app.Application.ActivityLifecycleCallbacks {
+                override fun onActivityStopped(x: android.app.Activity) { if (dolgo && x === hwaMyeonJikim) { dwiroGam = true; Girok.namgi("josa_dwiro", mapOf("namun" to namun.size.toString())) } }
+                override fun onActivityStarted(x: android.app.Activity) { if (x === hwaMyeonJikim) apeuroOm() }
+                override fun onActivityCreated(x: android.app.Activity, b: android.os.Bundle?) {}
+                override fun onActivityResumed(x: android.app.Activity) {}
+                override fun onActivityPaused(x: android.app.Activity) {}
+                override fun onActivitySaveInstanceState(x: android.app.Activity, b: android.os.Bundle) {}
+                override fun onActivityDestroyed(x: android.app.Activity) {}
+            }
+            a.application.registerActivityLifecycleCallbacks(cb)
+            saengae = cb
+        }
+    }
+
+    private fun hwaMyeonPulgi() {
+        try { hwaMyeonJikim?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Exception) {}
+        hwaMyeonJikim = null
+    }
+
+    private fun apeuroOm() {
+        if (!dolgo || !dwiroGam) return
+        dwiroGam = false
+        val myBun = bun
+        val dasi = webs.map { it.first }
+        for (p in webs) dateum(p.second)
+        webs.clear()
+        for (j in dasi) if (namun.contains(j)) jusoOf[j]?.let { yeolgi(j, it) }
+        sigyeGeolgi(myBun)
+        Girok.namgi("josa_dasi", mapOf("su" to dasi.size.toString()))
+        MalHagi.jungganMal("화면을 켜 두셔야 찾을 수 있습니다.")
+    }
+
+    // 2.504.0 (261213-A111) 진행 음향 — 한 곳 끝날 때마다 한 단계 높게, 그사이 같은 음을 1초마다
+    private var eumBun = 0
+    private fun eumDan(): Int = if (moduSu <= 1) 0 else minOf(7, (moduSu - namun.size).coerceAtLeast(0) * 7 / maxOf(1, moduSu - 1))
+    private fun eumSijak() {
+        eumBun++
+        val my = eumBun
+        Eum.josaDan(0)
+        fun dolgi() { main.postDelayed({ if (my == eumBun && dolgo) { Eum.josaDan(eumDan()); dolgi() } }, 1000) }
+        dolgi()
+    }
+    private fun danOllim() {
+        if (!dolgo || namun.isEmpty()) return
+        eumBun++
+        val my = eumBun
+        Eum.josaDan(eumDan())
+        fun dolgi() { main.postDelayed({ if (my == eumBun && dolgo) { Eum.josaDan(eumDan()); dolgi() } }, 1000) }
+        dolgi()
+    }
+    private fun eumKkeum() { eumBun++ }
+
+    /** 화면 뒤(맨 아래)에 보이지 않게 붙여 염 — 2.504.0 (261213-A111) 컴퓨터 화면 크기·데스크톱 누리집으로 */
     @SuppressLint("SetJavaScriptEnabled")
     private fun yeolgi(j: String, juso: String) {
         val a = MalHagi.hwalseong?.get()
@@ -314,6 +459,9 @@ object HanggongJosa {
         val w = WebView(a)
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
+        w.settings.userAgentString = KEOM_UA
+        w.settings.useWideViewPort = true
+        w.settings.loadWithOverviewMode = true
         w.alpha = 0.01f; w.isClickable = false; w.isFocusable = false
         w.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         w.addJavascriptInterface(Dari(j), "GilnunAndroid")
@@ -323,7 +471,7 @@ object HanggongJosa {
             override fun onJsAlert(v: WebView, url: String, message: String, result: JsResult): Boolean { result.confirm(); return true }
         }
         val dm = a.resources.displayMetrics
-        (a.window.decorView as ViewGroup).addView(w, 0, ViewGroup.LayoutParams(dm.widthPixels, dm.heightPixels))
+        (a.window.decorView as ViewGroup).addView(w, 0, ViewGroup.LayoutParams(maxOf(dm.widthPixels, (1280 * dm.density).toInt()), maxOf(dm.heightPixels, (900 * dm.density).toInt())))
         webs.add(j to w)
         w.loadUrl(juso)
     }
@@ -354,7 +502,8 @@ object HanggongJosa {
         if (l != null) mok.addAll(l) else mot.add(ireumMap[j] ?: j)
         val i = webs.indexOfFirst { it.first == j }
         if (i >= 0) dateum(webs.removeAt(i).second)
-        if (namun.isEmpty()) majim()
+        danOllim()
+        if (namun.isEmpty() && !seobeoGidarim) majim()
     }
 
     private fun dateum(w: WebView) {
@@ -366,12 +515,16 @@ object HanggongJosa {
         dolgo = false
         for (p in webs) dateum(p.second)
         webs.clear()
+        eumKkeum(); hwaMyeonPulgi()
         gyeolgwa = mok.sortedWith(compareBy({ it.won }, { it.sigan }))
         boyeojun = gyeolgwa; ilgeunSu = 0; gyeolgwaTtae = System.currentTimeMillis()
         Girok.namgi("josa_kkeut", mapOf("su" to gyeolgwa.size.toString(), "mot" to mot.joinToString(",")))
         var m = if (gyeolgwa.isEmpty()) "그날 ${chul}에서 ${dochak} 가는 비행기 가운데 인터넷으로 자리가 남은 편을 찾지 못했습니다." else ilgeum("${chul}에서 ${dochak}, ")
         if (mot.isNotEmpty()) m += " ${mot.joinToString(", ")}은 이번에 보지 못했습니다."
-        kkeut?.invoke(m); kkeut = null
+        // 2.504.0 (261213-A111) 마침 음을 내고 결과를 읽음
+        Eum.josaKkeut()
+        val k = kkeut; kkeut = null
+        main.postDelayed({ k?.invoke(m) }, 700)
     }
 
     fun wonMal(n: Int) = java.text.NumberFormat.getNumberInstance(java.util.Locale.KOREA).format(n) + "원"

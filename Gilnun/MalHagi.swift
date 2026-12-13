@@ -1455,6 +1455,17 @@ final class MalHagi: ObservableObject {
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
         Girok.shared.namgi("malhagi", ["mal": String(t.prefix(60))])
         let z = MalSajeon.ttuk(t)
+        // 2.504.0 (261213-I110, 이사장님 12-13 15시 4분 「1」) 비행기 빈자리를 찾는 동안(진행 음향이 나는 동안)에는 「그만」만 알아들음
+        if HanggongJosa.shared.dolgo {
+            if z.contains("그만") {
+                HanggongJosa.shared.geuman()
+                dap("빈자리 찾기를 그만두겠습니다.", false)
+            } else {
+                Girok.shared.namgi("josa_jung_geonneom", ["mal": String(t.prefix(30))])
+                dap("", false)
+            }
+            return
+        }
         // 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」) 표 예매 묻고 답하기의 대답 — 언제·어디로·고르기·어디서·고르기
         if var pj = pyoJul {
             if Date().timeIntervalSince(pj.ttae) > 180 { pyoJul = nil }
@@ -3028,7 +3039,8 @@ final class MalHagi: ObservableObject {
                 if jong == "hanggong", !hubo, !YemaeDoumi.shared.hanggongHoesa.isEmpty, let mc = YemaeDoumi.shared.majimakChatgi,
                    ["표", "자리", "좌석", "값", "가격", "싼", "비교", "항공권"].contains(where: { z.contains($0) }) {
                     let hs = Array(Set(YemaeDoumi.shared.hanggongHoesa.values.flatMap { $0 }))
-                    dap("\(mc.chul)에서 \(mc.dochak) 가는 비행기 \(mc.sigan.count)개 시각을 찾았습니다. 이제 \(hs.joined(separator: ", ")) 누리집에서 남은 자리와 값을 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
+                    // 2.504.0 (261213-I110, 이사장님 12-13) 시작은 「빈자리를 찾습니다」 한마디만 — 항공사 이름·걸리는 시간은 말하지 않고 진행 음향으로
+                    dap("빈자리를 찾습니다.", false)
                     HanggongJosa.shared.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in MalHagi.shared.nujeunDap(m) }
                     return
                 }
