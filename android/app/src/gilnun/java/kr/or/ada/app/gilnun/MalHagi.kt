@@ -134,6 +134,8 @@ object MalHagi {
     /** 2.504.0 (261213-A119) 마지막 표 찾기 묻고 답하기와 찾지 못한 때 — 「1시 차 예매해 줘」에 처음부터 다시 묻지 않음 */
     private var pyoMajimak: PyoJul? = null
     @Volatile private var pyoSilpaeTtae = 0L
+    /** 2.504.0 (261213-A120, 아이폰 I119와 같음) 길찾기로 찾아 알려 드린 곳 — 아직 정하지 않았어도 표 예매의 가실 곳으로 씀 */
+    private var pyoChajeun: Pair<Jangso, Long>? = null
     private var jadongYeolim = 0
     // 2.71.0 (261021-A59, 이사장님 승인 2026-10-21, 아이폰 2.103.0과 같음) 소리 관리 — 마이크에 소리가 하나도 들어오지 않은 일이 두 번 잇달면 까닭을 한 번(10분에 한 번) 말씀드리고 저절로 듣기를 쉼
     private var makhimYeonsok = 0
@@ -1095,10 +1097,13 @@ object MalHagi {
 
     /** 2.504.0 (261213-A119) 길찾기에서 정해 두신 가실 곳(가는 중인 여정) — 이름과 도시 */
     private fun gilMokjeok(): Pair<String, String>? {
-        val y = YeojeongEngine.jigeum ?: return null
-        if (y.danggye == Danggye.DOCHAK) return null
-        val d = dosiIreum(y.mokjeok.juso) ?: return null
-        return if (d.length >= 2) y.mokjeok.ireum to d else null
+        val y = YeojeongEngine.jigeum
+        if (y != null && y.danggye != Danggye.DOCHAK) { val d = dosiIreum(y.mokjeok.juso); if (d != null && d.length >= 2) return y.mokjeok.ireum to d }
+        // 2.504.0 (261213-A120) 길찾기로 찾아 알려 드린 곳(30분 안)
+        val c = pyoChajeun ?: return null
+        if (System.currentTimeMillis() - c.second > 1800000L) return null
+        val d = dosiIreum(c.first.juso) ?: return null
+        return if (d.length >= 2) c.first.ireum to d else null
     }
 
     /** 2.504.0 (261213-A119) 지금 계신 도시 */
@@ -1182,7 +1187,8 @@ object MalHagi {
         val ttae = listOf("새벽", "아침", "오전", "오후", "저녁", "밤").firstOrNull { t.contains(it) } ?: ""
         val si = Regex("[0-9]{1,2}시([0-9]{1,2}분|반)?").find(t)?.value ?: ""
         val y = c.get(java.util.Calendar.YEAR); val mo = c.get(java.util.Calendar.MONTH) + 1; val da = c.get(java.util.Calendar.DAY_OF_MONTH)
-        val mal = "${mo}월${da}일" + (if (ttae.isEmpty()) "" else " $ttae") + (if (si.isEmpty()) "" else " $si")
+        // 2.504.0 (261213-A120, 아이폰 I119와 같음) 올해가 아니면 해를 붙여 찾음(「2027년 12월 19일」을 올해로 찾던 일)
+        val mal = (if (y != onul.get(java.util.Calendar.YEAR)) "${y}년" else "") + "${mo}월${da}일" + (if (ttae.isEmpty()) "" else " $ttae") + (if (si.isEmpty()) "" else " $si")
         val ilk = "${y}년 ${mo}월 ${da}일" + (if (ttae.isEmpty()) "" else " $ttae") + (if (si.isEmpty()) "" else " " + si.replace("시", "시 ").trim())
         return Pair(mal, ilk)
     }
@@ -1191,7 +1197,7 @@ object MalHagi {
     private fun pyoGorim(t: String, hubo: List<Pair<String, String>>): Int? {
         val z = t.replace(" ", "")
         Regex("[0-9]{1,2}").find(z)?.value?.toInt()?.let { if (it in 1..hubo.size) return it - 1 }
-        val su = listOf("첫" to 1, "하나" to 1, "일번" to 1, "두번" to 2, "둘" to 2, "이번" to 2, "세번" to 3, "셋" to 3, "삼번" to 3, "네번" to 4, "넷" to 4, "사번" to 4, "다섯" to 5, "오번" to 5, "여섯" to 6, "육번" to 6)
+        val su = listOf("첫" to 1, "하나" to 1, "일번" to 1, "일반" to 1, "두번" to 2, "둘" to 2, "이번" to 2, "세번" to 3, "셋" to 3, "삼번" to 3, "네번" to 4, "넷" to 4, "사번" to 4, "다섯" to 5, "오번" to 5, "여섯" to 6, "육번" to 6)
         su.firstOrNull { z.contains(it.first) && it.second <= hubo.size }?.let { return it.second - 1 }
         val zz = z.replace(Regex("(으로|로|에서|요|할게|해줘|해|이요)$"), "")
         if (zz.length < 2) return null
@@ -2497,7 +2503,10 @@ object MalHagi {
                 if (mo in 1..12 && da in 1..31) {
                     val onul = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
                     val d = (onul.clone() as java.util.Calendar).apply { set(java.util.Calendar.MONTH, mo - 1); set(java.util.Calendar.DAY_OF_MONTH, da) }
-                    if (d.before(onul)) d.add(java.util.Calendar.YEAR, 1)
+                    // 2.504.0 (261213-A120) 「2027년 12월 19일」처럼 해를 말씀하셨으면 그 해로
+                    val hae = Regex("(20[0-9]{2})년").find(z)?.groupValues?.get(1)?.toIntOrNull()
+                    if (hae != null) d.set(java.util.Calendar.YEAR, hae)
+                    else if (d.before(onul)) d.add(java.util.Calendar.YEAR, 1)
                     il = ((d.timeInMillis - onul.timeInMillis + 43200000L) / 86400000L).toInt()
                 }
             }
@@ -3732,6 +3741,7 @@ object MalHagi {
             if (!hanbeon && sd == chatgeunSedae) {
                 hanbeon = true
                 Girok.namgi("chatgeun_cheot", mapOf("jeom" to (if (jeomMal.contains("점지도로 안내")) "1" else "0"), "mok" to j.ireum.take(20)))
+                pyoChajeun = j to System.currentTimeMillis()   // 2.504.0 (261213-A120)
                 jd.ttae = System.currentTimeMillis()
                 jasehiDaegi = jd
                 dap(m0 + jeomMal + " 더 자세한 위치를 말씀드릴까요?", true)
@@ -3788,6 +3798,7 @@ object MalHagi {
     private fun mokjeokMutgi(j: Jangso, tg: Talgeot?, apMal: String, dap: (String, Boolean) -> Unit) {
         mokjeokDaegi = Pair(j, tg)
         mokjeokDaegiTtae = System.currentTimeMillis()
+        pyoChajeun = j to System.currentTimeMillis()   // 2.504.0 (261213-A120)
         val yy = YeojeongEngine.jigeum
         if (yy != null && MalSajeon.ttuk(yy.mokjeok.ireum) != MalSajeon.ttuk(j.ireum)) {
             // 2.94.0 (261120-A82, 이사장님 승인 2026-11-20 「1」) 한 번만 여쭘 — 같은 곳을 5분 안에 또 들으면 여쭙지 않고 지금 길을 그대로(「목적지 바꿔」 뒤에는 여쭘)

@@ -115,6 +115,8 @@ final class MalHagi: ObservableObject {
     /// 2.504.0 (261213-I118) 마지막 표 찾기 묻고 답하기(가실 곳·날짜)와 찾지 못한 때 — 「1시 차 예매해 줘」에 처음부터 다시 묻지 않음
     private var pyoMajimak: PyoJul?
     private var pyoSilpaeTtae = Date.distantPast
+    /// 2.504.0 (261213-I119, 이사장님 23시 49분 시험 「부산시청 가자」 뒤 「비행기 예매하자」에 「조금 전에 정했잖아」) 길찾기로 찾아 알려 드린 곳 — 아직 「가자」로 정하지 않았어도 표 예매의 가실 곳으로 씀
+    private var pyoChajeun: (j: Jangso, ttae: Date)?
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「알아보는 중입니다」를 기다리는 명령 번호(대답이 나오면 0)
     private var araboGidarim = 0
     /// 2.140.0 (261125, 이사장님 승인 2026-11-25 「1」) 말씀을 다 들은 때 — 말벗 대답은 이때부터 6초까지만 기다림
@@ -1118,6 +1120,7 @@ final class MalHagi: ObservableObject {
     private func gilMokjeok() -> (ireum: String, dosi: String)? {
         if let y = YeojeongEngine.shared.jigeum, y.danggye != .dochak, let d = MalHagi.dosiIreum(y.mokjeok.juso), d.count >= 2 { return (y.mokjeok.ireum, d) }
         if let j = mok, Date().timeIntervalSince(mokTtae) < 1800, let d = MalHagi.dosiIreum(j.juso), d.count >= 2 { return (j.ireum, d) }
+        if let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800, let d = MalHagi.dosiIreum(c.j.juso), d.count >= 2 { return (c.j.ireum, d) }
         return nil
     }
 
@@ -1196,7 +1199,9 @@ final class MalHagi: ObservableObject {
         for w in ["새벽", "아침", "오전", "오후", "저녁", "밤"] where t.contains(w) { ttae = w; break }
         var si = ""
         if let r = t.range(of: "[0-9]{1,2}시([0-9]{1,2}분|반)?", options: .regularExpression) { si = String(t[r]) }
-        let mal = "\(dc.month!)월\(dc.day!)일" + (ttae.isEmpty ? "" : " \(ttae)") + (si.isEmpty ? "" : " \(si)")
+        // 2.504.0 (261213-I119, 이사장님 23시 50분 「2027년 12월 19일」을 올해 12월 19일로 찾던 일) 올해가 아니면 해를 붙여 찾음
+        let olhae = cal.component(.year, from: onul)
+        let mal = (dc.year! != olhae ? "\(dc.year!)년" : "") + "\(dc.month!)월\(dc.day!)일" + (ttae.isEmpty ? "" : " \(ttae)") + (si.isEmpty ? "" : " \(si)")
         let ilk = "\(dc.year!)년 \(dc.month!)월 \(dc.day!)일" + (ttae.isEmpty ? "" : " \(ttae)") + (si.isEmpty ? "" : " " + si.replacingOccurrences(of: "시", with: "시 ").trimmingCharacters(in: .whitespaces))
         return (mal, ilk)
     }
@@ -1205,7 +1210,7 @@ final class MalHagi: ObservableObject {
     static func pyoGorim(_ t: String, _ hubo: [(ireum: String, chatgi: String)]) -> Int? {
         let z = t.replacingOccurrences(of: " ", with: "")
         if let r = z.range(of: "[0-9]{1,2}", options: .regularExpression), let n = Int(z[r]), n >= 1, n <= hubo.count { return n - 1 }
-        let su: [(String, Int)] = [("첫", 1), ("하나", 1), ("일번", 1), ("두번", 2), ("둘", 2), ("이번", 2), ("세번", 3), ("셋", 3), ("삼번", 3), ("네번", 4), ("넷", 4), ("사번", 4), ("다섯", 5), ("오번", 5), ("여섯", 6), ("육번", 6)]
+        let su: [(String, Int)] = [("첫", 1), ("하나", 1), ("일번", 1), ("일반", 1), ("두번", 2), ("둘", 2), ("이번", 2), ("세번", 3), ("셋", 3), ("삼번", 3), ("네번", 4), ("넷", 4), ("사번", 4), ("다섯", 5), ("오번", 5), ("여섯", 6), ("육번", 6)]
         for (w, n) in su where z.contains(w) && n <= hubo.count { return n - 1 }
         let zz = z.replacingOccurrences(of: "(으로|로|에서|요|할게|해줘|해|이요)$", with: "", options: .regularExpression)
         guard zz.count >= 2 else { return nil }
@@ -3238,8 +3243,11 @@ final class MalHagi: ObservableObject {
                 if ps.count == 2, let mo = Int(ps[0]), let da = Int(ps[1]), (1...12).contains(mo), (1...31).contains(da) {
                     let cal = Calendar.current; let onul = cal.startOfDay(for: Date())
                     var dc = DateComponents(); dc.year = cal.component(.year, from: onul); dc.month = mo; dc.day = da
+                    // 2.504.0 (261213-I119) 「2027년 12월 19일」처럼 해를 말씀하셨으면 그 해로
+                    var haeIsseum = false
+                    if let yr = z.range(of: "20[0-9]{2}년", options: .regularExpression), let y = Int(z[yr].dropLast()) { dc.year = y; haeIsseum = true }
                     if var d = cal.date(from: dc) {
-                        if d < onul { dc.year = dc.year! + 1; d = cal.date(from: dc) ?? d }
+                        if d < onul && !haeIsseum { dc.year = dc.year! + 1; d = cal.date(from: dc) ?? d }
                         il = cal.dateComponents([.day], from: onul, to: d).day ?? il
                     }
                 }
@@ -3880,6 +3888,7 @@ final class MalHagi: ObservableObject {
     private func huboAnnae(_ dap: @escaping (String, Bool) -> Void, hwagin: Bool) {
         guard huboI < hubo.count else { return }
         let h = hubo[huboI]
+        pyoChajeun = (h, Date())   // 2.504.0 (261213-I119)
         // 2.26.0 (대표님 지시) "네, 약수역 5번 출구는 1시 방향, 120미터에 있습니다."
         // 2.504.0 (261210-I107, 이사장님 승인 「1」) 두 단계 대답 — 음성으로 길게 말하면 듣기 힘듦.
         //   첫 대답: 「네, 서울맹학교는 9시 방향 약 4킬로미터에 있습니다. (점지도가 있습니다.) 더 자세한 위치를 말씀드릴까요?」

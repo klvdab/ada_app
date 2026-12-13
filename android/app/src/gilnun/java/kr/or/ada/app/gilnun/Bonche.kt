@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261213-A119"
+    const val bild = "261213-A120"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,12 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261213-A120", "2026-12-13", listOf(
+            "이사장님 새 판 시험(2026-12-13 23시 49분~55분, 8AD6 I118)에서 찾은 것 고침",
+            "①「부산시청 가자」로 찾아 알려 드린 뒤 「비행기 예매하자」에 가실 곳을 다시 묻던 일(「조금 전에 정했잖아」) — 아직 「가자」로 정하지 않았어도 30분 안에 찾아 알려 드린 곳의 도시를 가실 곳으로",
+            "②「2027년 12월 19일」을 올해 12월 19일(6일 뒤)로 찾던 일 — 올해가 아니면 해를 붙여 찾음",
+            "③공항 고르기에서 「1번」이 「일반」으로 들려 도시 이름으로 찾던 일 — 「일반」도 1번으로 받음"
+        )),
         Gochim("2.504.0", "261213-A119", "2026-12-13", listOf(
             "이사장님 폰 2대 예매 시험(2026-12-13 22시 45분~58분)에서 「바보같은」 곳과 23시 19분 말씀에 따라 고침(23시 23분 「1」)",
             "①고속버스 — 고른 터미널에 그 노선이 없으면 같은 도시의 다른 터미널로 차례로 더 찾음(서울경부→광주는 호남선 센트럴시티, 서울남부→부산은 서울경부). 「출발 터미널을 찾지 못했습니다」로 끝나던 일",
