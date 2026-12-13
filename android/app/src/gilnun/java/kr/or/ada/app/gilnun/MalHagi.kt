@@ -875,6 +875,11 @@ object MalHagi {
                 dap(if (yd.chapyeon == null) "예매 창을 닫았습니다." else "", false)
                 return true
             }
+            // 2.504.0 (261213-A120, 아이폰 I119와 같음) 탑승객 칸 — 「채워 줘」·「직접 할게」를 말로
+            if (yd.seungaekMureum) {
+                if (z.contains("채워") || z.contains("내정보") || z.contains("채우기")) { Girok.namgi("yemae_mal_seungaek", mapOf("chaeum" to true)); dap("", false); yd.seungaekChaeugi(); return true }
+                if (z.contains("직접")) { Girok.namgi("yemae_mal_seungaek", mapOf("chaeum" to false)); dap("", false); yd.seungaekJikjeop(); return true }
+            }
             if (yd.gari.isNotEmpty()) {
                 val gol: String? = when {
                     z.contains("비회원") -> yd.gari.firstOrNull { it.contains("비회원") }
@@ -889,10 +894,10 @@ object MalHagi {
                     // 2.504.0 (261213-A117) 노랑풍선 할인·결제 — 「중증」·「동반자」·「경증」·「할인 없이」·「결제하기」를 말로
                     z.contains("결제") -> yd.gari.firstOrNull { it == "결제하기" }
                     // 2.504.0 (261213-A119, 아이폰 I118과 같음) 노랑풍선 화면 글자는 「1-3급 장애인」·「동반보호자」 — 본인 할인은 동반·보호자 말이 없는 줄에서만
-                    z.contains("동반") || z.contains("보호자") -> yd.gari.firstOrNull { it.contains("동반") || it.contains("보호자") }
-                    z.contains("경증") || z.contains("심하지않") -> yd.gari.firstOrNull { g -> !g.contains("동반") && !g.contains("보호자") && listOf("경증", "4-6급", "4~6급", "심하지").any { g.contains(it) } }
-                    z.contains("중증") || z.contains("심한") || z.contains("장애인") || z.contains("본인") -> yd.gari.firstOrNull { g -> g.contains("장애") && !g.contains("동반") && !g.contains("보호자") && !g.contains("제주도민") && listOf("1-3급", "1~3급", "1-4급", "1~4급", "중증", "심한").any { g.contains(it) } }
-                        ?: yd.gari.firstOrNull { g -> g.contains("장애") && !g.contains("동반") && !g.contains("보호자") && !g.contains("제주도민") && !g.contains("경증") && !g.contains("4-6급") }
+                    // 2.504.0 (261213-A120, 아이폰 I119와 같음, 8개 항공사 할인 칸을 모아 맞춤)
+                    z.contains("동반") || z.contains("보호자") -> yd.gari.firstOrNull { g -> (g.contains("동반") || g.contains("보호자")) && g.contains("장애") && !g.contains("국가유공") && !g.contains("상이") && !g.contains("소아") }
+                    z.contains("경증") || z.contains("심하지않") -> yd.gari.firstOrNull { g -> halinBonin(g) && Regex("경증|심하지|[45]\\s*[-~]\\s*6\\s*급").containsMatchIn(g) } ?: yd.gari.firstOrNull { Regex("장애인\\s*본인").containsMatchIn(it) }
+                    z.contains("중증") || z.contains("심한") || z.contains("장애인") || z.contains("본인") -> yd.gari.firstOrNull { g -> halinBonin(g) && Regex("중증|심한|1\\s*[-~]\\s*[34]\\s*급").containsMatchIn(g) && !Regex("경증|심하지|[45]\\s*[-~]\\s*6\\s*급").containsMatchIn(g) } ?: yd.gari.firstOrNull { Regex("장애인\\s*본인").containsMatchIn(it) }
                     z.contains("할인없") || z.contains("일반") || z == "성인" -> yd.gari.firstOrNull { it.endsWith(")성인") }
                     else -> null
                 }
@@ -1062,7 +1067,7 @@ object MalHagi {
         val gm = gilMokjeok()
         if (pj.dochak.isEmpty() && gm != null) {
             pj.dochak = gm.second
-            mokMal = "길찾기에서 정하신 ${gm.first} 쪽, ${gm.second}${when (jong) { "hanggong" -> "의 공항"; "bae" -> "의 항구"; else -> "의 터미널" }}으로 찾겠습니다. 다른 곳이면 그 도시 이름을 말씀해 주십시오. "
+            mokMal = "길찾기에서 찾으신 ${gm.first} 쪽, ${gm.second}의 ${malEuro(when (jong) { "hanggong" -> "공항"; "bae" -> "항구"; else -> "터미널" })} 찾겠습니다. 다른 곳이면 그 도시 이름을 말씀해 주십시오. "
             Girok.namgi("pyo_gil_mokjeok", mapOf("dosi" to gm.second))
         }
         pyoJul = pj
@@ -1122,6 +1127,9 @@ object MalHagi {
         Girok.namgi("yemae_cheot_allim")
         return "처음 한 번만 말씀드립니다. 예매할 때 넣어야 하는 이름, 생년월일, 성별, 연락처, 이메일, 장애 정도를 설정 탭의 내 서류 보관함, 적어 두기에 미리 등록해 두시면 길눈이 예매 화면에 자동으로 입력해 드립니다. "
     }
+
+    /** 2.504.0 (261213-A120) 할인 줄이 장애인 본인 할인인가 */
+    private fun halinBonin(g: String) = g.contains("장애") && !Regex("동반|보호자|제주도민|소아|국가유공|상이|만\\s*65").containsMatchIn(g)
 
     /** 코레일 전화 앞에 — 적어 둔 회원번호를 읽어 드리거나 적는 법을 알려 드림 */
     private fun korailHoewon(): String {
@@ -1397,6 +1405,15 @@ object MalHagi {
                     return
                 }
                 2, 4 -> {
+                    // 2.504.0 (261213-A120, 아이폰 I119와 같음) 앞서 정한 곳을 가리키는 말(「조금 전에 정했잖아」) — 길찾기에서 찾은 곳을 쓰고, 없으면 까닭을 말씀드림
+                    if (listOf("정했", "했잖", "말했", "아까", "방금", "조금전", "알잖", "찾았잖").any { z.contains(it) }) {
+                        Girok.namgi("pyo_apmal", mapOf("dan" to pj.dan))
+                        val gm = gilMokjeok(); val jd = jigeumDosi()
+                        if (pj.dan == 2 && gm != null) { pj.dochak = gm.second; pyoHuboChatgi(gm.second, false, "네, 길찾기에서 찾으신 ${gm.first} 쪽, ${malEuro(gm.second)} 찾겠습니다. ", dap) }
+                        else if (pj.dan == 4 && jd != null) pyoHuboChatgi(jd, true, "네, 지금 계신 ${jd}에서 떠나시는 것으로 찾겠습니다. ", dap)
+                        else pyoMutgi(pj.dan, "죄송합니다. 길눈이 앞서 정하신 곳을 찾지 못했습니다. " + (if (pj.dan == 2) "가실 도시 이름을 한 번만 더 말씀해 주십시오. 부산, 제주처럼요." else "떠나실 도시 이름을 한 번만 더 말씀해 주십시오. 서울, 수원처럼요."), dap)
+                        return
+                    }
                     val mal = t.replace(Regex("(에서|으로|로|에)?\\s*(출발|떠나|가)?\\s*(요|해요|해|할게요|할게|합니다|입니다|이요|예요|야)?\\s*$"), "").replace(Regex("\\s"), "").let { if (it.length < 2) t.replace(Regex("\\s"), "") else it }   // 「동해」처럼 끝이 「해」인 곳
                     if (mal.length in 2..14) pyoHuboChatgi(mal, pj.dan == 4, "", dap)
                     else pyoMutgi(pj.dan, if (pj.dan == 2) "어디로 가시는지 도시 이름으로 말씀해 주십시오. 제주, 부산처럼요." else "어디서 출발하시는지 도시 이름으로 말씀해 주십시오. 서울, 수원처럼요.", dap)
@@ -2567,7 +2584,7 @@ object MalHagi {
                         return@json
                     }
                     val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
-                    main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
+                    main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, YemaeDoumi.majimakChatgi != null && !hubo) }   // 2.504.0 (261213-A120) 찾은 것이 있으면 이어 들음
                 }
             }
             mutgi(if (z.contains("비행기") || z.contains("항공편") || z.contains("항공권")) "hanggong" else if (z.contains("여객선") || z.contains("배편") || z.contains("가는배")) "bae" else if (z.contains("시외버스")) "siwoe" else "gosok", true)

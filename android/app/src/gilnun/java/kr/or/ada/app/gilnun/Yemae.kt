@@ -79,7 +79,7 @@ object YemaeDoumi {
     var gidarim = false
     private var gidarimBun = 0
     /** 이용자 차례가 된 단계 — 여기서 기다림을 끝냄 */
-    private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum")
+    private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum", "allim")   // 2.504.0 (261213-A120) allim: 누리집 안내 창
 
     /** 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂) */
     var isyongjaCharye = false
@@ -251,14 +251,23 @@ object YemaeDoumi {
                 dongui = dangye == "dongui"
                 // 2.504.0 탑승객 칸 화면 — 내 정보로 채울지 여쭘 / 결제 화면 — 간편결제 안내(아이폰과 같음)
                 var deo = ""
-                if (dangye == "seungaek_yocheong") { seungaekMureum = true; doDal = true; deo = seungaekMal() }
+                // 2.504.0 (261213-A120, 아이폰 I119와 같음, 이사장님 「손이 가지 않게」) 적어 두신 정보가 있으면 묻지 않고 곧바로 채움
+                var jadongChaeum = false
+                if (dangye == "seungaek_yocheong") {
+                    doDal = true
+                    val o0 = naJeongbo(); val ir = o0["ireum"]
+                    if (ir != null && o0["saengil"] != null) { jadongChaeum = true; deo = "내 서류 보관함에 적어 두신 ${ir}님 정보로 탑승객 칸을 채웁니다." }
+                    else { seungaekMureum = true; deo = seungaekMal() }
+                }
                 if (dangye == "gyeolje") { doDal = true; deo = GYEOLJE_TIP }
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
                 var m = if (deo.isEmpty()) mal else if (mal.isEmpty()) deo else "$mal $deo"
                 if (deo.isNotEmpty()) allim = m
                 if (dangye == "jikjeop" && !loginTip && mal.contains("로그인")) { loginTip = true; m = "$mal $LOGIN_TIP"; allim = m }
-                if (m.isNotEmpty()) Sori.mal(m)
+                // 2.504.0 (261213-A120) 고르기·동의 차례는 말한 뒤 듣기(말로 고를 수 있게 해 놓고 마이크를 열지 않던 일)
+                if (m.isNotEmpty()) { if (dangye in setOf("goreugi", "dongui", "seungaek_yocheong") && !jadongChaeum) MalHagi.nujeunDap(m, true) else Sori.mal(m) }
+                if (jadongChaeum) seungaekChaeugi()
                 MalHagi.hwalseong?.get()?.dasiGeurigi()
             }
         }
@@ -316,6 +325,7 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
                     return true
                 }
                 override fun onJsAlert(v: WebView, url: String, message: String, result: JsResult): Boolean {
+                    Girok.namgi("yemae_allimchang", mapOf("mal" to message.take(60)))   // 2.504.0 (261213-A120)
                     Sori.mal("누리집 알림. $message"); d.allim = message; result.confirm(); return true
                 }
             }

@@ -86,7 +86,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂)
     private var isyongjaCharye = false
     /// 이용자 차례가 된 단계(고르기·동의·직접·자리·탑승객·결제·없음) — 여기서 기다림을 끝냄
-    static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum"]
+    static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum", "allim"]   // 2.504.0 (261213-I119) allim: 누리집 안내 창
 
     func sijak(_ c: YemaeChapyeon) {
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
@@ -299,7 +299,14 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             self.dongui = dangye == "dongui"
             // 2.504.0 탑승객 칸 화면 — 내 정보로 채울지 여쭘 / 결제 화면 — 간편결제 안내
             var deo = ""
-            if dangye == "seungaek_yocheong" { self.seungaekMureum = true; self.doDal = true; deo = YemaeDoumi.seungaekMal() }
+            // 2.504.0 (261213-I119, 이사장님 12-14 0시 16분 「잘 읽어서 손이 가지 않게」) 적어 두신 정보가 있으면 묻지 않고 곧바로 채움 — 없을 때만 직접 넣으시라고
+            var jadongChaeum = false
+            if dangye == "seungaek_yocheong" {
+                self.doDal = true
+                let o0 = YemaeDoumi.naJeongbo()
+                if let ir = o0["ireum"], o0["saengil"] != nil { jadongChaeum = true; deo = "내 서류 보관함에 적어 두신 \(ir)님 정보로 탑승객 칸을 채웁니다." }
+                else { self.seungaekMureum = true; deo = YemaeDoumi.seungaekMal() }
+            }
             if dangye == "gyeolje" { self.doDal = true; deo = YemaeDoumi.GYEOLJE_TIP }
             self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
@@ -310,7 +317,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
                 m += " " + YemaeDoumi.LOGIN_TIP
                 self.allim = m
             }
-            if !m.isEmpty { SoriEngine.shared.mal(m) }
+            // 2.504.0 (261213-I119, 이사장님 12-13 23시 52분 시험 — 할인·동의·결제하기를 말로 고를 수 있게 해 놓고 마이크를 열지 않아 모두 손으로 고르신 일) 고르기·동의 차례는 말한 뒤 듣기
+            if !m.isEmpty {
+                if ["goreugi", "dongui", "seungaek_yocheong"].contains(dangye) && !jadongChaeum { MalHagi.shared.nujeunDap(m, true) }
+                else { SoriEngine.shared.mal(m) }
+            }
+            if jadongChaeum { self.seungaekChaeugi() }
         }
     }
 
@@ -329,6 +341,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         SoriEngine.shared.mal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        Girok.shared.namgi("yemae_allimchang", ["mal": String(message.prefix(60))])   // 2.504.0 (261213-I119) 누리집 알림 창도 기록
         SoriEngine.shared.mal("누리집 알림. \(message)")
         allim = message
         completionHandler()

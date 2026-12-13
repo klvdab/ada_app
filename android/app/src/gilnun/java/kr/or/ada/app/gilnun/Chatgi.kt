@@ -41,8 +41,14 @@ object Chatgi {
     }
 
     /** 이름이나 주소로 곳 찾기 — 못 받으면 null, 없으면 빈 목록 */
+    /** 2.504.0 (261213-A120, 아이폰 I119와 같음) 특별시·광역시 시청은 정식 이름으로 찾음(「부산시청」에 부산시청우체국을 찾던 일) */
+    private val sicheongIreum = mapOf("서울시청" to "서울특별시청", "부산시청" to "부산광역시청", "대구시청" to "대구광역시청", "인천시청" to "인천광역시청",
+        "광주시청" to "광주광역시청", "대전시청" to "대전광역시청", "울산시청" to "울산광역시청", "세종시청" to "세종특별자치시청")
+
     fun jangso(mal: String, kkeut: (List<Jangso>?) -> Unit) {
-        val q = hashMapOf("a" to "jangso", "q" to mal)
+        val mal0 = mal.replace(" ", "")
+        val jeongsik = sicheongIreum[mal0]
+        val q = hashMapOf("a" to "jangso", "q" to (jeongsik ?: mal))
         jari(q)
         Tongsin.json("jeom.php", q) { o ->
             if (o == null) { kkeut(null); return@json }
@@ -54,6 +60,9 @@ object Chatgi {
                 val lo = Jeomjido.su(r, "lon") ?: continue
                 out.add(Jangso(Jeomjido.gul(r, "ireum"), Jeomjido.gul(r, "juso"), la, lo))
             }
+            // 2.504.0 (261213-A120) 이름이 꼭 같은 곳을 맨 앞으로
+            val i = out.indexOfFirst { val n = it.ireum.replace(" ", ""); n == mal0 || n == jeongsik }
+            if (i > 0) out.add(0, out.removeAt(i))
             kkeut(out)
         }
     }

@@ -55,15 +55,26 @@ enum Chatgi {
     }
 
     /// 이름이나 주소로 곳 찾기 — 못 받으면 nil, 없으면 빈 목록
+    /// 2.504.0 (261213-I119, 이사장님 12-13 23시 49분 「부산시청 가자」에 부산시청우체국을 찾던 일) 특별시·광역시 시청은 정식 이름으로 찾음
+    static let sicheongIreum: [String: String] = ["서울시청": "서울특별시청", "부산시청": "부산광역시청", "대구시청": "대구광역시청", "인천시청": "인천광역시청",
+                                                 "광주시청": "광주광역시청", "대전시청": "대전광역시청", "울산시청": "울산광역시청", "세종시청": "세종특별자치시청"]
+
     static func jangso(_ mal: String) async -> [Jangso]? {
-        var q = ["a": "jangso", "q": mal]
+        let mal0 = mal.replacingOccurrences(of: " ", with: "")
+        let jeongsik = sicheongIreum[mal0]
+        var q = ["a": "jangso", "q": jeongsik ?? mal]
         jari(&q)
         guard let o = await json("jeom.php", q) else { return nil }
         let rows = (o["rows"] as? [[String: Any]]) ?? []
-        return rows.compactMap { r in
+        var l: [Jangso] = rows.compactMap { r in
             guard let la = su(r["lat"]), let lo = su(r["lon"]) else { return nil }
             return Jangso(ireum: (r["ireum"] as? String) ?? "", juso: (r["juso"] as? String) ?? "", lat: la, lon: lo)
         }
+        // 2.504.0 (261213-I119) 이름이 꼭 같은 곳을 맨 앞으로(「수원시청」에 수원시청역이 먼저 나오던 일)
+        if let i = l.firstIndex(where: { let n = $0.ireum.replacingOccurrences(of: " ", with: ""); return n == mal0 || n == jeongsik }), i > 0 {
+            l.insert(l.remove(at: i), at: 0)
+        }
+        return l
     }
 
     static func juso(_ lat: Double, _ lon: Double) async -> String? {
