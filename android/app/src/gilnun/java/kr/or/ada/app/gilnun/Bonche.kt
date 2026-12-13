@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261213-A115"
+    const val bild = "261213-A116"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261213-A116", "2026-12-13", listOf(
+            "I114 시험(이사장님 2026-12-13 16시 28분~38분)에서 고친 것(이사장님 16시 51분 「1」)",
+            "①예매 창에서 고르신 단추(회원·비회원 등)를 기록에 남김. 제주항공에서 비회원을 고르시면 그림 보안문자 때문에 할 수 없다고 알리고 카카오·네이버 간편 로그인을 권하며, 기다림 음을 내지 않음(2분 동안 음만 나다 풀리던 일)",
+            "②「고속버스 예매하자」처럼 탈것 말이 든 예매 요청은 앞서 찾은 비행기에서 되묻지 않고 새 예매로 받음"
+        )),
         Gochim("2.504.0", "261213-A115", "2026-12-13", listOf(
             "회원 가입 없이 예매하는 길(이사장님 2026-12-13 16시 17분 「1」)",
             "①빈자리 결과를 읽을 때 회원만 예매되는 곳(에어부산·에어서울·트리니티항공)에 「회원만 예매 가능」을 붙임 — 가입 없이 되는 곳(대한항공·이스타항공·진에어·파라타항공, 제주항공은 카카오·네이버 간편 로그인)을 처음부터 고르실 수 있게. 회원만 되는 편을 고르시면 먼저 알림",

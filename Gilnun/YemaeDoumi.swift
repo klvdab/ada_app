@@ -132,7 +132,13 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func gilGoreugi(_ t: String) {
         gari = []
-        gidarimSijak()
+        Girok.shared.namgi("yemae_goreum", ["gol": t, "jong": chapyeon?.jong ?? ""])   // 2.504.0 (261213-I115) 고르신 단추를 기록에
+        if chapyeon?.jong == "hanggong_7c" && t.contains("비회원") {
+            // 2.504.0 (261213-I115, 이사장님 16시 51분 「1」) 제주항공 비회원은 그림 보안문자가 있어 화면낭독기로 할 수 없음 — 기다리게 하지 않고 알림(12-13 16시 32분 2분 기다림)
+            SoriEngine.shared.mal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
+        } else {
+            gidarimSijak()
+        }
         let q = t.replacingOccurrences(of: "'", with: "")
         web?.evaluateJavaScript("window.gilnunGoreugi && window.gilnunGoreugi('\(q)')", completionHandler: nil)
     }

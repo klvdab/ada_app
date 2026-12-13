@@ -964,7 +964,7 @@ final class MalHagi: ObservableObject {
                 }
             }
             // ② 「예매해 줘」만 — 찾은 결과를 지키고 여쭘
-            if z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫"].contains(where: { z.contains($0) }) {
+            if z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫", "버스", "기차", "ktx", "열차", "여객선", "배편", "배표", "비행기", "항공"].contains(where: { z.lowercased().contains($0) }) {
                 Girok.shared.namgi("josa_goreum_yeojjum", [:])
                 dap("어느 편을 예매할까요? 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다.", true); return true
             }
@@ -972,7 +972,7 @@ final class MalHagi: ObservableObject {
         }
         // ② 버스·배·비행기 시각 찾기 뒤 20분 안에 「예매해 줘」만 — 찾은 결과를 지키고 몇 시를 고를지 여쭘
         if let mc = YemaeDoumi.shared.majimakChatgi, Date().timeIntervalSince(YemaeDoumi.shared.majimakTtae) < 1200,
-           z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫"].contains(where: { z.contains($0) }),
+           z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil, !["끝", "그만", "취소", "닫", "버스", "기차", "ktx", "열차", "여객선", "배편", "배표", "비행기", "항공"].contains(where: { z.lowercased().contains($0) }),
            !["기차", "케이티엑스", "ktx", "열차"].contains(where: { z.lowercased().contains($0) }) {
             let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차")
             if mc.sigan.isEmpty { return false }

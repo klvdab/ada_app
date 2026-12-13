@@ -942,7 +942,7 @@ object MalHagi {
                 if (z.contains("예매") || gol != null) { dap("찾은 편 가운데 그 시각 편이 없습니다. 번호나 항공사와 시각으로 다시 말씀해 주십시오.", true); return true }
             }
             // ② 「예매해 줘」만 — 찾은 결과를 지키고 여쭘
-            if (z.contains("예매") && z.length <= 10 && !sutja.containsMatchIn(z) && listOf("끝", "그만", "취소", "닫").none { z.contains(it) }) {
+            if (z.contains("예매") && z.length <= 10 && !sutja.containsMatchIn(z) && listOf("끝", "그만", "취소", "닫", "버스", "기차", "ktx", "열차", "여객선", "배편", "배표", "비행기", "항공").none { z.lowercase().contains(it) }) {
                 Girok.namgi("josa_goreum_yeojjum", emptyMap())
                 dap("어느 편을 예매할까요? 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다.", true); return true
             }
@@ -950,7 +950,7 @@ object MalHagi {
         }
         // ② 버스·배·비행기 시각 찾기 뒤 20분 안에 「예매해 줘」만 — 찾은 결과를 지키고 몇 시를 고를지 여쭘
         val mc = YemaeDoumi.majimakChatgi
-        if (mc != null && System.currentTimeMillis() - YemaeDoumi.majimakTtae < 1_200_000L && z.contains("예매") && z.length <= 10 && !sutja.containsMatchIn(z) && listOf("끝", "그만", "취소", "닫").none { z.contains(it) }
+        if (mc != null && System.currentTimeMillis() - YemaeDoumi.majimakTtae < 1_200_000L && z.contains("예매") && z.length <= 10 && !sutja.containsMatchIn(z) && listOf("끝", "그만", "취소", "닫", "버스", "기차", "ktx", "열차", "여객선", "배편", "배표", "비행기", "항공").none { z.lowercase().contains(it) }
             && listOf("기차", "케이티엑스", "ktx", "열차").none { z.lowercase().contains(it) }) {
             @Suppress("UNCHECKED_CAST") val sg = mc[5] as List<String>
             if (sg.isEmpty()) return false

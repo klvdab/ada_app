@@ -108,7 +108,13 @@ object YemaeDoumi {
 
     fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
-    fun gilGoreugi(t: String) { gari = emptyList(); gidarimSijak(); web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+    fun gilGoreugi(t: String) {
+        gari = emptyList()
+        Girok.namgi("yemae_goreum", mapOf("gol" to t, "jong" to (chapyeon?.jong ?: "")))   // 2.504.0 (261213-A116) 고르신 단추를 기록에
+        // 2.504.0 (261213-A116, 이사장님 16시 51분 「1」, 아이폰과 같음) 제주항공 비회원은 그림 보안문자 — 기다리게 하지 않고 알림
+        if (chapyeon?.jong == "hanggong_7c" && t.contains("비회원")) Sori.mal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
+        else gidarimSijak()
+        web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     /** 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안) — 이름·생년월일이 있어야 채움 */
     fun naJeongbo(): Map<String, String> {
