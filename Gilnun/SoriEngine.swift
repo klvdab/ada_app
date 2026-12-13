@@ -50,7 +50,16 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     private var msSilpae = 0            // 잇달아 못 받은 수 — 셋이면 5분 쉼
     private var msSwimTtae = Date.distantPast
     /// 말하는 중인가(폰 목소리든 선희 목소리든)
-    private var malJung: Bool { synth.isSpeaking || msJung }
+    private var malJung: Bool { synth.isSpeaking || msJung || (synthDaegi && Date().timeIntervalSince(synthDaegiTtae) < 3) }
+    /// 2.504.0 (261213-I118, 이사장님 12-13 23시 「좌석을 찾아서는 왜 말이 끊기니」) synth.speak 를 부른 뒤 말이 실제로 시작되기 전 —
+    ///   이때 isSpeaking 이 아직 거짓이라 「다 말했다」로 여겨 곧바로 마이크를 열고, 그 마이크가 막 나오던 긴 말(190자 넘는 좌석 결과)을 끊던 일
+    private var synthDaegi = false
+    private var synthDaegiTtae = Date.distantPast
+    private func synthMalhagi(_ u: AVSpeechUtterance) {
+        synthDaegi = true; synthDaegiTtae = Date()
+        synth.speak(u)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.1) { [weak self] in self?.kkeutBoda() }
+    }
     private var meomchum = false
     /// 2.103.0 (261021-I57, 이사장님 승인 2026-10-21) 소리 관리자가 봄 — 다른 앱이 소리 자리를 가져간 중
     var meomchumJung: Bool { meomchum }
@@ -296,7 +305,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             msMalhagi(m, u)
             return
         }
-        synth.speak(u)
+        synthMalhagi(u)
     }
 
     // MARK: 2.28.0 길눈 목소리(마이크로소프트 선희) — 대표님 승인 1
@@ -401,7 +410,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         guard b0 == msBeon, msJung else { return }
         msJung = false
         msPlayer = nil
-        synth.speak(u)
+        synthMalhagi(u)
     }
 
     /// 하던 말을 멈춤(폰 목소리든 선희 목소리든)
@@ -413,6 +422,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             msJung = false
             daeum()
         } else {
+            synthDaegi = false
             synth.stopSpeaking(at: ttae)
         }
     }
@@ -435,14 +445,18 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.daehwaMalBatadugi() }   // 2.30.0
     }
 
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        if synthesizer === synth { DispatchQueue.main.async { self.synthDaegi = false } }   // 2.504.0 (261213-I118)
+    }
+
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         if synthesizer === daehwaSynth { DispatchQueue.main.async { self.daehwaKkeut() }; return }   // 2.30.0
-        DispatchQueue.main.async { self.daeum() }
+        DispatchQueue.main.async { self.synthDaegi = false; self.daeum() }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         if synthesizer === daehwaSynth { DispatchQueue.main.async { self.daehwaKkeut() }; return }   // 2.30.0
-        DispatchQueue.main.async { self.daeum() }
+        DispatchQueue.main.async { self.synthDaegi = false; self.daeum() }
     }
 
     // MARK: 2.30.0 하이 길눈 대화 말 — 「네」·「잠깐만 기다려 주세요」·「다시 한번 말씀해 주세요」(대표님 승인 1)
@@ -729,6 +743,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             msPlayer = nil
             msJung = false
         }
+        synthDaegi = false
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
         if !t.isEmpty, !t.hasPrefix("앞 안내. ") { jul.insert(Mal(t: t, geup: g), at: 0) }
         jigeumGeup = nil
