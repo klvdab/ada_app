@@ -63,11 +63,18 @@ object YemaeDoumi {
     /** 이용자 차례가 된 단계 — 여기서 기다림을 끝냄 */
     private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum")
 
-    private fun gidarimSijak() {
+    /** 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂) */
+    var isyongjaCharye = false
+
+    /** 2.504.0 (261213-A113, 이사장님 16시 「매 순간 기다려야 하는 때에는 같은 방법으로」, 아이폰과 같음) 처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다 같은 말·음·손 막기 */
+    fun gidarimSijak(mal: String = "화면을 만지지 마시고 기다려 주세요.") {
+        if (chapyeon?.jong?.startsWith("hanggong") != true || gidarim) return
+        isyongjaCharye = false
         gidarim = true; gidarimBun++
         val my = gidarimBun
+        Sori.mal(mal)
         fun dolgi() { main.postDelayed({ if (gidarim && my == gidarimBun) { Eum.josaDan(4); dolgi() } }, 1000) }
-        main.postDelayed({ if (gidarim && my == gidarimBun) { Eum.josaDan(4); dolgi() } }, 4000)
+        main.postDelayed({ if (gidarim && my == gidarimBun) { Eum.josaDan(4); dolgi() } }, if (mal.length > 20) 4000L else 2500L)
         main.postDelayed({
             if (gidarim && my == gidarimBun) {
                 Girok.namgi("yemae_gidarim_sigan", mapOf("jong" to (chapyeon?.jong ?: "")))
@@ -83,7 +90,7 @@ object YemaeDoumi {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
-        if (c.jong.startsWith("hanggong")) { Sori.mal("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요."); gidarimSijak() }
+        if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         else Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
@@ -97,11 +104,11 @@ object YemaeDoumi {
         w.evaluateJavascript("window.GILNUN_P = $p;\n$chaeumDaebon\n$daebon", null)
     }
 
-    fun jariGoreugi(n: Int) { web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
+    fun jariGoreugi(n: Int) { gidarimSijak(); web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
 
     fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
-    fun gilGoreugi(t: String) { gari = emptyList(); web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+    fun gilGoreugi(t: String) { gari = emptyList(); gidarimSijak(); web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     /** 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안) — 이름·생년월일이 있어야 채움 */
     fun naJeongbo(): Map<String, String> {
@@ -123,6 +130,7 @@ object YemaeDoumi {
         val o = naJeongbo()
         if (o["ireum"] == null) { Sori.mal(seungaekMal()); MalHagi.hwalseong?.get()?.dasiGeurigi(); return }
         Girok.namgi("yemae_seungaek", mapOf("kan" to o.size))
+        gidarimSijak()
         web?.evaluateJavascript("window.gilnunSeungaek && window.gilnunSeungaek(${JSONObject(o)})", null)
         MalHagi.hwalseong?.get()?.dasiGeurigi()
     }
@@ -132,7 +140,7 @@ object YemaeDoumi {
     /** 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로 */
     const val GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
 
-    fun donguiHagi() { dongui = false; web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+    fun donguiHagi() { dongui = false; gidarimSijak(); web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun dakgi() {
         if (doDal && !iljeongMureum && chapyeon != null) {
@@ -205,7 +213,8 @@ object YemaeDoumi {
             Handler(Looper.getMainLooper()).post {
                 jadong = o.optBoolean("jadong", false)
                 allim = mal
-                if (gidarim && dangye in isyongjaDangye) gidarimKkeut()   // 2.504.0 (261213-A111) 이용자 차례 — 음 멈춤, 화면 받음
+                if (dangye in isyongjaDangye) { isyongjaCharye = true; gidarimKkeut() }   // 2.504.0 (261213-A111) 이용자 차례 — 음 멈춤, 화면 받음
+                else if (!gidarim && !isyongjaCharye && dangye == "jinhaeng") gidarimSijak()   // 2.504.0 (261213-A113) 다음 화면에서 길눈이 다시 일을 시작함 — 다시 기다림
                 if (dangye == "jari") {
                     val a = o.optJSONArray("binjari"); val l = ArrayList<Int>()
                     if (a != null) for (i in 0 until a.length()) l.add(a.optInt(i))
@@ -269,11 +278,11 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             // 2.504.0 (261213-A111) 길눈이 채우는 동안에는 손이 닿아도 받지 않음
             w.setOnTouchListener { _, _ -> d.gidarim }
             w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
-            w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.neoki(v) } }
+            w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.isyongjaCharye = false; d.neoki(v) } }
             w.webChromeClient = object : WebChromeClient() {
                 override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean {
                     if (d.jadong && !d.jikjeop) { result.confirm(); return true }
-                    d.gidarimKkeut()
+                    d.gidarimKkeut(); d.isyongjaCharye = true
                     d.hwaginKkeut = result; d.hwagin = message
                     Sori.mal("누리집이 묻습니다. $message 예 또는 아니요를 누르십시오.")
                     MalHagi.hwalseong?.get()?.dasiGeurigi()

@@ -13,12 +13,15 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.503.0" }
-    static let bild = "261213-I111"
+    static let bild = "261213-I112"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.504.0", bild: "261213-I112", nal: "2026-12-13", naeyong: [
+            "⑩처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다(회원·비회원 고르기, 동의, 자리, 내 정보 채우기 뒤, 다음 화면에서 다시 움직일 때) 「화면을 만지지 마시고 기다려 주세요」와 가운데 음, 손 막기를 같은 방법으로. 로그인처럼 직접 하실 화면에서는 새 화면이 열릴 때까지 막지 않음(이사장님 16시)"
+        ]),
         Gochim(pan: "2.504.0", bild: "261213-I111", nal: "2026-12-13", naeyong: [
             "에어부산 예매 시험(이사장님 2026-12-13 15시 49분)에서 고친 것(이사장님 15시 56분 「1」)",
             "⑧항공사 예매 화면도 컴퓨터 화면으로 엶 — 휴대폰 화면이면 에어부산이 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 하던 일(12-13 15시 47분 시험)",

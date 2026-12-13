@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261213-A112"
+    const val bild = "261213-A113"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,9 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261213-A113", "2026-12-13", listOf(
+            "⑩처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다(회원·비회원 고르기, 동의, 자리, 내 정보 채우기 뒤, 다음 화면에서 다시 움직일 때) 「화면을 만지지 마시고 기다려 주세요」와 가운데 음, 손 막기를 같은 방법으로. 로그인처럼 직접 하실 화면에서는 새 화면이 열릴 때까지 막지 않음(이사장님 16시)"
+        )),
         Gochim("2.504.0", "261213-A112", "2026-12-13", listOf(
             "에어부산 예매 시험(이사장님 2026-12-13 15시 49분)에서 고친 것(이사장님 15시 56분 「1」)",
             "⑧항공사 예매 화면도 컴퓨터 화면으로 엶 — 휴대폰 화면이면 에어부산이 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 하던 일(12-13 15시 47분 시험)",

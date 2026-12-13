@@ -57,6 +57,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     @Published var gidarim = false
     private var gidarimTimer: Timer?
     private var gidarimBun = 0
+    /// 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂)
+    private var isyongjaCharye = false
     /// 이용자 차례가 된 단계(고르기·동의·직접·자리·탑승객·결제·없음) — 여기서 기다림을 끝냄
     static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum"]
 
@@ -65,8 +67,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
         if c.jong.hasPrefix("hanggong") {
-            SoriEngine.shared.mal("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
-            gidarimSijak()
+            gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         } else {
             SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채워 드립니다.")
         }
@@ -85,11 +86,15 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     /// 2.504.0 (261213-I110) 기다림 시작 — 말이 끝날 즈음(4초 뒤)부터 가운데 음(솔)을 1초마다, 2분이 지나도 이용자 차례가 오지 않으면 풀고 알림
-    private func gidarimSijak() {
+    /// 2.504.0 (261213-I112, 이사장님 16시 「매 순간 기다려야 하는 때에는 같은 방법으로」) 처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다(고르기·동의·자리·내 정보 채우기 뒤, 다음 화면에서 대본이 다시 움직일 때) 같은 말·음·손 막기
+    private func gidarimSijak(_ mal: String = "화면을 만지지 마시고 기다려 주세요.") {
+        guard chapyeon?.jong.hasPrefix("hanggong") == true, !gidarim else { return }
+        isyongjaCharye = false
         gidarim = true; gidarimBun += 1
         let my = gidarimBun
         web?.isUserInteractionEnabled = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+        SoriEngine.shared.mal(mal)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (mal.count > 20 ? 4 : 2.5)) { [weak self] in
             guard let self = self, self.gidarim, self.gidarimBun == my else { return }
             self.gidarimTimer?.invalidate()
             self.gidarimTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -121,11 +126,13 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func jariGoreugi(_ n: Int) {
+        gidarimSijak()
         web?.evaluateJavaScript("window.gilnunJari && window.gilnunJari([\(n)])", completionHandler: nil)
     }
 
     func gilGoreugi(_ t: String) {
         gari = []
+        gidarimSijak()
         let q = t.replacingOccurrences(of: "'", with: "")
         web?.evaluateJavaScript("window.gilnunGoreugi && window.gilnunGoreugi('\(q)')", completionHandler: nil)
     }
@@ -154,6 +161,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             SoriEngine.shared.mal(YemaeDoumi.seungaekMal()); return
         }
         Girok.shared.namgi("yemae_seungaek", ["kan": o.count])
+        gidarimSijak()
         web?.evaluateJavaScript("window.gilnunSeungaek && window.gilnunSeungaek(\(js))", completionHandler: nil)
     }
 
@@ -168,6 +176,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func donguiHagi() {
         dongui = false
+        gidarimSijak()
         web?.evaluateJavaScript("window.gilnunDongui && window.gilnunDongui()", completionHandler: nil)
     }
 
@@ -241,7 +250,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
             self.allim = mal
-            if self.gidarim && YemaeDoumi.isyongjaDangye.contains(dangye) { self.gidarimKkeut() }   // 2.504.0 (261213-I110) 이용자 차례 — 음 멈춤, 화면 받음
+            if YemaeDoumi.isyongjaDangye.contains(dangye) { self.isyongjaCharye = true; if self.gidarim { self.gidarimKkeut() } }   // 2.504.0 (261213-I110) 이용자 차례 — 음 멈춤, 화면 받음
+            else if !self.gidarim && !self.isyongjaCharye && dangye == "jinhaeng" { self.gidarimSijak() }   // 2.504.0 (261213-I112) 다음 화면에서 길눈이 다시 일을 시작함 — 다시 기다림
             if dangye == "jari" {
                 self.binjari = ((o["binjari"] as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.intValue ?? Int("\($0)") }
                 self.jariDangye = true
@@ -272,12 +282,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     static let LOGIN_TIP = "회원 로그인은 한 번 하시면 이 폰의 길눈 안에 기억되어 다음 예매 때 다시 하지 않으셔도 됩니다. 폰의 비밀번호 자동 채우기에 저장해 두시면 아이디와 비밀번호를 치지 않고 넣으실 수 있습니다. 길눈은 아이디와 비밀번호를 보지도 저장하지도 않습니다."
 
     // MARK: 누리집
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { neoki(w) }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { isyongjaCharye = false; neoki(w) }   // 2.504.0 (261213-I112) 새 화면 — 이용자 차례 풂
 
     /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         if jadong && !jikjeop { completionHandler(true); return }
-        gidarimKkeut()
+        gidarimKkeut(); isyongjaCharye = true
         hwaginKkeut = completionHandler
         hwagin = message
         SoriEngine.shared.mal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
