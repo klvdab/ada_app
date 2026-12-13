@@ -319,7 +319,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             }
             // 2.504.0 (261213-I119, 이사장님 12-13 23시 52분 시험 — 할인·동의·결제하기를 말로 고를 수 있게 해 놓고 마이크를 열지 않아 모두 손으로 고르신 일) 고르기·동의 차례는 말한 뒤 듣기
             if !m.isEmpty {
-                if ["goreugi", "dongui", "seungaek_yocheong"].contains(dangye) && !jadongChaeum { MalHagi.shared.nujeunDap(m, true) }
+                if ["goreugi", "dongui", "seungaek_yocheong", "jari", "jari_an"].contains(dangye) && !jadongChaeum { MalHagi.shared.nujeunDap(m, true) }   // jari: 버스 「몇 번 자리에 앉으시겠습니까?」 뒤 듣기(12-14 서버 시험에서 찾음)
                 else { SoriEngine.shared.mal(m) }
             }
             if jadongChaeum { self.seungaekChaeugi() }

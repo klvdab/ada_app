@@ -880,6 +880,20 @@ object MalHagi {
                 if (z.contains("채워") || z.contains("내정보") || z.contains("채우기")) { Girok.namgi("yemae_mal_seungaek", mapOf("chaeum" to true)); dap("", false); yd.seungaekChaeugi(); return true }
                 if (z.contains("직접")) { Girok.namgi("yemae_mal_seungaek", mapOf("chaeum" to false)); dap("", false); yd.seungaekJikjeop(); return true }
             }
+            // 2.504.0 (261214-A120, 아이폰 I119와 같음) 버스 자리를 말로 — 「5번」이 「지금은 예매 창이 열려 있습니다」로 막히던 일
+            if (yd.jariDangye && yd.binjari.isNotEmpty()) {
+                val n: Int? = Regex("^[0-9]{1,2}").find(z)?.value?.toIntOrNull() ?: if (z.contains("앞") || z.contains("아무")) yd.binjari.first() else null
+                if (n != null) {
+                    if (n in yd.binjari) {
+                        Girok.namgi("yemae_mal_jari", mapOf("n" to n))
+                        dap("${n}번 자리를 잡습니다.", false)
+                        yd.jariGoreugi(n)
+                    } else {
+                        dap("${n}번은 빈 자리가 아닙니다. 빈 자리는 " + yd.binjari.take(8).joinToString(", ") { "${it}번" } + (if (yd.binjari.size > 8) " 들입니다." else "입니다.") + " 몇 번 자리에 앉으시겠습니까?", true)
+                    }
+                    return true
+                }
+            }
             if (yd.gari.isNotEmpty()) {
                 val gol: String? = when {
                     z.contains("비회원") -> yd.gari.firstOrNull { it.contains("비회원") }

@@ -900,6 +900,22 @@ final class MalHagi: ObservableObject {
                 if z.contains("채워") || z.contains("내정보") || z.contains("채우기") { Girok.shared.namgi("yemae_mal_seungaek", ["chaeum": true]); dap("", false); yd.seungaekChaeugi(); return true }
                 if z.contains("직접") { Girok.shared.namgi("yemae_mal_seungaek", ["chaeum": false]); dap("", false); yd.seungaekJikjeop(); return true }
             }
+            // 2.504.0 (261214-I119, 이사장님 0시 41분 「고속버스, 시외버스, 여객선까지 되도록 확인해 봐」 — 서버 시험에서 「5번」이라 말하면 「지금은 예매 창이 열려 있습니다」로 막던 일) 버스 자리를 말로
+            if yd.jariDangye && !yd.binjari.isEmpty {
+                var n: Int? = nil
+                if let r = z.range(of: "^[0-9]{1,2}", options: .regularExpression) { n = Int(z[r]) }
+                else if z.contains("앞") || z.contains("아무") || z.contains("맨앞") { n = yd.binjari.first }
+                if let n = n {
+                    if yd.binjari.contains(n) {
+                        Girok.shared.namgi("yemae_mal_jari", ["n": n])
+                        dap("\(n)번 자리를 잡습니다.", false)
+                        yd.jariGoreugi(n)
+                    } else {
+                        dap("\(n)번은 빈 자리가 아닙니다. 빈 자리는 " + yd.binjari.prefix(8).map { "\($0)번" }.joined(separator: ", ") + (yd.binjari.count > 8 ? " 들입니다." : "입니다.") + " 몇 번 자리에 앉으시겠습니까?", true)
+                    }
+                    return true
+                }
+            }
             if !yd.gari.isEmpty {
                 var gol: String? = nil
                 if z.contains("비회원") { gol = yd.gari.first { $0.contains("비회원") } }

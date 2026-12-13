@@ -266,7 +266,7 @@ object YemaeDoumi {
                 if (deo.isNotEmpty()) allim = m
                 if (dangye == "jikjeop" && !loginTip && mal.contains("로그인")) { loginTip = true; m = "$mal $LOGIN_TIP"; allim = m }
                 // 2.504.0 (261213-A120) 고르기·동의 차례는 말한 뒤 듣기(말로 고를 수 있게 해 놓고 마이크를 열지 않던 일)
-                if (m.isNotEmpty()) { if (dangye in setOf("goreugi", "dongui", "seungaek_yocheong") && !jadongChaeum) MalHagi.nujeunDap(m, true) else Sori.mal(m) }
+                if (m.isNotEmpty()) { if (dangye in setOf("goreugi", "dongui", "seungaek_yocheong", "jari", "jari_an") && !jadongChaeum) MalHagi.nujeunDap(m, true) else Sori.mal(m) }
                 if (jadongChaeum) seungaekChaeugi()
                 MalHagi.hwalseong?.get()?.dasiGeurigi()
             }
