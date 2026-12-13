@@ -73,7 +73,7 @@ object Eum {
         main.post {
             if (Sori.malAnham || Sori.deutneunJung) return@post   // 말씀을 듣는 동안(「그만」)은 쉼
             val k = d.coerceIn(0, 7)
-            teulgi(josaGotgan.getOrPut(k) { mandeulgi(listOf(josaGyeong[k] to 0.12)) })
+            teulgi(josaGotgan.getOrPut(k) { mandeulgi(listOf(josaGyeong[k] to 0.12)) }, 0.4f)   // 2.504.0 (261213-A118, 이사장님 20시 48분 「볼륨을 반으로」) 0.8 → 0.4
         }
     }
     fun josaKkeut() {
@@ -83,7 +83,7 @@ object Eum {
         }
     }
 
-    private fun teulgi(s: ShortArray) {
+    private fun teulgi(s: ShortArray, bol: Float = 0.8f) {
         run {
             if (s.isEmpty()) return
             try {
@@ -105,7 +105,7 @@ object Eum {
                     .setBufferSizeInBytes(s.size * 2)
                     .build()
                 t.write(s, 0, s.size)
-                t.setVolume(0.8f)
+                t.setVolume(bol)
                 t.play()
                 val gil = s.size * 1000L / SR + 200
                 main.postDelayed({

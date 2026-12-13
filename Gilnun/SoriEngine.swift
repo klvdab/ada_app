@@ -630,12 +630,15 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             if self.myeongryeongDeutneunJung && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong { return }
             // 2.12.0 짧은 확신음은 하이 길눈 듣기를 닫지 않고, 듣는 중이면 소리 자리도 건드리지 않음
             var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin)
+            // 2.504.0 (261213-I117, 이사장님 20시 48분 「지금의 음향소리 볼륨을 반으로」) 찾기·기다림 음은 다른 소리의 절반(0.8 → 0.4)
+            var jjalbeunBol: Float = 0.8
+            if case .josaDan = j { jjalbeunBol = 0.4 }
             if case .josaDan = j { jjalbeun = true }   // 2.504.0 (261213-I110) 찾기 진행 음향도 짧은 소리 — 듣기(「그만」)를 닫지 않음
             let deutneun = jjalbeun && MalDeutgi.shared.dolgoItda
             if j != .deutgi && j != .ttaeng && j != .dingdong && !jjalbeun { self.hanunMal = ""; self.malSijakHook?() }
             if deutneun {
                 self.player = try? AVAudioPlayer(data: data)
-                self.player?.volume = 0.8
+                self.player?.volume = jjalbeunBol
                 self.player?.play()
                 // 2.12.6 짧은 소리가 끝나면 기다리던 일(하이 길눈 다시 열기 등)을 꼭 이어 줌 — 빠져서 30초 넘게 귀가 닫히던 것
                 let gil = self.player?.duration ?? 0.3
@@ -646,7 +649,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             self.sesyeonKyeogi()
             BangsongEngine.shared.malSijak(j == .gyeonggo ? .gyeonggo : .annae)
             self.player = try? AVAudioPlayer(data: data)
-            self.player?.volume = 0.8
+            self.player?.volume = jjalbeunBol
             self.player?.play()
             if !self.malJung && self.jul.isEmpty { self.sesyeonNaerigi(1.5) }
             DispatchQueue.main.asyncAfter(deadline: .now() + gil + 0.1) { self.kkeutBoda(); self.bangsongDoedollim() }

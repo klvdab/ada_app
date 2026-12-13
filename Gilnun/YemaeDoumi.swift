@@ -86,7 +86,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂)
     private var isyongjaCharye = false
     /// 이용자 차례가 된 단계(고르기·동의·직접·자리·탑승객·결제·없음) — 여기서 기다림을 끝냄
-    static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum"]
+    static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum"]
 
     func sijak(_ c: YemaeChapyeon) {
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
@@ -95,7 +95,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         if c.jong.hasPrefix("hanggong") {
             gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         } else {
-            SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채워 드립니다.")
+            gidarimSijak("\(c.chul)에서 \(c.dochak) 가는 " + (c.sigan.isEmpty ? "" : "\(c.sigan) ") + "\(c.ireum) 예매 창을 열었습니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-I117)
         }
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
@@ -114,7 +114,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 (261213-I110) 기다림 시작 — 말이 끝날 즈음(4초 뒤)부터 가운데 음(솔)을 1초마다, 2분이 지나도 이용자 차례가 오지 않으면 풀고 알림
     /// 2.504.0 (261213-I112, 이사장님 16시 「매 순간 기다려야 하는 때에는 같은 방법으로」) 처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다(고르기·동의·자리·내 정보 채우기 뒤, 다음 화면에서 대본이 다시 움직일 때) 같은 말·음·손 막기
     private func gidarimSijak(_ mal: String = "화면을 만지지 마시고 기다려 주세요.") {
-        guard chapyeon?.jong.hasPrefix("hanggong") == true, !gidarim else { return }
+        guard chapyeon != nil, !gidarim else { return }   // 2.504.0 (261213-I117, 이사장님 20시 48분) 버스·배도 비행기처럼 기다림 말·음·손 막기
         isyongjaCharye = false
         gidarim = true; gidarimBun += 1
         let my = gidarimBun
@@ -351,7 +351,8 @@ struct YemaeWeb: UIViewRepresentable {
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
         // 2.504.0 (261213-I110, 이사장님 15시 56분 「1」) 항공사 예매 화면도 컴퓨터 화면으로 — 휴대폰이면 에어부산·트리니티·파라타가 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 함
-        let hanggong = YemaeDoumi.shared.chapyeon?.jong.hasPrefix("hanggong") ?? false
+        // 2.504.0 (261213-I117, 서버 크롬 진단 12-13 19시 46분) 고속버스·시외버스도 휴대폰이면 휴대폰 전용 화면으로 넘어가 대본이 멈춤 — 컴퓨터 화면으로. 여객선은 휴대폰 화면에서만 되므로 그대로
+        let hanggong = YemaeDoumi.shared.chapyeon.map { $0.jong.hasPrefix("hanggong") || $0.jong == "gosok" || $0.jong == "siwoe" } ?? false
         if hanggong { cf.defaultWebpagePreferences.preferredContentMode = .desktop }
         let w = WKWebView(frame: .zero, configuration: cf)
         if hanggong { w.customUserAgent = HanggongJosa.keomUA }

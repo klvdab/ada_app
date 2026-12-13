@@ -79,14 +79,14 @@ object YemaeDoumi {
     var gidarim = false
     private var gidarimBun = 0
     /** 이용자 차례가 된 단계 — 여기서 기다림을 끝냄 */
-    private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "seungaek_yocheong", "gyeolje", "eopseum")
+    private val isyongjaDangye = setOf("goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum")
 
     /** 이용자 차례인 화면(로그인 등) — 이 화면에서는 대본이 「진행」을 보내도 다시 막지 않음(새 화면이 열려야 풂) */
     var isyongjaCharye = false
 
     /** 2.504.0 (261213-A113, 이사장님 16시 「매 순간 기다려야 하는 때에는 같은 방법으로」, 아이폰과 같음) 처음 창을 열 때뿐 아니라 길눈이 다시 일을 할 때마다 같은 말·음·손 막기 */
     fun gidarimSijak(mal: String = "화면을 만지지 마시고 기다려 주세요.") {
-        if (chapyeon?.jong?.startsWith("hanggong") != true || gidarim) return
+        if (chapyeon == null || gidarim) return   // 2.504.0 (261213-A118, 이사장님 20시 48분) 버스·배도 비행기처럼 기다림 말·음·손 막기
         isyongjaCharye = false
         gidarim = true; gidarimBun++
         val my = gidarimBun
@@ -109,7 +109,7 @@ object YemaeDoumi {
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
         if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
-        else Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채워 드립니다.")
+        else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 열었습니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
@@ -296,7 +296,8 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
             if (android.os.Build.VERSION.SDK_INT >= 26) w.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
             // 2.504.0 (261213-A111, 이사장님 15시 56분 「1」) 항공사 예매 화면도 컴퓨터 화면으로 — 휴대폰이면 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 함
-            if (d.chapyeon?.jong?.startsWith("hanggong") == true) {
+            // 2.504.0 (261213-A118, 서버 크롬 진단 12-13 19시 46분) 고속버스·시외버스도 휴대폰이면 휴대폰 전용 화면(mblIdx·m_intro)으로 넘어가 대본이 멈춤 — 컴퓨터 화면으로. 여객선은 휴대폰 화면에서만 되므로 그대로
+            if (d.chapyeon?.jong?.let { it.startsWith("hanggong") || it == "gosok" || it == "siwoe" } == true) {
                 w.settings.userAgentString = HanggongJosa.KEOM_UA
                 w.settings.useWideViewPort = true
                 w.settings.loadWithOverviewMode = true

@@ -871,6 +871,12 @@ object MalHagi {
                 val gol: String? = when {
                     z.contains("비회원") -> yd.gari.firstOrNull { it.contains("비회원") }
                     z.contains("회원") -> yd.gari.firstOrNull { it.contains("회원") && !it.contains("비회원") }
+                    // 2.504.0 (261213-A118) 여객선 배 고르기 — 「7시 50분」, 「13시 40분 배」
+                    yd.gari.firstOrNull()?.endsWith(" 배") == true && Regex("[0-9]{1,2}시").containsMatchIn(z) -> {
+                        val m = Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(z); val h = m?.groupValues?.get(1)?.toIntOrNull() ?: -1; val mi = m?.groupValues?.get(3)?.toIntOrNull() ?: 0
+                        val pm = z.contains("오후") || z.contains("저녁") || z.contains("밤")
+                        listOf(String.format("%02d:%02d 배", if (pm && h < 12) h + 12 else h, mi), String.format("%02d:%02d 배", h + 12, mi)).firstNotNullOfOrNull { hb -> yd.gari.firstOrNull { it == hb } }
+                    }
                     Regex("^([0-9]{1,2})").containsMatchIn(z) -> Regex("^([0-9]{1,2})").find(z)?.groupValues?.get(1)?.toIntOrNull()?.let { n -> if (n >= 1 && n <= yd.gari.size) yd.gari[n - 1] else null }
                     // 2.504.0 (261213-A117) 노랑풍선 할인·결제 — 「중증」·「동반자」·「경증」·「할인 없이」·「결제하기」를 말로
                     z.contains("결제") -> yd.gari.firstOrNull { it == "결제하기" }
@@ -967,7 +973,14 @@ object MalHagi {
         if (mc != null && System.currentTimeMillis() - YemaeDoumi.majimakTtae < 1_200_000L && z.contains("예매") && z.length <= 10 && !sutja.containsMatchIn(z) && listOf("끝", "그만", "취소", "닫", "버스", "기차", "ktx", "열차", "여객선", "배편", "배표", "비행기", "항공").none { z.lowercase().contains(it) }
             && listOf("기차", "케이티엑스", "ktx", "열차").none { z.lowercase().contains(it) }) {
             @Suppress("UNCHECKED_CAST") val sg = mc[5] as List<String>
-            if (sg.isEmpty()) return false
+            if (sg.isEmpty()) {
+                // 2.504.0 (261213-A118, 이사장님 20시 48분, 아이폰과 같음) 운항 정보에 배가 없던 날 — 예매 누리집에서 그날 배를 직접 찾아 읽어 드림
+                if (mc[6] != "bae") return false
+                Girok.namgi("chajeun_bae_nurijip", emptyMap())
+                dap("예매 누리집에서 ${mc[1]}에서 ${mc[3]} 가는 배를 직접 찾습니다.", false)
+                YemaeDoumi.sijak(YemaeChapyeon("", mc[1] as String, "", mc[3] as String, mc[4] as String, "", 1, "bae"))
+                return true
+            }
             val tal = when (mc[6]) { "bae" -> "배"; "hanggong" -> "비행기"; else -> "차" }
             Girok.namgi("chajeun_yeojjum", mapOf("jong" to mc[6]))
             dap("방금 찾은 ${mc[1]}에서 ${mc[3]} 가는 $tal 가운데 몇 시 ${tal}를 예매할까요? ${sg.take(12).joinToString(", ") { ojeonOhuMal(it) }}${if (sg.size > 12) " 등" else ""}이 있습니다. 몇 시 ${tal}라고 말씀해 주십시오.", true)
@@ -2410,10 +2423,17 @@ object MalHagi {
             if (sm != null) { var h = sm.groupValues[1].toInt(); if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12; si = h.toString() }
             else if (il == 0) si = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY).toString()
             // 시외버스라고 하시면 시외버스만, 고속버스인데 바로 잇는 노선이 없으면 시외버스로 한 번 더(12-11 2시 15분)
-            fun mutgi(jong: String, dasi: Boolean) {
-                Tongsin.json("yemae.php", mapOf("a" to jong, "chul" to chul, "dochak" to dochak, "nal" to nal, "si" to si), 15000) { o ->
-                    val mm = o?.optString("mal", "") ?: ""
-                    if (jong == "gosok" && dasi && mm.contains("바로 잇는 고속버스 노선이 없습니다")) { mutgi("siwoe", false); return@json }
+            // 2.504.0 (261213-A118, 아이폰과 같음) 새로 찾을 때 앞 결과를 지움(12-13 16시 4분 — 시외버스 찾기 실패 뒤 앞서 찾은 비행기 창이 열린 일)
+            YemaeDoumi.majimakChatgi = null
+            YemaeDoumi.hanggongHoesa = emptyMap()
+            fun mutgi(jong: String, dasi: Boolean, bakkwo: String = "") {
+                Tongsin.json("yemae.php", mapOf("a" to jong, "chul" to chul, "dochak" to dochak, "nal" to nal, "si" to si), 15000) { o0 ->
+                    val o = o0
+                    val mm0 = o?.optString("mal", "") ?: ""
+                    if (jong == "gosok" && dasi && mm0.contains("바로 잇는 고속버스 노선이 없습니다")) { mutgi("siwoe", false); return@json }
+                    // 2.504.0 (261213-A118) 시외버스로 터미널·차편을 찾지 못하면 고속버스로 한 번 더(수원→센트럴시티)
+                    if (jong == "siwoe" && dasi && (o == null || !o.has("chul_k")) && mm0.contains("찾지 못했습니다")) { mutgi("gosok", false, "시외버스로는 찾지 못해 고속버스로 찾았습니다. "); return@json }
+                    val mm = if (bakkwo.isNotEmpty() && o != null && o.has("chul_k")) bakkwo + mm0 else mm0
                     Girok.namgi("yemae_$jong", mapOf("chul" to chul, "dochak" to dochak, "il" to il.toString()))
                     // 예매 도우미가 쓸 수 있게 고속버스 결과를 기억(「17시 차 예매해 줘」)
                     if ((jong == "gosok" || jong == "siwoe") && o != null && o.has("chul_k")) {
@@ -2446,7 +2466,7 @@ object MalHagi {
                         }
                         return@json
                     }
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il >= 2) " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." else " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." }
+                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, false) }
                 }
             }
