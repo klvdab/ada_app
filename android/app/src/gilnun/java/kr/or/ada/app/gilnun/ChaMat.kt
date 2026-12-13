@@ -31,6 +31,9 @@ object ChaMat {
     private var mokLon = 0.0
     private var mokIreum = ""
     private var itda = false
+    private var sijakTtae = 0L   // 2.504.0(261213) 차 길을 청한 때
+    /** 2.504.0 (261213-A110, 이사장님 승인) 차 길을 받는 중(20초까지) — 그동안 곧은 거리로 남은 거리를 말하지 않음 */
+    val gilGidarim: Boolean get() = itda && gil == null && System.currentTimeMillis() - sijakTtae < 20_000
     private var banEum = 0L
     private var bulTime = 0L
     private var bulSijak = 0L
@@ -65,7 +68,7 @@ object ChaMat {
     fun gatEun(lat: Double, lon: Double): Boolean = itda && abs(mokLat - lat) < 1e-7 && abs(mokLon - lon) < 1e-7
 
     fun sijak(lat: Double, lon: Double, ir: String) {
-        mokLat = lat; mokLon = lon; mokIreum = ir; itda = true
+        mokLat = lat; mokLon = lon; mokIreum = ir; itda = true; sijakTtae = System.currentTimeMillis()
         gil = null; bulTime = 0L; bulMal = 0L; bulSijak = 0L; hacha500 = false; hacha100 = false; hacha30 = false
         gdMal.clear(); meolSijak = 0L; seoSijak = 0L; batneunJung = false
         deulGil.clear(); gilNam = null; ihalNam = null; dolMal = null

@@ -26,7 +26,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     static let shared = YemaeDoumi()
 
     /// 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀)
-    var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)?
+    var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)? { didSet { majimakTtae = Date() } }
+    /// 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로)
+    var majimakTtae = Date.distantPast
 
     @Published var chapyeon: YemaeChapyeon?
     @Published var allim = ""

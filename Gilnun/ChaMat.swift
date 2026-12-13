@@ -24,6 +24,9 @@ final class ChaMat {
     private var mokLat = 0.0, mokLon = 0.0
     private var mokIreum = ""
     private var itda = false
+    private var sijakTtae = Date.distantPast   // 2.504.0(261213) 차 길을 청한 때
+    /// 2.504.0 (261213-I109, 이사장님 승인) 차 길을 받는 중(20초까지) — 그동안 곧은 거리(4.1킬로)로 남은 거리를 말하지 않음
+    var gilGidarim: Bool { itda && gil == nil && Date().timeIntervalSince(sijakTtae) < 20 }
     private var banEum = Date.distantPast
     private var bulTime = Date.distantPast
     private var bulSijak: Date?
@@ -57,7 +60,7 @@ final class ChaMat {
     func gatEun(_ lat: Double, _ lon: Double) -> Bool { itda && abs(mokLat - lat) < 1e-7 && abs(mokLon - lon) < 1e-7 }
 
     func sijak(_ lat: Double, _ lon: Double, _ ir: String) {
-        mokLat = lat; mokLon = lon; mokIreum = ir; itda = true
+        mokLat = lat; mokLon = lon; mokIreum = ir; itda = true; sijakTtae = Date()
         gil = nil; bulTime = .distantPast; bulMal = .distantPast; bulSijak = nil; hacha500 = false; hacha100 = false; hacha30 = false
         gdMal = [:]; meolSijak = nil; seoSijak = nil; batneunJung = false
         deulGil = []; gilNam = nil; ihalNam = nil; dolMal = nil

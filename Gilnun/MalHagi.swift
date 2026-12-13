@@ -1051,6 +1051,52 @@ final class MalHagi: ObservableObject {
         cheoriSok([s2], dap2)
     }
 
+    // 2.504.0 (261213-I109, 이사장님 승인) 카카오 T 열기 — 한 번만, 잠긴 화면이면 켜실 때
+    private var kakaotTtae = Date.distantPast
+    private var kakaotGwan: NSObjectProtocol?
+    private func kakaotYeolgi(_ jamgim: Bool) {
+        kakaotTtae = Date()
+        let yeolgi = {
+            UIApplication.shared.open(URL(string: "kakaot://")!) { ok in
+                Girok.shared.namgi("kakaot_yeolgi", ["ok": ok])
+                if !ok { UIApplication.shared.open(URL(string: "https://apps.apple.com/kr/app/id981110422")!) }
+            }
+        }
+        if let g = kakaotGwan { NotificationCenter.default.removeObserver(g); kakaotGwan = nil }
+        if jamgim {
+            Girok.shared.namgi("kakaot_daegi", [:])
+            kakaotGwan = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                if let g = self?.kakaotGwan { NotificationCenter.default.removeObserver(g); self?.kakaotGwan = nil }
+                self?.kakaotTtae = Date()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { yeolgi() }
+            }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { yeolgi() }
+    }
+
+    /// 2.504.0 (261213-I109, 이사장님 승인) 찾은 차편이 20분 안에 있고 말이 시각뿐이면(「오전 10시」, 「6시 차」, 「여섯 시 반 거로 해 줘」) 「…예매」 말로 바꿈
+    /// 2.504.0 (261213-I109) 다른 도우미나 길눈을 부르는 말뿐인가(시리야·헤이 시리·빅스비·오케이 구글·길눈아·하이 길눈)
+    static func bureumMalMan(_ z: String) -> Bool {
+        let l = z.lowercased()
+        return ["siri", "시리야", "시리", "헤이시리", "빅스비", "오케이구글", "헤이구글", "길눈아", "하이길눈", "길눈", "헤이길눈"].contains(where: { l == $0 || l == $0 + "야" || (l.hasPrefix($0) && l.count <= $0.count + 2) })
+    }
+    /// 2.504.0(261213) 「07:50」 → 「오전 7시 50분」
+    static func ojeonOhuMal(_ s: String) -> String {
+        let p = s.split(separator: ":"); guard p.count == 2, let h = Int(p[0]), let mi = Int(p[1]) else { return s }
+        let h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h)
+        return (h < 12 ? "오전 " : "오후 ") + "\(h12)시" + (mi > 0 ? " \(mi)분" : "")
+    }
+    static func yemaeSiganMal(_ z: String) -> String? {
+        guard YemaeDoumi.shared.majimakChatgi != nil, Date().timeIntervalSince(YemaeDoumi.shared.majimakTtae) < 1200, !z.contains("에서"), z.count <= 18 else { return nil }
+        var t = z
+        let su: [(String, String)] = [("열두시", "12시"), ("열한시", "11시"), ("열시", "10시"), ("아홉시", "9시"), ("여덟시", "8시"), ("일곱시", "7시"), ("여섯시", "6시"), ("다섯시", "5시"), ("네시", "4시"), ("세시", "3시"), ("두시", "2시"), ("한시", "1시")]
+        for (k, v) in su { t = t.replacingOccurrences(of: k, with: v) }
+        t = t.replacingOccurrences(of: "시반", with: "시30분")
+        guard let r = t.range(of: "^(오전|오후|새벽|아침|낮|저녁|밤)?[0-9]{1,2}시([0-9]{1,2}분)?(쯤|경)?(에|에있는|출발)?(차|거|것|꺼|표|편|배|비행기|버스)?(로|으로|를|을)?(예매|예약)?(해|하자|할래|해줘|해주세요|부탁해|줘|요|주세요)?$", options: .regularExpression), r.lowerBound == t.startIndex else { return nil }
+        return t.contains("예매") ? t : t + "예매"
+    }
+
     private func dapHagi(_ t: String, _ mutneun: Bool) {
         sangtae = .swim
         // 2.142.0 (261126, 이사장님 승인 「네」) 기다리는 동안 연 부름 귀를 대답 앞에서 내려놓음 —
@@ -1415,6 +1461,11 @@ final class MalHagi: ObservableObject {
             else if ["그만", "취소", "됐어", "안해", "필요없"].contains(where: { z.hasPrefix($0) || z.hasSuffix($0) }) && z.count <= 10 {
                 pyoJul = nil
                 dap("표 예매를 그만두겠습니다.", false)
+                return
+            } else if z.count <= 10 && MalHagi.bureumMalMan(z) {
+                // 2.504.0 (261213-I109, 이사장님 승인) 묻는 중에 들린 「시리야」·「길눈아」 같은 부르는 말은 대답(터미널 이름)으로 받지 않고 다시 여쭘 — 12-13 「Siri야」를 터미널로 찾던 일
+                Girok.shared.namgi("pyo_bureum_geonneom", ["dan": pj.dan])
+                pyoMutgi(pj.dan, pj.mureum, dap)
                 return
             } else if z.count <= 12 && (z.hasPrefix("다시") || z.contains("다시말") || z.contains("다시읽") || z.contains("뭐라고")) {
                 Girok.shared.namgi("pyo_dasi", ["dan": pj.dan])
@@ -2254,19 +2305,32 @@ final class MalHagi: ObservableObject {
             // 2.504.0 (261212, 이사장님 승인 「카카오택시 부르기부터」 「동시에」) 카카오 T 앱을 열고 가실 곳 이름을 복사해 둠 —
             //   호출·결제는 카카오 T에서 본인이. 장애인 콜도 함께 알려 드림. 카카오 T가 없으면 앱스토어의 카카오 T를 엶
             let mok = YeojeongEngine.shared.jigeum?.mokjeok.ireum ?? ""
+            // 2.504.0 (261213-I109, 이사장님 승인) 12-13 2시 53분 첫 「택시 불러」에 카카오 T가 열리지 않고, 다시 부르시자 두 번 열리던 일 —
+            //   30초 안에 다시 부르시면 한 번만, 화면이 잠겨 있으면(뒤에서는 다른 앱을 열 수 없음) 화면을 켜시는 즉시 엶
+            if Date().timeIntervalSince(kakaotTtae) < 30 { dap("카카오 T를 여는 중입니다. 잠시만 기다려 주십시오.", false); return }
             if !mok.isEmpty { UIPasteboard.general.string = mok }
+            let jamgim = UIApplication.shared.applicationState != .active
             let kolMal = l.isEmpty ? sajeon.kolJiyeokMal() : "장애인 콜은 " + l.prefix(3).map { $0.ireum }.joined(separator: ", ") + "입니다. \(l[0].ireum)에 전화해 줘처럼 말씀하시면 전화를 겁니다."
-            dap("카카오 T 앱을 엽니다. " + (mok.isEmpty ? "" : "가실 곳 \(mok) 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ")
+            dap((jamgim ? "화면이 잠겨 있어 지금은 카카오 T를 열 수 없습니다. 화면을 켜시면 바로 카카오 T가 열립니다. " : "카카오 T 앱을 엽니다. ") + (mok.isEmpty ? "" : "가실 곳 \(mok) 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ")
                 + "호출과 결제는 카카오 T에서 하시고, 타시면 길눈에서 택시 탔어라고 말씀해 주십시오. " + kolMal, false)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-                UIApplication.shared.open(URL(string: "kakaot://")!) { ok in
-                    Girok.shared.namgi("kakaot_yeolgi", ["ok": ok])
-                    if !ok { UIApplication.shared.open(URL(string: "https://apps.apple.com/kr/app/id981110422")!) }
-                }
-            }
+            kakaotYeolgi(jamgim)
             return
         }
 
+        // 2.504.0 (261213-I109, 이사장님 승인) 「AI 점자도서관 실행」, 「LVD 방송 열어」, 「카카오톡 켜 줘」 — 말로 다른 앱 열기(ApYeolgi)
+        if let ap = ApYeolgi.chatgi(z) {
+            hwaginBiugi()
+            let jamgim = UIApplication.shared.applicationState != .active
+            dap(jamgim ? "화면이 잠겨 있어 지금은 \(ap.eul) 열 수 없습니다. 화면을 켜시면 바로 열립니다." : "\(ap.eul) 엽니다. 이 폰에 없으면 앱스토어의 \(ap.ireum) 쪽이 열립니다.", false)
+            ApYeolgi.yeolgi(ap)
+            return
+        }
+        // 2.504.0 (261213-I109, 이사장님 승인) 가실 곳 없이 「시외버스 타자」, 「고속버스 타고 갈래」 — 12-13 「여주」를 곳 찾기(여주보 인증센터)로 받은 일. 표 찾기로 이어 감
+        if z.contains("고속버스") || z.contains("시외버스"),
+           z.replacingOccurrences(of: "(고속버스|시외버스|타자|탈래|타고|타야|탈까|갈래|가자|갈까|로|으로|싶어|하자|할래|해|줘|요|좀|나)", with: "", options: .regularExpression).isEmpty {
+            pyoMureumHagi(t, z, dap)
+            return
+        }
         // 5-2. 2.141.0 (261126, 이사장님 승인 「우선 길눈을 손보자」) 「버전」, 「몇 판이야」 — 지금 쓰시는 판을 말씀드림
         //   (11-26 새벽 「니 버전이 어떻게 돼」, 「버전」을 곳 이름으로 찾거나 대답하지 못했던 일)
         if MalHagi.panMal(z) {
@@ -2850,20 +2914,38 @@ final class MalHagi: ObservableObject {
                 dap(hj.ilgeum(meori: ""), false); return true
             }
         }
+        // 2.504.0 (261213-I109, 이사장님 승인) 버스·배·비행기를 찾은 뒤 20분 안에 시각만 말씀하셔도(「오전 10시」, 「10시 차」, 「여섯 시 거」) 그 차편 예매로,
+        //   「몇 시에 있어」는 찾은 시각을 읽어 드림 — 12-13 「오전 10시」를 못 알아듣고 「오전 7시」를 곳 찾기로 받은 일
+        if let mc = YemaeDoumi.shared.majimakChatgi, Date().timeIntervalSince(YemaeDoumi.shared.majimakTtae) < 1200, !z.contains("에서"),
+           z.count <= 14, (z.contains("몇시") || z.contains("시간")), ["있", "알려", "뭐", "언제", "읽어", "말해"].contains(where: { z.contains($0) }) {
+            let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차")
+            if mc.sigan.isEmpty { dap("방금 찾은 \(tal) 가운데 빈자리가 있는 것이 없습니다. 다른 날짜로 다시 찾아 주십시오.", false); return true }
+            let mok = mc.sigan.prefix(12).map { MalHagi.ojeonOhuMal($0) }.joined(separator: ", ")
+            dap("\(mc.chul)에서 \(mc.dochak) 가는 빈자리 있는 \(tal)는 \(mc.sigan.count)대입니다. \(mok)\(mc.sigan.count > 12 ? " 등" : "")입니다. 예매하시려면 몇 시 \(tal)라고 말씀하십시오.", false)
+            return true
+        }
+        let zy = MalHagi.yemaeSiganMal(z) ?? z
         // 2.504.0 (261210-I108, 이사장님 12-11 「예매하고 이용할 수 있게」) 「17시 차 예매해 줘」 — 방금 찾은 고속버스에서 그 시각 차편으로 예매 도우미를 엶
-        if z.contains("예매"), !z.contains("에서"), let mc = YemaeDoumi.shared.majimakChatgi,
-           let r = z.range(of: "[0-9]{1,2}시([0-9]{1,2}분)?", options: .regularExpression) {
-            let t = String(z[r]); let hs = t.components(separatedBy: "시")
+        if zy.contains("예매"), !zy.contains("에서"), let mc = YemaeDoumi.shared.majimakChatgi,
+           let r = zy.range(of: "[0-9]{1,2}시([0-9]{1,2}분)?", options: .regularExpression) {
+            let t = String(zy[r]); let hs = t.components(separatedBy: "시")
             var h = Int(hs[0]) ?? -1; let mi = Int(hs.count > 1 ? hs[1].replacingOccurrences(of: "분", with: "") : "") ?? -1
-            if (z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12 { h += 12 }
-            let hubo = mc.sigan.filter { Int($0.prefix(2)) == h && (mi < 0 || Int($0.suffix(2)) == mi) }
+            if (zy.contains("오후") || zy.contains("저녁") || zy.contains("밤")) && h < 12 { h += 12 }
+            if (zy.contains("오전") || zy.contains("새벽")) && h == 12 { h = 0 }
+            var hubo = mc.sigan.filter { Int($0.prefix(2)) == h && (mi < 0 || Int($0.suffix(2)) == mi) }
+            // 2.504.0 (261213-I109, 이사장님 승인) 「6시 차」, 「2시 표」처럼 오전·오후 없이 말씀하시면 그 시각이 없을 때 오후로(12-13 「6시 차 예매해 줘」에 없다고만 하던 일)
+            if hubo.isEmpty, h < 12, !["오전", "새벽", "아침"].contains(where: { zy.contains($0) }) {
+                let h2 = h + 12
+                let hb2 = mc.sigan.filter { Int($0.prefix(2)) == h2 && (mi < 0 || Int($0.suffix(2)) == mi) }
+                if !hb2.isEmpty { h = h2; hubo = hb2 }
+            }
             let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차편")
             // 비행기는 항공사마다 누리집이 달라 그 시각 편의 항공사로 대본을 고름 — 대한항공·아시아나항공(대한항공으로 이관)은 대한항공 누리집, 제주항공은 제주항공 누리집
             var jongG = mc.jong
             if mc.jong == "hanggong", let sg0 = hubo.first {
                 let hh = YemaeDoumi.shared.hanggongHoesa[sg0] ?? []
                 let doum = ["대한항공", "아시아나항공", "제주항공", "진에어", "티웨이항공", "트리니티항공", "에어부산", "에어서울", "이스타항공", "파라타항공", "플라이강원"]
-                let gol = doum.first { hh.contains($0) && (z.contains($0) || ($0 == "아시아나항공" && z.contains("아시아나")) || ($0 == "이스타항공" && z.contains("이스타")) || ($0 == "파라타항공" && z.contains("파라타")) || ($0.hasPrefix("티웨이") || $0.hasPrefix("트리니티")) && (z.contains("티웨이") || z.contains("트리니티"))) } ?? doum.first { hh.contains($0) }
+                let gol = doum.first { hh.contains($0) && (zy.contains($0) || ($0 == "아시아나항공" && zy.contains("아시아나")) || ($0 == "이스타항공" && zy.contains("이스타")) || ($0 == "파라타항공" && zy.contains("파라타")) || ($0.hasPrefix("티웨이") || $0.hasPrefix("트리니티")) && (zy.contains("티웨이") || zy.contains("트리니티"))) } ?? doum.first { hh.contains($0) }
                 guard let g = gol else {
                     dap("\(sg0) 비행기는 \(hh.joined(separator: ", ")) 편입니다. 길눈 예매 도우미는 지금 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공(옛 티웨이항공), 에어부산, 에어서울, 이스타항공, 파라타항공 편만 됩니다. 그 항공사 누리집이나 전화로 예매하시고, 도와 드리는 항공사 편 시각을 말씀하시면 길눈이 도와 드립니다.", false)
                     return true
@@ -4711,7 +4793,9 @@ enum EopneunGineung {
     static func taeksiBureum(_ z: String) -> Bool {
         guard z.contains("택시") || z.contains("우버") else { return false }
         if ["취소", "콜", "교통약자", "장애인", "바우처", "왔", "탔", "기다려", "기사", "타는곳", "승강장", "정류장", "필요없", "필요는없", "했어", "했다", "했는데"].contains(where: { z.contains($0) }) { return false }
-        return ["불러", "부를", "부르", "잡아", "잡을", "예약", "필요", "찾아", "준비", "호출", "보내줘", "오게", "와줘", "부탁"].contains(where: { z.contains($0) })
+        if ["불러", "부를", "부르", "잡아", "잡을", "예약", "필요", "찾아", "준비", "호출", "보내줘", "오게", "와줘", "부탁"].contains(where: { z.contains($0) }) { return true }
+        // 2.504.0 (261213-I109, 이사장님 승인) 가실 곳 없이 「택시 타자」, 「택시 탈래」, 「택시 타고 가자」 — 곳 찾기로 새지 않고 택시 부르기로
+        return z.replacingOccurrences(of: "(택시|우버|타자|탈래|타고|타야|탈까|갈래|가자|갈까|로|으로|싶어|하자|할래|해|줘|요|좀|나)", with: "", options: .regularExpression).isEmpty
     }
 
     /** 이용 기록에 남길 갈래 이름 */

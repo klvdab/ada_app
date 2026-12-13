@@ -60,6 +60,47 @@ enum class HwaginDap { YE, ANI }
 
 object MalHagi {
     private val main = Handler(Looper.getMainLooper())
+    // 2.504.0 (261213-A110, 이사장님 승인) 카카오 T 열기 — 한 번만, 화면이 꺼져 있으면 켜실 때(GilnunActivity.onResume)
+    private var kakaotTtae = 0L
+    @Volatile var kakaotDaegi = false
+    fun kakaotIeogi() {
+        if (!kakaotDaegi) return
+        kakaotDaegi = false
+        kakaotTtae = System.currentTimeMillis()
+        main.postDelayed({ kakaotJikjeop() }, 1500)
+    }
+    private fun kakaotJikjeop() {
+        val cc = ctx ?: return
+        var ok = true
+        try {
+            cc.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.kakao.taxi").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            ok = false
+            try { cc.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.kakao.taxi")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) {}
+        }
+        Girok.namgi("kakaot_yeolgi", mapOf("ok" to ok))
+    }
+    /** 2.504.0 (261213-A110) 다른 도우미나 길눈을 부르는 말뿐인가(시리야·빅스비·오케이 구글·길눈아) */
+    fun bureumMalMan(z: String): Boolean {
+        val l = z.lowercase()
+        return listOf("siri", "시리야", "시리", "헤이시리", "빅스비", "오케이구글", "헤이구글", "길눈아", "하이길눈", "길눈", "헤이길눈").any { l == it || l == it + "야" || (l.startsWith(it) && l.length <= it.length + 2) }
+    }
+    /** 2.504.0(261213) 「07:50」 → 「오전 7시 50분」 */
+    fun ojeonOhuMal(s: String): String {
+        val p = s.split(":"); if (p.size != 2) return s
+        val h = p[0].toIntOrNull() ?: return s; val mi = p[1].toIntOrNull() ?: return s
+        val h12 = if (h == 0) 12 else if (h > 12) h - 12 else h
+        return (if (h < 12) "오전 " else "오후 ") + "${h12}시" + (if (mi > 0) " ${mi}분" else "")
+    }
+    /** 2.504.0(261213) 말이 시각뿐이면(「오전 10시」, 「6시 차」, 「여섯 시 반 거로 해 줘」) 「…예매」 말로 바꿈 */
+    fun yemaeSiganMal(z: String): String? {
+        if (z.length > 18 || z.contains("에서")) return null
+        var t = z
+        for ((k, v) in listOf("열두시" to "12시", "열한시" to "11시", "열시" to "10시", "아홉시" to "9시", "여덟시" to "8시", "일곱시" to "7시", "여섯시" to "6시", "다섯시" to "5시", "네시" to "4시", "세시" to "3시", "두시" to "2시", "한시" to "1시")) t = t.replace(k, v)
+        t = t.replace("시반", "시30분")
+        if (!Regex("^(오전|오후|새벽|아침|낮|저녁|밤)?[0-9]{1,2}시([0-9]{1,2}분)?(쯤|경)?(에|에있는|출발)?(차|거|것|꺼|표|편|배|비행기|버스)?(로|으로|를|을)?(예매|예약)?(해|하자|할래|해줘|해주세요|부탁해|줘|요|주세요)?$").matches(t)) return null
+        return if (t.contains("예매")) t else t + "예매"
+    }
     private var ctx: Context? = null
     private var sijakham = false
 
@@ -1072,6 +1113,10 @@ object MalHagi {
             if (z.length <= 10 && listOf("그만", "취소", "됐어", "안해", "필요없").any { z.startsWith(it) || z.endsWith(it) }) {
                 pyoJul = null; dap("표 예매를 그만두겠습니다.", false); return
             }
+            // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 묻는 중에 들린 「시리야」·「길눈아」 같은 부르는 말은 대답으로 받지 않고 다시 여쭘
+            if (z.length <= 10 && bureumMalMan(z)) {
+                Girok.namgi("pyo_bureum_geonneom", mapOf("dan" to pj.dan)); pyoMutgi(pj.dan, pj.mureum, dap); return
+            }
             if (z.length <= 12 && (z.startsWith("다시") || z.contains("다시말") || z.contains("다시읽") || z.contains("뭐라고"))) {
                 Girok.namgi("pyo_dasi", mapOf("dan" to pj.dan)); pyoMutgi(pj.dan, pj.mureum, dap); return
             }
@@ -1681,22 +1726,30 @@ object MalHagi {
                 (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("가실 곳", mok))
             } catch (e: Exception) {}
             val kolMal = if (l.isEmpty()) KolJiyeok.mal(o) else "장애인 콜은 " + l.take(3).joinToString(", ") { it.ireum } + "입니다. ${l.first().ireum}에 전화해 줘처럼 말씀하시면 전화를 겁니다."
-            dap("카카오 T 앱을 엽니다. " + (if (mok.isEmpty()) "" else "가실 곳 $mok 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ") +
+            // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 30초 안에 다시 부르시면 한 번만, 화면이 꺼져 길눈이 뒤에 있으면 켜실 때 엶
+            if (System.currentTimeMillis() - kakaotTtae < 30_000) { dap("카카오 T를 여는 중입니다. 잠시만 기다려 주십시오.", false); return }
+            kakaotTtae = System.currentTimeMillis()
+            val jamgim = !Seongneung.apE
+            dap((if (jamgim) "화면이 꺼져 있어 지금은 카카오 T를 열 수 없습니다. 화면을 켜시면 바로 카카오 T가 열립니다. " else "카카오 T 앱을 엽니다. ") + (if (mok.isEmpty()) "" else "가실 곳 $mok 이름을 복사해 두었으니 도착지 칸에 붙여 넣으십시오. ") +
                 "호출과 결제는 카카오 T에서 하시고, 타시면 길눈에서 택시 탔어라고 말씀해 주십시오. " + kolMal, false)
-            main.postDelayed({
-                val cc = ctx ?: return@postDelayed
-                var ok = true
-                try {
-                    cc.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.kakao.taxi").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (e: Exception) {
-                    ok = false
-                    try { cc.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.kakao.taxi")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e2: Exception) {}
-                }
-                Girok.namgi("kakaot_yeolgi", mapOf("ok" to ok))
-            }, 6000)
+            if (jamgim) { kakaotDaegi = true; Girok.namgi("kakaot_daegi") } else main.postDelayed({ kakaotJikjeop() }, 4000)
             return
         }
 
+        // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 「AI 점자도서관 실행」, 「LVD 방송 열어」, 「카카오톡 켜 줘」 — 말로 다른 앱 열기(ApYeolgi)
+        ApYeolgi.chatgi(z)?.let { ap ->
+            val c = ctx ?: return@let
+            val jamgim = !Seongneung.apE
+            dap(if (jamgim) "화면이 꺼져 있어 지금은 ${ap.eul} 열 수 없습니다. 화면을 켜시면 바로 열립니다." else "${ap.eul} 엽니다. 이 폰에 없으면 플레이 스토어의 ${ap.ireum} 쪽이 열립니다.", false)
+            ApYeolgi.yeolgi(c, ap, jamgim)
+            return
+        }
+        // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 가실 곳 없이 「시외버스 타자」, 「고속버스 타고 갈래」 — 곳 찾기로 새지 않고 표 찾기로
+        if ((z.contains("고속버스") || z.contains("시외버스")) &&
+            z.replace(Regex("(고속버스|시외버스|타자|탈래|타고|타야|탈까|갈래|가자|갈까|로|으로|싶어|하자|할래|해|줘|요|좀|나)"), "").isEmpty()) {
+            pyoMureumHagi(t, z, dap)
+            return
+        }
         // 5-6. 2.106.0 (261126, 이사장님 「우선 길눈을 손보자」, 아이폰 2.141.0과 같음) 「버전」, 「몇 판이야」 — 지금 쓰시는 판을 말씀드림
         if (panMal(z)) {
             Girok.namgi("malhagi_pan")
@@ -2127,12 +2180,26 @@ object MalHagi {
         }
         // 2.504.0 (261210-A109, 이사장님 12-11 「예매하고 이용할 수 있게」, 아이폰과 같음) 「17시 차 예매해 줘」 — 방금 찾은 고속버스에서 그 시각 차편으로 예매 도우미를 엶
         val mc = YemaeDoumi.majimakChatgi
-        val yr = if (z.contains("예매") && !z.contains("에서") && mc != null) Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(z) else null
+        // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 찾은 뒤 20분 안 「몇 시에 있어」는 찾은 시각을 읽어 드리고, 시각만 말씀하셔도(「오전 10시」, 「6시 차」) 예매로
+        val gakkai = mc != null && System.currentTimeMillis() - YemaeDoumi.majimakTtae < 1_200_000L && !z.contains("에서")
+        if (gakkai && z.length <= 14 && (z.contains("몇시") || z.contains("시간")) && listOf("있", "알려", "뭐", "언제", "읽어", "말해").any { z.contains(it) }) {
+            @Suppress("UNCHECKED_CAST") val sg0 = mc!![5] as List<String>
+            val tal0 = when (mc[6]) { "bae" -> "배"; "hanggong" -> "비행기"; else -> "차" }
+            if (sg0.isEmpty()) { dap("방금 찾은 $tal0 가운데 빈자리가 있는 것이 없습니다. 다른 날짜로 다시 찾아 주십시오.", false); return true }
+            dap("${mc[1]}에서 ${mc[3]} 가는 빈자리 있는 ${tal0}는 ${sg0.size}대입니다. ${sg0.take(12).joinToString(", ") { ojeonOhuMal(it) }}${if (sg0.size > 12) " 등" else ""}입니다. 예매하시려면 몇 시 ${tal0}라고 말씀하십시오.", false)
+            return true
+        }
+        val zy = (if (gakkai) yemaeSiganMal(z) else null) ?: z
+        val yr = if (zy.contains("예매") && !zy.contains("에서") && mc != null) Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(zy) else null
         if (yr != null && mc != null) {
             var h = yr.groupValues[1].toInt(); val mi = yr.groupValues[3].toIntOrNull() ?: -1
-            if ((z.contains("오후") || z.contains("저녁") || z.contains("밤")) && h < 12) h += 12
+            if ((zy.contains("오후") || zy.contains("저녁") || zy.contains("밤")) && h < 12) h += 12
+            if ((zy.contains("오전") || zy.contains("새벽")) && h == 12) h = 0
             @Suppress("UNCHECKED_CAST") val sigan = mc[5] as List<String>
-            val sg = sigan.firstOrNull { it.take(2).toIntOrNull() == h && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) }
+            val sg1 = sigan.firstOrNull { it.take(2).toIntOrNull() == h && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) }
+            // 2.504.0(261213) 오전·오후 없이 「6시 차」면 그 시각이 없을 때 오후로
+            val ohuDo = sg1 == null && h < 12 && listOf("오전", "새벽", "아침").none { zy.contains(it) }
+            val sg = sg1 ?: if (ohuDo) sigan.firstOrNull { it.take(2).toIntOrNull() == h + 12 && (mi < 0 || it.takeLast(2).toIntOrNull() == mi) } else null
             val tal = when (mc[6]) { "bae" -> "배"; "hanggong" -> "비행기"; else -> "차편" }
             // 비행기는 항공사마다 누리집이 달라 그 시각 편의 항공사로 대본을 고름 — 대한항공·아시아나항공(이관)은 대한항공 누리집, 제주항공은 제주항공 누리집
             var jongG = mc[6] as String
@@ -3764,7 +3831,7 @@ object MalSajeon {
         "sigan_now" to listOf("몇 시", "지금 시간", "오늘 며칠", "무슨 요일", "날짜"),
         "charye" to listOf("할 차례", "이제 뭐 해", "다음 할 일"),
         "hadeon_meomchum" to listOf("하던 일 멈춰", "하던 일 멈추", "하던 거 멈춰", "하던 것 멈춰", "다 멈춰", "모두 멈춰", "전부 멈춰", "하던 일 그만"),
-        "yeojeong_kkeut" to listOf("여정 끝", "안내 끝", "길 안내 그만", "목적지 취소", "여정 취소"),
+        "yeojeong_kkeut" to listOf("여정 끝", "안내 끝", "길 안내 그만", "목적지 취소", "여정 취소", "그만 가자", "그만 가", "그만 갈래", "안 갈래", "가지 말자", "안내 그만", "차 안 안내 그만", "여정 그만", "여정 멈춰", "안내 멈춰"),
         "cha_jasehi" to listOf("자세히 안내", "자세하게 안내"),
         "cha_gandan" to listOf("간단히 안내", "간단하게 안내", "짧게 안내"),
         "cha_botong" to listOf("보통으로 안내"),

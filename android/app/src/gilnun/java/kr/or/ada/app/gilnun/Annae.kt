@@ -1840,8 +1840,8 @@ object AnnaeEngine {
         //   버스·기차·고속버스는 아무 데서나 세울 수 없어 예전대로(아이폰 2.77.0과 같음)
         val chaNaerim = y.talgeot == Talgeot.CHA
         val dan = if (chaNaerim) listOf(5000, 3000, 2000, 1000, 500, 300, 100, 30) else listOf(5000, 3000, 2000, 1000, 500, 300, 150)
-        if (mat) {
-            // 남은 거리 눈금은 다음 위치 때
+        if (mat || (chaNaerim && ChaMat.gilGidarim)) {
+            // 남은 거리 눈금은 다음 위치 때(2.504.0(261213) 차 길을 받는 중이면 길 거리를 받은 뒤에)
         } else if (majimakGeoriMal == null) {
             for (g in dan) if (g.toDouble() >= d) chaGeori.add(g)
             malHagi("${mok}까지 ${Annae.geoMal(d)} 남았습니다.")

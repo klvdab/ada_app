@@ -28,6 +28,9 @@ data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: Strin
 object YemaeDoumi {
     /** 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀) — chul_k, chul, dochak_k, dochak, nal, 빈자리 있는 시각들 */
     var majimakChatgi: Array<Any>? = null
+        set(v) { field = v; majimakTtae = System.currentTimeMillis() }
+    /** 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로) */
+    var majimakTtae = 0L
 
     var chapyeon: YemaeChapyeon? = null
     var allim = ""

@@ -50,7 +50,9 @@ object EopneunGineung {
     fun taeksiBureum(z: String): Boolean {
         if (!(z.contains("택시") || z.contains("우버"))) return false
         if (listOf("취소", "콜", "교통약자", "장애인", "바우처", "왔", "탔", "기다려", "기사", "타는곳", "승강장", "정류장", "필요없", "필요는없", "했어", "했다", "했는데").any { z.contains(it) }) return false
-        return listOf("불러", "부를", "부르", "잡아", "잡을", "예약", "필요", "찾아", "준비", "호출", "보내줘", "오게", "와줘", "부탁").any { z.contains(it) }
+        if (listOf("불러", "부를", "부르", "잡아", "잡을", "예약", "필요", "찾아", "준비", "호출", "보내줘", "오게", "와줘", "부탁").any { z.contains(it) }) return true
+        // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 가실 곳 없이 「택시 타자」, 「택시 탈래」, 「택시 타고 가자」 — 택시 부르기로
+        return z.replace(Regex("(택시|우버|타자|탈래|타고|타야|탈까|갈래|가자|갈까|로|으로|싶어|하자|할래|해|줘|요|좀|나)"), "").isEmpty()
     }
 
     /** 이용 기록에 남길 갈래 이름 */
