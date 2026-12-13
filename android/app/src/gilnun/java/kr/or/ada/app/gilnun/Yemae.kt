@@ -546,7 +546,7 @@ object HanggongJosa {
         ilgeunSu = ggeut
         var m = meori + (if (si == 0) "자리가 남은 편이 ${boyeojun.size}개입니다. 싼 순서로 " else "") + hang.joinToString(". ") + "."
         if (ggeut < boyeojun.size) m += " 더 들으시려면 더 알려 줘라고 하십시오."
-        if (si == 0) m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하시려면 1번 예매해 줘처럼 말씀하십시오."
+        if (si == 0) m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하실 편은 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다."
         return m
     }
 }

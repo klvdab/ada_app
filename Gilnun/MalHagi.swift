@@ -859,6 +859,82 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.504.0 (261213-I110, 이사장님 2026-12-13 15시 18분 「1」) 찾은 결과에서 고르기
+    ///   ①번호만(「1번」, 「1번이요」), 내용만(「대한항공 10시」, 「10시 거」), 둘 다(「1번 대한항공 10시」 — 번호를 따름) — 「1번」이 곳 찾기로 빠지던 일
+    ///   ②찾은 뒤 「예매해 줘」만 하시면 새 표 묻기를 시작하지 않고 찾은 결과를 지킨 채 무엇을 고를지 여쭘 — 찾은 결과가 지워지던 일
+    private func chajeunGoreugi(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
+        if z.contains("에서") { return false }
+        let hj = HanggongJosa.shared
+        let josa = !hj.gyeolgwa.isEmpty && Date().timeIntervalSince(hj.gyeolgwaTtae) < 1800
+        let ttanJul = ["출구", "버스", "호선", "게이트", "번지", "번길", "번째", "번호", "방", "칸", "문"]
+        if josa {
+            if hj.boyeojun.isEmpty { hj.boyeojun = hj.gyeolgwa }
+            func yeolgi(_ n: Int, _ x: JosaPyeon) {
+                Girok.shared.namgi("josa_goreum", ["n": n, "hoesa": x.hoesa, "sigan": x.sigan])
+                dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
+                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong))
+            }
+            // ①-1 번호(번호가 있으면 번호를 따름)
+            if let r = z.range(of: "^[0-9]{1,2}(번)?", options: .regularExpression), !ttanJul.contains(where: { z.contains($0) }) {
+                let su = String(z[r]).replacingOccurrences(of: "번", with: "")
+                let dwi = String(z[r.upperBound...])
+                let beonIt = z[r].hasSuffix("번")
+                if let n = Int(su), (beonIt || dwi.isEmpty), !dwi.hasPrefix("시"), !dwi.hasPrefix("분") {
+                    guard n >= 1, n <= hj.boyeojun.count else { dap("\(n)번은 목록에 없습니다. 1번부터 \(hj.boyeojun.count)번 가운데 말씀해 주십시오.", true); return true }
+                    yeolgi(n, hj.boyeojun[n - 1]); return true
+                }
+            }
+            // ①-2 내용(항공사·시각) — 「대한항공 10시」, 「10시 40분 거」, 「오후 3시 진에어」
+            if let r = z.range(of: "[0-9]{1,2}시([0-9]{1,2}분)?", options: .regularExpression), !z.contains("만원"), !z.hasSuffix("만") {
+                let t = String(z[r]); let hs = t.components(separatedBy: "시")
+                let h0 = Int(hs[0]) ?? -1
+                let mi = Int(hs.count > 1 ? hs[1].replacingOccurrences(of: "분", with: "") : "") ?? -1
+                let ohu = z.contains("오후") || z.contains("저녁") || z.contains("밤")
+                let ojeon = z.contains("오전") || z.contains("아침") || z.contains("새벽")
+                let hoesaJul: [(String, String)] = [("대한항공", "대한항공"), ("아시아나", "대한항공"), ("대한", "대한항공"), ("제주항공", "제주항공"), ("진에어", "진에어"), ("트리니티", "트리니티항공"), ("티웨이", "트리니티항공"), ("에어부산", "에어부산"), ("에어서울", "에어서울"), ("이스타", "이스타항공"), ("파라타", "파라타항공")]
+                let gol = hoesaJul.first { z.contains($0.0) }?.1
+                func majna(_ x: JosaPyeon) -> Bool {
+                    let p = x.sigan.split(separator: ":"); guard p.count == 2, let xh = Int(p[0]), let xm = Int(p[1]) else { return false }
+                    var hm: [Int] = []
+                    if ohu { hm = [h0 < 12 ? h0 + 12 : h0] } else if ojeon { hm = [h0 == 12 ? 0 : h0] } else { hm = h0 < 12 ? [h0, h0 + 12] : [h0] }
+                    return hm.contains(xh) && (mi < 0 || xm == mi) && (gol == nil || x.hoesa == gol!)
+                }
+                // 시각이 든 다른 말(「10시에 깨워 줘」)을 예매로 받지 않게 — 항공사 이름, 예매·거·편·비행기, 짧은 시각 말만
+                let naeyongMal = gol != nil || ["예매", "거", "것", "편", "비행기", "걸로", "로해"].contains(where: { z.contains($0) }) || z.count <= 7
+                if !naeyongMal { return false }
+                var jul = hj.boyeojun
+                var cha = jul.indices.filter { majna(jul[$0]) }
+                if cha.isEmpty { jul = hj.gyeolgwa; cha = jul.indices.filter { majna(jul[$0]) }; if !cha.isEmpty { hj.boyeojun = jul } }
+                if cha.count == 1 { let i = cha[0]; yeolgi(i + 1, jul[i]); return true }
+                if cha.count > 1 {
+                    let mal = cha.prefix(5).map { i in "\(i + 1)번 \(jul[i].hoesa) \(HanggongJosa.siganMal(jul[i].sigan)) \(HanggongJosa.wonMal(jul[i].won))" }.joined(separator: ", ")
+                    dap("그 시각 편이 \(cha.count)개입니다. \(mal). 번호로 말씀해 주십시오.", true); return true
+                }
+                if z.contains("예매") || gol != nil {
+                    dap("찾은 편 가운데 그 시각 편이 없습니다. 번호나 항공사와 시각으로 다시 말씀해 주십시오.", true); return true
+                }
+            }
+            // ② 「예매해 줘」만 — 찾은 결과를 지키고 여쭘
+            if z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil {
+                Girok.shared.namgi("josa_goreum_yeojjum", [:])
+                dap("어느 편을 예매할까요? 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다.", true); return true
+            }
+            return false
+        }
+        // ② 버스·배·비행기 시각 찾기 뒤 20분 안에 「예매해 줘」만 — 찾은 결과를 지키고 몇 시를 고를지 여쭘
+        if let mc = YemaeDoumi.shared.majimakChatgi, Date().timeIntervalSince(YemaeDoumi.shared.majimakTtae) < 1200,
+           z.contains("예매"), z.count <= 10, z.range(of: "[0-9]", options: .regularExpression) == nil,
+           !["기차", "케이티엑스", "ktx", "열차"].contains(where: { z.lowercased().contains($0) }) {
+            let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차")
+            if mc.sigan.isEmpty { return false }
+            let mok = mc.sigan.prefix(12).map { MalHagi.ojeonOhuMal($0) }.joined(separator: ", ")
+            Girok.shared.namgi("chajeun_yeojjum", ["jong": mc.jong])
+            dap("방금 찾은 \(mc.chul)에서 \(mc.dochak) 가는 \(tal) 가운데 몇 시 \(tal)를 예매할까요? \(mok)\(mc.sigan.count > 12 ? " 등" : "")이 있습니다. 몇 시 \(tal)라고 말씀해 주십시오.", true)
+            return true
+        }
+        return false
+    }
+
     /// 2.504.0 (12-12) 표 찾기에서 떠나는 곳이 빠진 말 — 가실 곳·탈것·날짜를 뽑아 두고 떠나는 곳만 여쭘
     private func pyoMureumHagi(_ t: String, _ z: String, _ dap: @escaping (String, Bool) -> Void) {
         let tal: String
@@ -1466,6 +1542,8 @@ final class MalHagi: ObservableObject {
             }
             return
         }
+        // 2.504.0 (261213-I110, 이사장님 15시 18분 「1」) 찾은 결과에서 고르기 — 번호만·내용만·둘 다, 「예매해 줘」만 하시면 찾은 결과를 지키고 여쭘
+        if pyoJul == nil, chajeunGoreugi(z, dap) { return }
         // 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」) 표 예매 묻고 답하기의 대답 — 언제·어디로·고르기·어디서·고르기
         if var pj = pyoJul {
             if Date().timeIntervalSince(pj.ttae) > 180 { pyoJul = nil }
@@ -2891,7 +2969,7 @@ final class MalHagi: ObservableObject {
            (z.contains("찾") || z.contains("비교") || z.contains("알려") || z.contains("있") || z.contains("뒤져")), !z.contains("예매"),
            let mc = YemaeDoumi.shared.majimakChatgi, mc.jong == "hanggong" {
             let hs = Array(Set(YemaeDoumi.shared.hanggongHoesa.values.flatMap { $0 }))
-            dap("\(mc.chul)에서 \(mc.dochak) 가는 비행기의 남은 자리와 값을 항공사마다 한꺼번에 알아봅니다. 30초에서 1분쯤 걸립니다.", false)
+            dap("빈자리를 찾습니다.", false)   // 2.504.0 (261213-I110) 시작은 한마디만, 나머지는 진행 음향
             hj.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in MalHagi.shared.nujeunDap(m) }
             return true
         }
