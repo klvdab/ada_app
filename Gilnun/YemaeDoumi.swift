@@ -394,6 +394,12 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     /// 2.504.0 (261213-I110) 폰은 컴퓨터 화면으로 엶(사파리 「데스크톱 웹사이트 요청」과 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일
     static let keomUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
     static let gidarimCho = 110.0
+    /// 2.504.0 (261213-I114, 이사장님 16시 17분 「1」) 회원만 예매되는 곳(에어부산·에어서울은 비회원 예매 없음, 트리니티는 비회원 인증번호가 그림) — 읽을 때 「회원만 예매 가능」을 붙임
+    static let hoewonMan: Set<String> = ["에어부산", "에어서울", "트리니티항공"]
+    /// 2.504.0 (261213-I114) 항공사 예약센터(두 곳 이상에서 맞대어 확인, 2026-12-13)
+    static let yeyakJeonhwa: [String: String] = ["대한항공": "15882001", "제주항공": "15991500", "진에어": "16006200", "트리니티항공": "16888686", "에어부산": "16663060", "에어서울": "18008100", "이스타항공": "15440080", "파라타항공": "18008877"]
+    /// 마지막으로 고르신 편(전화 예매에 씀)
+    var majimakGoreun: (pyeon: JosaPyeon, ttae: Date)?
 
     private var webs: [WKWebView] = []
     private var jongOf: [ObjectIdentifier: String] = [:]
@@ -669,7 +675,7 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         var hang: [String] = []
         for i in si..<ggeut {
             let x = boyeojun[i]
-            hang.append("\(i + 1)번, \(x.hoesa)" + (x.unhang.isEmpty ? "" : "(\(x.unhang) 운항)") + " \(HanggongJosa.siganMal(x.sigan)), \(x.unim.isEmpty ? "" : x.unim + " ")\(HanggongJosa.wonMal(x.won))" + (x.seok != nil ? ", \(x.seok!)석" : ""))
+            hang.append("\(i + 1)번, \(x.hoesa)" + (x.unhang.isEmpty ? "" : "(\(x.unhang) 운항)") + " \(HanggongJosa.siganMal(x.sigan)), \(x.unim.isEmpty ? "" : x.unim + " ")\(HanggongJosa.wonMal(x.won))" + (x.seok != nil ? ", \(x.seok!)석" : "") + (HanggongJosa.hoewonMan.contains(x.hoesa) ? ", 회원만 예매 가능" : ""))
         }
         ilgeunSu = ggeut
         var m = meori + (si == 0 ? "자리가 남은 편이 \(boyeojun.count)개입니다. 싼 순서로 " : "") + hang.joined(separator: ". ") + "."

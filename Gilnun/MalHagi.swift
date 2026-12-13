@@ -867,6 +867,18 @@ final class MalHagi: ObservableObject {
     private func chajeunGoreugi(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         // 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만(앞서 찾은 목록의 다른 편을 다시 열던 일)
         let yd = YemaeDoumi.shared
+        // 2.504.0 (261213-I114, 이사장님 16시 17분 「1」) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
+        if let mg = HanggongJosa.shared.majimakGoreun, Date().timeIntervalSince(mg.ttae) < 1800,
+           z.contains("전화"), ["예약센터", "예매", "항공사", "고객센터", "전화로"].contains(where: { z.contains($0) }),
+           let beon = HanggongJosa.yeyakJeonhwa[mg.pyeon.hoesa] {
+            let hj0 = HanggongJosa.shared
+            let nalMal: String = { let n = hj0.nal; guard n.count == 8, let m = Int(n.dropFirst(4).prefix(2)), let d = Int(n.suffix(2)) else { return "그날" }; return "\(m)월 \(d)일" }()
+            let beonMal = beon.count == 8 ? String(beon.prefix(4)) + " " + String(beon.suffix(4)) : beon
+            Girok.shared.namgi("josa_jeonhwa", ["hoesa": mg.pyeon.hoesa])
+            kolMutgi(KolBeonho(ireum: "\(mg.pyeon.hoesa) 예약센터", jeonhwa: beon, bigo: "비행기 예매"),
+                     q: "\(mg.pyeon.hoesa) 예약센터 \(beonMal)로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, \(nalMal) \(hj0.chul)에서 \(hj0.dochak) 가는 \(HanggongJosa.siganMal(mg.pyeon.sigan)) 편, 어른 1명, 장애인 할인으로 해 달라고 말씀하십시오. 공항에서 도움이 필요하시면 그것도 함께 청하십시오. \(mg.pyeon.hoesa) 예약센터에 전화할까요?")
+            return true
+        }
         if yd.chapyeon != nil, yd.web != nil {
             let kkeunMal = ["예매끝", "예매그만", "예매취소", "예매닫", "창닫", "닫아", "닫기", "그만"].contains(where: { z.contains($0) }) && z.count <= 10
             if kkeunMal {
@@ -902,7 +914,13 @@ final class MalHagi: ObservableObject {
             if hj.boyeojun.isEmpty { hj.boyeojun = hj.gyeolgwa }
             func yeolgi(_ n: Int, _ x: JosaPyeon) {
                 Girok.shared.namgi("josa_goreum", ["n": n, "hoesa": x.hoesa, "sigan": x.sigan])
-                dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
+                hj.majimakGoreun = (x, Date())
+                // 2.504.0 (261213-I114) 회원만 되는 곳은 먼저 알리고, 전화로 하는 길을 일러 드림
+                if HanggongJosa.hoewonMan.contains(x.hoesa) {
+                    dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기는 회원만 예매할 수 있습니다. 예매 화면을 엽니다. 회원이 아니시면 예약센터에 전화해 줘라고 말씀하십시오.", false)
+                } else {
+                    dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
+                }
                 YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong))
             }
             // ①-1 번호(번호가 있으면 번호를 따름)

@@ -315,6 +315,12 @@ object HanggongJosa {
     /** 2.504.0 (261213-A111) 폰은 컴퓨터 화면으로 엶(크롬 「데스크톱 사이트」와 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일 */
     const val KEOM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     private const val GIDARIM = 110000L
+    /** 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 회원만 예매되는 곳 — 읽을 때 「회원만 예매 가능」을 붙임 */
+    val hoewonMan = setOf("에어부산", "에어서울", "트리니티항공")
+    /** 2.504.0 (261213-A115) 항공사 예약센터(두 곳 이상에서 맞대어 확인, 2026-12-13) */
+    val yeyakJeonhwa = mapOf("대한항공" to "15882001", "제주항공" to "15991500", "진에어" to "16006200", "트리니티항공" to "16888686", "에어부산" to "16663060", "에어서울" to "18008100", "이스타항공" to "15440080", "파라타항공" to "18008877")
+    /** 마지막으로 고르신 편과 때(전화 예매에 씀) */
+    var majimakGoreun: Pair<JosaPyeon, Long>? = null
     private val main = Handler(Looper.getMainLooper())
     private val webs = ArrayList<Pair<String, WebView>>()
     private val daebon = HashMap<String, String>()
@@ -584,7 +590,7 @@ object HanggongJosa {
         val ggeut = minOf(si + 5, boyeojun.size)
         val hang = (si until ggeut).map { i ->
             val x = boyeojun[i]
-            "${i + 1}번, ${x.hoesa}" + (if (x.unhang.isEmpty()) "" else "(${x.unhang} 운항)") + " ${siganMal(x.sigan)}, " + (if (x.unim.isEmpty()) "" else "${x.unim} ") + wonMal(x.won) + (if (x.seok != null) ", ${x.seok}석" else "")
+            "${i + 1}번, ${x.hoesa}" + (if (x.unhang.isEmpty()) "" else "(${x.unhang} 운항)") + " ${siganMal(x.sigan)}, " + (if (x.unim.isEmpty()) "" else "${x.unim} ") + wonMal(x.won) + (if (x.seok != null) ", ${x.seok}석" else "") + (if (x.hoesa in hoewonMan) ", 회원만 예매 가능" else "")
         }
         ilgeunSu = ggeut
         var m = meori + (if (si == 0) "자리가 남은 편이 ${boyeojun.size}개입니다. 싼 순서로 " else "") + hang.joinToString(". ") + "."

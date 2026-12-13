@@ -844,6 +844,21 @@ object MalHagi {
     private fun chajeunGoreugi(z: String, dap: (String, Boolean) -> Unit): Boolean {
         // 2.504.0 (261213-A114, 이사장님 16시 9분 「1」, 아이폰과 같음) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만
         val yd = YemaeDoumi
+        // 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
+        val mg = HanggongJosa.majimakGoreun
+        if (mg != null && System.currentTimeMillis() - mg.second < 1800000L && z.contains("전화") && listOf("예약센터", "예매", "항공사", "고객센터", "전화로").any { z.contains(it) }) {
+            val beon = HanggongJosa.yeyakJeonhwa[mg.first.hoesa]
+            if (beon != null) {
+                val hj0 = HanggongJosa
+                val n = hj0.nal
+                val nalMal = if (n.length == 8) "${n.substring(4, 6).toInt()}월 ${n.substring(6, 8).toInt()}일" else "그날"
+                val beonMal = if (beon.length == 8) beon.substring(0, 4) + " " + beon.substring(4) else beon
+                Girok.namgi("josa_jeonhwa", mapOf("hoesa" to mg.first.hoesa))
+                kolMutgi(NnKol.Kol("${mg.first.hoesa} 예약센터", beon, "비행기 예매"),
+                    "${mg.first.hoesa} 예약센터 ${beonMal}로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, $nalMal ${hj0.chul}에서 ${hj0.dochak} 가는 ${hj0.siganMal(mg.first.sigan)} 편, 어른 1명, 장애인 할인으로 해 달라고 말씀하십시오. 공항에서 도움이 필요하시면 그것도 함께 청하십시오. ${mg.first.hoesa} 예약센터에 전화할까요?")
+                return true
+            }
+        }
         if (yd.chapyeon != null && yd.web?.isAttachedToWindow == true) {
             val kkeunMal = listOf("예매끝", "예매그만", "예매취소", "예매닫", "창닫", "닫아", "닫기", "그만").any { z.contains(it) } && z.length <= 10
             if (kkeunMal) {
@@ -881,7 +896,10 @@ object MalHagi {
             if (hj.boyeojun.isEmpty()) hj.boyeojun = hj.gyeolgwa
             fun yeolgi(n: Int, x: JosaPyeon) {
                 Girok.namgi("josa_goreum", mapOf("n" to n, "hoesa" to x.hoesa, "sigan" to x.sigan))
-                dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기 예매 화면을 엽니다.", false)
+                hj.majimakGoreun = x to System.currentTimeMillis()
+                // 2.504.0 (261213-A115) 회원만 되는 곳은 먼저 알리고, 전화로 하는 길을 일러 드림
+                if (x.hoesa in HanggongJosa.hoewonMan) dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기는 회원만 예매할 수 있습니다. 예매 화면을 엽니다. 회원이 아니시면 예약센터에 전화해 줘라고 말씀하십시오.", false)
+                else dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기 예매 화면을 엽니다.", false)
                 YemaeDoumi.sijak(YemaeChapyeon("", hj.chul, "", hj.dochak, hj.nal, x.sigan, 1, x.jong))
             }
             // ①-1 번호(번호가 있으면 번호를 따름)
