@@ -892,12 +892,25 @@ final class MalHagi: ObservableObject {
                 if z.contains("비회원") { gol = yd.gari.first { $0.contains("비회원") } }
                 else if z.contains("회원") { gol = yd.gari.first { $0.contains("회원") && !$0.contains("비회원") } }
                 else if let r = z.range(of: "^[0-9]{1,2}", options: .regularExpression), let n = Int(z[r]), n >= 1, n <= yd.gari.count { gol = yd.gari[n - 1] }
+                // 2.504.0 (261213-I116) 노랑풍선 할인·결제 — 「중증」·「1급에서 4급」·「동반자」·「경증」·「할인 없이」·「결제하기」를 말로
+                else if z.contains("결제") { gol = yd.gari.first { $0 == "결제하기" } }
+                else if z.contains("동반") || z.contains("보호자") { gol = yd.gari.first { $0.contains("장애인의 동반자") } }
+                else if z.contains("경증") || z.contains("심하지않") { gol = yd.gari.first { $0.contains("경증") } }
+                else if z.contains("중증") || z.contains("심한") || z.contains("장애인") { gol = yd.gari.first { $0.contains("1~4급 장애인") } }
+                else if z.contains("할인없") || z.contains("일반") || z == "성인" { gol = yd.gari.first { $0.hasSuffix(")성인") } }
                 if let g = gol {
                     Girok.shared.namgi("yemae_mal_goreum", ["gol": g])
                     dap("\(g)을 고릅니다.", false)
                     yd.gilGoreugi(g)
                     return true
                 }
+            }
+            // 2.504.0 (261213-I116) 약관 동의를 말로 — 「동의」, 「동의해」
+            if yd.dongui, z.contains("동의"), !z.contains("안"), !z.contains("않") {
+                Girok.shared.namgi("yemae_mal_dongui", [:])
+                dap("동의합니다.", false)
+                yd.donguiHagi()
+                return true
             }
             if z.range(of: "^[0-9]{1,2}번?", options: .regularExpression) != nil || z.range(of: "[0-9]{1,2}시", options: .regularExpression) != nil {
                 dap("지금은 \(yd.chapyeon?.ireum ?? "") 예매 창이 열려 있습니다." + (yd.gari.isEmpty ? "" : " 화면 위 고르기는 \(yd.gari.joined(separator: ", ")) 가운데 말씀해 주십시오.") + " 다른 편을 고르시려면 먼저 예매 끝이라고 말씀하십시오.", true)
@@ -921,7 +934,7 @@ final class MalHagi: ObservableObject {
                 } else {
                     dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
                 }
-                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong))
+                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong, hoesa: x.hoesa, pm: x.pm, unim: x.unim, won: x.won))
             }
             // ①-1 번호(번호가 있으면 번호를 따름)
             if let r = z.range(of: "^[0-9]{1,2}(번)?", options: .regularExpression), !ttanJul.contains(where: { z.contains($0) }) {
@@ -3049,7 +3062,7 @@ final class MalHagi: ObservableObject {
                 guard n >= 1, n <= hj.boyeojun.count else { dap("\(n)번은 목록에 없습니다. 1번부터 \(hj.boyeojun.count)번 가운데 말씀해 주십시오.", false); return true }
                 let x = hj.boyeojun[n - 1]
                 dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
-                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong))
+                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong, hoesa: x.hoesa, pm: x.pm, unim: x.unim, won: x.won))
                 return true
             }
             if z.contains("더알려") || z.contains("더읽어") || z.contains("다음거") || z.contains("더들려") {
@@ -3102,6 +3115,7 @@ final class MalHagi: ObservableObject {
             let tal = mc.jong == "bae" ? "배" : (mc.jong == "hanggong" ? "비행기" : "차편")
             // 비행기는 항공사마다 누리집이 달라 그 시각 편의 항공사로 대본을 고름 — 대한항공·아시아나항공(대한항공으로 이관)은 대한항공 누리집, 제주항공은 제주항공 누리집
             var jongG = mc.jong
+            var hoesaG = ""
             if mc.jong == "hanggong", let sg0 = hubo.first {
                 let hh = YemaeDoumi.shared.hanggongHoesa[sg0] ?? []
                 let doum = ["대한항공", "아시아나항공", "제주항공", "진에어", "티웨이항공", "트리니티항공", "에어부산", "에어서울", "이스타항공", "파라타항공", "플라이강원"]
@@ -3110,11 +3124,12 @@ final class MalHagi: ObservableObject {
                     dap("\(sg0) 비행기는 \(hh.joined(separator: ", ")) 편입니다. 길눈 예매 도우미는 지금 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공(옛 티웨이항공), 에어부산, 에어서울, 이스타항공, 파라타항공 편만 됩니다. 그 항공사 누리집이나 전화로 예매하시고, 도와 드리는 항공사 편 시각을 말씀하시면 길눈이 도와 드립니다.", false)
                     return true
                 }
-                jongG = g == "제주항공" ? "hanggong_7c" : (g == "진에어" ? "hanggong_lj" : (g == "티웨이항공" || g == "트리니티항공" ? "hanggong_tw" : (g == "에어부산" ? "hanggong_bx" : (g == "에어서울" ? "hanggong_rs" : (g == "이스타항공" ? "hanggong_ze" : (g == "파라타항공" || g == "플라이강원" ? "hanggong_we" : "hanggong"))))))
+                // 2.504.0 (261213-I116, 이사장님 12-13 18시 57분 「1」) 항공사별 누리집 대신 노랑풍선에서 그 항공사·시각 편을 찾아 비회원으로 예매
+                jongG = "hanggong_yb"; hoesaG = g == "티웨이항공" ? "트리니티항공" : g
             }
             guard let sg = hubo.first else { dap("방금 찾은 \(tal)에 \(t) " + (mc.jong == "bae" ? "배가" : (mc.jong == "hanggong" ? "비행기가" : "빈자리 차편이")) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
             dap("\(mc.chul)에서 \(mc.dochak) 가는 \(sg) \(tal) 예매 화면을 엽니다.", false)
-            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg, jong: jongG))
+            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg, jong: jongG, hoesa: hoesaG))
             return true
         }
         // 2.504.0 (261210-I108, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
@@ -3193,7 +3208,7 @@ final class MalHagi: ObservableObject {
                     HanggongJosa.shared.sijak(chul: mc.chul, dochak: mc.dochak, nal: mc.nal, hoesa: hs) { m in MalHagi.shared.nujeunDap(m) }
                     return
                 }
-                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 대한항공, 아시아나항공, 제주항공, 진에어, 트리니티항공, 에어부산, 에어서울, 이스타항공, 파라타항공 편은 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 그 항공사 예매 화면을 열어 운임까지 골라 드립니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 다른 항공사는 그 항공사 누리집이나 전화로 하시고, 장애인 할인과 공항 도움 서비스도 그때 함께 말씀하십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il >= 2 ? " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다."))))), false)
+                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il >= 2 ? " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 여객선 인터넷 예매는 출항 2일 전까지라, 오늘·내일 배는 터미널 창구나 선사 전화로 하십시오. 모레 배는 모레라고 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다."))))), false)
             }
             return true
         }

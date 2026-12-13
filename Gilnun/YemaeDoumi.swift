@@ -17,9 +17,35 @@ struct YemaeChapyeon: Equatable {
     var maesu: Int = 1
     var jong: String = "gosok"   // gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 대한항공으로 이관, 12-11 9시 「항공기와 여객선은 언제할래」), hanggong_7c 제주항공·hanggong_lj 진에어(12-11 10시 31분 「1 항공사부터하자」)
-    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js", "hanggong_we": "yemae_we.js"][jong] ?? "yemae_kobus.js" }
-    var juso: String { ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/", "hanggong_we": "https://www.parataair.com/ko"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do" }
-    var ireum: String { ["bae": "여객선", "siwoe": "시외버스", "hanggong": "비행기", "hanggong_7c": "비행기", "hanggong_lj": "비행기", "hanggong_tw": "비행기", "hanggong_bx": "비행기", "hanggong_rs": "비행기", "hanggong_ze": "비행기", "hanggong_we": "비행기"][jong] ?? "고속버스" }
+    // 2.504.0 (261213-I116, 이사장님 12-13 18시 52분·57분 「1」) hanggong_yb 노랑풍선 국내선 — 판매 사이트 한 곳에서 8개 항공사를 찾고 비회원으로 예매(항공사별 누리집은 꺼 둠, 코드는 남김)
+    /// 2.504.0 (261213-I116) 노랑풍선에서 고르신 편 — 항공사·편명·좌석 종류·값(대본이 그 줄을 찾음)
+    var hoesa: String = ""
+    var pm: String = ""
+    var unim: String = ""
+    var won: Int = 0
+    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js", "hanggong_we": "yemae_we.js", "hanggong_yb": "yemae_yb.js"][jong] ?? "yemae_kobus.js" }
+    var juso: String {
+        if jong == "hanggong_yb" { return YemaeChapyeon.ybJuso(chul, dochak, nal) }
+        return ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/", "hanggong_we": "https://www.parataair.com/ko"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do"
+    }
+    var ireum: String { jong.hasPrefix("hanggong") ? "비행기" : (["bae": "여객선", "siwoe": "시외버스"][jong] ?? "고속버스") }
+    /// 2.504.0 (261213-I116) 공항 이름 → 노랑풍선 공항 부호·이름
+    static let gonghang: [String: (String, String)] = ["김포": ("GMP", "김포"), "서울": ("GMP", "김포"), "인천": ("ICN", "인천"), "제주": ("CJU", "제주"), "김해": ("PUS", "부산"), "부산": ("PUS", "부산"),
+        "청주": ("CJJ", "청주"), "대구": ("TAE", "대구"), "광주": ("KWJ", "광주"), "여수": ("RSU", "여수"), "울산": ("USN", "울산"), "포항": ("KPO", "포항"), "포항경주": ("KPO", "포항"),
+        "사천": ("HIN", "사천"), "진주": ("HIN", "사천"), "양양": ("YNY", "양양"), "무안": ("MWX", "무안"), "원주": ("WJU", "원주"), "군산": ("KUV", "군산")]
+    static func gonghangBuho(_ n: String) -> (String, String)? {
+        let k = n.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "국제공항", with: "").replacingOccurrences(of: "공항", with: "")
+        if let v = gonghang[k] { return v }
+        return gonghang.first { k.hasPrefix($0.key) }?.value
+    }
+    static func ybJuso(_ chul: String, _ dochak: String, _ nal: String) -> String {
+        guard let c = gonghangBuho(chul), let d = gonghangBuho(dochak) else { return "https://domfly.ybtour.co.kr/" }
+        var u = URLComponents(string: "https://domfly.ybtour.co.kr/subIndexNew.lts")!
+        u.queryItems = [URLQueryItem(name: "depdate0", value: nal), URLQueryItem(name: "dep0", value: c.0), URLQueryItem(name: "arr0", value: d.0),
+                        URLQueryItem(name: "depDesc0", value: c.1), URLQueryItem(name: "arrDesc0", value: d.1), URLQueryItem(name: "trip", value: "OW"),
+                        URLQueryItem(name: "adt", value: "1"), URLQueryItem(name: "chd", value: "0"), URLQueryItem(name: "inf", value: "0")]
+        return u.url?.absoluteString ?? "https://domfly.ybtour.co.kr/"
+    }
 }
 
 final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -120,7 +146,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 누리집 화면마다 값과 대본을 넣음
     private func neoki(_ w: WKWebView) {
         guard let c = chapyeon, !daebon.isEmpty else { return }
-        let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu)]
+        let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu),
+                                "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae")]   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
         w.evaluateJavaScript("window.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon, completionHandler: nil)
     }
@@ -136,6 +163,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         if chapyeon?.jong == "hanggong_7c" && t.contains("비회원") {
             // 2.504.0 (261213-I115, 이사장님 16시 51분 「1」) 제주항공 비회원은 그림 보안문자가 있어 화면낭독기로 할 수 없음 — 기다리게 하지 않고 알림(12-13 16시 32분 2분 기다림)
             SoriEngine.shared.mal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
+        } else if t == "결제하기" {
+            // 2.504.0 (261213-I116) 이용자가 고르신 결제하기 — 다음은 결제 화면(이용자 차례)이라 화면을 막지 않음
+            isyongjaCharye = true
         } else {
             gidarimSijak()
         }
@@ -394,14 +424,15 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     static let shared = HanggongJosa()
     /// 항공사 이름 → 예매 도우미 종류(대본)
     static let jongMap: [String: String] = ["대한항공": "hanggong", "아시아나항공": "hanggong", "제주항공": "hanggong_7c", "진에어": "hanggong_lj", "티웨이항공": "hanggong_tw", "트리니티항공": "hanggong_tw", "에어부산": "hanggong_bx", "에어서울": "hanggong_rs", "이스타항공": "hanggong_ze", "파라타항공": "hanggong_we", "플라이강원": "hanggong_we"]
-    static let ireumMap: [String: String] = ["hanggong": "대한항공", "hanggong_7c": "제주항공", "hanggong_lj": "진에어", "hanggong_tw": "트리니티항공", "hanggong_bx": "에어부산", "hanggong_rs": "에어서울", "hanggong_ze": "이스타항공", "hanggong_we": "파라타항공"]
+    static let ireumMap: [String: String] = ["hanggong": "대한항공", "hanggong_7c": "제주항공", "hanggong_lj": "진에어", "hanggong_tw": "트리니티항공", "hanggong_bx": "에어부산", "hanggong_rs": "에어서울", "hanggong_ze": "이스타항공", "hanggong_we": "파라타항공", "hanggong_yb": "노랑풍선"]
     /// 2.504.0 (261213-I110, 이사장님 12-13 14시 57분 「1」) 서버가 찾는 곳 — 나머지는 항공사가 서버를 막아 폰이 찾음
     static let seobeoJong: Set<String> = ["hanggong", "hanggong_rs"]
     /// 2.504.0 (261213-I110) 폰은 컴퓨터 화면으로 엶(사파리 「데스크톱 웹사이트 요청」과 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일
     static let keomUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
     static let gidarimCho = 110.0
     /// 2.504.0 (261213-I114, 이사장님 16시 17분 「1」) 회원만 예매되는 곳(에어부산·에어서울은 비회원 예매 없음, 트리니티는 비회원 인증번호가 그림) — 읽을 때 「회원만 예매 가능」을 붙임
-    static let hoewonMan: Set<String> = ["에어부산", "에어서울", "트리니티항공"]
+    ///   2.504.0 (261213-I116) 노랑풍선은 비회원으로 모든 항공사가 되므로 비워 둠(항공사별 누리집으로 돌아가면 다시 채움: 에어부산·에어서울·트리니티항공)
+    static let hoewonMan: Set<String> = []
     /// 2.504.0 (261213-I114) 항공사 예약센터(두 곳 이상에서 맞대어 확인, 2026-12-13)
     static let yeyakJeonhwa: [String: String] = ["대한항공": "15882001", "제주항공": "15991500", "진에어": "16006200", "트리니티항공": "16888686", "에어부산": "16663060", "에어서울": "18008100", "이스타항공": "15440080", "파라타항공": "18008877"]
     /// 마지막으로 고르신 편(전화 예매에 씀)
@@ -441,9 +472,8 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     /// hoesa: 그 노선에서 찾은 항공사 이름들. kkeut: 다 모은 뒤 읽을 말
     func sijak(chul: String, dochak: String, nal: String, hoesa: [String], kkeut: @escaping (String) -> Void) {
         if dolgo { kkeut("지금 빈자리를 찾고 있습니다. 조금만 기다려 주십시오."); return }
-        var jongs: [String] = []
-        for h in hoesa { if let j = HanggongJosa.jongMap[h], !jongs.contains(j) { jongs.append(j) } }
-        if jongs.isEmpty { jongs = ["hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"] }
+        // 2.504.0 (261213-I116, 이사장님 12-13 18시 52분·57분 「1」) 항공사 8곳을 하나씩 열지 않고 노랑풍선 한 곳에서 모든 항공사를 찾음(항공사별 찾기는 꺼 둠)
+        let jongs: [String] = ["hanggong_yb"]
         self.chul = chul; self.dochak = dochak; self.nal = nal
         self.kkeut = kkeut; mok = []; mot = []; namun = Set(jongs); moduSu = jongs.count; dolgo = true; bun += 1; dwiroGam = false; jusoOf = [:]
         let p: [String: Any] = ["chul": chul, "dochak": dochak, "nal": nal, "sigan": "", "maesu": "1", "josa": true]
@@ -625,7 +655,7 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             if dangye == "josa" {
                 let hoesa = (o["hoesa"] as? String) ?? (HanggongJosa.ireumMap[j] ?? "")
                 let l = ((o["mok"] as? [[String: Any]]) ?? []).map { x in
-                    JosaPyeon(hoesa: hoesa, jong: j, sigan: (x["sigan"] as? String) ?? "", pm: (x["pm"] as? String) ?? "", unim: (x["unim"] as? String) ?? "",
+                    JosaPyeon(hoesa: ((x["hoesa"] as? String) ?? "").isEmpty ? hoesa : (x["hoesa"] as? String ?? hoesa), jong: j, sigan: (x["sigan"] as? String) ?? "", pm: (x["pm"] as? String) ?? "", unim: (x["unim"] as? String) ?? "",
                               won: (x["won"] as? NSNumber)?.intValue ?? 0, seok: (x["seok"] as? NSNumber)?.intValue, unhang: (x["unhang"] as? String) ?? "")
                 }
                 self.wanryo(j, l)

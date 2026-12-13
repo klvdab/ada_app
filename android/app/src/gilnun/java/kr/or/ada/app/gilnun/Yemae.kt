@@ -18,11 +18,29 @@ import android.widget.LinearLayout
 import org.json.JSONObject
 
 // jong: gosok 고속버스(kobus), siwoe 시외버스(txbus), bae 여객선(가보고싶은섬, 12-11 9시 「항공기와 여객선은 언제할래」)
-data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok") {
+// 2.504.0 (261213-A117, 이사장님 12-13 18시 52분·57분 「1」, 아이폰과 같음) hanggong_yb 노랑풍선 국내선 — 판매 사이트 한 곳에서 찾고 비회원으로 예매. hoesa·pm(편명)·unim(좌석 종류)·won으로 그 줄을 찾음
+data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok",
+                         val hoesa: String = "", val pm: String = "", val unim: String = "", val won: Int = 0) {
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 이관, 12-11 9시), hanggong_7c 제주항공(12-11 10시 31분)
-    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; "hanggong_ze" -> "yemae_ze.js"; "hanggong_we" -> "yemae_we.js"; else -> "yemae_kobus.js" }
-    val juso get() = when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
-    val ireum get() = when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "비행기"; else -> "고속버스" }
+    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; "hanggong_ze" -> "yemae_ze.js"; "hanggong_we" -> "yemae_we.js"; "hanggong_yb" -> "yemae_yb.js"; else -> "yemae_kobus.js" }
+    val juso get() = if (jong == "hanggong_yb") ybJuso(chul, dochak, nal) else when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
+    val ireum get() = if (jong.startsWith("hanggong")) "비행기" else when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; else -> "고속버스" }
+    companion object {
+        /** 2.504.0 (261213-A117) 공항 이름 → 노랑풍선 공항 부호·이름 */
+        val gonghang = mapOf("김포" to ("GMP" to "김포"), "서울" to ("GMP" to "김포"), "인천" to ("ICN" to "인천"), "제주" to ("CJU" to "제주"), "김해" to ("PUS" to "부산"), "부산" to ("PUS" to "부산"),
+            "청주" to ("CJJ" to "청주"), "대구" to ("TAE" to "대구"), "광주" to ("KWJ" to "광주"), "여수" to ("RSU" to "여수"), "울산" to ("USN" to "울산"), "포항" to ("KPO" to "포항"), "포항경주" to ("KPO" to "포항"),
+            "사천" to ("HIN" to "사천"), "진주" to ("HIN" to "사천"), "양양" to ("YNY" to "양양"), "무안" to ("MWX" to "무안"), "원주" to ("WJU" to "원주"), "군산" to ("KUV" to "군산"))
+        fun gonghangBuho(n: String): Pair<String, String>? {
+            val k = n.replace(" ", "").replace("국제공항", "").replace("공항", "")
+            return gonghang[k] ?: gonghang.entries.firstOrNull { k.startsWith(it.key) }?.value
+        }
+        fun ybJuso(chul: String, dochak: String, nal: String): String {
+            val c = gonghangBuho(chul) ?: return "https://domfly.ybtour.co.kr/"
+            val d = gonghangBuho(dochak) ?: return "https://domfly.ybtour.co.kr/"
+            val e = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+            return "https://domfly.ybtour.co.kr/subIndexNew.lts?depdate0=$nal&dep0=${c.first}&arr0=${d.first}&depDesc0=${e(c.second)}&arrDesc0=${e(d.second)}&trip=OW&adt=1&chd=0&inf=0"
+        }
+    }
 }
 
 object YemaeDoumi {
@@ -101,6 +119,7 @@ object YemaeDoumi {
         val c = chapyeon ?: return
         if (daebon.isEmpty()) return
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
+            .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "")   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
         w.evaluateJavascript("window.GILNUN_P = $p;\n$chaeumDaebon\n$daebon", null)
     }
 
@@ -113,6 +132,7 @@ object YemaeDoumi {
         Girok.namgi("yemae_goreum", mapOf("gol" to t, "jong" to (chapyeon?.jong ?: "")))   // 2.504.0 (261213-A116) 고르신 단추를 기록에
         // 2.504.0 (261213-A116, 이사장님 16시 51분 「1」, 아이폰과 같음) 제주항공 비회원은 그림 보안문자 — 기다리게 하지 않고 알림
         if (chapyeon?.jong == "hanggong_7c" && t.contains("비회원")) Sori.mal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
+        else if (t == "결제하기") isyongjaCharye = true   // 2.504.0 (261213-A117) 이용자가 고르신 결제하기 — 다음은 결제 화면이라 화면을 막지 않음
         else gidarimSijak()
         web?.evaluateJavascript("window.gilnunGoreugi && window.gilnunGoreugi('${t.replace("'", "")}')", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
@@ -315,14 +335,15 @@ data class JosaPyeon(val hoesa: String, val jong: String, val sigan: String, val
 
 object HanggongJosa {
     val jongMap = mapOf("대한항공" to "hanggong", "아시아나항공" to "hanggong", "제주항공" to "hanggong_7c", "진에어" to "hanggong_lj", "티웨이항공" to "hanggong_tw", "트리니티항공" to "hanggong_tw", "에어부산" to "hanggong_bx", "에어서울" to "hanggong_rs", "이스타항공" to "hanggong_ze", "파라타항공" to "hanggong_we", "플라이강원" to "hanggong_we")
-    val ireumMap = mapOf("hanggong" to "대한항공", "hanggong_7c" to "제주항공", "hanggong_lj" to "진에어", "hanggong_tw" to "트리니티항공", "hanggong_bx" to "에어부산", "hanggong_rs" to "에어서울", "hanggong_ze" to "이스타항공", "hanggong_we" to "파라타항공")
+    val ireumMap = mapOf("hanggong" to "대한항공", "hanggong_7c" to "제주항공", "hanggong_lj" to "진에어", "hanggong_tw" to "트리니티항공", "hanggong_bx" to "에어부산", "hanggong_rs" to "에어서울", "hanggong_ze" to "이스타항공", "hanggong_we" to "파라타항공", "hanggong_yb" to "노랑풍선")
     /** 2.504.0 (261213-A111, 이사장님 12-13 14시 57분 「1」, 아이폰과 같음) 서버가 찾는 곳 — 나머지는 항공사가 서버를 막아 폰이 찾음 */
     private val seobeoJong = setOf("hanggong", "hanggong_rs")
     /** 2.504.0 (261213-A111) 폰은 컴퓨터 화면으로 엶(크롬 「데스크톱 사이트」와 같음) — 휴대폰 전용 누리집으로 넘어가 대본이 길을 잃던 일 */
     const val KEOM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     private const val GIDARIM = 110000L
     /** 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 회원만 예매되는 곳 — 읽을 때 「회원만 예매 가능」을 붙임 */
-    val hoewonMan = setOf("에어부산", "에어서울", "트리니티항공")
+    // 2.504.0 (261213-A117) 노랑풍선은 비회원으로 모든 항공사가 되므로 비워 둠(항공사별 누리집으로 돌아가면 다시: 에어부산·에어서울·트리니티항공)
+    val hoewonMan = emptySet<String>()
     /** 2.504.0 (261213-A115) 항공사 예약센터(두 곳 이상에서 맞대어 확인, 2026-12-13) */
     val yeyakJeonhwa = mapOf("대한항공" to "15882001", "제주항공" to "15991500", "진에어" to "16006200", "트리니티항공" to "16888686", "에어부산" to "16663060", "에어서울" to "18008100", "이스타항공" to "15440080", "파라타항공" to "18008877")
     /** 마지막으로 고르신 편과 때(전화 예매에 씀) */
@@ -353,9 +374,8 @@ object HanggongJosa {
 
     fun sijak(chul: String, dochak: String, nal: String, hoesa: List<String>, kkeut: (String) -> Unit) {
         if (dolgo) { kkeut("지금 빈자리를 찾고 있습니다. 조금만 기다려 주십시오."); return }
-        val jongs = ArrayList<String>()
-        for (h in hoesa) { val j = jongMap[h]; if (j != null && !jongs.contains(j)) jongs.add(j) }
-        if (jongs.isEmpty()) jongs.addAll(listOf("hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we"))
+        // 2.504.0 (261213-A117, 이사장님 12-13 18시 57분 「1」) 항공사 8곳을 하나씩 열지 않고 노랑풍선 한 곳에서 모든 항공사를 찾음(항공사별 찾기는 꺼 둠)
+        val jongs = arrayListOf("hanggong_yb")
         this.chul = chul; this.dochak = dochak; this.nal = nal
         this.kkeut = kkeut; mok.clear(); mot.clear(); namun = HashSet(jongs); moduSu = jongs.size; dolgo = true; bun++; dwiroGam = false; jusoOf.clear()
         pJson = JSONObject().put("chul", chul).put("dochak", dochak).put("nal", nal).put("sigan", "").put("maesu", "1").put("josa", true).toString()
@@ -542,7 +562,7 @@ object HanggongJosa {
                     val a = o.optJSONArray("mok"); val l = ArrayList<JosaPyeon>()
                     if (a != null) for (i in 0 until a.length()) {
                         val x = a.optJSONObject(i) ?: continue
-                        l.add(JosaPyeon(hoesa, j, x.optString("sigan"), x.optString("pm"), x.optString("unim"), x.optInt("won", 0), if (x.isNull("seok")) null else x.optInt("seok"), x.optString("unhang", "")))
+                        l.add(JosaPyeon(x.optString("hoesa").ifEmpty { hoesa }, j, x.optString("sigan"), x.optString("pm"), x.optString("unim"), x.optInt("won", 0), if (x.isNull("seok")) null else x.optInt("seok"), x.optString("unhang", "")))
                     }
                     HanggongJosa.wanryo(j, l)
                 } else if (dangye == "jikjeop" || dangye == "eopseum") HanggongJosa.wanryo(j, emptyList())   // 그 항공사엔 이 노선·날짜가 없음
