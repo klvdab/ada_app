@@ -24,8 +24,12 @@ private let ciCtx = CIContext()
 var jangmyeonBatgi: ((CVPixelBuffer, CGImagePropertyOrientation) -> Void)?
 /// 0.4.0 메타 안경 카메라로 보는 중 — 참이면 폰 카메라를 켜지 않고 안경 장면을 받음
 var angyeongJung = false
-/// 안경 장면 방향(안경은 늘 바로 선 장면)
+/// 안경 장면 방향 — 261213: 장면마다 가로세로로 정함(가로로 누운 장면이면 폰 카메라처럼 세움)
 var angyeongBh: CGImagePropertyOrientation = .up
+/// 261213 모의 안경 중(폰 뒤 카메라를 안경처럼) — 소리 경로를 블루투스 전화 방식으로 바꾸지 않음
+var angyeongMoui = false
+/// 진짜 안경으로 보는 중이라 소리를 안경 마이크·스피커로 보낼 때
+var angyeongSori: Bool { angyeongJung && !angyeongMoui }
 /// 0.4.0 안경이 찍는 선명한 사진 한 장(메인에서 부름, 못 찍으면 nil) — MetaAngyeong 이 붙임
 var angyeongSajin: ((@escaping (Data?) -> Void) -> Void)?
 
@@ -136,7 +140,9 @@ return im2.jpegData(compressionQuality: 0.85)
 
 /// 0.4.0 메타 안경 장면 받기 — 폰 카메라 장면과 똑같이 보는 대로 읽기·바로 알림·카메라 눈으로 보냄
 func angyeongJangmyeon(_ pb: CVPixelBuffer) {
-vq.async { self.badeum(pb, self.angyeongBh, nil) }
+// 261213: 모의 안경(폰 뒤 카메라)은 장면이 가로로 누워 올 수 있으므로 가로가 더 길면 폰 카메라처럼 세움
+let bh: CGImagePropertyOrientation = CVPixelBufferGetWidth(pb) > CVPixelBufferGetHeight(pb) ? .right : .up
+vq.async { self.angyeongBh = bh; self.badeum(pb, bh, nil) }
 }
 
 func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {

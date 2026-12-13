@@ -8,6 +8,7 @@
 //   3. 묻기는 2.5초에 한 번까지(AI 서비스 요청 한도), 한 번에 하나만, 5초 넘게 늦으면 버리고 새 장면으로
 //   4. 서버가 「요청이 많다」(429)고 하면 쉼 — 0.2.1(이사장님 2026-12-12 11시 13분 「1」): 5초·10초·20초·40초·60초로 점점 늘리고,
 //      처음 한 번만 「해설이 잠시 밀려 기다립니다」라고 말씀드림. 다시 답이 오면 「다시 해설합니다」 한 번
+//      0.3.2부터는 거절에 이르지 않게 1분에 7장까지만 보내고, 다섯 장을 넘기면 크게 바뀐 장면만 보냄
 //   5. 답이 「-」이면 말하지 않음. 바로 앞에 말한 세 줄(즉시 겹이 말한 것 포함)을 서버에 함께 보내 두 번 말하지 않게
 //   6. 장면은 긴 쪽 384점, JPEG 0.6(웹과 같음) — 폰 안에서만 만들고 곧바로 버림(메모리에 쌓지 않음)
 import AVFoundation
@@ -34,6 +35,10 @@ final class Bogi {
     private var salpinT = Date.distantPast
     private var mureunT = Date.distantPast
     private var swimT = Date.distantPast
+    /// 0.3.2 새방클(261213 시험: 1분에 20장쯤 보내 8장째부터 구글이 거절) — 지난 60초에 보낸 때
+    private var bonaenTdeul: [Date] = []
+    /// 1분에 보내는 장면 상한(구글 무료 한도 안). 다섯 장을 넘기면 크게 바뀐 장면만 보냄
+    private let bunDangSanghan = 7
     /// 0.2.1 잇따라 거절된 수 — 쉬는 시간을 늘리고, 알림은 처음 한 번만
     private var geojeolSu = 0
     private var mutneunJung = false
@@ -103,6 +108,9 @@ final class Bogi {
         let jigeum = Date()
         guard jigeum.timeIntervalSince(swimT) > 0,
               jigeum.timeIntervalSince(mureunT) > 2.5 * baesu else { return }
+        // 0.3.2 폰이 빨리 돌고 있으면 장면이 번지므로 보내지 않고 다음 장면을 기다림(261213 시험 「흐려서 알 수 없음」 두 번)
+        // 261213: 안경으로 볼 때는 폰이 주머니에 있어 폰 흔들림이 장면과 상관없음 — 이 검사를 빼고 아래 번짐 재기로만 거름
+        guard Kamera.shared.angyeongJung || Jaewon.shared.dolim < 1.5 else { return }
         let ci = CIImage(cvPixelBuffer: pb).oriented(bh)
         // 바뀌었는지 — 16×16 회색 그림을 견줌
         let jageun = Bogi.hoesaek16(ci, ciCtx)
@@ -113,9 +121,14 @@ final class Bogi {
         let bakkwim = Bogi.chai(jageun, majimakGeurim)
         let orae = jigeum.timeIntervalSince(mureunT) > 6
         guard majimakGeurim.isEmpty || bakkwim > 10 || orae else { return }
+        // 0.3.2 1분 한도 — 거절(429)로 말이 끊기지 않게 폰이 먼저 아낌
+        bonaenTdeul.removeAll { jigeum.timeIntervalSince($0) > 60 }
+        guard bonaenTdeul.count < bunDangSanghan else { return }
+        if bonaenTdeul.count >= 5 && !(majimakGeurim.isEmpty || bakkwim > 25) { return }
         guard let jpg = Bogi.jpg384(ci, ciCtx) else { return }
         majimakGeurim = jageun
         mureunT = jigeum
+        bonaenTdeul.append(jigeum)
         mutneunJung = true
         mureunSu += 1
         mutgi(jpg)

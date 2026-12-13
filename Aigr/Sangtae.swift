@@ -48,6 +48,8 @@ didSet { UserDefaults.standard.set(sanghwangJadong, forKey: "aigrSanghwangJadong
 // 0.4.0 메타 안경 — 안경 카메라로 보는 중인지와 마지막 안경 알림
 @Published var angyeongKyeojim = false
 @Published var angyeongGeul = ""
+/// 안경 때문에 보는 대로 읽기를 저절로 켰음
+private var angyeongBogiKyeom = false
 @Published var nunMalSori = KameraNun.shared.malSori { didSet { KameraNun.shared.malSori = nunMalSori } }
 @Published var bitNopnaji = KameraNun.shared.nopnaji { didSet { KameraNun.shared.nopnaji = bitNopnaji } }
 
@@ -103,10 +105,24 @@ Task { @MainActor in
 let m = MetaAngyeong.shared
 m.bakkwim = { [weak self] t in
 guard let self = self else { return }
+let jeon = self.angyeongKyeojim
 self.angyeongKyeojim = m.boneunJung
-if !t.isEmpty { self.angyeongGeul = t; self.allim(t) }
+var mal = t
+// 261213 새방클: 안경 첫 장면이 들어오면 보는 대로 읽기를 저절로 켬(카메라 눈을 쓰는 중이면 그대로 둠)
+if !jeon && m.boneunJung && !self.bogiKyeojim && KameraNun.shared.il == nil && self.bimilOK {
+self.angyeongBogiKyeom = true
+self.bogiBakkugi(true, malHagi: false)
+mal += " 보는 대로 읽기를 켰습니다. 안경이 향한 곳에서 바뀐 것을 저절로 읽어 드립니다."
+}
+// 끊으면 안경 때문에 켰던 보는 대로 읽기만 끔(미리 켜 두셨던 것은 그대로)
+if jeon && !m.boneunJung && self.angyeongBogiKyeom {
+self.angyeongBogiKyeom = false
+if self.bogiKyeojim { self.bogiBakkugi(false, malHagi: false) }
+}
+if !mal.isEmpty { self.angyeongGeul = mal; self.allim(mal) }
 }
 m.jjikgiDanchu = { [weak self] in self?.jjikgoBonaegi(jadongRo: false) }
+m.kameraMot = { [weak self] in self?.kameraMakhim = Kamera.heorakSangtae != .authorized }
 m.kyeogi(moui: moui)
 }
 }
@@ -335,7 +351,7 @@ case .chatgi(let ir, let ks): nunKyeogi(.geulChatgi, chatneun: (ir, ks))
 case .nunGeuman: nunKkeugi()
 // 0.4.0 「길눈아」 부르기
 case .bureum:
-allim("네, 말씀하세요.")
+allim("네.")   // 0.4.1 길눈과 같은 대답
 MalDeutgi.shared.bureumYeolgi()
 case .jilmun(let q):
 mul = q
@@ -357,7 +373,7 @@ func saramBakkugi(_ on: Bool) {
 let ap = on ? nunBiugi() : ""
 saramKyeojim = on
 Jeukssi.shared.saramKyeojim = on && !jamsiMeomchum
-jeukssiGongtong(on, on ? ap + "사람 알림을 켰습니다. 앞에 사람이 나타나면 방향과 거리를 알려 드립니다." : "사람 알림을 껐습니다.", "saram")
+jeukssiGongtong(on, on ? ap + "사람 알림을 켰습니다. 앞에 사람이 있으면 몇 시 방향, 몇 걸음인지 알려 드립니다." : "사람 알림을 껐습니다.", "saram")
 }
 
 private func jeukssiGongtong(_ on: Bool, _ mal: String, _ mwo: String) {
@@ -371,7 +387,7 @@ allim(mal)
 
 private func jeukssiMal(_ t: String) {
 // 해설을 읽는 중이면 끊지 않음(귀를 막지 않게) — 사람 알림만은 끼어듦(원칙 가1)
-if Sori.shared.malhaneunJung && !t.hasPrefix("사람") { return }
+if Sori.shared.malhaneunJung && t != Jeukssi.shared.majimakSaramMal { return }   // 0.4.1 사람 알림 말은 「1시 방향 사람, 3걸음」 꼴이라 Jeukssi 가 낸 말인지로 가림
 Bogi.shared.apNeoki(t) // 0.2.0: 즉시 겹이 말한 것을 서버가 또 말하지 않게
 Sori.shared.allim(t)
 }
@@ -443,8 +459,9 @@ allim("\(e.ireum) 님 얼굴을 지웠습니다.")
 
 // MARK: 보는 대로 읽기 (0.2.0)
 
-func bogiBakkugi(_ on: Bool) {
+func bogiBakkugi(_ on: Bool, malHagi: Bool = true) {
 guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
+if malHagi { angyeongBogiKyeom = false }   // 손이나 말로 직접 켜고 끄시면 그 뜻대로 둠
 bogiKyeojim = on
 Girok.shared.namgi("bogi", ["on": on])
 hwamyeonKkeumMakgi()
@@ -454,12 +471,13 @@ Jeukssi.shared.banghyang = Kamera.banghyang()
 Bogi.shared.K = K
 Bogi.shared.sanghwang = sanghwang
 kameraJunbi()
-if !jamsiMeomchum { Bogi.shared.kyeogi() }
+if !jamsiMeomchum { Bogi.shared.kyeogi(); Jeukssi.shared.bogiHamkke = true } // 0.3.3 폰 안 글자 읽기·사람 알림을 함께
 bogiGeul = ""
-allim(ap + "보는 대로 읽기를 켰습니다. 카메라가 향한 곳에서 바뀐 것을 저절로 읽어 드립니다. 화면을 켠 채로 쓰십시오.")
+if malHagi { allim(ap + "보는 대로 읽기를 켰습니다. 카메라가 향한 곳에서 바뀐 것을 저절로 읽어 드립니다. 화면을 켠 채로 쓰십시오.") }
 } else {
 Bogi.shared.kkeugi()
-allim("보는 대로 읽기를 껐습니다.")
+Jeukssi.shared.bogiHamkke = false
+if malHagi { allim("보는 대로 읽기를 껐습니다.") }
 }
 jaewonMatchugi()
 }
@@ -485,7 +503,7 @@ UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim
 func nunKyeogi(_ i: KameraIl, chatneun: (String, [String])? = nil) {
 guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
 var kkeun: [String] = []
-if bogiKyeojim { bogiKyeojim = false; Bogi.shared.kkeugi(); kkeun.append("보는 대로 읽기") }
+if bogiKyeojim { bogiKyeojim = false; Bogi.shared.kkeugi(); Jeukssi.shared.bogiHamkke = false; kkeun.append("보는 대로 읽기") }
 if geulKyeojim { geulKyeojim = false; Jeukssi.shared.geulKyeojim = false; kkeun.append("글자 바로 읽기") }
 if saramKyeojim { saramKyeojim = false; Jeukssi.shared.saramKyeojim = false; kkeun.append("사람 알림") }
 if (i == .mun || i == .teok) && jadong { jadong = false; jadongT?.invalidate(); jadongT = nil; kkeun.append("걸으며 저절로 찍기") }
@@ -531,9 +549,11 @@ Bogi.shared.kkeugi()
 KameraNun.shared.kkeugi(malHagi: false) // 0.3.0 카메라 눈도 멈춤(풀려도 저절로 다시 켜지 않음 — 다시 말씀하시면 켬)
 Jeukssi.shared.geulKyeojim = false
 Jeukssi.shared.saramKyeojim = false
+Jeukssi.shared.bogiHamkke = false
 } else {
 Jeukssi.shared.geulKyeojim = geulKyeojim
 Jeukssi.shared.saramKyeojim = saramKyeojim
+Jeukssi.shared.bogiHamkke = bogiKyeojim
 if bogiKyeojim { Bogi.shared.K = K; Bogi.shared.kyeogi() }
 }
 // 통화 중에는 말하지 않음(화면 글로만) — 열 때문이면 알림

@@ -23,6 +23,11 @@ final class Jaewon: NSObject, CXCallObserverDelegate {
     private let motion = CMMotionManager()
     private let mq = OperationQueue()
     private var heundeullim: [Double] = []
+    /// 0.3.2 폰이 도는 빠르기(초당 라디안) — 크면 장면이 움직여 번짐(보는 대로 읽기가 보내지 않음)
+    private(set) var dolim: Double = 0
+    /// 0.3.2 상황을 바꾸려면 새 상황이 4초 이어져야 함(3~4초마다 뒤바뀌던 것 막음)
+    private var hubo: String?
+    private var huboSijak = Date.distantPast
     private(set) var sanghwang = "멈춰 서서"
     private var sigye: Timer?
     private let callObs = CXCallObserver()
@@ -62,7 +67,7 @@ final class Jaewon: NSObject, CXCallObserverDelegate {
         jaegi()
         sigye?.invalidate(); sigye = nil
         motion.stopDeviceMotionUpdates()
-        mq.addOperation { [weak self] in self?.heundeullim = [] }   // 흔들림 줄은 mq 에서만 만짐
+        mq.addOperation { [weak self] in self?.heundeullim = []; self?.dolim = 0; self?.hubo = nil }   // 흔들림 줄은 mq 에서만 만짐
         Girok.shared.namgi("jaewon_kkeut", ["mb": Jaewon.memoryMB(), "jeonji": Jaewon.jeonjiBaek()])
     }
 
@@ -115,16 +120,20 @@ final class Jaewon: NSObject, CXCallObserverDelegate {
         motion.deviceMotionUpdateInterval = 0.1
         motion.startDeviceMotionUpdates(to: mq) { [weak self] m, _ in
             guard let self = self, let a = m?.userAcceleration else { return }
+            if let r = m?.rotationRate { self.dolim = sqrt(r.x * r.x + r.y * r.y + r.z * r.z) }
             self.heundeullim.append(sqrt(a.x * a.x + a.y * a.y + a.z * a.z))
             if self.heundeullim.count > 20 { self.heundeullim.removeFirst(self.heundeullim.count - 20) }
             guard self.heundeullim.count == 20 else { return }
             let pyeong = self.heundeullim.reduce(0, +) / 20
             // 걸을 때는 발걸음마다 0.1g 넘게 흔들림. 사이 값에서는 앞 상황을 그대로 둠(자꾸 바뀌지 않게)
             let sae: String? = pyeong > 0.09 ? "걸어가는 중" : pyeong < 0.04 ? "멈춰 서서" : nil
-            if let sae = sae, sae != self.sanghwang {
-                self.sanghwang = sae
-                DispatchQueue.main.async { self.sanghwangBakkwim?(sae) }
-            }
+            guard let sae = sae, sae != self.sanghwang else { self.hubo = nil; return }
+            let ji = Date()
+            if self.hubo != sae { self.hubo = sae; self.huboSijak = ji; return }
+            guard ji.timeIntervalSince(self.huboSijak) >= 4 else { return }
+            self.hubo = nil
+            self.sanghwang = sae
+            DispatchQueue.main.async { self.sanghwangBakkwim?(sae) }
         }
     }
 

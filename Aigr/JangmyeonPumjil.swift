@@ -38,6 +38,7 @@ final class JangmyeonPumjil {
     struct Gijun {
         static var eodumBalgi = 28.0        // 밝기 평균이 이보다 낮으면 어두움(0~255)
         static var goreumPyeonca = 7.0      // 표준편차가 이보다 낮으면 너무 고름(가려짐·너무 가까움)
+        static var geomeunBiyul = 0.55      // 0.3.2 16×16에서 이 비율 넘게 검고(45 아래) 밝기 평균이 80 아래면 가려짐 — 12·13일 장면 306장으로 잼: 덮인 세 장 61~65%, 나머지는 모두 23% 이하
         static var garyeojimBalgi = 70.0    // 너무 고르면서 이보다 어두우면 가려짐, 밝으면 너무 가까움
         static var beonjimSeonmyeong = 120.0 // 라플라시안 분산이 이보다 낮으면 번짐 — VizWiz 「문제없음」 사진의 95%가 268 넘음, 「알아볼 수 없음」 사진의 절반이 49 아래
         /// 나쁜 상태가 이만큼 이어질 때만 말함(한 장 흔들림으로 떠들지 않게)
@@ -94,6 +95,9 @@ final class JangmyeonPumjil {
         for v in g16 { let d = Double(v) - pyeong; bun += d * d }
         let pyeonca = (bun / 256).squareRoot()
         if pyeong < Gijun.eodumBalgi { return (.eodum, String(format: "b%.0f s%.1f", pyeong, pyeonca)) }
+        // 0.3.2 화면 대부분이 검으면(검은 옷·손이 렌즈 가까이 덮음) 가려짐 — 261213 시험 끝 세 장(밝기 59~64)
+        let geomeun = g16.filter { $0 < 45 }.count
+        if Double(geomeun) >= 256 * Gijun.geomeunBiyul && pyeong < 80 { return (.garyeojim, String(format: "b%.0f s%.1f d%d", pyeong, pyeonca, geomeun * 100 / 256)) }
         if pyeonca < Gijun.goreumPyeonca {
             return (pyeong < Gijun.garyeojimBalgi ? .garyeojim : .neomuGakkaum, String(format: "b%.0f s%.1f", pyeong, pyeonca))
         }

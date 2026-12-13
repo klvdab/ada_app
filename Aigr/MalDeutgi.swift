@@ -34,7 +34,7 @@ private(set) var kyeojim = false
 private var yeollimT = Date.distantPast
 private var jilmunTimer: Timer?
 private var jilmunGeul = ""
-/// 대답(「네, 말씀하세요」)을 마친 뒤부터 10초 동안 물음을 받음
+/// 대답(「네」, 0.4.1부터 길눈과 같음)을 마친 뒤부터 10초 동안 물음을 받음
 func bureumYeolgi() { yeollimT = Date().addingTimeInterval(10) }
 var batgi: ((Myeongryeong) -> Void)?
 var mot: ((String) -> Void)?
@@ -135,7 +135,7 @@ batgi?(m)
 // 0.4.0 부른 뒤 한 말(또는 「길눈아 앞에 뭐 있어」처럼 한숨에 한 말) — 말이 1.3초 멈추면 물음으로 보냄
 if Date() >= yeollimT { yeollimT = Date().addingTimeInterval(10) }
 var jeon = t
-for ireum in ["하이 길눈", "헤이 길눈", "하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야", "길눈"] {
+for ireum in MalDeutgi.ttuiunIreum {
 if let r = jeon.range(of: ireum, options: .backwards) { jeon = String(jeon[r.upperBound...]); break }
 }
 jeon = jeon.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
@@ -184,10 +184,9 @@ return nil
 static func al(_ s0: String) -> Myeongryeong? {
 var s = s0.filter { $0.isLetter || $0.isNumber } // 받아쓰기가 붙이는 마침표·물음표 빼기
 // 0.4.0 「길눈아」·「하이 길눈」 — 부르는 말만이면 대답, 뒤에 명령이 붙으면 그 명령
-for ireum in ["하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야", "길눈"] where s.hasPrefix(ireum) {
+if let ireum = MalDeutgi.bureumMeori(s) {
 s = String(s.dropFirst(ireum.count))
 if s.isEmpty { return .bureum }
-break
 }
 if s.contains("읽기시작") || s.contains("보는대로") { return .bogiSijak }
 if s.contains("읽기그만") { return .bogiGeuman }
@@ -213,9 +212,41 @@ Girok.shared.namgi("mal_jilmun", ["geulja": q.count])
 batgi?(.jilmun(q))
 }
 
-/// 0.4.0 「길눈아」로 시작하는 말인가(붙여 쓴 꼴)
+/// 0.4.0 「길눈아」로 시작하는 말인가(붙여 쓴 꼴) — 0.4.1 맨 「길눈」은 빼고 하이 길눈·길눈아 꼴만
 static func bureumItda(_ s0: String) -> Bool {
 let s = s0.filter { $0.isLetter || $0.isNumber }
-return ["하이길눈", "헤이길눈", "길눈아", "길누나", "길눈야"].contains(where: { s.hasPrefix($0) })
+return (haiPyogi + gilnunaPyogi).contains(where: { s.hasPrefix($0) })
 }
+
+// MARK: 0.4.1 부르는 말 — 길눈 MalDeutgi(2.504.0)의 목록을 그대로 씀(261213 대클 형님과 맞춤).
+// 길눈에 합칠 때는 이 목록을 두지 않고 길눈 것 하나만 부름. 자모 거리로 받는 것(MalSajeon)은 합칠 때 길눈 것을 씀.
+/// 「하이 길눈」으로 들린 말(붙여 쓴 꼴) — 길눈 haiMal 목록
+static let haiPyogi = ["하이길눈", "하이길는", "하이기룬", "하이길론", "헤이길눈",
+                       "하이론", "하이기론", "하이기눈", "하이길룬", "하이길문", "하이길운", "아이길눈", "하이킬눈", "헤이기룬", "헤이론",
+                       "아이결론", "하이결론", "아이걸론", "하이걸론", "아이결눈", "하이결눈", "아이기룬", "아이길론", "아이길룬", "아이기른", "하이기른"]
+/// 「길눈아」로 들린 말 — 길눈 gilnunaPyogi
+static let gilnunaPyogi = ["길눈아", "길는아", "기루나", "길누나", "길룬아", "기룬아", "길루나", "길문아", "길운아", "길론아", "기론아",
+                           "길눈야", "길는야", "기눈아", "기누나", "질눈아", "귀눈아", "길륜아", "기른아", "길른아"]
+/// 맨 「길눈」 — 뒤에 토씨가 붙으면 부름이 아님(길눈이·길눈은 …) — 길눈 gilnunPyogi·gilnunTossi
+static let gilnunPyogi = ["길눈", "길는", "기룬"]
+static let gilnunTossi = ["이", "은", "을", "에", "의", "도", "과", "으로", "하고", "한테", "보다", "만", "처럼", "앱", "어플"]
+
+/// 붙여 쓴 말의 머리에 있는 부름말(없으면 nil). 긴 꼴을 먼저 봄
+static func bureumMeori(_ s: String) -> String? {
+for m in (haiPyogi + gilnunaPyogi).sorted(by: { $0.count > $1.count }) where s.hasPrefix(m) { return m }
+for m in gilnunPyogi where s.hasPrefix(m) {
+let dwi = String(s.dropFirst(m.count))
+if gilnunTossi.contains(where: { dwi.hasPrefix($0) }) { return nil }
+return m
+}
+return nil
+}
+
+/// 띄어 쓴 받아쓰기에서 부름말을 떼어 낼 때 찾는 꼴(「하이 길눈」처럼 띈 꼴 포함, 긴 꼴 먼저)
+static let ttuiunIreum: [String] = {
+var o: [String] = []
+for m in MalDeutgi.haiPyogi { o.append(m); o.append(String(m.prefix(2)) + " " + String(m.dropFirst(2))) }
+o += MalDeutgi.gilnunaPyogi
+return o.sorted { $0.count > $1.count } + ["길눈"]
+}()
 }

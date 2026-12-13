@@ -186,6 +186,8 @@ final class KameraNun: NSObject, ARSessionDelegate {
     }
 
     private func hwaksin() { sori([(880, 0.07), (0, 0.03), (1320, 0.09)]) }
+    /// 0.4.1 사람 알림 확신음(길눈 사람 감지와 같은 쓰임) — Jeukssi 가 부름(메인)
+    func hwaksinUlrim() { hwaksin() }
     private func dochak() { sori([(660, 0.1), (880, 0.1), (1320, 0.18)]) }
     private func tteolim(_ sege: Bool) {
         if sege { UINotificationFeedbackGenerator().notificationOccurred(.success) }
