@@ -60,7 +60,7 @@ object YemaeDoumi {
 
     fun sijak(c: YemaeChapyeon) {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
-        Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan))
+        Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         Sori.mal("${c.chul}에서 ${c.dochak} 가는 ${c.sigan} ${c.ireum} 예매를 시작합니다. 길눈이 " + (when (c.jong) { "bae" -> "배편과 객실까지"; "hanggong", "hanggong_7c", "hanggong_lj", "hanggong_tw", "hanggong_bx", "hanggong_rs", "hanggong_ze", "hanggong_we" -> "항공편과 운임까지"; else -> "차편과 자리까지" }) + " 채워 드립니다.")
         Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }

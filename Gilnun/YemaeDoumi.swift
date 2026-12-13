@@ -56,7 +56,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func sijak(_ c: YemaeChapyeon) {
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
-        Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan])
+        Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         SoriEngine.shared.mal("\(c.chul)에서 \(c.dochak) 가는 \(c.sigan) \(c.ireum) 예매를 시작합니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : (c.jong.hasPrefix("hanggong") ? "항공편과 운임까지" : "차편과 자리까지")) + " 채워 드립니다.")
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
