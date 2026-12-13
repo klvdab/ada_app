@@ -10,8 +10,8 @@ import UIKit
 import AVFoundation
 
 enum Pan {
-static let PAN = "0.4.1" // 0.4.1(261213-AG7d) 새방클 사람 알림·부르는 말을 길눈과 맞춤(대클 형님과 맞대어 정함) / 0.4.0(261212-AG7) 새방클 메타 안경 카메라를 이 앱의 눈으로(진짜 안경·모의 안경) / 0.3.3(261213-AG6c) 새방클 보는 대로 읽기에 폰 안 글자·사람 묶기, 사람 다가옴 알림 / 0.3.2(261213-AG6b) 새방클 1분에 7장까지만 보내 구글 거절로 말이 끊기지 않게 / 0.3.1(261212-AG6) 새방클 장면 품질 재기·가리키기 더·알약 글자 읽기·우리 서버 상품 찾기(가려짐·어두움·너무 가까움·번짐은 보내지 않고 고칠 방법을 한 번만 말함) / 0.3.0(261212-AG5) 새방클 길눈 카메라 눈 아홉 가지 / 0.2.0(261209-AG3) 새방클 0.2.0 보는 대로 읽기·상황 저절로·폰 살림 지키기와 재기·말 명령 바꿈(이사장님 승인 2026-12-09 「1」)에 대클 0.2.0(261208-AG2) 아는 얼굴·빠른 해설을 합침 / 0.1.0(261208-AG1) 첫 판(새방클)
-static let BILD = "261213-AG7d"
+static let PAN = "0.4.2" // 0.4.2(261214-AG7e) 새방클 모의 안경 연결·글자 거듭 읽기·사람 말 기록·카메라 넓이·화면 붙박이(이사장님 261214 0:24) / 0.4.1(261213-AG7d) 새방클 사람 알림·부르는 말을 길눈과 맞춤(대클 형님과 맞대어 정함) / 0.4.0(261212-AG7) 새방클 메타 안경 카메라를 이 앱의 눈으로(진짜 안경·모의 안경) / 0.3.3(261213-AG6c) 새방클 보는 대로 읽기에 폰 안 글자·사람 묶기, 사람 다가옴 알림 / 0.3.2(261213-AG6b) 새방클 1분에 7장까지만 보내 구글 거절로 말이 끊기지 않게 / 0.3.1(261212-AG6) 새방클 장면 품질 재기·가리키기 더·알약 글자 읽기·우리 서버 상품 찾기(가려짐·어두움·너무 가까움·번짐은 보내지 않고 고칠 방법을 한 번만 말함) / 0.3.0(261212-AG5) 새방클 길눈 카메라 눈 아홉 가지 / 0.2.0(261209-AG3) 새방클 0.2.0 보는 대로 읽기·상황 저절로·폰 살림 지키기와 재기·말 명령 바꿈(이사장님 승인 2026-12-09 「1」)에 대클 0.2.0(261208-AG2) 아는 얼굴·빠른 해설을 합침 / 0.1.0(261208-AG1) 첫 판(새방클)
+static let BILD = "261214-AG7e"
 }
 
 @main
@@ -90,6 +90,19 @@ return v
 func updateUIView(_ uiView: Bon, context: Context) {}
 }
 
+/// 0.4.2 붙박이 카메라 화면 — 안경으로 볼 때는 안경 장면을, 아니면 폰 카메라 화면을 보임
+struct KameraHwamyeon: View {
+let miri: UIImage?
+var body: some View {
+if let m = miri {
+Image(uiImage: m).resizable().scaledToFit()
+.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+} else {
+KameraMiri()
+}
+}
+}
+
 struct Bburi: View {
 @ObservedObject var s = Sangtae.shared
 @State private var bimil = ""
@@ -100,6 +113,16 @@ struct Bburi: View {
 @FocusState private var bimilChokjeom: Bool
 
 var body: some View {
+// 0.4.2 카메라 작은 화면을 내리지 않고도 늘 보이게 맨 위에 붙박음(이사장님 261214 「화면을 끌어 내려야만 보이니 손이 가네」)
+// 해설이 오면 낭독기 초점이 아래 해설 칸으로 가며 목록이 밀려 올라가 화면이 위로 사라지던 것을 막음
+VStack(spacing: 0) {
+if s.bimilOK {
+KameraHwamyeon(miri: s.angyeongMiri)
+.frame(height: 200)
+.clipShape(RoundedRectangle(cornerRadius: 12))
+.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
+.accessibilityHidden(true)
+}
 ScrollView {
 VStack(spacing: 14) {
 HyeophoeMeori(ireum: "AI 안경 시험")
@@ -119,10 +142,6 @@ Danchu("들어가기", keun: true, norang: true) { s.bimilNeoki(bimil); bimil = 
 } else {
 // 한 묶음에 열 개를 넘지 않게 나눔(SwiftUI 묶음 한도)
 Group {
-KameraMiri()
-.frame(height: 180)
-.clipShape(RoundedRectangle(cornerRadius: 12))
-.accessibilityHidden(true)
 Danchu(s.bonaeneunJung ? "보내는 중" : "찍고 해설 받기", keun: true, norang: true) { s.jjikgoBonaegi(jadongRo: false) }
 Danchu(s.bogiKyeojim ? "보는 대로 읽기 끄기" : "보는 대로 읽기", keun: true, norang: true) { s.bogiBakkugi(!s.bogiKyeojim) }
 .accessibilityValue(s.bogiKyeojim ? "켜짐" : "꺼짐")
@@ -143,8 +162,22 @@ if s.malKyeojim { s.malKkeugi() } else { s.malKyeogi() }
 Meori(geul: "바로 알림 (서버 없이 폰 안에서)")
 Toggle("글자 바로 읽기", isOn: Binding(get: { s.geulKyeojim }, set: { s.geulBakkugi($0) }))
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+// 0.4.2 책 읽기 모드 — 이사장님 261214 0:40 「책을 읽는 모드와 즉시 읽는 모드를 달리」
+Toggle("책 읽기 모드", isOn: Binding(get: { s.chaekMode }, set: { s.chaekBakkugi($0) }))
+.font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+.accessibilityHint("켜면 비친 글을 끝까지 읽고 다 읽은 뒤에 다음 글을 읽습니다. 끄면 즉시 읽기로, 새 글이 비치면 하던 말을 끊고 바로 읽습니다")
 Toggle("사람 알림", isOn: Binding(get: { s.saramKyeojim }, set: { s.saramBakkugi($0) }))
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
+}
+
+// 0.4.2 카메라 보는 넓이 — 이사장님 261214 「카메라 각도를 좀 넓히거나 조절」
+Group {
+Meori(geul: "카메라 넓이")
+Picker("카메라 넓이", selection: Binding(get: { s.neolbi }, set: { s.neolbiBakkugi($0) })) {
+ForEach(Kamera.Neolbi.allCases, id: \.self) { n in Text(n.ireum).tag(n) }
+}
+.pickerStyle(.segmented)
+.accessibilityHint("넓게는 초광각으로 더 넓게 보고, 가깝게는 멀리 있는 글자를 크게 봅니다")
 }
 
 // 0.4.0 메타 안경 — 안경 카메라를 이 앱의 눈으로(진짜 안경, 또는 폰 카메라로 흉내 낸 모의 안경)
@@ -293,6 +326,7 @@ Danchu("도움말") { doumal = true }
 Text("AI 안경 시험 \(Pan.PAN) (\(Pan.BILD))").font(.footnote).foregroundStyle(.white.opacity(0.8))
 }
 .padding(16)
+}
 }
 .background(Saek.bada.ignoresSafeArea())
 .onAppear { if !s.bimilOK { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { bimilChokjeom = true } } }

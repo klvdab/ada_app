@@ -52,6 +52,10 @@ final class MetaAngyeong {
     private var dwiKkeunkim = false
     private var dwiMoui = false
     private var cheotJangmyeon = false
+    /// 0.4.2 안경 찾기 차례 번호 — 끊으면 기다리던 찾기를 멈춤
+    private var sessionBeon = 0
+    /// 0.4.2 안경이 목록에 나타나기를 기다리는 중
+    private var chatneunJung = false
     private let ciCtx = CIContext()
 
     // MARK: 준비 — 앱이 켜질 때 한 번
@@ -100,6 +104,7 @@ final class MetaAngyeong {
     /// moui 참: 모의 안경(폰 뒤 카메라를 안경 카메라처럼) / 거짓: 진짜 메타 안경
     func kyeogi(moui: Bool) {
         if boneunJung || session != nil { allim("이미 안경 카메라로 보고 있습니다."); return }
+        if chatneunJung { allim("안경을 찾는 중입니다."); return }   // 0.4.2
         junbi()
         guard gusong else { allim("메타 안경 도구를 준비하지 못했습니다. 앱을 껐다 켜 주십시오."); return }
         mouiJung = moui
@@ -170,6 +175,8 @@ final class MetaAngyeong {
 
     func kkeugi(malHagi: Bool = true) {
         kkeuneunJung = true
+        sessionBeon += 1   // 0.4.2 기다리던 안경 찾기를 멈춤
+        chatneunJung = false
         inputsTask?.cancel(); inputsTask = nil
         Kamera.shared.angyeongSajin = nil
         if let g = sajinGidarim { sajinGidarim = nil; g(nil) }
@@ -252,10 +259,50 @@ final class MetaAngyeong {
 
     // MARK: 안경과 이어진 자리(DeviceSession) → 카메라
 
+    /// 0.4.2 (261213 이사장님 시험: 모의 안경 세 번 모두 noEligibleDevice) 안경이 목록에 나타날 때까지 기다린 뒤 그 안경을 이름으로 집어 연결.
+    /// 까닭: AutoDeviceSelector 는 안경 목록을 뒤늦게 채우므로, 모의 안경을 만든 바로 그때 만들면 비어 있어 noEligibleDevice 가 남(메타 예제 BirdSpotter 의 설명과 같음).
     private func sessionSijak() {
+        sessionBeon += 1
+        let beon = sessionBeon
+        chatneunJung = true
+        Task { @MainActor [weak self] in
+            defer { if let me = self, beon == me.sessionBeon { me.chatneunJung = false } }
+            var gidarin = 0
+            while gidarin < 32 {   // 0.25초씩 8초까지
+                guard let self = self, beon == self.sessionBeon, Kamera.shared.angyeongJung else { return }
+                if let id = MetaAngyeong.goreunAngyeong() {
+                    Girok.shared.namgi("meta", ["angyeong_chajeum_ms": gidarin * 250, "moui": self.mouiJung])
+                    self.sessionMandeulgi(id)
+                    return
+                }
+                if gidarin == 8 { self.allim("안경을 찾는 중입니다.") }
+                gidarin += 1
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard let self = self, beon == self.sessionBeon, Kamera.shared.angyeongJung else { return }
+            Girok.shared.namgi("meta", ["session_oryu": "angyeong_eopseum", "moui": self.mouiJung, "su": Wearables.shared.devices.count])
+            self.allim(self.mouiJung ? "모의 안경이 목록에 나타나지 않아 그만둡니다. 앱을 껐다 켠 뒤 다시 눌러 주십시오."
+                                     : "8초 동안 안경을 찾지 못했습니다. 안경을 켜서 쓰고 다리를 편 뒤, 메타 AI 앱에 안경이 짝지어져 있는지 확인해 주십시오.")
+            self.kkeugi(malHagi: false)
+        }
+    }
+
+    /// 짝지어진 안경 가운데 고르기 — 쓰고 있고 이어진 안경, 이어진 안경, 쓸 수 있는 안경 차례(메타 예제와 같음)
+    private static func goreunAngyeong() -> DeviceIdentifier? {
+        let ds = Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0) }
+        func charye(_ d: MWDATCore.Device) -> Int {
+            if d.linkState == .connected && d.donState == .donned { return 0 }
+            if d.linkState == .connected { return 1 }
+            if d.compatibility() == .compatible { return 2 }
+            return 3
+        }
+        return ds.min { charye($0) < charye($1) }?.identifier
+    }
+
+    private func sessionMandeulgi(_ id: DeviceIdentifier) {
         let s: DeviceSession
         do {
-            s = try Wearables.shared.createSession(deviceSelector: AutoDeviceSelector(wearables: Wearables.shared))
+            s = try Wearables.shared.createSession(deviceSelector: SpecificDeviceSelector(device: id))
         } catch {
             allim(MetaAngyeong.oryuMal(error))
             Girok.shared.namgi("meta", ["session_oryu": "\(error)"])

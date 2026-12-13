@@ -35,6 +35,16 @@ private var majimakT = Date.distantPast
 // 글자
 private var malhanGeul = ""
 private var malhanGeulT = Date.distantPast
+/// 0.4.2 책 읽기 모드(Sangtae 가 바꿈)
+var chaekMode = false
+/// 책 읽기 — 보이스오버로 읽을 때 끝날 것으로 어림한 때
+private var chaekKkaji = Date.distantPast
+/// 마지막으로 보낸 글 말(메인에서 Sangtae 가 견줌)
+private var majimakGeulMal = ""
+/// Sangtae 가 받은 말이 글자 바로 읽기의 글인지
+func geulMalIm(_ t: String) -> Bool { !t.isEmpty && t == majimakGeulMal }
+/// 0.4.2 지난 20초에 말한 글(띄어쓰기 뺀 글, 때)
+private var malhanGeulDeul: [(String, Date)] = []
 // 사람 — 0.4.1(261213 대클 형님과 맞춤) 길눈 사람 감지(SaramGamji)와 같은 말틀
 //   「1시 방향 사람, 3걸음」, 여러 명이면 「앞에 사람 2명, 가장 가까운 사람 …」, 8미터 안만,
 //   시계 방향이나 걸음 문턱(1·3·5걸음)이 바뀔 때만, 어떤 말이든 3초 넘게 띄움,
@@ -51,12 +61,8 @@ private var ttakGan: Double = 0
 private var ttakSaeT = Date.distantPast
 /// 0.4.1 마지막으로 낸 사람 알림 말(메인) — 해설을 읽는 중에도 사람 알림만 끼어들게 Sangtae 가 견줌
 private(set) var majimakSaramMal = ""
-/// 폰 뒤 카메라 시야(긴 쪽, 도) — 길눈처럼 카메라가 알려 주는 값. 못 얻으면 64도
-private lazy var sijya: Double = {
-let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
-let v = Double(d?.activeFormat.videoFieldOfView ?? 0)
-return v > 10 ? v : 64
-}()
+/// 카메라 시야(긴 쪽, 도) — 길눈처럼 카메라가 알려 주는 값. 0.4.2부터 고른 넓이(0.5배·1배·2배)에 맞춰 Kamera 가 셈
+private var sijya: Double { Kamera.shared.sijyaDo }
 
 func jangmyeon(_ pb: CVPixelBuffer, _ bh: CGImagePropertyOrientation) {
 let jigeum = Date()
@@ -129,12 +135,45 @@ let bon = t.replacingOccurrences(of: " ", with: "")
 guard bon.count >= 2 else { return }
 // 0.3.3 이사장님 말씀(261213 15:11): 손에 든 폰은 흔들려 두 번 똑같이 읽히기 어려움 — 한 번 비친 것으로 바로 말함.
 // 흔들려 조금씩 다르게 읽힌 같은 글을 되풀이하지 않게, 80% 넘게 같으면 20초 안에는 다시 말하지 않음
-if Date().timeIntervalSince(malhanGeulT) < 20 && Jeukssi.biseut(bon, malhanGeul) >= 0.8 { return }
+// 0.4.2 (261213 밤 시험: 한 분에 37번, 500글자 넘는 글도) — 바로 앞 한 번하고만 견주어, 화면처럼 글이 많은 곳에서
+// 읽을 때마다 몇 글자씩 달리 읽힌 같은 글을 새 글로 치던 것을 고침:
+//   ① 즉시 읽기(처음): 새 글이 비치면 하던 말을 끊고 바로 읽음. 청하신 해설(찍고 해설 받기)을 읽는 중일 때만 버림(말한 것으로 치지 않음)
+//      (이사장님 261214 0:39·0:40 「한 번 찍은 사진으로 눈을 막고 있는 것과 같아」, 「즉시 읽기는 접해지는 정보를 빨리 받아들이기 위해서」)
+//      책 읽기 모드: 비친 글을 끝까지(2000자까지) 읽고, 앞 말이 끝난 뒤에만 다음 글을 읽음
+//   ② 지난 20초에 말한 글 모두와 견줌. 80% 넘게 같거나, 짧은 쪽(긴 쪽의 3분의 1 이상)이 긴 쪽에 85% 넘게 들어 있으면(일부만 비친 같은 글) 말하지 않음
+if chaekMode {
+// 보이스오버는 말하는 중인지 알 수 없어 글자 수로 끝날 때를 어림함
+if Sori.shared.malhaneunJung || Date() < chaekKkaji { return }
+} else if Sori.shared.haeseolMalhaneunJung { return }
+let jigeum = Date()
+malhanGeulDeul.removeAll { jigeum.timeIntervalSince($0.1) > 20 }
+if malhanGeulDeul.contains(where: { Jeukssi.biseut(bon, $0.0) >= 0.8 || Jeukssi.deureoItgi(bon, $0.0) >= 0.85 }) { return }
+malhanGeulDeul.append((bon, jigeum))
 malhanGeul = bon
-malhanGeulT = Date()
+malhanGeulT = jigeum
 Girok.shared.namgi("geul_malham", ["geulja": bon.count])   // 실제로 말했는지 지킴판에서 보려고(글 내용은 남기지 않음)
-let mal = "글자. " + String(t.prefix(200))
+let mal: String
+if chaekMode {
+mal = String(t.prefix(2000))
+chaekKkaji = Date().addingTimeInterval(1 + Double(mal.count) * 0.17)
+} else {
+mal = "글자. " + String(t.prefix(200))
+}
+majimakGeulMal = mal
 DispatchQueue.main.async { self.malhae?(mal) }
+}
+
+/// 0.4.2 짧은 쪽 글이 긴 쪽에 얼마나 들어 있는지(겹치는 글자 수 ÷ 짧은 쪽 글자 수, 0~1)
+static func deureoItgi(_ a: String, _ b: String) -> Double {
+guard !a.isEmpty, !b.isEmpty else { return 0 }
+let (jj, gin) = a.count <= b.count ? (a, b) : (b, a)
+// 짧은 글이 긴 글의 3분의 1도 안 되면 견주지 않음(긴 글 뒤에 새로 비친 짧은 표지를 막지 않게)
+guard jj.count * 3 >= gin.count else { return 0 }
+var mo: [Character: Int] = [:]
+for c in gin { mo[c, default: 0] += 1 }
+var gyeop = 0
+for c in jj { if let n = mo[c], n > 0 { gyeop += 1; mo[c] = n - 1 } }
+return Double(gyeop) / Double(jj.count)
 }
 
 /// 두 글이 얼마나 같은지(겹치는 글자 수 ÷ 긴 쪽 글자 수, 0~1)
@@ -250,7 +289,13 @@ KameraNun.shared.hwaksinUlrim()
 }
 
 /// 사람 알림 말 내기(메인)
-private func saramMalhagi(_ t: String) { majimakSaramMal = t; malhae?(t) }
+private func saramMalhagi(_ t: String) {
+majimakSaramMal = t
+// 0.4.2 사람 알림 말을 기록에 남김(261213 밤 시험에서 실제로 무엇을 말했는지 볼 수 없었음). 아는 분 이름은 남기지 않음
+let jaryo: [String: Any] = t.contains(" 님") ? ["mal": "아는 분", "georeum": t.components(separatedBy: ", ").last ?? ""] : ["mal": t]
+Girok.shared.namgi("saram_malham", jaryo)
+malhae?(t)
+}
 
 private func ttakMeomchum() { ttak?.invalidate(); ttak = nil; ttakGan = 0 }
 

@@ -19,6 +19,12 @@ private var engineJunbi = false
 var malKkeut: (() -> Void)?
 
 var malhaneunJung: Bool { syn.isSpeaking }
+/// 0.4.2 지금 말하는 것이 무엇인지 — 즉시 읽기는 「찍고 해설 받기」 해설만 지키고 나머지는 끊고 바로 읽음
+/// (이사장님 261214 0:39·0:40 「한 번 찍은 사진으로 눈을 막고 있는 것과 같아」, 「즉시 읽기는 접해지는 정보를 빨리 받아들이기 위해서」)
+enum MalJong { case annae, geul, bogi, haeseol }
+private(set) var malJong: MalJong = .annae
+/// 청하신 해설(찍고 해설 받기·해설 다시 듣기)을 읽는 중
+var haeseolMalhaneunJung: Bool { malJong == .haeseol && syn.isSpeaking }
 
 override init() {
 super.init()
@@ -56,9 +62,10 @@ return false
 
 // MARK: 말하기
 
-func malhagi(_ t: String) {
+func malhagi(_ t: String, jong: MalJong = .annae) {
 let g = t.trimmingCharacters(in: .whitespacesAndNewlines)
 guard !g.isEmpty else { return }
+malJong = jong
 jariYeolgi()
 syn.stopSpeaking(at: .immediate)
 let u = AVSpeechUtterance(string: g)
@@ -88,6 +95,17 @@ malhagi(t)
 }
 }
 
+/// 0.4.2 글자 바로 읽기 — 즉시 읽기면 하던 말을 끊고 바로, 책 읽기면 앞 말이 끝난 뒤에 이어서(줄 세움)
+func geulMal(_ t: String, chaek: Bool) {
+if UIAccessibility.isVoiceOverRunning {
+MalDeutgi.shared.mukgi(chogi: 2 + Double(t.count) * 0.15)
+let a = NSAttributedString(string: t, attributes: [.accessibilitySpeechQueueAnnouncement: chaek])
+UIAccessibility.post(notification: .announcement, argument: a)   // 즉시 읽기는 앞 알림을 끊고, 책 읽기는 줄 세워 나옴
+} else {
+malhagi(t, jong: .geul)
+}
+}
+
 /// 보는 대로 읽기 — 「멈춤」·「조심」으로 시작하는 위험은 하던 말을 끊고 바로, 나머지는 하던 말이 끝난 뒤.
 /// 보이스오버가 켜져 있으면 보이스오버 알림으로(위험은 끼어들게, 나머지는 줄 세워)
 func bogiMal(_ t: String) {
@@ -101,7 +119,7 @@ UIAccessibility.post(notification: .announcement, argument: a)
 return
 }
 if syn.isSpeaking && !wiheom { return } // 해설·안내를 읽는 중이면 끊지 않음 — 위험만 끼어듦
-malhagi(g)
+malhagi(g, jong: .bogi)
 }
 
 // MARK: 땡·띠링
