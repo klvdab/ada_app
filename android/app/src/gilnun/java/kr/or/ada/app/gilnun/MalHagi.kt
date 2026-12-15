@@ -267,6 +267,25 @@ object MalHagi {
         }
     }
 
+    /** 2.501.0 (261205, 이사장님 건의·승인 「1」, 아이폰과 같음) 말로 그린 길 — 「지금 어디 계십니까?」를 여쭙고 마이크를 한 번 엶(q가 비면 하던 말이 끝날 즈음 엶) */
+    fun malgilJariMutgi(q: String) {
+        main.post {
+            hwaginBiugi()
+            val yeol: () -> Unit = {
+                val c = ctx
+                val a = hwalseong?.get()
+                if (c != null && MalgilEngine.jariMutneun && sangtae == MalSangtae.SWIM && GinGeup.sangtae == GinGeupSangtae.EOPSEUM &&
+                    !pyeonjipJung && !JeonhwaGamsi.jeonhwaJung && MalDeutgi.heorakItda(c) &&
+                    a != null && !a.isFinishing && a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                    dasiHanbeon = false
+                    jadongYeolim = 1
+                    yeolgi(true)
+                }
+            }
+            if (q.isNotEmpty()) malHuHagi(q) { yeol() } else main.postDelayed({ yeol() }, 4500)
+        }
+    }
+
     /** 2.73.0 말로 하기 대답(dap)으로 타신 역을 여쭌 때 — 여쭘만 걸어 둠(마이크는 대답이 엶) */
     fun tanYeokNoki() {
         hwaginBiugi()
@@ -279,6 +298,8 @@ object MalHagi {
     private val AN_DEUN = listOf("어디", "어딘", "어떤", "뭐", "무슨", "가까운", "탔", "가자", "가줘", "끝", "도착", "정거장", "남았", "몇")
     private val AN_IREUM = setOf("출구", "입구", "정류장", "터미널", "공항", "역", "여기", "거기", "저기", "지하철", "전철", "버스", "차", "택시", "열차", "기차", "집", "사무실", "어디", "뭐", "무슨역", "어느역", "어느", "무슨", "다음", "이번", "몇", "몇시", "지금")
     private val HOSEON_RE = Regex("([0-9]{1,2}|일|이|삼|사|오|육|륙|칠|팔|구)호선")
+    private val JEULGYEO_MAL_RE = Regex("^(지금여기|지금자리|여기|이곳|이자리)(를|을|는)?(.{1,12}?)(으로|로|이라고|라고)(즐겨찾기에)?(담아|저장|기억)")   // 2.501.0
+    private val ANNAE_MAN_RE = Regex("^(네|예|응|어|내)?(다시|좀|길)?안내(를|좀)*(해|하)?(주세요|주십시오|주실래요|줘|줄래|부탁[가-힣]*|세요|해주세요|시작해?|해)?요?$")   // 2.501.0
     private val TAN_YEOK_RE = Regex("^(?:$HOSEON_PAT)?(.+?)(?:역)?에서(?:$HOSEON_PAT)?(?:탔|탈거|탈게|탈께|탈래|탑니다|타요|타고|타)")
     private const val YEOGI_KKEUT = "(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요|이다|다|이거든|거든)?$"
     private val YEOGI_YEOK_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여기|지금은|지금|이번역은|이번역)(?:$HOSEON_PAT)?(.+?)역$YEOGI_KKEUT")
@@ -799,6 +820,42 @@ object MalHagi {
             hwaginBiugi()
             dap("", false)
             AnnaeEngine.doedolligi()
+            return
+        }
+        // 0-MG. 2.501.0 (261205, 이사장님 건의·승인 「1」, 아이폰과 같음) 말로 그린 길 — 「지금 어디 계십니까」의 대답, 걷는 중 「다음」·「이전 단계」·「지금 ○○이야」
+        if ((MalgilEngine.jariMutneun || MalgilEngine.geotneun) && MalgilEngine.malBatgi(t)) {
+            dap("", false)
+            return
+        }
+        // 0-JD. 2.501.0 (261205, 이사장님 승인 「순서대로하자」, 아이폰과 같음) 「여기를 쓰레기장으로 담아 줘」 — 지도에 없는 나만의 곳을 말로 즐겨찾기에 담음
+        JEULGYEO_MAL_RE.find(z)?.let { mr ->
+            val nm = mr.value.replace(Regex("^(지금여기|지금자리|여기|이곳|이자리)(를|을|는)?"), "")
+                .replace(Regex("(으로|로|이라고|라고)(즐겨찾기에)?(담아|저장|기억)$"), "").trim()
+            if (nm.isNotEmpty() && nm != "길") {
+                hwaginBiugi()
+                Girok.namgi("jeulgyeo_mal", mapOf("ireum" to nm.take(12)))
+                val w = Wichi.jigeum
+                if (w == null) { dap("아직 지금 자리를 잡는 중입니다. 잠시 뒤 다시 말씀해 주십시오.", false); return }
+                if (w.ochae > 30) { dap("지금은 위성이 흐려 자리가 ${w.ochae.toInt()}미터쯤 어긋날 수 있습니다. 밖으로 나가 다시 말씀해 주십시오.", false); return }
+                Chatgi.juso(w.lat, w.lon) { juso ->
+                    if (Jeulgyeo.damgi(Jangso(nm, juso ?: "", w.lat, w.lon)))
+                        dap("지금 자리를 $nm${eul(nm)} 즐겨찾기에 담았습니다. 다음부터 $nm${euro(nm)} 가자라고 말씀하시면 됩니다.", false)
+                    else dap("같은 이름이나 같은 자리가 이미 즐겨찾기에 담겨 있습니다.", false)
+                }
+                return
+            }
+        }
+        // 0-AN. 2.501.0 (261205, 이사장님 승인 「순서대로하자」, 아이폰과 같음) 「안내해 주세요」·「다시 안내해 주세요」 — 가실 곳 없이 안내만 청하신 말
+        //   (12-05 처음 쓰신 안드로이드 한 분이 네 번 말씀하셨는데 길눈이 알아듣지 못한 일) 안내 중이면 마지막 안내를 다시, 아니면 가실 곳을 여쭘
+        if (ANNAE_MAN_RE.containsMatchIn(z)) {
+            hwaginBiugi()
+            Girok.namgi("annae_man", mapOf("mal" to z.take(20)))
+            if (DoeEngine.sangtae == DoeEngine.Sangtae.ANNAE || YeojeongEngine.jigeum != null) {
+                dap(if (ijeonMal.isEmpty()) "지금 들려 드릴 안내가 없습니다. 가실 곳을 말씀해 주십시오." else ijeonMal, false)
+            } else {
+                mureumChoGihwa()
+                dap("네, $ho, 어디로 안내해 드릴까요? 가실 곳을 말씀해 주십시오. 보기를 들면 약수역으로 가자처럼 말씀하시면 됩니다.", true)
+            }
             return
         }
         // 0-Y. 2.73.0 (261024-A61, 이사장님 지시 2026-10-24) 타신 역과 지금 역 — 「약수역에서 탔어」, 「여기는 삼각지역이야」, 타신 역을 여쭌 뒤의 대답.
@@ -2131,12 +2188,12 @@ object MalHagi {
             Chatgi.jangso(ap) { rs ->
                 val h = rs?.firstOrNull()
                 if (h != null) mokjeokMutgi(h, null, "$q${eul(q)} 찾지 못했습니다. 비슷한 곳으로 " + jariMalMandeulgi(h).removePrefix("네, "), dap)
-                else dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오.", true)
+                else dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
             }
             return
         }
         if (gagiMal) {
-            dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오.", true)
+            dap("죄송합니다. $q${eul(q)} 찾지 못했습니다. 다른 이름으로 말씀해 주십시오. 지도에 없는 곳이면, 그곳에 서 계실 때 여기를 ○○으로 담아 줘라고 말씀하시면 그 이름으로 즐겨찾기에 담아 두고, 다음부터 그 이름으로 찾아 갑니다.", true)
         } else {
             // 2.17.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
             malbeotMutgi(t) { d ->
@@ -2457,6 +2514,8 @@ object MalHagi {
     }
 
     fun eul(w: String) = if (batchim(w).first) "을" else "를"
+    /** 2.501.0 「쓰레기장으로」·「집으로」·「사무실로」 */
+    fun euro(w: String): String { val b = batchim(w); return if (b.first && !b.second) "으로" else "로" }
     fun eun(w: String) = if (batchim(w).first) "은" else "는"
     /** 2.27.0 호칭 뒤 「이라고·라고」(아이폰 MalHagi.irago) */
     fun irago(w: String) = if (batchim(w).first) "이라고" else "라고"
@@ -2466,7 +2525,7 @@ object MalHagi {
     private fun kkajiTo(w: String) = if (w.endsWith("까지")) "" else "까지"
 
     /** 말로 하는 도움말 — 안드로이드 길눈에서 되는 말만. 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소를 더함 */
-    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 새로고침."
+    const val DOUMAL_MAL = "이렇게 말씀하시면 됩니다. 지금 어디야. 약수역 가자. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 도와줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼. 다시 말해. 그만. 하던 일 멈춰. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 여정 끝, 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 길. 음성유도기 어디 있어. QR 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 새로고침."
 }
 
 // MARK: 받아쓰기 — 안드로이드 자체 SpeechRecognizer(아이폰 MalDeutgi)

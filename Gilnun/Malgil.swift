@@ -57,6 +57,14 @@ final class MalgilEngine: ObservableObject {
     ///   다음에는 그 거꾸로(되돌아가는 길)를 먼저 내놓음. 폰에 남겨 앱을 껐다 켜도 이어짐
     private static let MAJ_KI = "gilnunMalgilMajimak"
     private var jigeumGil: (String, Bool)?
+    /// 2.501.0 (261205, 이사장님 건의 13:57 「말로 그리는 그 지도에도 항상 현재 위치부터 시작할 수 있도록」·승인 18:05 「1」)
+    ///   ① 시작할 때 「지금 어디 계십니까?」 — 말씀하신 곳이 든 단계부터 ② 걷는 중 「지금 ○○이야」로 단계 맞추기, 「다음」·「이전 단계」
+    ///   ③ 걸음 수가 없는 대목은 네 걸음이 아니라 방향을 바꾸시거나 여덟 걸음, 또는 「다음」에 넘어감 ④ 중간에 그만둔 길은 다음에 「이어서 갈까요?」
+    private static let JUNGDAN_KI = "gilnunMalgilJungdan"
+    @Published private(set) var jariMutneun = false
+    private var jariMutTtae = Date.distantPast
+    private var ieoseoSi: Int?
+    private var meomBang: Double?
     /// 이 길에서 먼저 내놓을 방향 — 마지막으로 끝까지 걸은 것이 이 길이면 그 거꾸로, 아니면 가는 길
     func meonjeoOgi(_ m: MalgilMok) -> Bool {
         guard m.ogiSu > 0, let d = UserDefaults.standard.dictionary(forKey: MalgilEngine.MAJ_KI),
@@ -147,14 +155,37 @@ final class MalgilEngine: ObservableObject {
             }
             await MainActor.run {
                 self.S = dan.map { self.pulgi($0) }
+                self.si = -1   // 2.501.0 지금 자리를 여쭙는 동안 걸음이 앞 길 단계에 붙지 않게
                 self.jemok = MalgilEngine.eodiseo(m, ogi: ogi)   // 2.141.0 (261126) 「사무실에서 집으로」처럼
                 self.geotneun = true
                 WichiEngine.shared.sijak()
                 self.umjikKyeogi()
                 self.jigeumGil = (m.id, ogi)
                 Girok.shared.namgi("malgil", ["id": m.id, "ogi": ogi])
-                SoriEngine.shared.mal("\(self.jemok), 모두 \(self.S.count)단계로 안내합니다. 이제 손대실 일이 없습니다. 다시라고 하시면 지금 안내를 다시 들려 드립니다.")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(0) }
+                self.ieoseoSi = nil
+                if let j = UserDefaults.standard.dictionary(forKey: MalgilEngine.JUNGDAN_KI), (j["id"] as? String) == m.id, (j["ogi"] as? Bool) == ogi,
+                   let jsi = j["si"] as? Int, jsi > 0, jsi < self.S.count, let jt = j["t"] as? Double, Date().timeIntervalSince1970 - jt < 12 * 3600 {
+                    self.ieoseoSi = jsi
+                }
+                self.jariMutneun = true
+                self.jariMutTtae = Date()
+                let q: String
+                if let jsi = self.ieoseoSi {
+                    q = "\(self.jemok), 모두 \(self.S.count)단계입니다. 지난번 \(jsi + 1)단계, \(self.yoyak(jsi))에서 멈추셨습니다. 이어서 가시려면 네, 처음부터는 처음, 다른 곳이면 지금 계신 곳을 말씀해 주십시오."
+                } else {
+                    q = "\(self.jemok), 모두 \(self.S.count)단계입니다. 지금 어디 계십니까? 계신 곳을 말씀해 주시면 거기서부터 안내합니다. 처음 자리시면 처음이라고 하십시오."
+                }
+                Girok.shared.namgi("malgil_jari_mureum", ["ieoseo": self.ieoseoSi.map { $0 + 1 } ?? 0])
+                MalHagi.shared.malgilJariMutgi(q)
+                // 20초 안에 대답이 없으면 처음부터
+                let ttae = self.jariMutTtae
+                DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                    guard self.jariMutneun, self.jariMutTtae == ttae, self.geotneun else { return }
+                    self.jariMutneun = false
+                    Girok.shared.namgi("malgil_jari_dap", ["dap": "eopseum", "i": 1])
+                    self.mal("대답이 없어 처음부터 안내합니다. 걷다가 지금 계신 곳을 말씀하시면 그 단계로 맞춥니다.")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.dangye(0) }
+                }
             }
         }
     }
@@ -162,6 +193,10 @@ final class MalgilEngine: ObservableObject {
     func geuman(malHagi: Bool = true) {
         guard geotneun else { return }
         Girok.shared.namgi("malgil_geuman", ["i": si + 1, "geol": geol])
+        if let g = jigeumGil, si > 0, si < S.count - 1 {   // 2.501.0 중간에 그만둔 자리를 남김 — 다음에 「이어서 갈까요?」
+            UserDefaults.standard.set(["id": g.0, "ogi": g.1, "si": si, "t": Date().timeIntervalSince1970], forKey: MalgilEngine.JUNGDAN_KI)
+        }
+        jariMutneun = false
         umjikKkeugi()
         geotneun = false
         si = -1
@@ -171,6 +206,118 @@ final class MalgilEngine: ObservableObject {
 
     func dasiDeutgi() {
         SoriEngine.shared.mal(majimak.isEmpty ? "들려 드릴 안내가 없습니다." : majimak)
+    }
+
+    // MARK: 2.501.0 지금 자리 맞추기(말로)
+
+    /// 단계 글을 짧게 — 「엘리베이터를 타고 11층」처럼 앞 대목만
+    private func yoyak(_ i: Int) -> String {
+        guard i >= 0, i < S.count else { return "" }
+        let t = S[i].mal.components(separatedBy: ",")[0].components(separatedBy: ".")[0]
+        return String(t.prefix(30))
+    }
+
+    private static func ttuk(_ t: String) -> String { String(t.filter { !" \t\n.,!?~·'\"".contains($0) }) }
+
+    /// 말씀에서 곳 이름만 남김 — 「지금 엘리베이터 앞이야」 → 「엘리베이터앞」
+    private static func gotMal(_ z0: String) -> String {
+        var z = ttuk(z0)
+        for a in ["지금은", "지금", "여기는", "여기가", "여기", "저는", "나는", "제가", "내가"] where z.hasPrefix(a) { z = String(z.dropFirst(a.count)); break }
+        for b in ["에도착했어", "도착했어", "에도착", "에왔어", "왔어", "에있어", "있어", "이에요", "예요", "입니다", "이야", "야", "이요", "요", "에서", "에"] where z.hasSuffix(b) && z.count > b.count + 1 {
+            z = String(z.dropLast(b.count)); break
+        }
+        return z
+    }
+
+    /// 두 글에 함께 든 가장 긴 이어진 글자 수
+    private static func gatEun(_ a: [Character], _ b: [Character]) -> Int {
+        guard !a.isEmpty, !b.isEmpty else { return 0 }
+        var best = 0
+        var prev = [Int](repeating: 0, count: b.count + 1)
+        for i in 1...a.count {
+            var cur = [Int](repeating: 0, count: b.count + 1)
+            for j in 1...b.count where a[i - 1] == b[j - 1] { cur[j] = prev[j - 1] + 1; best = max(best, cur[j]) }
+            prev = cur
+        }
+        return best
+    }
+
+    /// 말씀하신 곳이 든 단계 — 걷는 중이면 지금 단계와 가까운 쪽을 먼저
+    private func danggyeChatgi(_ z: String) -> Int? {
+        let g = Array(MalgilEngine.gotMal(z))
+        guard g.count >= 2 else { return nil }
+        let pilyo = g.count <= 3 ? g.count : 3
+        var best: (Int, Int)? = nil   // (점수, 단계)
+        for (i, d) in S.enumerated() {
+            let n = MalgilEngine.gatEun(g, Array(MalgilEngine.ttuk(d.juui + d.mal)))
+            guard n >= pilyo else { continue }
+            let geori = si >= 0 ? abs(i - si) : i
+            if best == nil || n > best!.0 || (n == best!.0 && geori < (si >= 0 ? abs(best!.1 - si) : best!.1)) { best = (n, i) }
+        }
+        return best?.1
+    }
+
+    /// 말로 하기가 이 길에 대한 말이면 받아 처리하고 참 — 「지금 어디 계십니까」의 대답, 걷는 중의 「다음」·「이전 단계」·「지금 ○○이야」
+    func malBatgi(_ z0: String) -> Bool {
+        let z = MalgilEngine.ttuk(z0)
+        if jariMutneun && geotneun {
+            if Date().timeIntervalSince(jariMutTtae) > 120 { jariMutneun = false; return false }
+            let ne = ["네", "예", "응", "어", "그래", "그래요", "좋아", "네네", "예예"].contains(z) || ((z.hasPrefix("네") || z.hasPrefix("예")) && z.count <= 4) || z.hasPrefix("이어서")
+            if z.contains("처음") && z.count <= 8 {
+                jariMutneun = false
+                Girok.shared.namgi("malgil_jari_dap", ["dap": "cheoeum", "i": 1])
+                mal("처음부터 안내합니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(0) }
+                return true
+            }
+            if ne, let jsi = ieoseoSi {
+                jariMutneun = false
+                Girok.shared.namgi("malgil_jari_dap", ["dap": "ieoseo", "i": jsi + 1])
+                mal("\(jsi + 1)단계부터 이어서 안내합니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(jsi) }
+                return true
+            }
+            if let i = danggyeChatgi(z) {
+                jariMutneun = false
+                Girok.shared.namgi("malgil_jari_dap", ["dap": "mal", "i": i + 1, "mal": String(z.prefix(30))])
+                mal("\(i + 1)단계부터 안내합니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(i) }
+                return true
+            }
+            if ne || (z.hasPrefix("아니") && z.count <= 6) {
+                jariMutneun = false
+                Girok.shared.namgi("malgil_jari_dap", ["dap": "cheoeum", "i": 1])
+                mal("처음부터 안내합니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(0) }
+                return true
+            }
+            if z.count <= 20 {
+                Girok.shared.namgi("malgil_jari_dap", ["dap": "mot", "mal": String(z.prefix(30))])
+                mal("그곳을 이 길에서 찾지 못했습니다. 다른 말로 말씀해 주시거나, 처음이라고 하십시오.")
+                jariMutTtae = Date()
+                MalHagi.shared.malgilJariMutgi("")
+                return true
+            }
+            return false
+        }
+        guard geotneun, si >= 0 else { return false }
+        if z.count <= 8 && (["다음", "다음단계", "앞으로", "넘어가", "건너뛰"].contains(where: { z.hasPrefix($0) })) {
+            Girok.shared.namgi("malgil_son", ["mal": "daeum", "i": si + 1, "geol": geol])
+            daeum()
+            return true
+        }
+        if z.count <= 8 && (["이전단계", "전단계", "앞단계", "이전"].contains(where: { z.hasPrefix($0) })) {
+            Girok.shared.namgi("malgil_son", ["mal": "ijeon", "i": si + 1, "geol": geol])
+            if si > 0 { dangye(si - 1) } else { mal("첫 단계입니다. " + (S.first?.mal ?? "")) }
+            return true
+        }
+        if (z.hasPrefix("지금") || z.hasPrefix("여기")) && z.count <= 24, let i = danggyeChatgi(z) {
+            Girok.shared.namgi("malgil_son", ["mal": "jari", "i": si + 1, "dan": i + 1, "geol": geol])
+            mal("알겠습니다. \(i + 1)단계로 맞춥니다.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.dangye(i) }
+            return true
+        }
+        return false
     }
 
     // MARK: 단계 풀기(웹과 같은 규칙)
@@ -217,6 +364,7 @@ final class MalgilEngine: ObservableObject {
         if let g = k.gak, h >= 0 { gidaeHeading = (h + g + 360).truncatingRemainder(dividingBy: 360) }
         else if k.gak == nil { gidaeHeading = nil }
         if k.jong == "dochak" { kkeutnaegi(); return }
+        meomBang = (k.jong == "meomchum" && h >= 0) ? h : nil   // 2.501.0 걸음 수 없는 대목 — 방향을 바꾸시면 넘어감
         meomchumSijak = nil
     }
 
@@ -227,6 +375,7 @@ final class MalgilEngine: ObservableObject {
         geotneun = false
         jul = ""
         Girok.shared.namgi("malgil_kkeut", [:])
+        UserDefaults.standard.removeObject(forKey: MalgilEngine.JUNGDAN_KI)   // 2.501.0 끝까지 걸었으면 이어서 갈 자리는 지움
         if let g = jigeumGil {   // 2.141.0 끝까지 걸은 길을 남김 — 다음에는 거꾸로를 먼저
             UserDefaults.standard.set(["id": g.0, "ogi": g.1, "t": Date().timeIntervalSince1970], forKey: MalgilEngine.MAJ_KI)
         }
@@ -266,7 +415,15 @@ final class MalgilEngine: ObservableObject {
                 mal("예상보다 많이 걸으셨습니다. 멈추고 확인하십시오.")
             }
         } else if k.jong == "meomchum" {
-            if geol >= 4 { daeum() }
+            // 2.501.0 (261205) 네 걸음이면 넘기던 것을 — 방향을 50도 넘게 바꾸시면(두 걸음 뒤부터), 아니면 여덟 걸음에 넘어감. 「다음」이라고 하셔도 넘어감
+            let h = WichiEngine.shared.nachimban
+            if let mb = meomBang, h >= 0, geol >= 2, abs(DoeEngine.chai(h, mb)) > 50 {
+                Girok.shared.namgi("malgil_meomchum_neomeo", ["i": si + 1, "geol": geol, "iyu": "bang"])
+                daeum()
+            } else if geol >= 8 {
+                Girok.shared.namgi("malgil_meomchum_neomeo", ["i": si + 1, "geol": geol, "iyu": "geol"])
+                daeum()
+            }
         }
     }
 
@@ -354,7 +511,7 @@ struct MalgilView: View {
                     }
                 }
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 멈췄다가 다시 걷기 시작하시면 내리신 것으로 봅니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
+                    Text("몸으로 익혀 말로 적어 둔 실내 길을 손대지 않고 따라 걷게 해 드립니다. 한 번 두드리시면 그 뒤로는 폰이 걸음을 세고 방향을 보며, 정해진 걸음에 닿으면 다음 안내를 스스로 말씀드립니다. 세 걸음 앞에서 다음 할 일을 미리 알려 드리고, 방향이 크게 틀어지면 멈추시라고 하며 몇 시 방향으로 돌아 서실지를, 예상보다 많이 걸으시면 확인하시라고 알려 드립니다. 엘리베이터는 멈췄다가 다시 걷기 시작하시면 내리신 것으로 봅니다. 말로 하기에서 다시라고 하시면 지금 안내를 다시, 그만이라고 하시면 멈춥니다. 길을 시작하면 길눈이 지금 어디 계신지 여쭙습니다. 사무실 문 앞, 엘리베이터 앞처럼 말씀하시면 그곳이 든 단계부터 안내하고, 처음이라고 하시면 처음부터 안내합니다. 걷다가 안내가 실제 자리와 어긋나면 지금 엘리베이터 앞이야처럼 말씀하십시오. 그 단계로 바로 맞춥니다. 다음이라고 하시면 다음 단계로, 이전 단계라고 하시면 앞 단계로 갑니다. 문처럼 걸음 수가 없는 대목은 방향을 바꾸시거나 여덟 걸음을 걸으시면 다음으로 넘어갑니다. 중간에 그만두신 길은 다음에 시작할 때 이어서 갈지 여쭙습니다. 폰을 몸에 지니고 평소처럼 걸으십시오.")   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 말로 그린 길 방향 안내
                         .font(.body)
                 }
                 .font(.title3)

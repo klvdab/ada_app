@@ -75,6 +75,8 @@ object SinhogiEngine {
     private var gatt: BluetoothGatt? = null
     private var sseulGot: BluetoothGattCharacteristic? = null
     private var bonaem = false
+    // 2.501.0 (261205, 대클 점검): 붙기 실패(안드로이드 GATT 133 등)가 잦아 — 붙을 때 훑기를 멈추고, 실패하면 두 번까지 다시 붙음
+    private var buchimSido = 0
     private var hanRun: Runnable? = null
     private var jadongOn = false
     private var dwi = false
@@ -423,15 +425,16 @@ object SinhogiEngine {
             chajeun.entries.removeAll { now - it.value.ttae >= 3000 }
             dasiSalpim()
             h.postDelayed({ goruGoBuchigi() }, 2500)
-            han(9000) { maechim(false, "음향신호기의 답이 없습니다. 가까이 가서 다시 해 주십시오.") }
+            han(12000) { maechim(false, "음향신호기의 답이 없습니다. 가까이 가서 다시 해 주십시오.") }
         }
     }
 
     private fun jadongBonaegi(cmd: Int, dev: BluetoothDevice) {
         if (pending != null) return
         pending = Pending(cmd, true) { ok, _ -> if (ok) jindong("short") }
-        han(8000) { maechim(false, "음향신호기의 답이 없습니다.") }
+        han(11000) { maechim(false, "음향신호기의 답이 없습니다.") }
         Girok.namgi("sinhogi_jadong_bonaem", mapOf("cmd" to cmd))
+        buchimSido = 0
         buchigi(dev)
     }
 
@@ -443,6 +446,7 @@ object SinhogiEngine {
             maechim(false, "가까이에 블루투스 음향신호기가 잡히지 않습니다. 이 횡단보도는 리모컨으로만 울릴 수 있을지 모릅니다.")
             return
         }
+        buchimSido = 0
         buchigi(best.dev)
     }
 
@@ -450,6 +454,8 @@ object SinhogiEngine {
         val c = ctx ?: run { maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오."); return }
         bonaem = false
         sseulGot = null
+        buchimSido++
+        hunKkeugi()   // 훑는 중에 붙으면 삼성 등에서 133으로 끊기는 일이 많음 — 붙는 동안은 훑기를 멈춤(maechim에서 다시 훑음)
         val g = try {
             if (Build.VERSION.SDK_INT >= 23) dev.connectGatt(c, false, gattCb, BluetoothDevice.TRANSPORT_LE)
             else dev.connectGatt(c, false, gattCb)
@@ -535,7 +541,16 @@ object SinhogiEngine {
                     val ok = try { g.discoverServices() } catch (e: Exception) { false }
                     if (!ok) maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED && !bonaem) {
-                    maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
+                    Girok.namgi("sinhogi_buchim_kkeunkim", mapOf("st" to status, "sido" to buchimSido))
+                    if (buchimSido < 3 && pending != null) {
+                        // 한 번 끊겨도 바로 실패라 하지 않고 잠깐 쉬었다 다시 붙음(두 번까지)
+                        gatt = null
+                        try { g.close() } catch (e: Exception) {}
+                        val dev = g.device
+                        h.postDelayed({ if (pending != null && gatt == null) buchigi(dev) }, 600)
+                    } else {
+                        maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
+                    }
                 }
             }
         }
