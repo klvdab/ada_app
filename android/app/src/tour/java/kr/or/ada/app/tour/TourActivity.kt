@@ -75,6 +75,7 @@ sealed class Hw {
     object Diag : Hw(); object Gineung : Hw(); object Pw : Hw(); object AsPick : Hw()
     object Signups : Hw(); object Users : Hw(); object Reviews : Hw(); object Classes : Hw(); data class ClassOne(val id: String) : Hw()
     object Board : Hw(); object Grade : Hw(); object Claude : Hw(); object Jeoljeoro : Hw()
+    object Ijeum : Hw()   // 1.5.1 최고관리자 — 비밀번호 잊은 분
 }
 
 class TourActivity : Activity() {
@@ -314,7 +315,7 @@ class TourActivity : Activity() {
         body.removeAllViews(); tabs(); jangCheotJari.clear()
         if (me == null || Api.token.isEmpty()) {
             tabbar.visibility = View.GONE
-            if (!sijakham) geul("들어오는 중입니다.") else if (s12.sinCheong) sinCheongHwamyeon() else login()
+            if (!sijakham) geul("들어오는 중입니다.") else if (s12.sinCheong) sinCheongHwamyeon() else if (s12.ijeum) ijeumHwamyeon() else login()
             return
         }
         if (me?.optBoolean("mustChange") == true) { tabbar.visibility = View.GONE; meori(); pwHwamyeon(true); return }
@@ -412,6 +413,7 @@ class TourActivity : Activity() {
         }
         body.addView(mal, lp(8))
         danchu("가입 신청") { s12.sinCheong = true; draw() }
+        danchu("비밀번호를 잊었어요") { s12.ijeum = true; draw() }   // 261215-T13 (새방클, 이사장님 승인 「1」)
         geul(PAN_IREUM, jakge = true)
     }
     internal fun naga(m: String) {

@@ -249,8 +249,7 @@ internal fun TourActivity.ijeumGwanHwamyeon() {
     if (L == null) { geul("훑는 중입니다."); api("list_ijeum") { j -> s12.ijeumL = if (Api.ok(j)) jsonList(j.optJSONArray("list")) else listOf(); dasiGeuryeo(Hw.Ijeum) }; return }
     geul(if (L.isEmpty()) "기다리는 분이 없습니다." else "기다리는 분 ${L.size}명입니다. 되돌리면 비밀번호가 그분 휴대폰 번호 뒤 네 자리가 됩니다.")
     jangMok("ij", L) { x ->
-        val v = geul(x.geul("name") + " (" + x.geul("id") + ")
-알린 때 " + ttae(x.geul("at")))
+        val v = geul(x.geul("name") + " (" + x.geul("id") + ")\n알린 때 " + ttae(x.geul("at")))
         danchu("뒤 네 자리로 되돌리기 — " + x.geul("name")) {
             api("ijeum_doerigi", JSONObject().put("id", x.geul("id"))) { j -> malhagi(if (Api.ok(j)) x.geul("name") + " 님 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌렸습니다. 그분께 뒤 네 자리로 들어오시라고 알려 주십시오." else Api.err(j)); s12.ijeumL = null; allimSalpigi(false); draw() }
         }
