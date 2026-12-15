@@ -1,12 +1,12 @@
-// 긴급통화 받기 — 자봉 앱을 길눈님 전화기로 (자봉 앱 2.1.0, 빌드 261001-9, 대표님 승인 "1")
+// 영상통화 받기 — 자봉 앱을 길눈님 전화기로 (자봉 앱 2.1.0, 빌드 261001-9, 대표님 승인 "1")
 // ① "함께하겠습니다" 한 번에: 나스 rel.php 에 대기 등록(늘 켜 둠) + 카메라·마이크 허락 + 폰 알림 주소를 나스 apns.php 에 맡김
 // ② 길손님이 도움을 청하면 나스가 애플 알림(VoIP)을 보내고, 폰은 일반 전화처럼 "길손님이 도움을 청합니다"를 띄워 울림(CallKit)
 //    잠겨 있어도, 다른 앱을 쓰고 있어도. 받으시면 곧바로 통화(JabongTonghwa)
 // ③ 다른 길눈님이 먼저 받으면 벨을 멈추고 "다른 분께 연결되었습니다. 감사합니다"
-// 2.4.0 (261004-G1, 이사장님 승인 2026-10-04) 긴급통화는 자봉 앱 하나로 받습니다.
+// 2.4.0 (261004-G1, 이사장님 승인 2026-10-04) 영상통화는 자봉 앱 하나로 받습니다.
 //   가족·지인으로 받기 — 길손님이 불러 주신 이음 번호 세 자리(2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」))와 부르실 내 이름을 넣으면 그 길손님 명단에 등록(나스 jiin.php a=ieum).
 //     이때 이 폰의 대기 열쇠(k)가 지인 열쇠가 되어, 그 길손님이 나를 고르시면 이 폰만 "○○ 님이 화상통화를 요청합니다"로 울림.
-//   긴급통화 받지 않기 — 점지도만 그려 주시고 통화는 원치 않는 분. 대기를 끄고 알림 주소도 지움. 언제든 다시 켤 수 있음.
+//   영상통화 받지 않기 — 점지도만 그려 주시고 통화는 원치 않는 분. 대기를 끄고 알림 주소도 지움. 언제든 다시 켤 수 있음.
 // 대표님 약속: 별명만(실명·전화번호는 화면에 없음), 자원봉사자는 수료 번호로, 해설사는 협회에 등록한 전화번호로 확인만.
 import Foundation
 import SwiftUI
@@ -23,12 +23,12 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     /// 받을 갈래 — 자원봉사자(haebong), 현장영상해설사(haeseolsa)
     @Published private(set) var kind: String
     @Published private(set) var byeol: String
-    @Published private(set) var kyeojim: Bool          // 긴급통화 받기를 켜 둠
+    @Published private(set) var kyeojim: Bool          // 영상통화 받기를 켜 둠
     @Published private(set) var sangtae = ""
     /// 2.4.0 가족·지인으로 등록된 길손님 이름들과, 그분들이 부르실 내 이름
     @Published private(set) var gajok: [String]
     @Published private(set) var gajokIreum: String
-    /// 2.4.0 긴급통화 받지 않기를 고르심
+    /// 2.4.0 영상통화 받지 않기를 고르심
     @Published private(set) var geobu: Bool
     /// 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」) 밤에도 받기 — 밤 10시부터 아침 7시에도 울리게(처음에는 끔)
     @Published private(set) var yagan: Bool
@@ -98,7 +98,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     /// 길눈이 받았다는 것(taken)을 못 보고 1분 30초를 기다렸음. 안드로이드와 같게 daegiWho, 그것도 없으면 "자봉"
     private var batneunIreum: String { daegiWho.isEmpty ? "자봉" : daegiWho }
 
-    // MARK: 2.4.0 가족·지인으로 받기 / 긴급통화 받지 않기
+    // MARK: 2.4.0 가족·지인으로 받기 / 영상통화 받지 않기
 
     /// 이음 번호로 가족·지인 등록 — 성공하면 nil, 안 되면 까닭
     func gajokDeungrok(beonho: String, ireum: String) async -> String? {
@@ -130,7 +130,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         return nil
     }
 
-    /// 긴급통화 받지 않기 — 대기를 끄고 알림 주소도 지움
+    /// 영상통화 받지 않기 — 대기를 끄고 알림 주소도 지움
     func geobuhagi() async {
         await daegiAllim(on: false)
         if let bd = try? JSONSerialization.data(withJSONObject: ["who": k]) { _ = await Tongsin.shared.post("/eyec/apns.php", ["a": "jiugi"], bd) }
@@ -464,8 +464,8 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     }
 }
 
-// MARK: 화면 — 그리기 탭의 "긴급통화 받기"
-// 2.4.0 역할 셋(자원봉사자, 현장영상해설사, 가족·지인)과 "긴급통화 받지 않기"
+// MARK: 화면 — 그리기 탭의 "영상통화 받기"
+// 2.4.0 역할 셋(자원봉사자, 현장영상해설사, 가족·지인)과 "영상통화 받지 않기"
 
 struct JbHamkkeView: View {
     @ObservedObject private var g = JabongDaegi.shared
@@ -480,7 +480,7 @@ struct JbHamkkeView: View {
     @AccessibilityFocusState private var allimChojeom: Bool
 
     private var badeumMal: String {
-        var m = "긴급통화를 받고 있습니다."
+        var m = "영상통화를 받고 있습니다."
         if !g.kind.isEmpty { m += " \(g.kind == "haeseolsa" ? "현장영상해설사" : "자원봉사자"), 별명 \(g.byeol)." }
         if !g.gajok.isEmpty { m += " 가족·지인으로 등록된 곳은 " + g.gajok.map { $0 + " 님" }.joined(separator: ", ") + "입니다." }
         return m
@@ -491,26 +491,26 @@ struct JbHamkkeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if !allim.isEmpty { Text(allim).font(.title3).accessibilityFocused($allimChojeom) }
                 if g.geobu && !gochim {
-                    Text("긴급통화를 받지 않기로 하셨습니다. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.").font(.title3)
-                    Button("마음이 바뀌면 — 긴급통화 받기 시작") { geobuPulgi() }.buttonStyle(KeunDanchu()).disabled(hal)
+                    Text("영상통화를 받지 않기로 하셨습니다. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.").font(.title3)
+                    Button("마음이 바뀌면 — 영상통화 받기 시작") { geobuPulgi() }.buttonStyle(KeunDanchu()).disabled(hal)
                 } else if g.kyeojim && !gochim {
                     Text(badeumMal).font(.title3)
                     Text("요청이 오면 일반 전화처럼 울립니다. 받으시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다.").font(.body)
-                    Button("잠시 쉬기 — 긴급통화를 받지 않음") { swigi(true) }.buttonStyle(KeunDanchu()).disabled(hal)
+                    Button("잠시 쉬기 — 영상통화를 받지 않음") { swigi(true) }.buttonStyle(KeunDanchu()).disabled(hal)
                     DisclosureGroup("더 보기 펼치기") {
                         if !g.kind.isEmpty {
                             Button(g.yagan ? "밤에도 받기 — 켜져 있음, 누르면 끔" : "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi() }.buttonStyle(KeunDanchu()).disabled(hal)
                         }
                         Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
                         Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
-                        Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
+                        Button("영상통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                     }.font(.title3)
                 } else if (!g.kind.isEmpty || !g.gajok.isEmpty) && !g.kyeojim && !gochim {
-                    Text("지금은 쉬는 중입니다. 긴급통화가 울리지 않습니다.").font(.title3)
-                    Button("다시 함께하기 — 긴급통화 받기") { swigi(false) }.buttonStyle(KeunDanchu()).disabled(hal)
+                    Text("지금은 쉬는 중입니다. 영상통화가 울리지 않습니다.").font(.title3)
+                    Button("다시 함께하기 — 영상통화 받기") { swigi(false) }.buttonStyle(KeunDanchu()).disabled(hal)
                     Button("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
                     Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
-                    Button("긴급통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
+                    Button("영상통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                 } else {
                     Text("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.").font(.body)
                     Button((kind == "haebong" ? "고름 — " : "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = "" }.buttonStyle(KeunDanchu())
@@ -532,13 +532,13 @@ struct JbHamkkeView: View {
                     if gochim {
                         Button("그만두기") { gochim = false; allim = "" }.buttonStyle(KeunDanchu())
                     } else {
-                        Button("긴급통화는 받지 않겠습니다 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
+                        Button("영상통화는 받지 않겠습니다 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
                     }
                 }
             }
             .padding()
         }
-        .sokHwamyeon("긴급통화 받기")
+        .sokHwamyeon("영상통화 받기")
     }
 
     private func allyeo(_ t: String) {
@@ -578,7 +578,7 @@ struct JbHamkkeView: View {
         hal = true
         Task {
             await g.swigi(s)
-            await MainActor.run { hal = false; allyeo(s ? "잠시 쉽니다. 긴급통화가 울리지 않습니다." : "다시 함께합니다. 긴급통화가 울립니다.") }
+            await MainActor.run { hal = false; allyeo(s ? "잠시 쉽니다. 영상통화가 울리지 않습니다." : "다시 함께합니다. 영상통화가 울립니다.") }
         }
     }
 
@@ -594,7 +594,7 @@ struct JbHamkkeView: View {
         hal = true
         Task {
             await g.geobuhagi()
-            await MainActor.run { hal = false; gochim = false; allyeo("긴급통화를 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.") }
+            await MainActor.run { hal = false; gochim = false; allyeo("영상통화를 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.") }
         }
     }
 
@@ -604,7 +604,7 @@ struct JbHamkkeView: View {
             await g.geobuPulgi()
             await MainActor.run {
                 hal = false
-                if g.kyeojim { allyeo("다시 긴급통화를 받습니다.") } else { gochim = true; allyeo("받으실 역할을 고르십시오.") }
+                if g.kyeojim { allyeo("다시 영상통화를 받습니다.") } else { gochim = true; allyeo("받으실 역할을 고르십시오.") }
             }
         }
     }

@@ -77,7 +77,7 @@ final class Seoljeong: ObservableObject {
     @Published var jariJibeon: Bool { didSet { d.set(jariJibeon, forKey: "gn.jariJibeon") } }
     @Published var jariJijeom: Bool { didSet { d.set(jariJijeom, forKey: "gn.jariJijeom") } }
     @Published var jariOcha: Bool { didSet { d.set(jariOcha, forKey: "gn.jariOcha") } }
-    // 2.9.0 흔들면 — 처음에는 꺼 둠. 하는 일은 gingeup(긴급통화 열기) 또는 jari(자리 번호 말하기)
+    // 2.9.0 흔들면 — 처음에는 꺼 둠. 하는 일은 gingeup(영상통화 열기) 또는 jari(자리 번호 말하기)
     @Published var heundeulKyeojim: Bool { didSet { d.set(heundeulKyeojim, forKey: "gn.heundeul") } }
     @Published var heundeulIl: String { didSet { d.set(heundeulIl, forKey: "gn.heundeulIl") } }
     // 2.10.0 점지도 따라 걷기 — "제대로 가고 있습니다"를 몇 미터마다(5·10·20, 처음 10)

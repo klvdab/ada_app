@@ -1,7 +1,7 @@
 // 자봉 앱(점지도그리기) — 속까지 앱으로 다시 짓는 판 (2.0.0, 빌드 261001-7)
 // 2026-10-01 대표님 승인: 웹을 띄우던 껍데기 대신 모든 화면을 앱으로. 설계도: 나스 /test/ada_app/자봉앱_설계도_261001.txt
 // 길눈 부품 폴더(Gilnun)를 통째로 함께 싣고, 시작 파일만 자봉 것(이 파일)으로 바꿔 짓습니다.
-// 2.0.0 기초판: 앱의 틀, 탭 넷, 처음 등록, 위치·말소리·기록, 1분 자동 저장. 2.1.0 긴급통화 받기(전화처럼 울림, 받으면 곧바로 화상통화).
+// 2.0.0 기초판: 앱의 틀, 탭 넷, 처음 등록, 위치·말소리·기록, 1분 자동 저장. 2.1.0 영상통화 받기(전화처럼 울림, 받으면 곧바로 화상통화).
 import SwiftUI
 import UIKit
 
@@ -44,7 +44,7 @@ final class JabongBonche {
         WichiEngine.shared.sijak()
         JeonhwaGamsi.shared.sijak()  // 2.15.0 전화가 오거나 걸면 자봉 안내 말도 멈춤(길눈과 같음, 이사장님 지시)
         SinhogiEngine.shared.sijak() // 2.40.0 (261126 이사장님 지시) 음향신호기 자동 울리기 — 처음부터 켜짐(길눈과 같음)
-        JabongDaegi.shared.sijak()   // 2.1.0 긴급통화 받기 — 애플 알림(VoIP) 받을 준비
+        JabongDaegi.shared.sijak()   // 2.1.0 영상통화 받기 — 애플 알림(VoIP) 받을 준비
         Task { @MainActor in OllimEngine.shared.sijak() }   // 2.12.0 새 판 알림(이사장님 승인)
         Girok.shared.namgi("jabong_app_sijak", ["pan": JabongPan.pan, "bild": JabongPan.bild, "beonho": JabongNae.shared.beonho])
         // 현장에서는 늘 의외의 일이 생깁니다 — 1분마다 저절로 저장
@@ -59,7 +59,7 @@ final class JabongBonche {
     private(set) var kkeutnaem = false
 
     /// 저장하고 위치·걸음·소리를 모두 멈춘 뒤 폰의 첫 화면으로 — 아이폰은 앱 스스로 꺼질 수 없어 첫 화면으로 물러남.
-    /// badgiYuji 가 false 이면 긴급통화 받기까지 끔(true 면 길손님이 부르실 때 애플 알림이 폰을 깨워 그대로 울림)
+    /// badgiYuji 가 false 이면 영상통화 받기까지 끔(true 면 길손님이 부르실 때 애플 알림이 폰을 깨워 그대로 울림)
     func kkeutnaegi(badgiYuji: Bool) {
         Girok.shared.namgi("jabong_kkeutnaegi", ["badgi_yuji": badgiYuji, "badgi_kyeojim": JabongDaegi.shared.kyeojim])
         JeomGeurigi.shared.jamkkan()   // 그리는 중이면 잠깐 멈춤으로 저장 — 다시 여시면 이어 그리기

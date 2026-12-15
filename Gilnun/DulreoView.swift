@@ -218,7 +218,7 @@ struct DulreoCheot: View {
                 NavigationLink(value: DulreoHwamyeon.anmyeon) { Text("안면인식 — 카메라 앞의 사람을 알려 드립니다") }
                     .buttonStyle(KeunDanchu())
                 // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 현장영상해설 받기 줄을 둘러보기 첫 화면에서 감춤 —
-                //   화면(HaeseolView)은 지우지 않고 그대로 둠. 말로 「현장영상해설 받고 싶어」는 긴급통화서비스로 현장영상해설사에게 요청함(MalHagi)
+                //   화면(HaeseolView)은 지우지 않고 그대로 둠. 말로 「현장영상해설 받고 싶어」는 영상통화서비스로 현장영상해설사에게 요청함(MalHagi)
                 // NavigationLink(value: DulreoHwamyeon.haeseol) { Text("현장영상해설 받기 — 현장영상해설사 화상통화, 현장영상해설 코스") }
                 //     .buttonStyle(KeunDanchu())
                 DisclosureGroup("가는 김에 펼치기") {
@@ -489,7 +489,7 @@ struct SajinView: View {
                     Button("더 자세히 읽어 주기") { bonaegi("jasehi") }.buttonStyle(KeunDanchu())
                     Button("글씨만 읽어 주기 — 폰 안에서") { geulssi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["글씨만 읽어 주기"])
                 }
-                Button("사람에게 물어보기 — 긴급통화서비스") {
+                Button("사람에게 물어보기 — 영상통화서비스") {
                     TabGil.shared.tab = 0
                     GilGil.shared.cheotHwamyeon()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.gingeup) }

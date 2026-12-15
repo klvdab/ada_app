@@ -39,9 +39,9 @@ final class TeokAllim: NSObject, ObservableObject, ARSessionDelegate {
 
     func kyeogi() {
         guard !kyeojim else { return }
-        // 2.104.0 (261024-I58) 긴급통화가 카메라를 쓰는 동안에는 켜지 않음
+        // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음
         if GinGeup.shared.kameraSseuneunJung {
-            SoriEngine.shared.mal("긴급통화가 카메라를 쓰는 중이라 발 앞 계단·턱 알림을 켜지 않았습니다. 통화를 마치신 뒤 다시 켜 주십시오.")
+            SoriEngine.shared.mal("영상통화가 카메라를 쓰는 중이라 발 앞 계단·턱 알림을 켜지 않았습니다. 통화를 마치신 뒤 다시 켜 주십시오.")
             return
         }
         guard TeokAllim.ganeung else {

@@ -1,4 +1,4 @@
-// 긴급통화서비스 화면 — 세 갈래, 한마디 먼저 남기기, 가족·지인 고르기.
+// 영상통화서비스 화면 — 세 갈래, 한마디 먼저 남기기, 가족·지인 고르기.
 // 2.4.1 (260928-6) 가족·지인 명단과 내 이름은 설계도대로 설정 탭에 둡니다(이사장님 지적). 명단이 비었을 때만 여기서 명단 화면을 곧장 엽니다.
 // 요청 중·통화 중에는 맨 위 한 줄에 지금 형편과 "그만두기" 단추를 한 자리에.
 import SwiftUI
@@ -73,7 +73,7 @@ struct GinGeupView: View {
             }
             .padding()
         }
-        .sokHwamyeon("긴급통화서비스")
+        .sokHwamyeon("영상통화서비스")
         .onAppear {   // 2.12.1 매번 첫 줄로 (2.42.0 넘길지 여쭐 때는 그 단추로)
             g.neomgilkkaSalpigi()   // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 2분 지난 물음은 거둠
             chojeom = false; neomChojeom = false
@@ -133,7 +133,7 @@ struct JiinMyeongdanView: View {
 
     private var beonhoMal: String {
         let ttuim = jiin.beonho.map { String($0) }.joined(separator: " ")
-        return "연결 번호 \(ttuim). 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
+        return "연결 번호 \(ttuim). 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 영상통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
     }
 
     var body: some View {
@@ -152,7 +152,7 @@ struct JiinMyeongdanView: View {
                 if !allim.isEmpty { Text(allim).font(.title3) }
                 if !jiin.deungrokAllim.isEmpty { Text(jiin.deungrokAllim).font(.title3) }
                 // 2.70.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14)
-                TextField("받는 분 화면에 뜰 내 이름 — 긴급통화 때 보입니다", text: $gg.naIrum)
+                TextField("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", text: $gg.naIrum)
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)
                     .submitLabel(.done)

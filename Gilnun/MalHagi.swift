@@ -10,7 +10,7 @@
 //   알아듣기: 아이폰 자체 받아쓰기(폰 안, 무료) + 웹과 같은 나스 알아듣기 사전
 //   명령 먼저: 묻는 중이라도 네·아니오가 아니면 새 명령을 따름
 //   목적지를 알아들으면 되묻지 않고 곧바로 안내(가자는 말 없이 이름만 들리면 한 번 여쭘)
-//   "그만"은 어디서나, 급한 순서는 긴급통화 > 경고 > 길 안내
+//   "그만"은 어디서나, 급한 순서는 영상통화 > 경고 > 길 안내
 //   대답을 마치면 땡 소리, 묻는 말에는 마이크를 한 번만 저절로 엶
 //   모르는 말은 사과하고 기록해 두었다가 사전을 키움
 // 2.30.0 (빌드 261001-10, 대표님 승인 1) 딩동 대신 또렷한 목소리 「네」, 땡 대신 「잠깐만 기다려 주세요」(말소리를 끈 분께는 딩동·땡 그대로).
@@ -35,7 +35,7 @@ final class MalHagi: ObservableObject {
     @Published private(set) var deureunMal = ""
     @Published private(set) var dapMal = ""
 
-    // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) neomgilkka — 긴급통화 「자원봉사자와 현장영상해설사에게 요청할까요?」
+    // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) neomgilkka — 영상통화 「자원봉사자와 현장영상해설사에게 요청할까요?」
     private enum Mureum { case eopseum, mokjeok, bangsik, chaYocheong, kol, galrae, hoching, hubo, jasehi, jeom, eumakBiseut, kolHwagin, neomgilkka, tanYeok, gyehoek, sayong, sayongGoreum, beoseuBeonho }
     /// 2.502.0 「○○ 사용법 동영상을 틀어 드릴까요?」라고 여쭌 편
     private var sayongDaegi: GangjwaPyeon?
@@ -172,7 +172,7 @@ final class MalHagi: ObservableObject {
                 }
             }
             .store(in: &ssak)
-        // 긴급통화 중에는 마이크를 통화에 내어 줌
+        // 영상통화 중에는 마이크를 통화에 내어 줌
         GinGeup.shared.$sangtae
             .receive(on: DispatchQueue.main)
             .sink { [weak self] s in
@@ -295,7 +295,7 @@ final class MalHagi: ObservableObject {
         Girok.shared.namgi("malhagi_jeonhwa", ["dan": "om"])
     }
 
-    /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 긴급통화가 가족·지인께 닿지 않아 「자원봉사자와 현장영상해설사에게 요청할까요?」를 여쭘(GinGeup 이 말함) —
+    /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 영상통화가 가족·지인께 닿지 않아 「자원봉사자와 현장영상해설사에게 요청할까요?」를 여쭘(GinGeup 이 말함) —
     ///   네·아니오 물음으로 걸어 두고(마지막 물음 하나, 2분), 그 말을 다 한 뒤 마이크를 한 번 엶. 전화 중·편집 중·마이크 허락이 없으면 열지 않음(단추는 그대로)
     func neomgilkkaMutgi(_ q: String) {
         hwaginBiugi()
@@ -342,7 +342,7 @@ final class MalHagi: ObservableObject {
         }
     }
     /// 2.77.0 (261015-I31, 이사장님 승인 2026-10-15 「1」) 차 부르기 단추 — 바로 걸지 않고 「○○에 전화할까요?」를 여쭙고 마이크를 엶. 네면 길눈이 겁니다.
-    ///   마이크를 쓸 수 없으면(허락 없음·통화 중·긴급통화 중) 예전처럼 곧장 겁니다
+    ///   마이크를 쓸 수 없으면(허락 없음·통화 중·영상통화 중) 예전처럼 곧장 겁니다
     func kolMutgi(_ k: KolBeonho, q q0: String? = nil) {
         guard sijakham, MalDeutgi.heorakItda, !JeonhwaGamsi.shared.jeonhwaJung, GinGeup.shared.sangtae == .eopseum else {
             if YeokJeonhwa.geolgiInga(k) { YeokJeonhwa.shared.geolgi(k, dap: nil) } else { ChaBureugi.shared.geolgi(k) }   // 2.502.0
@@ -742,7 +742,7 @@ final class MalHagi: ObservableObject {
             ieoGeumman = true
             sangtae = .swim
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi("같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 긴급통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
+            dapHagi("같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 영상통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]
@@ -1606,7 +1606,7 @@ final class MalHagi: ObservableObject {
         bureumYeyak = false
         bureumSoriDollim()
         guard Seoljeong.shared.haiGilnun, sangtae == .swim, !bureumDolgo, !pyeonjipJung, MalDeutgi.heorakItda else { return }   // 2.60.0 편집 중 쉼, 2.52.1 하이 길눈이 꺼져 있으면(자봉 앱 포함) 열지 않음
-        // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 전화 중·긴급통화 중이면 열지 않음
+        // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 전화 중·영상통화 중이면 열지 않음
         guard !JeonhwaGamsi.shared.jeonhwaJung, GinGeup.shared.sangtae == .eopseum else { return }
         SoriEngine.shared.deutgiKyeojim = true
         let ok = MalDeutgi.shared.bureum(deureum: { [weak self] in
@@ -2089,7 +2089,7 @@ final class MalHagi: ObservableObject {
                 return
             }
         }
-        // 2. 긴급통화 중 그만·끊어
+        // 2. 영상통화 중 그만·끊어
         if GinGeup.shared.sangtae != .eopseum && (sajeon.itda(alts, "geuman") || z.contains("끊어")) {
             dap("", false)
             GinGeup.shared.geumanhagi()
@@ -2444,7 +2444,7 @@ final class MalHagi: ObservableObject {
                 return
             } else {
                 // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 딱 떨어지는 네·아니오가 아니면 물음을 거두고 보통 말로 받음 —
-                //   2분 동안 남겨 두면 나중에 다른 뜻으로 한 「네」가 긴급통화를 걸 수 있음(안드로이드와 같음)
+                //   2분 동안 남겨 두면 나중에 다른 뜻으로 한 「네」가 영상통화를 걸 수 있음(안드로이드와 같음)
                 mureum = .eopseum
             }
         case .eumakBiseut:
@@ -2580,8 +2580,8 @@ final class MalHagi: ObservableObject {
             return
         }
 
-        // 5. 긴급통화 — 가장 급한 일
-        if sajeon.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화") {
+        // 5. 영상통화 — 가장 급한 일
+        if sajeon.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("영상통화") {
             if gingeupJikjeop(z, t, dap) { return }
             gingeup(t, dap)
             return
@@ -3398,7 +3398,7 @@ final class MalHagi: ObservableObject {
         // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 잘못 걸리는 화상통화가 더 나쁨 — 「지금 현장영상해설을 받고 싶다」는 말만 요청, 코스·파견 말은 여기서 빼고 다른 처리로 넘김
         if (z.contains("현장영상해설") || z.contains("현장해설") || z.contains("해설받")) && !z.contains("코스") && !z.contains("파견") {
             // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 현장영상해설 받기 화면은 둘러보기에서 감춤 —
-            //   「해설사 요청해 줘」와 똑같이 긴급통화서비스로 현장영상해설사에게 요청하고 긴급통화서비스 화면을 엶
+            //   「해설사 요청해 줘」와 똑같이 영상통화서비스로 현장영상해설사에게 요청하고 영상통화서비스 화면을 엶
             return gingeupJikjeop("해설", "", dap)
         }
         // 2.13.0 QR 찾기 — "QR 찾아 줘", "큐알"
@@ -4399,11 +4399,11 @@ final class MalHagi: ObservableObject {
         return (qA, await Chatgi.jangso(qA))
     }
 
-    // MARK: 긴급통화
+    // MARK: 영상통화
 
     /// 해설사·봉사자·명단의 이름이 바로 들리면 곧장 요청 — 하면 참
     /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 이름과 별명으로 찾음(뒤에 붙은 님·씨·에게·한테·께·이·을·를은 떼고, 없으면 자모가 비슷한 이름),
-    ///   여러 분이 똑같이 맞으면 한 번 여쭘. 요청하면 긴급통화서비스 화면을 엶(안드로이드와 같게)
+    ///   여러 분이 똑같이 맞으면 한 번 여쭘. 요청하면 영상통화서비스 화면을 엶(안드로이드와 같게)
     private func gingeupJikjeop(_ z: String, _ t: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         if z.contains("해설") {
             mureum = .eopseum
@@ -4761,7 +4761,7 @@ final class MalHagi: ObservableObject {
     }
 
     // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 안드로이드 도움말과 같은 차례로 채움(아이폰이 알아듣는 말만)
-    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 긴급통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 역무원에게 전화해 줘, 약수역에 전화해 줘, 김포공항에 전화해 줘, 목포 여객선터미널에 전화해 줘. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 실내 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 실내 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 버전. 도움말."
+    static let doumalMal = "이렇게 말씀하시면 됩니다. 지금 어디야. 집으로 가자처럼 가실 곳. 가까운 점지도 찾아 줘. 점지도를 따라 걸을 때는 다음에 무엇, 다음 갈림길, 어디쯤이야, 그만 걷기, 도착하면 되돌아가자. 신호기 울려 줘. 신호 알려 줘. 신호기 찾아 줘. 주변에 신호기 있어. 도와줘, 영상통화, 해설사 요청해 줘, 또는 가족 이름과 화상통화. 날씨 어때. 몇 시야. 말 빠르게, 말 느리게. 말소리 꺼, 말소리 켜. 다시 말해. 그만. 하던 일 멈춰. 여정 끝. 새로고침. 걸어서 가자, 차로 가자, 지하철로 가자, 버스로 가자. 버스 정류장에서는 7212번 탈 거야, 오는 버스 다, 버스 안내 그만. 시청에서 광화문까지. 변경된 사항. 차에 탔어, 내렸어. 복지콜에 전화해 줘, 콜 번호 알려 줘, 택시야, 콜 취소. 역무원에게 전화해 줘, 약수역에 전화해 줘, 김포공항에 전화해 줘, 목포 여객선터미널에 전화해 줘. 자세히 안내해, 간단히 안내해, 보통으로 안내해. 얼마나 걸려, 서울역까지 얼마나 걸려, 지금 가는 길. 도착했어. 목적지 바꿔. 즐겨찾기 목록, 즐겨찾기에 담아 줘. 점지도로, 위성으로. 점지도를 따라 걸을 때는 여기 문제 있어, 여기 걸렸어, 길목, 정류장, 다른 문. 길 기억해 줘. 되짚어 나가자. 말로 그린 실내 길. 음성유도기 어디 있어. QR 찾아 줘. 문 찾아 줘. 글자 읽어 줘. 사람 있어. 빛 알려 줘. 바코드 읽어 줘. 무슨 색이야. 얼마짜리야. 이게 뭐야. 가리키는 거 읽어 줘. 근처 약국. 축제 알려 줘. 고장 이야기. 마실 가자. 사진 읽어 줘, 사진 찍어 줘. 안면인식. 음악 틀어 줘. 트롯 틀어 줘, 또는 가수나 곡 이름. 다음 곡, 이전 곡. 무슨 곡이야. 이어서 틀어. 고장 노래 틀어 줘. 라디오 틀어 줘. KBS 1라디오 틀어 줘. TV 틀어 줘. 뉴스 들려줘. 장애 소식, 속보, 경제 뉴스. 기분이 꿀꿀해. 날씨에 맞게 틀어 줘. 음악 꺼, 라디오 꺼. 목소리 바꿔. 호칭 바꿔. 현장영상해설 받고 싶어. 건의할게, 소감 말할게. 지도에 없는 곳은 그 자리에서 여기를 쓰레기장으로 담아 줘. 말로 그린 실내 길을 걸을 때는 지금 엘리베이터 앞이야, 다음, 이전 단계. 사용법이 궁금하면 음향신호기 사용법 알려 줘, 동영상 보기. 버전. 도움말."
 
     /// 2.29.0 인공지능이 풀어 본 때(거듭 묻지 않으려고)
     private var aiTtae = Date.distantPast

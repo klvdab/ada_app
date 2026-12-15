@@ -1,4 +1,4 @@
-// 긴급통화서비스 — 가족·지인(지정한 한 분), 자원봉사자, 현장영상해설사에게 화상통화를 청합니다.
+// 영상통화서비스 — 가족·지인(지정한 한 분), 자원봉사자, 현장영상해설사에게 화상통화를 청합니다.
 // 웹 길눈 buleugi.html·domum4.html과 같은 길: 나스 /eyec/rel.php 로 부르고(call·jindo·hangup),
 // 받으시면 곧장(누르지 않아도) 뒤 카메라와 마이크로 화상통화(WebRTC, 신호는 rel.php sig_put·sig_get, 나스 턴 서버).
 // 받는 분 화면(nun4.html·자봉 앱)은 지금 그대로입니다.
@@ -79,7 +79,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     private var byeolMeori: String?
     /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 자원봉사자·현장영상해설사를 30초쯤 기다렸을 때 한 번 알렸는지
     private var jungganMal = false
-    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 긴급통화가 화면 잠김을 막아 두었는지(다른 화면이 막은 것은 건드리지 않게)
+    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 영상통화가 화면 잠김을 막아 두었는지(다른 화면이 막은 것은 건드리지 않게)
     private var hwamyeonKyeoduim = false
     @Published var naIrum: String = UserDefaults.standard.string(forKey: "gn.naIrum") ?? "" {
         didSet { UserDefaults.standard.set(naIrum, forKey: "gn.naIrum") }
@@ -401,7 +401,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         return (h >= 22 || h < 7) ? " 밤 열 시부터 아침 일곱 시까지는 밤에도 받기를 켜 두신 분께만 울립니다." : ""
     }
 
-    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 말로 하기에서 요청할 때 — 길 찾기 탭의 긴급통화서비스 화면을 엶(끊기 단추가 바로 보이게, 안드로이드와 같게)
+    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 말로 하기에서 요청할 때 — 길 찾기 탭의 영상통화서비스 화면을 엶(끊기 단추가 바로 보이게, 안드로이드와 같게)
     func hwamyeonYeolgi() {
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()

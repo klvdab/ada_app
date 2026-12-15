@@ -1,6 +1,6 @@
 // 나눔 탭과 설정 나머지의 알맹이 — 앱 2.9.0 (빌드 260928-11), 이사장님 승인(가1·나1).
 // 나눔 마당(mulnanum.php), 걸음 나눔(nanum.php), 길 부탁하기(butak.php), 알림(gongji.php) — 웹 길눈과 같은 자료 창고, 나스는 그대로.
-// 국가지점번호는 폰이 스스로 셈(통신 없이), 흔들면 긴급통화 또는 자리 번호, 서류 보관함은 폰 안에만.
+// 국가지점번호는 폰이 스스로 셈(통신 없이), 흔들면 영상통화 또는 자리 번호, 서류 보관함은 폰 안에만.
 import Foundation
 import UIKit
 import CoreMotion
@@ -472,7 +472,7 @@ enum Jijeom {
     }
 }
 
-// MARK: 흔들면 — 긴급통화 열기 또는 자리 번호 말하기(설정에서 켬, 처음에는 꺼 둠)
+// MARK: 흔들면 — 영상통화 열기 또는 자리 번호 말하기(설정에서 켬, 처음에는 꺼 둠)
 
 final class Heundeul {
     static let shared = Heundeul()
@@ -518,7 +518,7 @@ final class Heundeul {
             Heundeul.jariBeonhoMal()
         } else {
             guard GinGeup.shared.sangtae == .eopseum else { return }
-            SoriEngine.shared.mal("흔드셨습니다. 긴급통화서비스를 엽니다.", .gyeonggo)
+            SoriEngine.shared.mal("흔드셨습니다. 영상통화서비스를 엽니다.", .gyeonggo)
             TabGil.shared.tab = 0
             GilGil.shared.cheotHwamyeon()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.gingeup) }

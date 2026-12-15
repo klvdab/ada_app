@@ -13,8 +13,9 @@ enum BangsongHwamyeon: Hashable {
     case sesang
     case gisaMok(String)
     case gisa
-    case dongyeong   // 2.34.0 동영상 틀기
+    case dongyeong   // 2.34.0 동영상 틀기(음악·방송 탭에서는 2.127.0에 뺌 — 공유 받기 경로로 남음)
     case yeyak       // 2.115.0 듣기 예약
+    case eumwon      // 2.127.0 음악 서비스 연결(멜론·지니 등)
 }
 
 final class BangsongGil: ObservableObject {
@@ -37,6 +38,7 @@ struct BangsongTab: View {
                     case .gisa: GisaView()
                     case .dongyeong: DongyeongView()
                     case .yeyak: DeutgiYeyakView()
+                    case .eumwon: EumwonView()
                     }
                 }
         }
@@ -55,7 +57,6 @@ struct JigeumNaoneun: View {
 
 struct BangsongCheot: View {
     @ObservedObject private var b = BangsongEngine.shared
-    @ObservedObject private var s = Seoljeong.shared   // 2.59.0
     @AccessibilityFocusState private var chojeom: Bool
     var body: some View {
         ScrollView {
@@ -73,20 +74,14 @@ struct BangsongCheot: View {
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($chojeom)
                 }
+                // 2.127.0 (261216, 이사장님 지시) 멜론·지니 등 음악 서비스 연결(랜섬으로 길 위의 음악이 초토화됨 — 바깥 음원과 이어 쓰는 틀)
+                NavigationLink(value: BangsongHwamyeon.eumwon) { Text("음악 서비스 — 멜론·지니·벅스·유튜브 뮤직·스포티파이 연결") }.buttonStyle(KeunDanchu())
                 NavigationLink(value: BangsongHwamyeon.radio) { Text("라디오 듣기") }.buttonStyle(KeunDanchu())
                 // 2.115.0 (261027-I69, 이사장님 승인 2026-10-27) 정한 시각에 라디오 틀기·끄기
                 NavigationLink(value: BangsongHwamyeon.yeyak) { Text("듣기 예약 — 정한 시각에 라디오 틀기") }.buttonStyle(KeunDanchu())
                 NavigationLink(value: BangsongHwamyeon.tv) { Text("TV 보기") }.buttonStyle(KeunDanchu())
                 NavigationLink(value: BangsongHwamyeon.sesang) { Text("지금 세상 이야기") }.buttonStyle(KeunDanchu())
-                NavigationLink(value: BangsongHwamyeon.dongyeong) { Text("동영상 틀기") }.buttonStyle(KeunDanchu())   // 2.34.0
-                // 2.59.0 통화 뒤 저절로 이어 듣기(처음 꺼짐)
-                // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 켜고 끌 때 새 상태를 말함(안드로이드와 같은 말)
-                Toggle(isOn: Binding(get: { s.tonghwaDwiIeum }, set: { v in
-                    s.tonghwaDwiIeum = v
-                    SoriEngine.shared.mal(v ? "통화가 끝나면 방송을 저절로 이어 드립니다." : "통화가 끝나도 방송을 저절로 틀지 않습니다. 맨 위 방송 이어 듣기를 누르시면 이어집니다.")
-                })) { Text("통화 뒤 방송 저절로 이어 듣기").font(.title3.weight(.semibold)) }
-                    .padding(.horizontal, 4)
-                    .frame(minHeight: 60)
+                // 2.127.0 (261216, 이사장님 지시) 동영상 틀기를 이 탭에서 뺌(카톡·문자 공유 → 길눈 받아 틀기는 그대로), 통화 뒤 이어 듣기 토글은 설정 → 기기 설정으로 옮김
             }
             .padding()
         }

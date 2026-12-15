@@ -2,7 +2,7 @@
 // 길 위의 음악(나스 음악·누구나 음악), 라디오, TV 소리, 지금 세상 이야기(기사 읽기)를 한 곳에서 틉니다.
 // ① 화면을 옮겨도, 폰을 잠가도, 길 찾기 탭에서 안내를 받아도 끊기지 않음(앱 자체 재생기)
 // ② 길눈 안내 말이 나오면 방송 소리를 작게 줄였다가 끝나면 되돌림, 경고만 멈췄다가 말하고 다시 틂(가1)
-// ③ 말로 하기가 명령을 듣는 동안과 긴급통화 동안에는 잠시 멈춤
+// ③ 말로 하기가 명령을 듣는 동안과 영상통화 동안에는 잠시 멈춤
 // ④ 끊기거나 16초 넘게 제자리면 저절로 다시 이음(라디오·TV는 새 주소를 받아)
 // ⑤ 여정이 아닐 때 이어폰 단추가 방송을 다룸(나1 — RemoteDanchu가 나눠 줌)
 // 나스 쪽은 손대지 않고 웹 길눈과 같은 자료 창고(eumak.php, nuguna, sori.php, sesang.php, gojang.php)를 씁니다.
@@ -175,7 +175,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     func sijak() {
-        // 긴급통화 동안에는 잠시 멈춤
+        // 영상통화 동안에는 잠시 멈춤
         GinGeup.shared.$sangtae
             .map { $0 != .eopseum }
             .removeDuplicates()
@@ -221,7 +221,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
             self.kkeunkimDasiTtae = nil
             // 2.122.0 길눈 말 때문에 5분의 1로 줄여 둔 방송 소리를 곧바로 제자리로 — 끊김 뒤 작은 소리로 남던 일
             if self.malJung { self.malKkeut() }
-            // 전화는 jeonhwa 가 맡음 — 3초 기다려 전화·긴급통화·말로 하기가 아닐 때만 멈춘 채로
+            // 전화는 jeonhwa 가 맡음 — 3초 기다려 전화·영상통화·말로 하기가 아닐 때만 멈춘 채로
             let beon = self.teulgiBeon
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                 guard beon == self.teulgiBeon, self.naebuMeomchum.isEmpty,
@@ -250,7 +250,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     /// 2.122.0 (261029-I76, 이사장님 승인 2026-10-29 「1」) 문자 알림처럼 짧은 끊김 뒤 아이폰이 「다시 틀어도 된다」고 하면 —
-    ///   다른 앱 때문에 멈춘 지 90초 안이고 전화·긴급통화가 아니면 저절로 이어 틂.
+    ///   다른 앱 때문에 멈춘 지 90초 안이고 전화·영상통화가 아니면 저절로 이어 틂.
     ///   이어폰이 빠졌을 때와 다른 앱이 오래 소리를 가져간 때는 지금처럼 멈춘 채로(10월 17일 승인 그대로)
     private func jjalbeunKkeunkimIeum() {
         guard itda, meomchum, bakkatGgadak == "dareunApp",
@@ -1107,19 +1107,27 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     // MARK: 라디오·TV
 
     func chaeneolBatgi() async {
-        guard let j = await BangsongEngine.mutgi("/bfblive/sori.php", [("a", "list")]) else { return }
-        var ls = ((j["list"] as? [[String: Any]]) ?? []).compactMap { r -> Chaeneol? in
-            guard let id = r["id"] as? String, let nm = r["name"] as? String else { return nil }
-            return Chaeneol(id: id, name: nm, freq: (r["freq"] as? String) ?? "", kind: (r["kind"] as? String) ?? "radio", grp: (r["grp"] as? String) ?? "")
-        }
-        // 2.122.0 (261029-I76, 이사장님 승인 2026-10-29 「넣을 수 있는 건 다 넣도록 하자」) 라디오는 길눈 전용 목록(나스 jeom/radio.php)에서 —
-        //   27개 채널, 폰이 방송사 공식 주소를 직접 받아 틂(나스 중계 없음). 목록을 못 받으면 예전 라디오 목록 그대로
+        // 2.127.0 (261216, 이사장님 지시) 라디오·TV 모두 길눈 전용 목록(서버 jeom/radio.php)에서 받음 —
+        //   라디오 28·TV 39, 폰이 방송사 공식 주소를 직접 받아 틂(나스 중계 없음). 옛 길(bfblive/sori.php)은 radio.php를 못 받을 때만.
+        var ls: [Chaeneol] = []
         if let rj = await BangsongEngine.mutgi("/jeom/radio.php", [("a", "list")]) {
-            let rl = ((rj["list"] as? [[String: Any]]) ?? []).compactMap { r -> Chaeneol? in
+            ls += ((rj["list"] as? [[String: Any]]) ?? []).compactMap { r -> Chaeneol? in
                 guard let id = r["id"] as? String, let nm = r["name"] as? String else { return nil }
                 return Chaeneol(id: id, name: nm, freq: (r["freq"] as? String) ?? "", kind: "radio", grp: (r["grp"] as? String) ?? "")
             }
-            if !rl.isEmpty { ls = ls.filter { $0.kind != "radio" } + rl }
+        }
+        if let tj = await BangsongEngine.mutgi("/jeom/radio.php", [("a", "list"), ("kind", "tv")]) {
+            ls += ((tj["list"] as? [[String: Any]]) ?? []).compactMap { r -> Chaeneol? in
+                guard let id = r["id"] as? String, let nm = r["name"] as? String else { return nil }
+                return Chaeneol(id: id, name: nm, freq: (r["freq"] as? String) ?? "", kind: "tv", grp: (r["grp"] as? String) ?? "")
+            }
+        }
+        // 길눈 전용 목록을 하나도 못 받으면 예전 길(bfblive)로
+        if ls.isEmpty, let j = await BangsongEngine.mutgi("/bfblive/sori.php", [("a", "list")]) {
+            ls = ((j["list"] as? [[String: Any]]) ?? []).compactMap { r -> Chaeneol? in
+                guard let id = r["id"] as? String, let nm = r["name"] as? String else { return nil }
+                return Chaeneol(id: id, name: nm, freq: (r["freq"] as? String) ?? "", kind: (r["kind"] as? String) ?? "radio", grp: (r["grp"] as? String) ?? "")
+            }
         }
         await MainActor.run { if !ls.isEmpty { self.chaeneolDeul = ls } }
     }
@@ -1150,8 +1158,8 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         if c.kind == "radio" { UserDefaults.standard.set(c.id, forKey: "gn.majimakRadio") } else { UserDefaults.standard.set(c.id, forKey: "gn.majimakTv") }
         Girok.shared.namgi("bangsong", ["id": c.id])
         Task {
-            // 2.122.0 (261029-I76, 이사장님 승인 2026-10-29) 라디오는 길눈 전용 목록이 알려 주는 길로 — 폰이 방송사 공식 주소를 직접 받음(나스 중계 없음)
-            if c.kind == "radio", let r = await BangsongEngine.mutgi("/jeom/radio.php", [("a", "url"), ("id", c.id)]), (r["ok"] as? Bool) == true {
+            // 2.122.0 (261029-I76, 이사장님 승인 2026-10-29) 라디오·TV 모두 길눈 전용 목록이 알려 주는 길로 — 폰이 방송사 공식 주소를 직접 받음(나스 중계 없음). 2.127.0 TV도 포함.
+            if (c.kind == "radio" || c.kind == "tv"), let r = await BangsongEngine.mutgi("/jeom/radio.php", [("a", "url"), ("id", c.id)]), (r["ok"] as? Bool) == true {
                 var s = (r["url"] as? String) ?? ""
                 let chang = (r["chang"] as? String) ?? ""
                 if s.isEmpty, let cu = r["changUrl"] as? String { s = await BangsongEngine.changMutgi(chang, cu) ?? "" }
@@ -1162,7 +1170,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
                         self.chaeneolNote = ""
                         self.gaengsinJakeop?.cancel()
                         self.gaengsinJakeop = nil
-                        self.teulgi(u, .radio, c.name)
+                        self.teulgi(u, c.kind == "tv" ? .tv : .radio, c.name)
                     }
                     return
                 }

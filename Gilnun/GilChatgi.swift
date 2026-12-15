@@ -82,7 +82,7 @@ struct GilChatgiView: View {
     @ObservedObject private var gongji = GongjiEngine.shared   // 2.60.0 편집 중 화면 굳히기에 씀
     @ObservedObject private var ollim = OllimEngine.shared
     @ObservedObject private var sh = SinhogiEngine.shared   // 2.73.0 음향신호기 찾기 켜기·멈추기
-    @ObservedObject private var gg = GinGeup.shared         // 2.73.0 긴급통화 요청·통화 중 글자
+    @ObservedObject private var gg = GinGeup.shared         // 2.73.0 영상통화 요청·통화 중 글자
     @AppStorage("gn.cheotAnnae") private var cheotNajung = false
     @State private var mal = ""
     @State private var geuBakkPyeol = false   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 그 밖에 펼치기·접기 — 안드로이드처럼 글자가 바뀜
@@ -190,8 +190,8 @@ struct GilChatgiView: View {
                 MalHagiDanchu()
                 NavigationLink(value: GilHwamyeon.gingeup) {
                     // 2.73.0 안드로이드와 같게 — 요청 중·통화 중이면 그렇다고
-                    Text(gg.sangtae == .eopseum ? "긴급통화서비스 — 가족·지인, 자원봉사자, 해설사에게 화상통화"
-                         : gg.sangtae == .yocheong ? "긴급통화 요청 중 — 통화 화면으로" : "긴급통화 중 — 통화 화면으로")
+                    Text(gg.sangtae == .eopseum ? "영상통화서비스 — 가족·지인, 자원봉사자, 해설사에게 화상통화"
+                         : gg.sangtae == .yocheong ? "영상통화 요청 중 — 통화 화면으로" : "영상통화 중 — 통화 화면으로")
                 }
                 .buttonStyle(KeunDanchu())
                 // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 펼치면 「그 밖에 접기」로 글자가 바뀜(안드로이드와 같게), 기초 시험은 설정 탭 더 보기에만 둠

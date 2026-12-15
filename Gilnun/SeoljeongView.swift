@@ -39,7 +39,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { JeomSeoljeongView() } label: { Text("점지도와 걸음 — 보폭 재기, 길손이 그린 길, 걸음 오차 재기, 내 문").accessibilityInputLabels(["점지도와 걸음"]) }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 워치, 리모컨").accessibilityInputLabels(["기기 설정"]) }
+                NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 통화 뒤 방송 이어 듣기, 받은 동영상, 워치, 리모컨").accessibilityInputLabels(["기기 설정"]) }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { JiinMyeongdanView() } label: { Text("가족·지인 명단 — 연결 번호로 등록, 받는 분 화면에 뜰 내 이름").accessibilityInputLabels(["가족·지인 명단"]) }
                     .buttonStyle(KeunDanchu())
@@ -47,7 +47,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 DisclosureGroup("폰 펼치기 — 흔들면 자리 번호, 현 위치정보 말할 내용") {
                     VStack(alignment: .leading, spacing: 10) {
-                        NavigationLink { HeundeulView() } label: { Text("흔들면 자리 번호 — 긴급통화 열기 또는 국가지점번호").accessibilityInputLabels(["흔들면 자리 번호"]) }
+                        NavigationLink { HeundeulView() } label: { Text("흔들면 자리 번호 — 영상통화 열기 또는 국가지점번호").accessibilityInputLabels(["흔들면 자리 번호"]) }
                             .buttonStyle(KeunDanchu())
                         NavigationLink { JariSeoljeongView() } label: { Text("현 위치정보 말할 내용") }
                             .buttonStyle(KeunDanchu())

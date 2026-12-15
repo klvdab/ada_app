@@ -68,7 +68,7 @@ struct TtaraPan: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: GilHwamyeon.munje) { Text("여기 문제 있어요 — 점자블록 없어짐, 공사 등 알리기") }
                     .buttonStyle(KeunDanchu())
-                NavigationLink(value: GilHwamyeon.gingeup) { Text("도움 청하기 — 긴급통화서비스") }
+                NavigationLink(value: GilHwamyeon.gingeup) { Text("도움 청하기 — 영상통화서비스") }
                     .buttonStyle(KeunDanchu())
                 DisclosureGroup("따라 걷기 다른 할 일 펼치기") {
                     VStack(alignment: .leading, spacing: 10) {
