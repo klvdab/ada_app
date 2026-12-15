@@ -79,7 +79,7 @@ sealed class Hw {
 
 class TourActivity : Activity() {
     companion object {
-        const val PAN = "1.5.0"; const val BILDEU = "261204-T12"   // 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
+        const val PAN = "1.5.1"; const val BILDEU = "261215-T13"   // 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
         const val WEB_JUSO = "https://lvd.ada.or.kr/lvdts/lvdts.html"
         const val PAN_IREUM = "LVD투어스튜디오 ${PAN}판 (빌드 ${BILDEU})"
         const val SAJIN = 71; const val HEORAK_KAMERA = 72; const val HEORAK_JARI = 73; const val HEORAK_MIC = 74; const val SAJIN_GAJYEO = 75; const val HEORAK_GEOLEUM = 76

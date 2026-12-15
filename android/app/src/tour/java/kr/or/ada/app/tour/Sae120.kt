@@ -60,6 +60,7 @@ import kotlin.math.roundToInt
 /** 1.2.0 화면들이 다시 그려도 잊지 않게 쥐고 있는 것 */
 class S120 {
     var sinCheong = false
+    var ijeum = false; var ijeumL: List<JSONObject>? = null
     // 관리
     var asWhoName = ""
     var users: List<JSONObject>? = null
@@ -204,7 +205,7 @@ internal fun Pair<Double, Double>.ll() = this
 internal fun TourActivity.sinCheongHwamyeon() {
     meori()
     geul("가입 신청", jemok = true)
-    // 1.5.1 (261215 새방클, 이사장님 지시 「좀 단순하게」) 칸은 이름·전화번호·비밀번호 셋만
+    // 261215-T13 (새방클, 이사장님 지시 「좀 단순하게」) 칸은 이름·전화번호·비밀번호 셋만
     geul("이름, 전화번호, 비밀번호를 넣고 보내십시오. 전화번호가 아이디입니다.")
     var name = ""; var tel = ""; var pw = ""
     ipryeok("이름", "") { name = it }
@@ -226,15 +227,48 @@ internal fun TourActivity.sinCheongHwamyeon() {
     }
     danchu("들어오기 화면으로") { s12.sinCheong = false; draw() }
 }
+// 261215-T13 (새방클, 이사장님 승인 「1」) 비밀번호를 잊었어요 — 전화번호만 넣으면 협회 알림에 올라감
+internal fun TourActivity.ijeumHwamyeon() {
+    meori()
+    geul("비밀번호를 잊었어요", jemok = true)
+    geul("아이디는 가입하신 전화번호입니다. 전화번호를 넣고 보내시면 협회에 알려집니다. 협회에서 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌려 드리면, 그 네 자리로 들어오셔서 새 비밀번호를 정하시면 됩니다.")
+    var tel = ""
+    ipryeok("전화번호", "", susja = true) { tel = it }
+    val mal = geul("")
+    danchu("협회에 알리기", keun = true) {
+        val t = tel.filter { it.isDigit() }
+        if (t.length < 9 || t.length > 12) { mal.text = "전화번호를 정확히 적어 주십시오."; cheotJul(mal); return@danchu }
+        api("ijeum", JSONObject().put("id", t)) { j -> mal.text = if (Api.ok(j)) j.geul("mal") else Api.err(j); cheotJul(mal) }
+    }
+    danchu("들어오기 화면으로") { s12.ijeum = false; draw() }
+}
+// 최고관리자 — 비밀번호 잊은 분
+internal fun TourActivity.ijeumGwanHwamyeon() {
+    geul("비밀번호 잊은 분", jemok = true); allimJul()
+    val L = s12.ijeumL
+    if (L == null) { geul("훑는 중입니다."); api("list_ijeum") { j -> s12.ijeumL = if (Api.ok(j)) jsonList(j.optJSONArray("list")) else listOf(); dasiGeuryeo(Hw.Ijeum) }; return }
+    geul(if (L.isEmpty()) "기다리는 분이 없습니다." else "기다리는 분 ${L.size}명입니다. 되돌리면 비밀번호가 그분 휴대폰 번호 뒤 네 자리가 됩니다.")
+    jangMok("ij", L) { x ->
+        val v = geul(x.geul("name") + " (" + x.geul("id") + ")
+알린 때 " + ttae(x.geul("at")))
+        danchu("뒤 네 자리로 되돌리기 — " + x.geul("name")) {
+            api("ijeum_doerigi", JSONObject().put("id", x.geul("id"))) { j -> malhagi(if (Api.ok(j)) x.geul("name") + " 님 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌렸습니다. 그분께 뒤 네 자리로 들어오시라고 알려 주십시오." else Api.err(j)); s12.ijeumL = null; allimSalpigi(false); draw() }
+        }
+        danchu("내리기 — " + x.geul("name")) { api("ijeum_naerigi", JSONObject().put("id", x.geul("id"))) { _ -> s12.ijeumL = null; allimSalpigi(false); draw() } }
+        v
+    }
+}
 internal fun TourActivity.pwHwamyeon(gangje: Boolean) {
     geul("비밀번호 바꾸기", jemok = true)
-    if (gangje) geul("처음 들어오셨습니다. 쓰실 비밀번호로 바꿔 주십시오.")
+    // 261215-T13 (새방클) 새로 정해야 할 때는 새 비밀번호 한 칸만
+    if (gangje) geul("새로 쓰실 비밀번호를 한 번만 넣어 주십시오. 네 글자 이상이면 됩니다.")
     var old = ""; var n1 = ""; var n2 = ""
-    ipryeok("지금 비밀번호", "", bimil = true) { old = it }
-    ipryeok("새 비밀번호 (일곱 글자 이상)", "", bimil = true) { n1 = it }
-    ipryeok("새 비밀번호 한 번 더", "", bimil = true) { n2 = it }
+    if (!gangje) ipryeok("지금 비밀번호", "", bimil = true) { old = it }
+    ipryeok("새 비밀번호 (네 글자 이상)", "", bimil = true) { n1 = it }
+    if (!gangje) ipryeok("새 비밀번호 한 번 더", "", bimil = true) { n2 = it }
     danchu("비밀번호 바꾸기", keun = true) {
-        if (n1 != n2) { malhagi("새 비밀번호 두 칸이 서로 다릅니다."); draw(); return@danchu }
+        if (!gangje && n1 != n2) { malhagi("새 비밀번호 두 칸이 서로 다릅니다."); draw(); return@danchu }
+        if (n1.length < 4) { malhagi("새 비밀번호는 네 글자 이상으로 정해 주십시오."); draw(); return@danchu }
         api("change_pw", JSONObject().put("old", old).put("new", n1)) { j ->
             if (Api.ok(j)) { Api.token = j.geul("token"); me?.put("mustChange", false); malhagi("비밀번호를 바꿨습니다."); if (!gangje) onBackPressed() else draw() }
             else { malhagi(Api.err(j)); draw() }
@@ -257,14 +291,16 @@ internal fun TourActivity.kosTab120(k: Kos?) {
 internal fun TourActivity.gwanriSection() {
     if (isMaster()) {
         val a = s12.alerts
-        val su = a.ip("signups") + a.ip("reviews") + a.ip("finals") + a.ip("claude")
+        val su = a.ip("signups") + a.ip("reviews") + a.ip("finals") + a.ip("claude") + a.ip("ijeum")
         val L = mutableListOf<String>()
         if (a.ip("signups") > 0) L.add("기다리는 가입 신청 ${a.ip("signups")}건")
+        if (a.ip("ijeum") > 0) L.add("비밀번호 잊은 분 ${a.ip("ijeum")}명")
         if (a.ip("reviews") > 0) L.add("봐 달라는 코스 ${a.ip("reviews")}건")
         if (a.ip("finals") > 0) L.add("승인 기다리는 시나리오 ${a.ip("finals")}건")
         if (a.ip("claude") > 0) L.add("클 초안이 온 요청 ${a.ip("claude")}건 (코스를 열어 클에게 대본 맡기기에서 받으십시오)")
         geul("알림 — " + if (su == 0) "기다리는 것이 없습니다." else L.joinToString(", ") + "입니다.", jemok = true)
         if (a.ip("signups") > 0) danchu("기다리는 가입 신청 ${a.ip("signups")}건 보기") { s12.signups = null; go(Hw.Signups) }
+        if (a.ip("ijeum") > 0) danchu("비밀번호 잊은 분 ${a.ip("ijeum")}명 보기") { s12.ijeumL = null; go(Hw.Ijeum) }
         if (a.ip("reviews") > 0) danchu("봐 달라는 코스 ${a.ip("reviews")}건 보기") { s12.reviews = null; go(Hw.Reviews) }
         if (a.ip("finals") > 0) danchu("승인 기다리는 시나리오 ${a.ip("finals")}건 보기") { s12.finals = null; go(Hw.Finals(false)) }
         danchu("알림 다시 살피기") { allimSalpigi(true) }
@@ -273,6 +309,7 @@ internal fun TourActivity.gwanriSection() {
         danchu("다른 사람 자리 고르기") { s12.users = null; go(Hw.AsPick) }
         geul("최고관리자 도구", jemok = true)
         danchu("가입 신청 함") { s12.signups = null; go(Hw.Signups) }
+        danchu("비밀번호 잊은 분") { s12.ijeumL = null; go(Hw.Ijeum) }
         danchu("명부 관리") { s12.users = null; go(Hw.Users) }
         danchu("반 관리") { go(Hw.Classes) }
         danchu("수업 진행판") { s12.boardRows = null; go(Hw.Board) }
@@ -318,7 +355,7 @@ internal fun TourActivity.ssiatSijak(x: Wonchik.Seed) {
 }
 internal fun TourActivity.allimSalpigi(tell: Boolean) {
     if (!isMaster()) return
-    api("alerts") { j -> if (Api.ok(j)) { s12.alerts = j; val su = j.ip("signups") + j.ip("reviews") + j.ip("finals") + j.ip("claude"); if (tell && su > 0) malhagi("기다리는 것이 ${su}건 있습니다. 코스 탭 알림 줄에서 골라 주십시오."); dasiGeuryeo(Hw.Kos) } }
+    api("alerts") { j -> if (Api.ok(j)) { s12.alerts = j; val su = j.ip("signups") + j.ip("reviews") + j.ip("finals") + j.ip("claude") + j.ip("ijeum"); if (tell && su > 0) malhagi("기다리는 것이 ${su}건 있습니다. 코스 탭 알림 줄에서 골라 주십시오."); dasiGeuryeo(Hw.Kos) } }
 }
 internal fun TourActivity.boda(id: String, name: String) {
     Api.asWho = id; s12.asWhoName = name
@@ -1909,6 +1946,7 @@ internal fun TourActivity.sae120(h: Hw) {
         Hw.Pw -> pwHwamyeon(false)
         Hw.AsPick -> asPick()
         Hw.Signups -> signupsHwamyeon()
+        Hw.Ijeum -> ijeumGwanHwamyeon()
         Hw.Users -> usersHwamyeon()
         Hw.Reviews -> reviewsHwamyeon()
         Hw.Classes -> classesHwamyeon()

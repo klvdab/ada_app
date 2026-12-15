@@ -34,6 +34,7 @@ struct LoginView: View {
                 }
                 Section {
                     NavigationLink("가입 신청하기") { SignupView().dwiro() }
+                    NavigationLink("비밀번호를 잊었어요") { IjeumView().dwiro() }   // 261215-T13 (새방클)
                     Text(Pan.ireum).font(.footnote)
                 }
             }
