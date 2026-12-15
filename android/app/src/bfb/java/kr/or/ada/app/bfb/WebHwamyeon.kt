@@ -39,6 +39,7 @@ import android.widget.Toast
 import java.net.URLDecoder
 
 class WebHwamyeon : Activity() {
+    private var maikDaegi: android.webkit.PermissionRequest? = null   // 2.17.0 영화해설 마이크 허락을 기다리는 화면 요청
     companion object {
         // 2.13.0 라디오 화면이 「현장영상해설 방송이 열렸다」며 첫 화면(bfb.html?lvdgo=deut)으로 가려 하면 앱 첫 화면으로 돌아가 해설을 들려 드림
         var haeseolYeollim = false
@@ -125,6 +126,17 @@ class WebHwamyeon : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 42) {   // 2.17.0 영화해설 마이크
+            val r = maikDaegi; maikDaegi = null
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) r?.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            else {
+                r?.deny()
+                android.app.AlertDialog.Builder(this).setTitle("마이크가 꺼져 있습니다")
+                    .setMessage("영화해설은 영화 소리를 들어야 해설을 맞출 수 있습니다. 아래 「설정 열기」를 눌러 권한, 마이크를 허용해 주십시오.")
+                    .setPositiveButton("설정 열기") { _, _ -> startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+                    .setNegativeButton("닫기", null).show()
+            }
+        }
         if (requestCode == 41) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) gidari?.invoke()
             else Toast.makeText(this, "저장을 허락하셔야 받을 수 있습니다.", Toast.LENGTH_LONG).show()
@@ -171,7 +183,18 @@ class WebHwamyeon : Activity() {
                     return false
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                // 2.17.0 (261216 새방클) 영화해설 화면(협회 주소 /jeom/yeonghwa/)에만 마이크를 내줌 — 다른 화면은 그대로 거절
+                override fun onPermissionRequest(req: android.webkit.PermissionRequest) {
+                    val u = req.origin
+                    val uri = req.resources.contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE) && u.host == "lvd.ada.or.kr" && (web.url ?: "").contains("/jeom/yeonghwa/")
+                    if (!uri) { req.deny(); return }
+                    runOnUiThread {
+                        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) req.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                        else { maikDaegi = req; requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 42) }
+                    }
+                }
+            }
             addJavascriptInterface(RadioDari(applicationContext), "LvdRadio")   // 2.15.0 라디오는 앱 재생기로(화면을 꺼도 계속)
             setDownloadListener { url, _, cd, mime, n -> mutgoBatgi(url, cd, mime, n) }
         }

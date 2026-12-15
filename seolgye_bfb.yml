@@ -30,6 +30,7 @@ targets:
             CFBundleURLSchemes: [lvdbangsong]
         NSLocalNetworkUsageDescription: 행사장에서 현장영상해설을 받아 들려 드리는 데 로컬 네트워크를 씁니다.
         NSLocationWhenInUseUsageDescription: 현장영상해설 행사장 근처에 오시면 행사장 와이파이에 저절로 붙어 해설을 들려 드리려고 위치를 씁니다. 위치는 이 폰 안에서 행사장과 거리를 견주는 데만 쓰고 어디에도 보내거나 남기지 않습니다.   # 2.17.0 (261203-LI30) 행사장 근처 저절로 연결
+        NSMicrophoneUsageDescription: 영화해설에서 영화 소리를 듣고 지금 장면에 맞는 해설을 들려 드리는 데 마이크를 씁니다. 들은 소리는 이 폰 안에서만 쓰고 어디에도 보내거나 남기지 않습니다.   # 2.18.0 (261216) 영화해설
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false

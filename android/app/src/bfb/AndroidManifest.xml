@@ -28,7 +28,8 @@
     <!-- 2.16.0 (261203-L27) 행사장 근처 저절로 연결 — 안드로이드 12부터는 정밀 위치를 대략 위치와 함께 물어야 하므로 대략 위치도 둠(위치는 폰 안에서만 씀) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <!-- 2.17.0 (261216 새방클, 이사장님 지시 「방송앱에 이 기능을 만들어」) 영화해설 — 영화 소리를 듣고 해설을 맞추는 데만 마이크를 씀(소리는 폰 안에서만, 보내거나 남기지 않음) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" tools:node="remove" />
     <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove" />
