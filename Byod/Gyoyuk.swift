@@ -208,6 +208,8 @@ struct GyoyukPan: UIViewRepresentable {
         w.uiDelegate = context.coordinator
         w.navigationDelegate = GyoyukGirok.shared
         w.isOpaque = false
+        // 1.22.0 (261216 이사장님 결정 「아이폰에 넣는 것으로」) TV해설방송 하기 화면은 채널 화면을 보며 해설하므로 방송사 막기를 붙이지 않음(방송 앱 2.15.0 과 같은 결정)
+        if juso == GyoyukPan.TV { if let u = URL(string: juso) { w.load(URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData)) }; return w }
         BangsongsaMakgi.butigi(w) { if let u = URL(string: juso) { w.load(URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData)) } }   // 1.17.1 (261116) 폰이 담아 둔 옛 화면 말고 늘 새 화면을 받음 — 11-16 고친 화면이 폰에 안 보이던 일   // 261109 방송사 채널 막기
         return w
     }

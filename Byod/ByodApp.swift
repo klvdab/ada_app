@@ -304,7 +304,8 @@ struct CheotView: View {
                     if !keugiGeul.isEmpty { Danchu(geul: keugiGeul) { suKeugiBakkugi() } }
                 }
                 Danchu(geul: "인터넷 방송 시작", keun: true) { gagi(.live) }   // 1.20.0 (공유기 없이)
-                // 261109 「TV해설방송 하기」는 앱스토어 지침(방송사 허락)으로 아이폰 앱에서 뺌. 누리집과 안드로이드에는 그대로
+                // 1.22.0 (261216 이사장님 결정 「아이폰에 넣는 것으로한다. 문제 삼을 때는 다른 방법을 찾을 거니」) TV해설방송 하기를 다시 넣음 — 안드로이드와 같은 자리
+                Danchu(geul: "TV해설방송 하기", keun: true) { gagi(.tv) }
                 Danchu(geul: "교육 녹화 시작", keun: true) { gagi(.gyoyuk) }   // 1.20.0
                 if let p = ollim.saePan {
                     Danchu(geul: "LVD 송출 새 판 \(p)이 나왔습니다. 두드리면 \(ByodOllim.gos)에서 업데이트합니다") { ollim.yeolgi() }
