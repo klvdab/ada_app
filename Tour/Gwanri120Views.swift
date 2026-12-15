@@ -12,19 +12,16 @@ struct SignupView: View {
     @State private var name = ""
     @State private var tel = ""
     @State private var pw = ""
-    @State private var pw2 = ""
-    @State private var note = ""
     @State private var mal = ""
     @AccessibilityFocusState private var malF: Bool
     var body: some View {
         Form {
             Section {
-                Text("이름, 전화번호, 비밀번호를 적어 보내시면 협회에서 확인한 뒤 열어 드립니다. 전화번호가 곧 아이디가 됩니다.")
+                // 1.5.1 (261215 새방클, 이사장님 지시 「좀 단순하게」) 칸은 이름·전화번호·비밀번호 셋만
+                Text("이름, 전화번호, 비밀번호를 넣고 보내십시오. 전화번호가 아이디입니다.")
                 TextField("이름", text: $name)
-                TextField("전화번호 (아이디가 됩니다)", text: $tel).keyboardType(.phonePad)
-                SecureField("비밀번호 (일곱 글자 이상)", text: $pw)
-                SecureField("비밀번호 한 번 더", text: $pw2)
-                TextField("협회에 전할 말 (없어도 됩니다)", text: $note, axis: .vertical)
+                TextField("전화번호", text: $tel).keyboardType(.phonePad)
+                SecureField("비밀번호 (네 글자 이상)", text: $pw)
                 Button("가입 신청 보내기") { Task { await bonae() } }
                 if !mal.isEmpty { Text(mal).accessibilityFocused($malF) }
             }
@@ -35,10 +32,9 @@ struct SignupView: View {
         let t = tel.filter { $0.isNumber }
         if name.trimmingCharacters(in: .whitespaces).isEmpty { alri("이름을 적어 주십시오."); return }
         if t.count < 9 || t.count > 12 { alri("전화번호를 정확히 적어 주십시오."); return }
-        if pw.count < 7 { alri("비밀번호는 여섯 글자보다 길게 정해 주십시오."); return }
-        if pw != pw2 { alri("비밀번호 두 칸이 서로 다릅니다."); return }
-        let j = await TourAPI.call("signup", ["id": t, "name": name.trimmingCharacters(in: .whitespaces), "pw": pw, "tel": tel.trimmingCharacters(in: .whitespaces), "note": note])
-        if TourAPI.ok(j) { pw = ""; pw2 = ""; alri("신청을 보냈습니다. 협회에서 확인한 뒤 열어 드립니다." + ((j["again"] as? Bool) == true ? " 앞서 넣으신 신청은 이번 것으로 바뀝니다." : "") + " 열리면 아이디 " + t + "로 들어오십시오.") }
+        if pw.count < 4 { alri("비밀번호는 네 글자 이상으로 정해 주십시오."); return }
+        let j = await TourAPI.call("signup", ["id": t, "name": name.trimmingCharacters(in: .whitespaces), "pw": pw, "tel": tel.trimmingCharacters(in: .whitespaces)])
+        if TourAPI.ok(j) { pw = ""; alri("신청을 보냈습니다. 협회에서 확인한 뒤 열어 드립니다." + ((j["again"] as? Bool) == true ? " 앞서 넣으신 신청은 이번 것으로 바뀝니다." : "") + " 열리면 아이디 " + t + "로 들어오십시오.") }
         else { alri(TourAPI.err(j)) }
     }
     private func alri(_ t: String) { mal = t; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { malF = true } }

@@ -204,13 +204,12 @@ internal fun Pair<Double, Double>.ll() = this
 internal fun TourActivity.sinCheongHwamyeon() {
     meori()
     geul("가입 신청", jemok = true)
-    geul("이름, 전화번호, 비밀번호를 적어 보내시면 협회에서 확인한 뒤 열어 드립니다. 전화번호가 곧 아이디가 됩니다.")
-    var name = ""; var tel = ""; var pw = ""; var pw2 = ""; var note = ""
+    // 1.5.1 (261215 새방클, 이사장님 지시 「좀 단순하게」) 칸은 이름·전화번호·비밀번호 셋만
+    geul("이름, 전화번호, 비밀번호를 넣고 보내십시오. 전화번호가 아이디입니다.")
+    var name = ""; var tel = ""; var pw = ""
     ipryeok("이름", "") { name = it }
-    ipryeok("전화번호 (아이디가 됩니다)", "", susja = true) { tel = it }
-    ipryeok("비밀번호 (일곱 글자 이상)", "", bimil = true) { pw = it }
-    ipryeok("비밀번호 한 번 더", "", bimil = true) { pw2 = it }
-    ipryeok("협회에 전할 말 (없어도 됩니다)", "", yeoreo = true) { note = it }
+    ipryeok("전화번호", "", susja = true) { tel = it }
+    ipryeok("비밀번호 (네 글자 이상)", "", bimil = true) { pw = it }
     val mal = geul("")
     fun alri(t: String) { mal.text = t; cheotJul(mal) }
     danchu("가입 신청 보내기", keun = true) {
@@ -218,9 +217,8 @@ internal fun TourActivity.sinCheongHwamyeon() {
         when {
             name.isBlank() -> alri("이름을 적어 주십시오.")
             t.length < 9 || t.length > 12 -> alri("전화번호를 정확히 적어 주십시오.")
-            pw.length < 7 -> alri("비밀번호는 여섯 글자보다 길게 정해 주십시오.")
-            pw != pw2 -> alri("비밀번호 두 칸이 서로 다릅니다.")
-            else -> api("signup", JSONObject().put("id", t).put("name", name.trim()).put("pw", pw).put("tel", tel.trim()).put("note", note)) { j ->
+            pw.length < 4 -> alri("비밀번호는 네 글자 이상으로 정해 주십시오.")
+            else -> api("signup", JSONObject().put("id", t).put("name", name.trim()).put("pw", pw).put("tel", tel.trim())) { j ->
                 if (Api.ok(j)) alri("신청을 보냈습니다. 협회에서 확인한 뒤 열어 드립니다." + (if (j.optBoolean("again")) " 앞서 넣으신 신청은 이번 것으로 바뀝니다." else "") + " 열리면 아이디 $t 로 들어오십시오.")
                 else alri(Api.err(j))
             }
