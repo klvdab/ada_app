@@ -15,10 +15,12 @@ import AVFoundation
 
 @main
 struct ByodApp: App {
+    init() { Allimjang.shared.jeonghagi(beonho: "byod", ireum: "LVD 송출", bappeum: { Bang.shared.kyeojim }) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
+                .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
                 .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak(); HyeonjangJari.shared.sijak() }   // 1.8.0 이용 기록. 1.21.0 행사장 자리 알리기
         }
     }
@@ -340,6 +342,7 @@ struct CheotView: View {
                     Danchu(geul: "기기 점검: 소리 장치와 연결 보기") { gigiGeul = Sori.gigiJeomgeom(); gigiBoim = true }
                     Danchu(geul: "새로고침") { saerogochim() }
                     Danchu(geul: ollim.seoljeongGeul) { ollim.seoljeongNureum() }
+                    Danchu(geul: "알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { Allimjang.shared.dasiBogi() }   // 261216-AJ1 알림장 다시 보기(새방클)
                     Danchu(geul: malsoriOn ? "프로그램 말소리 끄기" : "프로그램 말소리 켜기") { malsoriBakkugi() }
                     Danchu(geul: "도움말") { gagi(.doumal) }
                     Danchu(geul: hyeonPonOn ? "이 아이폰은 무대 현장음 폰: 켜짐. 누르면 끕니다" : "이 아이폰은 무대 현장음 폰: 꺼짐. 누르면 켭니다") {   // 1.14.0

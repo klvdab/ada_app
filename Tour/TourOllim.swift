@@ -111,6 +111,7 @@ struct TourOllimDanchu: View {
     @AccessibilityFocusState private var chojeom: Bool
     var body: some View {
         Button(e.seoljeongGeul) { e.seoljeongNureum() }
+        AllimjangDasiBogiDanchu()   // 261216-AJ1 알림장 다시 보기(새방클)
         if !e.allim.isEmpty {
             Text(e.allim).accessibilityFocused($chojeom)
                 .onChange(of: e.allim) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { chojeom = true } }

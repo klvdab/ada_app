@@ -202,6 +202,32 @@ final class TourStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let d = try? Data(contentsOf: draftURL(id)) else { return nil }
         return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
+    /// 261216-T15 서버 장애 뒤 — 폰에 남은 시나리오(못 올린 고친 것)를 모두 찾아 서버에 다시 올림.
+    /// 서버에 이미 있는 코스는 건드리지 않음(그 코스를 열고 「폰에 남은 것 올리기」로). 끝나면 못 올린 녹음·사진도 올림.
+    func modeuOllim() async {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("draft", isDirectory: true)
+        let fs = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }
+        if fs.isEmpty { say("폰에 남은 시나리오가 없습니다. 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오."); return }
+        say("폰에서 시나리오 \(fs.count)개를 찾았습니다. 올리는 중입니다.")
+        bappeum = true; defer { bappeum = false }
+        var olim = 0, itda = 0, mot = 0
+        for f in fs {
+            guard let d = try? Data(contentsOf: f), var dr = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { mot += 1; continue }
+            let id = geulja(dr["id"])
+            if id.isEmpty || id == "GYOBON" { mot += 1; continue }
+            dr.removeValue(forKey: "savedAt")
+            let g = await TourAPI.call("get_course", ["id": id])
+            if TourAPI.ok(g), g["course"] as? [String: Any] != nil { itda += 1; continue }
+            let j = await TourAPI.call("save_course", ["course": dr, "base": "", "force": true])
+            if TourAPI.ok(j) { olim += 1 } else { mot += 1 }
+        }
+        var m = "시나리오 \(olim)개를 서버에 다시 올렸습니다."
+        if itda > 0 { m += " \(itda)개는 서버에 이미 있어 그대로 두었습니다. 그 코스를 열고 「폰에 남은 것 올리기」를 누르시면 폰 것으로 올립니다." }
+        if mot > 0 { m += " \(mot)개는 올리지 못했습니다. 인터넷을 확인하시고 다시 눌러 주십시오." }
+        say(m)
+        await loadCourses()
+        await daegiOllim(quiet: true)
+    }
     func draftOllim() async {
         guard let k = kos, let dr = draft(k.id) else { say("폰에 남은 것이 없습니다."); return }
         var o = dr; o.removeValue(forKey: "savedAt")

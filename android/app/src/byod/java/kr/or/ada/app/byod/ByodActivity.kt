@@ -156,6 +156,7 @@ class ByodActivity : Activity() {
         Ollim.makgi = { if (Bang.kyeojim) "방송 중에는 업데이트하지 않습니다. 방송을 멈춘 뒤 업데이트를 눌러 주십시오." else null }
         Ollim.byeonhwa = { if (!doumalYeollim) cheotHwamyeon() }
         Ollim.sijak(this)
+        kr.or.ada.app.Allimjang.sijak(this, "byod", "LVD 송출", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         Ollim.intentBoda(this, intent)
         Haengsa.allim = { m -> h.post { if (malsoriOn && ttsDoem) malhagi(m) else mom.announceForAccessibility(m) } }   // 1.3.0
     }
@@ -341,6 +342,7 @@ class ByodActivity : Activity() {
         deoAn.addView(danchu("기기 점검: 소리 장치와 연결 보기") { val t = gigiJeomgeom(this); android.app.AlertDialog.Builder(this).setTitle("기기 점검").setMessage(t).setPositiveButton("닫기", null).setNeutralButton("결과 복사") { _, _ -> try { (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("기기 점검", t)); malhagi("기기 점검 결과를 복사했습니다.") } catch (_: Exception) { } }.show() })   // 1.1.3 (261007-B5), 1.1.4 결과 복사
         deoAn.addView(danchu("새로고침") { saerogochim() })
         deoAn.addView(danchu(Ollim.seoljeongMal(this)) { Ollim.seoljeongNureum(this) })   // 1.1.2 업데이트 — 새로고침 바로 아래 한 곳
+        deoAn.addView(danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { kr.or.ada.app.Allimjang.dasiBogi(this) })   // 261216-AJ1 알림장 다시 보기(새방클)
         malsoriDanchu = danchu(if (malsoriOn) "프로그램 말소리 끄기" else "프로그램 말소리 켜기") { malsoriBakkugi() }
         deoAn.addView(malsoriDanchu)
         deoAn.addView(danchu("도움말") { doumalHwamyeon() })

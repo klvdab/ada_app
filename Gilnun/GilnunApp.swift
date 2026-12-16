@@ -12,6 +12,7 @@ struct GilnunApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         }
     }
 }
@@ -19,6 +20,7 @@ struct GilnunApp: App {
 final class GilnunAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Allimjang.shared.jeonghagi(beonho: "gilnun", ireum: "길눈")   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         // 2.11.2 앱을 닫아 두어도 아이폰이 틈틈이 길눈을 깨워 긴급 공지를 살핌 — 등록은 켜지는 이 자리에서만 할 수 있음
         BGTaskScheduler.shared.register(forTaskWithIdentifier: GongjiEngine.dwiId, using: .main) { t in
             if let r = t as? BGAppRefreshTask { GongjiEngine.shared.dwiSalpim(r) } else { t.setTaskCompleted(success: false) }

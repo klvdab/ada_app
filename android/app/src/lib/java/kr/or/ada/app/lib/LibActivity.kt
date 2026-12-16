@@ -108,6 +108,7 @@ class LibActivity : Activity() {
         Ollim.malhagi = { m -> main.post { scroll.announceForAccessibility(m) } }
         Ollim.byeonhwa = { main.post { if (cur() is Hm.Home || cur() is Hm.Seoljeong) draw() } }
         Ollim.sijak(this)
+        kr.or.ada.app.Allimjang.sijak(this, "lib", "AI점자도서관", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         LibGirok.sijak(this)   // 0.6.3 이용 기록(도서관 창 클, 이사장님 승인)
         pool.execute { Hoewon.bogangHwakin(this); main.post { if (Hoewon.bogangDoem(this) && !bgNajung) draw() } }   // 0.8.2
         pool.execute { Hoewon.deungHwakin(this); main.post { if (cur() is Hm.Seoljeong) draw() } }   // 0.8.3 켤 때 내 회원 등급
@@ -1103,6 +1104,7 @@ class LibActivity : Activity() {
         }
         danchu("새로고침") { Dokseo.stop(); for (k in 0..3) while (stacks[k].size > 1) stacks[k].removeAt(stacks[k].size - 1); tab = 0; draw(); malhagi("새로 불러왔습니다.") }
         danchu(Ollim.seoljeongMal(this)) { Ollim.seoljeongNureum(this) }   // 0.4.3 업데이트 — 새로고침 바로 아래 한 곳
+        danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { kr.or.ada.app.Allimjang.dasiBogi(this) }   // 261216-AJ1 알림장 다시 보기(새방클)
         geul("도움말", jemok = true)
         // 0.4.4 도움말 찾기 — 낱말을 적고 찾기를 누르면 그 낱말이 든 도움말만 나옴
         val chaj = EditText(this).apply {
@@ -1200,6 +1202,7 @@ class LibActivity : Activity() {
         "소리가 멈추면" to "소리책이나 오디오 작품이 듣는 중에 8초 넘게 멈추면 앱이 스스로 그 자리부터 다시 이어 틉니다.",   // 0.8.2
         "회원 등록" to "처음 켤 때 이름과 휴대전화 번호로 한 번만 등록합니다. 등록하면 이 폰만의 회원 열쇠가 담겨 도서관과 독서기가 열립니다. 폰을 바꾸면 새 폰에서 같은 번호로 다시 등록합니다. 설정 아래에 회원 이름이 나옵니다.",
         "새로고침" to "앱이 이상하거나 새 책이 안 보일 때 설정의 새로고침을 누르십시오.",
+        "알림장 — 새 판 인사와 바뀐 것" to "AI점자도서관을 껐다가 켜시면 새 판 소식이 있을 때 첫 화면이 알림장으로 열립니다. 알림장은 제목, 인사, 바뀐 것을 한 줄에 하나씩 차례로 읽어 드립니다. 새 판이 나왔는데 아직 업데이트하지 않으셨으면 제목이 「AI점자도서관 새 판 ○○이 나왔습니다」이고, 아래에 업데이트 단추와 「나중에 — 앱으로 들어가기」 단추가 있습니다. 업데이트를 누르면 새 판을 받아 설치 화면을 엽니다. 나중에나 뒤로 단추를 누르시면 다음에 켜실 때 다시 알려 드립니다. 업데이트하고 처음 켜시면 「이번 판에서 바뀐 것」을 한 번 보여 드리고, 시작하기를 누르시면 앱으로 들어갑니다. 앱을 쓰고 계시거나 닫혀 있을 때 새 판이 나오면 지금처럼 폰 맨 윗줄 알림으로 알려 드립니다. 설정 업데이트 단추 아래의 「알림장 다시 보기」를 누르시면 언제든 다시 들으실 수 있습니다.",   // 261216-AJ1 새방클
         "업데이트 — 새 판 받기" to "도서관 앱은 켤 때와 하루 두 번쯤 협회 서버에 새 판이 나왔는지 스스로 물어봅니다. 새 판이 있으면 폰 알림으로 AI점자도서관 새 판이 나왔습니다, 두드리면 업데이트합니다라고 알려 드리고, 도서관 첫 화면 머리 바로 아래에도 같은 말과 단추를 한 줄로 띄웁니다. 알림이나 그 줄을 두드리시면 앱이 새 판을 스스로 받아 설치 화면을 엽니다. 설치를 한 번 눌러 주시면 됩니다. 처음 한 번은 이 출처 허용을 켜는 화면이 열리니 켜신 뒤 폰의 뒤로 동작으로 돌아오시면 이어서 업데이트합니다. 새 판으로 바뀌면 바뀌었다고 알림을 드립니다. 설정의 새로고침 바로 아래 업데이트 단추로 언제든 새 판이 있는지 살피실 수 있습니다. 내 서재, 책갈피, 내려받은 책은 그대로 남습니다."
     )
 }

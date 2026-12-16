@@ -13,6 +13,7 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Lib
+      - path: Gongtong   # 261216-AJ1 알림장(새방클)
     info:
       path: Lib/Info.plist
       properties:
@@ -24,7 +25,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]   # 261216-AJ1 알림장 — 앱이 닫혀 있어도 새 판을 살펴 폰 알림(새방클, 이사장님 승인 261216 「1」)
+        BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.lib.allimjang]
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: "봉사자 방의 카카오 손끝편지에 내 목소리를 녹음해 붙일 때 마이크를 씁니다. 녹음한 목소리는 그 편지에만 붙습니다."   # 0.8.9 (261125) 손끝편지 목소리
         NSPhotoLibraryAddUsageDescription: "봉사자 방에서 만든 수료증과 점자 카드 그림을 사진에 저장할 때 씁니다."   # 0.8.9 (261125) 그림 저장

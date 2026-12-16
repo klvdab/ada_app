@@ -174,6 +174,7 @@ class SueopActivity : Activity() {
         Ollim.makgi = null
         Ollim.byeonhwa = { if (hwamyeon == Hwamyeon.CHEOT) cheotHwamyeon() }
         Ollim.sijak(this)
+        kr.or.ada.app.Allimjang.sijak(this, "sueop", "LVD 수업", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         Ollim.intentBoda(this, intent)
         cheotHwamyeon()
     }
@@ -324,6 +325,7 @@ class SueopActivity : Activity() {
             allim(if (on) "프로그램 말소리를 켰습니다." else "프로그램 말소리를 껐습니다.")
         })
         mom.addView(danchu(Ollim.seoljeongMal(this)) { Ollim.seoljeongNureum(this) })
+        mom.addView(danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { kr.or.ada.app.Allimjang.dasiBogi(this) })   // 261216-AJ1 알림장 다시 보기(새방클)
         mom.addView(geul("LVD 수업 안드로이드 ${PAN}판, 빌드 ${BILD}. 사단법인 한국시각장애인현장영상해설협회", 16f, false, Saek.yeonhan))
         ttung.scrollTo(0, 0)
         gyeorugi(meori)

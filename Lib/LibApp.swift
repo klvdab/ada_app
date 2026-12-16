@@ -12,8 +12,10 @@ struct LibApp: App {
     @StateObject private var offline = Offline.shared
     @StateObject private var hoewon = Hoewon.shared
     @State private var bogangNajung = false   // 0.8.2 보강 화면을 마쳤거나 다음에 하기
+    init() { Allimjang.shared.jeonghagi(beonho: "lib", ireum: "AI점자도서관", juli: "https://ailib.ada.or.kr/sihum/pan.json") }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
+          Group {
             if hoewon.deungrokdoem && hoewon.bogangPilyo && !bogangNajung {   // 0.8.2 이미 등록한 분께 켤 때 한 번 회원 정보 여쭙기
                 BogangView { bogangNajung = true }
                     .task { await hoewon.bogangHwakin() }
@@ -25,6 +27,8 @@ struct LibApp: App {
             } else {
                 DeungrokView()   // 처음 켤 때 한 번만 나오는 회원 등록 화면
             }
+          }
+          .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         }
     }
 }
