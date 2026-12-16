@@ -167,6 +167,8 @@ struct OllimSeoljeongDanchu: View {
     var body: some View {
         Button(e.seoljeongGeul) { e.seoljeongNureum() }
             .buttonStyle(KeunDanchu())
+        Button("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { Allimjang.shared.dasiBogi() }   // 261216-AJ1 알림장 다시 보기(새방클)
+            .buttonStyle(KeunDanchu())
         if !e.allim.isEmpty {
             Text(e.allim).font(.body).accessibilityFocused($chojeom)
                 .onChange(of: e.allim) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { chojeom = true } }

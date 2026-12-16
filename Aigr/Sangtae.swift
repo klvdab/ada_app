@@ -48,6 +48,14 @@ didSet { UserDefaults.standard.set(sanghwangJadong, forKey: "aigrSanghwangJadong
 // 0.4.0 메타 안경 — 안경 카메라로 보는 중인지와 마지막 안경 알림
 @Published var angyeongKyeojim = false
 @Published var angyeongGeul = ""
+/// 0.4.2 안경으로 볼 때 작은 화면에 띄울 안경 장면(함께 보는 분용)
+@Published var angyeongMiri: UIImage?
+/// 0.4.2 책 읽기 모드 — 켜면 비친 글을 끝까지 읽고 다 읽은 뒤에 다음 글을, 끄면 즉시 읽기(새 글을 바로)
+@Published var chaekMode = UserDefaults.standard.bool(forKey: "aigr_chaek") {
+didSet { UserDefaults.standard.set(chaekMode, forKey: "aigr_chaek"); Jeukssi.shared.chaekMode = chaekMode }
+}
+/// 0.4.2 카메라 보는 넓이(0.5배·1배·2배)
+@Published var neolbi: Kamera.Neolbi = Kamera.shared.neolbi
 /// 안경 때문에 보는 대로 읽기를 저절로 켰음
 private var angyeongBogiKyeom = false
 @Published var nunMalSori = KameraNun.shared.malSori { didSet { KameraNun.shared.malSori = nunMalSori } }
@@ -60,7 +68,12 @@ private var jamsiMeomchum = false
 
 init() {
 Jeukssi.shared.malhae = { [weak self] t in self?.jeukssiMal(t) }
+Jeukssi.shared.chaekMode = UserDefaults.standard.bool(forKey: "aigr_chaek")
 Kamera.shared.jangmyeonBatgi = { pb, bh in Jeukssi.shared.jangmyeon(pb, bh); Bogi.shared.jangmyeon(pb, bh) }
+Kamera.shared.angyeongMiriBatgi = { [weak self] im in
+guard let self = self, Kamera.shared.angyeongJung else { return }
+self.angyeongMiri = im
+}
 Bogi.shared.malhae = { [weak self] t in self?.bogiMal(t) }
 Jaewon.shared.sanghwangBakkwim = { [weak self] sh in
 guard let self = self, self.sanghwangJadong else { return }
@@ -107,6 +120,7 @@ m.bakkwim = { [weak self] t in
 guard let self = self else { return }
 let jeon = self.angyeongKyeojim
 self.angyeongKyeojim = m.boneunJung
+if !m.boneunJung { self.angyeongMiri = nil }   // 0.4.2 끊으면 작은 화면을 폰 카메라로
 var mal = t
 // 261213 새방클: 안경 첫 장면이 들어오면 보는 대로 읽기를 저절로 켬(카메라 눈을 쓰는 중이면 그대로 둠)
 if !jeon && m.boneunJung && !self.bogiKyeojim && KameraNun.shared.il == nil && self.bimilOK {
@@ -128,7 +142,37 @@ m.kyeogi(moui: moui)
 }
 
 func angyeongKkeugi() {
-Task { @MainActor in MetaAngyeong.shared.kkeugi(); self.angyeongKyeojim = false }
+Task { @MainActor in MetaAngyeong.shared.kkeugi(); self.angyeongKyeojim = false; self.angyeongMiri = nil }
+}
+
+/// 0.4.2 책 읽기 모드와 즉시 읽기 모드 — 이사장님 261214 0:40 「책을 읽는 모드와 즉시 읽는 모드를 달리 두면」
+func chaekBakkugi(_ on: Bool) {
+chaekMode = on
+Girok.shared.namgi("chaek_mode", ["on": on])
+if on {
+let kyeom = !geulKyeojim && !bogiKyeojim
+if kyeom { geulBakkugi(true) }
+allim("책 읽기 모드를 켰습니다. 비친 글을 끝까지 읽고, 다 읽은 뒤에 다음 글을 읽습니다. 같은 쪽은 되풀이하지 않습니다." + (kyeom ? " 글자 바로 읽기도 켰습니다." : ""))
+} else {
+allim("즉시 읽기로 돌아왔습니다. 새 글이 비치면 하던 말을 끊고 바로 읽습니다.")
+}
+}
+
+/// 0.4.2 카메라 보는 넓이 바꾸기 — 이사장님 261214 「카메라 각도를 좀 넓히거나 조절할 수 있으면」
+func neolbiBakkugi(_ n: Kamera.Neolbi) {
+if n == .neolge && !Kamera.shared.chogwanggak {
+allim("이 폰에는 초광각 카메라가 없어 넓게 볼 수 없습니다. 보통으로 둡니다.")
+neolbi = Kamera.shared.neolbi
+return
+}
+Kamera.shared.neolbi = n
+neolbi = n
+Girok.shared.namgi("neolbi_bakkum", ["bae": Double(n.bae)])
+var mal = "카메라를 " + n.ireum + "로 봅니다."
+if n == .neolge { mal += " 더 넓게 보는 대신 작은 글자는 덜 읽힐 수 있습니다." }
+if n == .gakkapge { mal += " 멀리 있는 글자는 잘 읽히지만 보이는 넓이가 좁아집니다." }
+if Kamera.shared.angyeongJung { mal += " 지금은 안경 카메라로 보는 중이라 폰 카메라로 돌아오면 이 넓이로 봅니다." }
+allim(mal)
 }
 
 func allim(_ t: String) {
@@ -243,7 +287,7 @@ Sori.shared.tiring()
 Girok.shared.namgi("haeseol_om")
 self.allimGeul = "해설이 왔습니다."
 if self.soriRo {
-DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Sori.shared.malhagi(geul) }
+DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Sori.shared.malhagi(geul, jong: .haeseol) }
 } else {
 MalDeutgi.shared.mukgi(chogi: 2 + Double(geul.count) * 0.15)
 UIAccessibility.post(notification: .announcement, argument: "해설이 왔습니다.")
@@ -278,7 +322,7 @@ func dasiDeutgi() {
 // 0.3.0 카메라 눈을 켜 두었으면 카메라 눈이 마지막으로 알린 것을
 if KameraNun.shared.il != nil { KameraNun.shared.dasiDeutgi(); return }
 if haeseol == "아직 해설이 없습니다." { allim("아직 해설이 없습니다."); return }
-Sori.shared.malhagi(haeseol)
+Sori.shared.malhagi(haeseol, jong: .haeseol)
 }
 
 // MARK: 걸으며 저절로 찍기 — 30초마다
@@ -357,6 +401,7 @@ case .jilmun(let q):
 mul = q
 allim("찍어서 여쭤 보겠습니다.")
 jjikgoBonaegi(jadongRo: false)
+case .chaek(let on): chaekBakkugi(on)   // 0.4.2
 }
 }
 
@@ -387,6 +432,13 @@ allim(mal)
 
 private func jeukssiMal(_ t: String) {
 // 해설을 읽는 중이면 끊지 않음(귀를 막지 않게) — 사람 알림만은 끼어듦(원칙 가1)
+// 0.4.2 글자 바로 읽기 — 즉시 읽기는 청하신 해설만 지키고 하던 말을 끊고 바로, 책 읽기는 Jeukssi 가 앞 말이 끝난 뒤에만 보냄
+if Jeukssi.shared.geulMalIm(t) {
+if !Jeukssi.shared.chaekMode && Sori.shared.haeseolMalhaneunJung { return }
+Bogi.shared.apNeoki(t)
+Sori.shared.geulMal(t, chaek: Jeukssi.shared.chaekMode)
+return
+}
 if Sori.shared.malhaneunJung && t != Jeukssi.shared.majimakSaramMal { return }   // 0.4.1 사람 알림 말은 「1시 방향 사람, 3걸음」 꼴이라 Jeukssi 가 낸 말인지로 가림
 Bogi.shared.apNeoki(t) // 0.2.0: 즉시 겹이 말한 것을 서버가 또 말하지 않게
 Sori.shared.allim(t)

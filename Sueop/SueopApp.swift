@@ -15,10 +15,12 @@ enum Pan {
 
 @main
 struct SueopApp: App {
+    init() { Allimjang.shared.jeonghagi(beonho: "sueop", ireum: "LVD 수업") }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
             Bburi()
                 .preferredColorScheme(.dark)
+                .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
                 .onAppear { SueopOllim.shared.sijak(); Girok.shared.sijak() }
         }
     }
@@ -166,6 +168,7 @@ struct CheotHwamyeon: View {
                     allim(malsori ? "프로그램 말소리를 켰습니다." : "프로그램 말소리를 껐습니다.")
                 }
                 Danchu(ollim.seoljeongGeul) { ollim.seoljeongNureum() }
+                Danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { Allimjang.shared.dasiBogi() }   // 261216-AJ1 알림장 다시 보기(새방클)
                 Geul("LVD 수업 아이폰 \(Pan.PAN)판, 빌드 \(Pan.BILD). 사단법인 한국시각장애인현장영상해설협회", saek: Color.white.opacity(0.85))
             }
             .padding(20)

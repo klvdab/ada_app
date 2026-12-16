@@ -16,6 +16,8 @@ case jjigeo, jadongSijak, jadongGeuman, daeum, dasiDeutgi, eumseongKkeut, bogiSi
 case nun(KameraIl), chatgi(String, [String]), nunGeuman
 // 0.4.0 「길눈아」 부르기 — 부르면 대답하고, 이어 한 말이 명령이 아니면 물음으로 찍어 보냄
 case bureum, jilmun(String)
+// 0.4.2 책 읽기 모드 켜기(참)·즉시 읽기로(거짓)
+case chaek(Bool)
 }
 
 final class MalDeutgi {
@@ -92,7 +94,7 @@ return false
 let q = SFSpeechAudioBufferRecognitionRequest()
 q.shouldReportPartialResults = true
 if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
-q.contextualStrings = ["길눈아", "하이 길눈", "헤이 길눈", "읽어", "읽어줘", "보여줘", "알려줘", "읽기 시작", "보는 대로", "읽기 그만", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝", "찾아 줘", "문 찾아 줘", "가리키는 거 읽어 줘", "지폐 알려 줘", "얼마짜리야", "무슨 색이야", "색깔 알려 줘", "빛 알려 줘", "밝은 쪽 찾아 줘", "불 켜져 있어", "바코드 읽어 줘", "QR 찾아 줘", "이게 뭐야", "한마디 설명", "발 앞 알려 줘", "계단 알려 줘", "그만", "카메라 그만"]
+q.contextualStrings = ["길눈아", "하이 길눈", "헤이 길눈", "읽어", "읽어줘", "보여줘", "알려줘", "읽기 시작", "보는 대로", "읽기 그만", "책 읽기 모드", "책 읽기 꺼", "즉시 읽기", "찍기 시작", "찍기 그만", "다음", "자세히", "다시 들려줘", "음성 끝", "찾아 줘", "문 찾아 줘", "가리키는 거 읽어 줘", "지폐 알려 줘", "얼마짜리야", "무슨 색이야", "색깔 알려 줘", "빛 알려 줘", "밝은 쪽 찾아 줘", "불 켜져 있어", "바코드 읽어 줘", "QR 찾아 줘", "이게 뭐야", "한마디 설명", "발 앞 알려 줘", "계단 알려 줘", "그만", "카메라 그만"]
 req = q
 inp.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak q] buf, _ in q?.append(buf) }
 engine.prepare()
@@ -188,6 +190,9 @@ if let ireum = MalDeutgi.bureumMeori(s) {
 s = String(s.dropFirst(ireum.count))
 if s.isEmpty { return .bureum }
 }
+// 0.4.2 「책 읽기 모드」·「책 읽기 꺼」·「즉시 읽기」
+if s.contains("책읽기") { return .chaek(!(s.contains("꺼") || s.contains("끄") || s.contains("그만"))) }
+if s.contains("즉시읽기") || s.contains("바로읽기로") { return .chaek(false) }
 if s.contains("읽기시작") || s.contains("보는대로") { return .bogiSijak }
 if s.contains("읽기그만") { return .bogiGeuman }
 if s.contains("찍기시작") { return .jadongSijak }

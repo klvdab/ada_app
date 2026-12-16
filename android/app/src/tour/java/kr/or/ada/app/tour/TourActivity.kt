@@ -75,11 +75,12 @@ sealed class Hw {
     object Diag : Hw(); object Gineung : Hw(); object Pw : Hw(); object AsPick : Hw()
     object Signups : Hw(); object Users : Hw(); object Reviews : Hw(); object Classes : Hw(); data class ClassOne(val id: String) : Hw()
     object Board : Hw(); object Grade : Hw(); object Claude : Hw(); object Jeoljeoro : Hw()
+    object Ijeum : Hw()   // 1.5.1 최고관리자 — 비밀번호 잊은 분
 }
 
 class TourActivity : Activity() {
     companion object {
-        const val PAN = "1.4.6"; const val BILDEU = "261201-T11"
+        const val PAN = "1.6.0"; const val BILDEU = "261216-T15"   // 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
         const val WEB_JUSO = "https://lvd.ada.or.kr/lvdts/lvdts.html"
         const val PAN_IREUM = "LVD투어스튜디오 ${PAN}판 (빌드 ${BILDEU})"
         const val SAJIN = 71; const val HEORAK_KAMERA = 72; const val HEORAK_JARI = 73; const val HEORAK_MIC = 74; const val SAJIN_GAJYEO = 75; const val HEORAK_GEOLEUM = 76
@@ -154,6 +155,7 @@ class TourActivity : Activity() {
         Ollim.malhagi = { m -> main.post { scroll.announceForAccessibility(m) } }
         Ollim.byeonhwa = { main.post { if (cur() is Hw.Kos || cur() is Hw.Seoljeong) draw() } }
         Ollim.sijak(this)
+        kr.or.ada.app.Allimjang.sijak(this, "tour", "투어스튜디오", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         Ollim.intentBoda(this, intent)
         tts = TextToSpeech(this) { st -> ttsOk = st == TextToSpeech.SUCCESS; if (ttsOk) tts?.language = Locale.KOREAN }
         if (Api.token.isEmpty()) { sijakham = true; draw() }
@@ -314,7 +316,7 @@ class TourActivity : Activity() {
         body.removeAllViews(); tabs(); jangCheotJari.clear()
         if (me == null || Api.token.isEmpty()) {
             tabbar.visibility = View.GONE
-            if (!sijakham) geul("들어오는 중입니다.") else if (s12.sinCheong) sinCheongHwamyeon() else login()
+            if (!sijakham) geul("들어오는 중입니다.") else if (s12.sinCheong) sinCheongHwamyeon() else if (s12.ijeum) ijeumHwamyeon() else login()
             return
         }
         if (me?.optBoolean("mustChange") == true) { tabbar.visibility = View.GONE; meori(); pwHwamyeon(true); return }
@@ -412,6 +414,7 @@ class TourActivity : Activity() {
         }
         body.addView(mal, lp(8))
         danchu("가입 신청") { s12.sinCheong = true; draw() }
+        danchu("비밀번호를 잊었어요") { s12.ijeum = true; draw() }   // 261215-T13 (새방클, 이사장님 승인 「1」)
         geul(PAN_IREUM, jakge = true)
     }
     internal fun naga(m: String) {
@@ -601,6 +604,7 @@ class TourActivity : Activity() {
         fb = geul(fbMal(k.spotText(s)), jakge = true)
         if (!ro) {
             malDaebon140(k, s)
+            gyuchik150(k, s)   // 1.5.0 말로 지점 채우기·메모 정리·규칙으로 고치기
             dirSection(k, s, daebon)
         }
         if (s.kind.isEmpty() && (Wonchik.isTheme(k) || s.d.optJSONObject("tt") != null)) ttSection(s, ro)
@@ -845,11 +849,13 @@ class TourActivity : Activity() {
             loadCourses { kos?.id?.let { openKos(it) }; malhagi("새로 받았습니다. 코스 ${courses.size}개입니다.") }
         }
         danchu(Ollim.seoljeongMal(this)) { Ollim.seoljeongNureum(this) }
+        danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { kr.or.ada.app.Allimjang.dasiBogi(this) }   // 261216-AJ1 알림장 다시 보기(새방클)
         if (Ollim.allim.isNotEmpty()) geul(Ollim.allim, jakge = true)
         danchu(if (malsori) "앱 안내 말소리 — 켜짐. 누르면 끕니다" else "앱 안내 말소리 — 꺼짐. 누르면 켭니다") {
             sp.edit().putBoolean("malsori", !malsori).apply(); draw(); scroll.announceForAccessibility(if (malsori) "앱 안내 말소리를 켰습니다." else "앱 안내 말소리를 껐습니다.")
         }
         if (kos != null) danchu("폰에 남은 것 올리기") { draftOllim() }
+        danchu("폰에 남은 시나리오 모두 올리기") { modeuOllim() }   // 261216-T15 폰에 남은 시나리오 모두 올리기(새방클, 이사장님 승인 「1」)
         val ds = Daegi.su(this)
         danchu(if (ds > 0) "못 올린 것 ${ds}개 — 지금 올리기" else "못 올린 것이 없습니다 — 살펴보기") { daegiOllim(false) }
         allimJul()
@@ -881,6 +887,13 @@ class TourActivity : Activity() {
     internal fun doum(i: Int) { val d = DOUM.getOrNull(i) ?: return; geul(d.first, jemok = true); geul(d.second) }
     internal fun bakkwin() {
         geul("무엇이 바뀌었나", jemok = true)
+        geul("1.5.0판 (빌드 261204-T12, 2026-12-04)", jemok = true)
+        listOf(
+            "말로 지점 채우기: 말로 대본 쓰기의 넣을 칸 「저절로 나누기」로 말하면 문장마다 알맞은 칸으로 나누어 먼저 알리고, 붙이기로 붙임. 칸 이름을 말하면 그 칸으로.",
+            "메모 정리하기: 받아쓴 현장 메모의 군말을 빼고 문장을 나눈 뒤 칸 나누기로.",
+            "규칙으로 고치기: 왼쪽·오른쪽을 9시·3시 방향으로, 더듬어를 만져로, 말로 적은 시계 숫자를 숫자로. 이쪽·저쪽·분면은 알림만.",
+            "모두 토큰(유료 AI) 없이 폰 안에서 합니다. 도움말 세 가지를 더했습니다."
+        ).forEach { geul(it) }
         geul("1.4.3판 (빌드 261123-T9, 2026-11-23)", jemok = true)
         listOf(
             "아래 탭이 폰 맨 아래 내비게이션 바에 가려 눌리지 않던 것을 고쳤습니다. 화면 맨 위도 상태 표시줄에 가리지 않습니다.",
@@ -1458,6 +1471,34 @@ class TourActivity : Activity() {
     internal fun draftKeep(id: String, snap: String) { try { draftFile(id).writeText(JSONObject(snap).put("savedAt", nowIso()).toString()) } catch (e: Exception) { } }
     internal fun draftDrop(id: String) { draftFile(id).delete() }
     internal fun draft(id: String): JSONObject? = try { val f = draftFile(id); if (f.exists()) JSONObject(f.readText()) else null } catch (e: Exception) { null }
+    /** 261216-T15 서버 장애 뒤 — 폰에 남은 시나리오(못 올린 고친 것)를 모두 찾아 서버에 다시 올림.
+     *  서버에 이미 있는 코스는 건드리지 않음(그 코스를 열고 「폰에 남은 것 올리기」로). 끝나면 못 올린 녹음·사진도 올림. */
+    internal fun modeuOllim() {
+        val fs = File(filesDir, "draft").listFiles { f -> f.name.endsWith(".json") }?.toList() ?: emptyList()
+        if (fs.isEmpty()) { malhagi("폰에 남은 시나리오가 없습니다. 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오."); return }
+        malhagi("폰에서 시나리오 ${fs.size}개를 찾았습니다. 올리는 중입니다.")
+        pool.execute {
+            var olim = 0; var itda = 0; var mot = 0
+            for (f in fs) {
+                val dr = try { JSONObject(f.readText()) } catch (e: Exception) { null }
+                val id = dr?.optString("id", "") ?: ""
+                if (dr == null || id.isEmpty() || id == "GYOBON") { mot++; continue }
+                dr.remove("savedAt")
+                val g = Api.call("get_course", JSONObject().put("id", id))
+                if (Api.ok(g) && g.optJSONObject("course") != null) { itda++; continue }
+                val j = Api.call("save_course", JSONObject().put("course", dr).put("base", "").put("force", true))
+                if (Api.ok(j)) olim++ else mot++
+            }
+            main.post {
+                val m = StringBuilder("시나리오 ${olim}개를 서버에 다시 올렸습니다.")
+                if (itda > 0) m.append(" ${itda}개는 서버에 이미 있어 그대로 두었습니다. 그 코스를 열고 「폰에 남은 것 올리기」를 누르시면 폰 것으로 올립니다.")
+                if (mot > 0) m.append(" ${mot}개는 올리지 못했습니다. 인터넷을 확인하시고 다시 눌러 주십시오.")
+                malhagi(m.toString())
+                loadCourses()
+                daegiOllim(true)
+            }
+        }
+    }
     internal fun draftOllim() {
         val k = kos ?: return
         val dr = draft(k.id) ?: run { malhagi("폰에 남은 것이 없습니다."); return }
@@ -1484,6 +1525,8 @@ val DOUM: List<Pair<String, String>> = listOf(
     "대본 살펴보기·원칙 16개 점검표" to "코스 탭의 대본 살펴보기·원칙 16개 점검표를 누르면 웹 4단계와 같은 잣대로 다음 할 일, 살펴볼 것(빈 대본, 금지어, 상대 방향, 더듬다, 분면, 시계 방향 차례, 머무는 시간 넘침, 오프닝·클로징 빠진 것), 원칙 16개를 차례로 됨·손볼 것·사람이 판단으로 나눈 표, 사람이 읽어야 아는 것이 나옵니다. 번호는 작성원칙 통합본 16개의 번호입니다.",
     "현장영상해설 탭" to "현장에서 지금 지점의 대본을 크게 보여 줍니다. 다음 지점 단추로 차례대로 넘기고, 연습할 때는 폰 목소리로 듣기를 씁니다.",
     "협회 최종 승인 요청" to "코스 탭의 내보내기·협회 최종 승인 요청에서 협회에 최종 승인 요청하기를 누릅니다. 대본이 한 곳도 없으면 요청할 수 없고, 대본 없는 지점이나 살펴볼 것이 남아 있으면 그 수를 먼저 알려 드리고 한 번 묻습니다. 보내기를 누르면 시나리오 전체와 답사 사진·소리가 협회 DB에 원본으로 저장되고, 협회 DB에 전송 완료라는 알림과 판 번호·사진 수·소리 수가 나옵니다. 코스 목록에는 승인 기다리는 중, 승인 완료와 승인번호, 돌려보냄과 까닭이 표시됩니다.",
+    "알림장 — 새 판 인사와 바뀐 것" to "투어스튜디오를 껐다가 켜시면 새 판 소식이 있을 때 첫 화면이 알림장으로 열립니다. 알림장은 제목, 인사, 바뀐 것을 한 줄에 하나씩 차례로 읽어 드립니다. 새 판이 나왔는데 아직 업데이트하지 않으셨으면 제목이 「투어스튜디오 새 판 ○○이 나왔습니다」이고, 아래에 업데이트 단추와 「나중에 — 앱으로 들어가기」 단추가 있습니다. 업데이트를 누르면 새 판을 받아 설치 화면을 엽니다. 나중에나 뒤로 단추를 누르시면 다음에 켜실 때 다시 알려 드립니다. 업데이트하고 처음 켜시면 「이번 판에서 바뀐 것」을 한 번 보여 드리고, 시작하기를 누르시면 앱으로 들어갑니다. 앱을 쓰고 계시거나 닫혀 있을 때 새 판이 나오면 지금처럼 폰 맨 윗줄 알림으로 알려 드립니다. 설정 업데이트 단추 아래의 「알림장 다시 보기」를 누르시면 언제든 다시 들으실 수 있습니다.",   // 261216-AJ1 새방클
+    "폰에 남은 시나리오 모두 올리기" to "설정의 「폰에 남은 시나리오 모두 올리기」를 누르시면, 폰에 남아 있는 시나리오(서버에 아직 못 올린 고친 것)를 모두 찾아 서버에 다시 올립니다. 서버에 이미 있는 코스는 그대로 두고, 그 코스는 열어서 「폰에 남은 것 올리기」로 올리실 수 있습니다. 다 올린 뒤 못 올린 녹음과 사진도 이어서 올립니다. 폰에는 서버에 저장되기 전의 고친 것만 남으므로, 남은 것이 없을 수 있습니다. 그때는 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오.",   // 261216-T15 폰에 남은 시나리오 모두 올리기(새방클, 이사장님 승인 「1」)
     "새로고침과 업데이트" to "설정 맨 위의 새로고침은 코스 목록과 지금 코스를 서버에서 다시 받습니다. 그 아래 업데이트는 새 판이 있는지 살피고, 있으면 받아서 설치 화면을 엽니다.",
     "말소리" to "설정의 앱 안내 말소리를 끄면 앱이 스스로 말하는 안내가 꺼지고, 안내는 화면에 글로 남습니다.",
     "웹 투어스튜디오와 함께 쓰기" to "앱과 웹은 같은 서버의 같은 코스를 씁니다. 1.2.0판부터 웹에 있는 기능은 앱에도 모두 있습니다. 어느 쪽에서 고쳐도 같습니다. 설정에 웹 투어스튜디오 주소가 글로 보이고, 웹 투어스튜디오 열기와 웹 주소 복사가 있습니다. 주소는 lvd.ada.or.kr/lvdts/lvdts.html 입니다. 많은 글을 고치실 때는 주소를 복사해 컴퓨터로 보내 웹에서 하시면 편합니다.",
@@ -1506,7 +1549,7 @@ val DOUM: List<Pair<String, String>> = listOf(
     "관리자에게 봐 달라고 알리기" to "코스 탭의 관리자에게 봐 달라고 알리기에 함께 전할 말을 적고(없어도 됩니다) 누르면, 지금 코스를 저장하고 관리자에게 봐 달라고 알립니다.",
     "분야·지역·참가 인원·현장영상해설사 수" to "코스 탭의 코스 정보에서 더 적을 것의 분야와 지역 단추를 눌러 고르고, 참가 인원과 현장영상해설사 수를 숫자로 적습니다. 웹 1단계의 더 적을 것과 같은 칸입니다.",
     "전화번호로 들어오기" to "투어스튜디오 아이디는 가입하신 전화번호입니다. 들어오기 화면의 전화번호 칸에 01012345678처럼 넣습니다. 010-1234-5678처럼 하이픈을 넣어도 알아서 빼고 받습니다. 홈페이지 아이디는 투어스튜디오 아이디가 아니어서, 넣으면 「투어스튜디오 아이디는 가입하신 전화번호입니다」라고 알려 드립니다. 비밀번호를 다섯 번 틀리면 10분 동안 쉬었다가 다시 하셔야 합니다.",
-    "가입 신청" to "들어오기 화면의 가입 신청에서 이름, 전화번호, 비밀번호를 적어 보냅니다. 전화번호가 아이디가 됩니다. 협회에서 확인한 뒤 열어 드립니다.",
+    "가입 신청" to "들어오기 화면의 가입 신청에서 이름, 전화번호, 비밀번호를 적어 보냅니다. 전화번호가 아이디가 됩니다. 칸은 이름, 전화번호, 비밀번호 세 개뿐이고, 비밀번호는 네 글자 이상으로 한 번만 넣습니다. 협회에서 확인한 뒤 열어 드립니다.",
     "비밀번호 바꾸기" to "코스 탭 도구의 비밀번호 바꾸기에서 지금 비밀번호와 새 비밀번호를 넣습니다. 처음 들어오신 분은 들어오자마자 이 화면이 먼저 나옵니다.",
     "다음 할 일" to "코스를 열면 코스 탭에 다음 할 일이 한 줄 나옵니다. 장소 정하기, 답사, 대본 쓰기, 원칙 점검, 협회 승인까지 이 코스에서 지금 해야 할 것을 알려 드립니다.",
     "씨앗 코스" to "코스 탭의 이 코스로 시작하기에서 씨앗 코스 고르기를 누르고 씨앗 코스를 고르면, 분야·집합 장소와 지점 이름이 미리 들어간 새 코스가 만들어져 열립니다.",
@@ -1536,5 +1579,8 @@ val DOUM: List<Pair<String, String>> = listOf(
     "화면 안 보고 답사하기 (이어폰 단추·음량 단추)" to "답사 탭의 이어폰 단추로 답사하기를 켜면, 폰을 주머니에 넣고도 답사합니다. 이어폰 단추를 한 번 누르면 삐 소리 뒤에 현장 메모 녹음이 시작되고, 다시 한 번 누르면 끝나 고른 칸에 담깁니다(담는 칸은 현장 메모에서 고른 칸). 두 번 누르면 나침반 카메라가 열리고, 열린 뒤 두 번 누르면 한 장 찍습니다. 세 번 누르면 이동 구간 재기를 시작하거나 끝냅니다. 답사 탭과 나침반 카메라에서는 음량 크게 단추로 사진을 찍고, 작게 단추로 메모 녹음을 시작하고 끝냅니다. 앱이 알리는 말은 폰이 소리 내어 읽어 줍니다. 켜 두는 동안 다른 앱의 음악은 멈출 수 있습니다.",
     "걸으며 저절로 재기 (이동 구간 안내 초안)" to "답사 탭에서 여기서부터 다음 지점 시작을 누르면, 그 지점까지 걸어가는 이동 구간을 저절로 재기 시작합니다(경계를 적으면 저절로 재기 시작을 끄면 직접 시작). 처음 한 번 신체 활동을 허락해 주십시오. 폰을 손에 들고 걸으면 걸음 수, 꺾은 방향(출발할 때 바라본 쪽을 12시로 한 시계 방향), 계단 칸 수, 오르막과 내리막을 잽니다. 도착해서 도착 — 잰 것을 이동 구간 안내에 넣기를 누르면 「12시 방향으로 약 42걸음. 3시 방향으로 꺾어 약 20걸음, 그 사이 계단 약 12칸 오름」 같은 초안이 그 지점의 이동 구간 안내 칸 끝에 붙고, 이동 시간이 비어 있으면 걸린 분도 채웁니다. 다음 경계를 적어도 저절로 넣습니다. 계단과 오르막은 기압 센서가 있는 폰에서만 잽니다. 걸음과 계단은 어림이니 현장에서 확인해 고치십시오.",
     "판 기록 (최고관리자)" to "1.3.0판부터 앱에 들어오면 이 폰의 판, 빌드, 기기, 지난번에 난 오류 한 줄을 협회에 알립니다. 최고관리자는 코스 탭 최고관리자 도구의 판 기록에서 누가 아이폰·안드로이드의 어느 판을 쓰는지, 옛 판을 쓰는 분이 누구인지, 최근 오류가 무엇이었는지 봅니다.",
-    "말로 대본 쓰기 (받아쓰기를 바로 대본으로)" to "지점 한 화면의 말로 대본 쓰기에서 넣을 칸(대본, 이동 구간 안내, 만져 볼 것, 조심할 것, 현장영상해설사 위치)을 고르고 말로 쓰기 시작을 누른 뒤 말하면, 말하는 대로 글이 됩니다. 처음 한 번 마이크를 허락해 주십시오. 끝 단추를 누르면 고른 칸 끝에 붙고 저절로 저장합니다. 「마침표」, 「쉼표」, 「물음표」, 「느낌표」라고 말하면 부호가, 「줄 바꿔」라고 말하면 새 줄이 들어갑니다. 「열두 시 방향」이라고 말하면 「12시 방향」으로 적고, 왼쪽이나 오른쪽이라는 말이 들어 있으면 시계 방향으로 고치시라고 알립니다. 오래 말해도 이어서 받아쓰며, 30초마다 폰에 남겨 두어 앱이 꺼져도 다음에 그 화면에서 끊긴 글 넣기로 넣을 수 있습니다. 답사 탭 이어폰 단추의 한 번 누름을 대본 받아쓰기로 고르면, 이어폰 단추(또는 답사 탭의 음량 작게 단추)를 한 번 눌러 지금 지점의 고른 칸에 말로 쓰고, 다시 한 번 눌러 넣습니다."
+    "말로 대본 쓰기 (받아쓰기를 바로 대본으로)" to "지점 한 화면의 말로 대본 쓰기에서 넣을 칸(대본, 이동 구간 안내, 만져 볼 것, 조심할 것, 현장영상해설사 위치)을 고르고 말로 쓰기 시작을 누른 뒤 말하면, 말하는 대로 글이 됩니다. 처음 한 번 마이크를 허락해 주십시오. 끝 단추를 누르면 고른 칸 끝에 붙고 저절로 저장합니다. 「마침표」, 「쉼표」, 「물음표」, 「느낌표」라고 말하면 부호가, 「줄 바꿔」라고 말하면 새 줄이 들어갑니다. 「열두 시 방향」이라고 말하면 「12시 방향」으로 적고, 왼쪽이나 오른쪽이라는 말이 들어 있으면 시계 방향으로 고치시라고 알립니다. 오래 말해도 이어서 받아쓰며, 30초마다 폰에 남겨 두어 앱이 꺼져도 다음에 그 화면에서 끊긴 글 넣기로 넣을 수 있습니다. 답사 탭 이어폰 단추의 한 번 누름을 대본 받아쓰기로 고르면, 이어폰 단추(또는 답사 탭의 음량 작게 단추)를 한 번 눌러 지금 지점의 고른 칸에 말로 쓰고, 다시 한 번 눌러 넣습니다.",
+    "말로 지점 채우기 (칸 저절로 나누기)" to "지점 한 화면의 「말로 대본 쓰기」에서 넣을 칸을 「저절로 나누기」로 고르고 「말로 쓰기 시작」을 누른 뒤 말하고 「끝」 단추를 누르면, 바로 붙이지 않고 아래 「말로 지점 채우기 · 메모 정리 · 규칙으로 고치기」에서 문장마다 알맞은 칸으로 나누어 「칸마다 이렇게 나뉩니다」를 먼저 알려 드립니다. 계단·턱·미끄럽·조심 같은 말은 조심할 것, 걸음·미터·걸어·돌아 같은 말은 이동 구간 안내, 만져·손으로·결이 같은 말은 만져 볼 것, 「저는 … 서 있겠습니다」는 현장영상해설사 위치, 나머지는 대본으로 갑니다. 말하는 중에 「조심할 것」, 「이동 구간」, 「만져 볼 것」, 「대본」처럼 칸 이름을 말하면 그다음 말은 그 칸으로 갑니다. 문장마다 칸을 바꿀 수 있고, 「붙이기」를 눌러야 붙습니다. 나눌 글 칸에 직접 쳐도 됩니다. 토큰(유료 AI)을 쓰지 않고 폰 안에서 나눕니다.",
+    "메모 정리하기" to "지점 한 화면의 「말로 지점 채우기 · 메모 정리 · 규칙으로 고치기」에 받아쓴 현장 메모마다 「N번 메모 정리하기」 단추가 있습니다. 누르면 「어」, 「음」 같은 군말을 빼고, 잇달아 나온 같은 낱말을 하나로 줄이고, 「열두 시 방향」을 「12시 방향」으로 바꾸고 문장을 나누어 나눌 글에 넣은 뒤 칸 나누기를 먼저 알려 드립니다. 원래 메모와 녹음은 그대로 남습니다. 받아쓰기가 안 된 녹음은 아직 정리하지 못합니다.",
+    "규칙으로 고치기" to "지점 한 화면의 「이 지점 규칙으로 고치기」 또는 「모든 지점 규칙으로 고치기」를 누르면, 확실한 것만 바꿀 곳을 먼저 하나씩 알려 드립니다. 왼쪽·왼편·좌측은 9시 방향으로, 오른쪽·오른편·우측은 3시 방향으로, 더듬어는 만져로, 말로 적은 시계 숫자는 숫자로 바꿉니다(좌측 상단·우측 하단과 「3시 쪽(오른쪽)」의 괄호 속은 그대로 둡니다). 「고치기」를 눌러야 바뀌고, 앞 글은 판 되돌리기에 남습니다. 「이쪽」, 「저쪽」, 「분면」처럼 뜻을 알아야 하는 것은 바꾸지 않고 손으로 고칠 곳으로 알려 드립니다. 금지어와 긴 문장은 지금처럼 글을 치는 동안 알림으로 알려 드립니다."
 )

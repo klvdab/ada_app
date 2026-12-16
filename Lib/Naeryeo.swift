@@ -196,3 +196,65 @@ struct NaeryeoSeoljeong: View {
         }
     }
 }
+
+// 0.9.1 (261209-L34) 들은 소리 저장 상한 — 이사장님 지시 2026-12-09 「메모리의 경우 누적되면 큰 부담」(도클, 승인 「1」)
+// 들은 문단 소리(캐시 sori 폴더)를 200메가바이트까지만 두고, 넘으면 오래 안 들은 것부터 지워 160메가바이트로 줄인다.
+// 「책 내려받기」로 받은 책(Application Support/books)은 건드리지 않는다.
+enum SoriJeojang {
+    static let sanghan: Int64 = 200 * 1024 * 1024
+    private static let q = DispatchQueue(label: "kr.or.ada.lib.sori", qos: .utility)
+    nonisolated(unsafe) private static var sseun = 0
+    static var dir: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("sori", isDirectory: true) }
+    private static func pail() -> [(URL, Int64, Date)] {
+        let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
+        guard let a = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys) else { return [] }
+        return a.map { u in
+            let v = try? u.resourceValues(forKeys: Set(keys))
+            return (u, Int64(v?.fileSize ?? 0), v?.contentModificationDate ?? .distantPast)
+        }
+    }
+    private static func jeongriNow() {
+        var f = pail()
+        var hap = f.reduce(Int64(0)) { $0 + $1.1 }
+        guard hap > sanghan else { return }
+        f.sort { $0.2 < $1.2 }
+        let mokpyo = sanghan * 8 / 10
+        for (u, s, _) in f {
+            if hap <= mokpyo { break }
+            if (try? FileManager.default.removeItem(at: u)) != nil { hap -= s }
+        }
+    }
+    /// 앱을 켤 때 한 번
+    static func jeongri() { q.async { jeongriNow() } }
+    /// 새 소리를 하나 적을 때마다 — 스무 개마다 한 번 살핌
+    static func sseum() { q.async { sseun += 1; if sseun % 20 == 0 { jeongriNow() } } }
+    /// 다시 들은 소리는 「최근에 들음」으로 — 오래 안 들은 것부터 지우게
+    static func manjim(_ u: URL) { q.async { try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path) } }
+    static func kugi() async -> Int64 {
+        await withCheckedContinuation { c in q.async { c.resume(returning: pail().reduce(Int64(0)) { $0 + $1.1 }) } }
+    }
+    static func moduJiugi() async -> Int64 {
+        await withCheckedContinuation { c in q.async {
+            for (u, _, _) in pail() { try? FileManager.default.removeItem(at: u) }
+            c.resume(returning: pail().reduce(Int64(0)) { $0 + $1.1 })
+        } }
+    }
+    static func mb(_ b: Int64) -> String { b < 1024 * 1024 ? "1메가바이트 미만" : "\(b / (1024 * 1024))메가바이트" }
+}
+
+/// 설정 — 저장 공간(0.9.1)
+struct SoriJeojangSection: View {
+    @State private var kugi: Int64 = -1
+    var body: some View {
+        Section(header: Text("저장 공간")) {
+            Text(kugi < 0 ? "들은 소리가 차지한 크기를 재는 중입니다." : "들은 소리 \(SoriJeojang.mb(kugi)) 저장됨. 200메가바이트가 넘으면 오래 안 들은 것부터 저절로 지웁니다. 내려받은 책은 지우지 않습니다.")
+            Button("쌓인 소리 지우기") {
+                Task { @MainActor in
+                    kugi = await SoriJeojang.moduJiugi()
+                    Store.shared.say("쌓인 소리를 지웠습니다. 내려받은 책은 그대로입니다.")
+                }
+            }
+        }
+        .task { kugi = await SoriJeojang.kugi() }
+    }
+}

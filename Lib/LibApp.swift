@@ -12,8 +12,10 @@ struct LibApp: App {
     @StateObject private var offline = Offline.shared
     @StateObject private var hoewon = Hoewon.shared
     @State private var bogangNajung = false   // 0.8.2 보강 화면을 마쳤거나 다음에 하기
+    init() { Allimjang.shared.jeonghagi(beonho: "lib", ireum: "AI점자도서관", juli: "https://ailib.ada.or.kr/sihum/pan.json") }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
+          Group {
             if hoewon.deungrokdoem && hoewon.bogangPilyo && !bogangNajung {   // 0.8.2 이미 등록한 분께 켤 때 한 번 회원 정보 여쭙기
                 BogangView { bogangNajung = true }
                     .task { await hoewon.bogangHwakin() }
@@ -25,6 +27,8 @@ struct LibApp: App {
             } else {
                 DeungrokView()   // 처음 켤 때 한 번만 나오는 회원 등록 화면
             }
+          }
+          .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         }
     }
 }
@@ -105,7 +109,7 @@ struct RootView: View {
         .environmentObject(nav)
         .onChange(of: hw.entBoim) { _, boim in if !boim && nav.tab == 3 { nav.tab = 0 } }   // 0.8.6
         .onOpenURL { u in if let g = BongsaJuso.deulgil(u) { nav.tab = 0; nav.lib.append(Route.bongsa(g)) } }   // 0.8.9 받은 손끝편지를 앱으로 열기(adalib://pyeonji?p=…)
-        .onAppear { LibOllim.shared.sijak(); LibGirok.shared.sijak(); Dongi.shared.sijak() }   // 0.8.9 폰과 컴퓨터 기록 함께 쓰기
+        .onAppear { LibOllim.shared.sijak(); LibGirok.shared.sijak(); Dongi.shared.sijak(); SoriJeojang.jeongri() }   // 0.8.9 폰과 컴퓨터 기록 함께 쓰기, 0.9.1 들은 소리 저장 상한
         #if DEBUG
         .onAppear {   // 0.8.6 앱스토어 사진 찍기용(시험 짓기에만 들어감, 도클 261110 — 이사장님 승인 「1」): SAJIN_TAB 탭을 열고, SAJIN_CHAEK 책 정보 화면을 띄움
             let e = ProcessInfo.processInfo.environment

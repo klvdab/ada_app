@@ -41,7 +41,9 @@ struct WebPan: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         _ = MangSalpim.shared
         // 화면을 잠가도 다시 듣기가 계속되게(뒤에서 소리). 전화가 오면 아이폰이 소리를 끊어 멈춤
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [])
+        // 2.18.0 영화해설 화면은 마이크로 영화 소리를 들으며 해설을 틀어야 하므로 듣기·녹음 함께(이어폰·블루투스로 해설)
+        if juso.contains("/jeom/yeonghwa/") { try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP, .allowBluetooth, .defaultToSpeaker]) }   // 이어폰이 없으면 스피커로(수화기로 작게 나가지 않게)
+        else { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: []) }
         let c = WKWebViewConfiguration()
         c.userContentController.add(RadioDari(), name: "lvdRadio")   // 2.16.0 라디오 화면이 「틀기·멈춤」을 앱 소리 장치에 넘김(화면을 꺼도 계속)
         c.allowsInlineMediaPlayback = true
@@ -54,6 +56,7 @@ struct WebPan: UIViewRepresentable {
         let w = WKWebView(frame: .zero, configuration: c)
         w.isOpaque = false
         w.navigationDelegate = context.coordinator
+        w.uiDelegate = context.coordinator   // 2.18.0 영화해설 마이크 허락
         context.coordinator.web = w
         // 2.14.0 (261126 이사장님 지시 「웹과 앱을 동일하게」) 라디오와 화면해설방송 화면은 방송사 주소를 열어야 하므로 막기를 붙이지 않음
         if juso.contains("/bfblive/chae.html") {
@@ -78,8 +81,15 @@ final class RadioDari: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate {
+final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate, WKUIDelegate {
     weak var web: WKWebView?
+
+    /// 2.18.0 (261216 새방클) 영화해설 화면(협회 주소 /jeom/yeonghwa/)에만 마이크를 내줌 — 아이폰이 앱 마이크 허락을 따로 한 번 물음. 다른 화면은 거절
+    @available(iOS 15.0, *)
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let ok = origin.host == "lvd.ada.or.kr" && type == .microphone && (webView.url?.path ?? "").hasPrefix("/jeom/yeonghwa/")
+        decisionHandler(ok ? .grant : .deny)
+    }
 
     // 2.16.1 (261203-LI29, 새방클, 이사장님 승인 261203) 보이스오버로 화면을 만지면 TV·라디오(웹) 소리를 줄임 —
     // 아이폰은 웹 영상의 소리 크기를 앱이 낮추지 못하게 막아 두어, 만지는 동안은 소리를 끄고 6초 동안 만지지 않으면 되살림

@@ -17,6 +17,7 @@ targets:
     sources:
       - path: Gilnun
       - path: App/Assets.xcassets
+      - path: Gongtong   # 261216-AJ1 알림장(새방클)
     dependencies:
       - target: AdaWatch
         embed: true
@@ -33,7 +34,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [location, audio, remote-notification, fetch]   # 2.121.0 (261028-I75, 이사장님 승인 2026-10-28 「1」) 애플 심사 2.5.4 — 화면이 꺼진 동안의 블루투스(bluetooth-central) 신고를 뺌. 블루투스 음향신호기를 실제로 만나 녹화할 수 있게 되면 다시 넣음
-        BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.app.gongji]
+        BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.app.gongji, kr.or.ada.app.allimjang]   # 261216-AJ1 알림장 — 앱이 닫혀 있어도 새 판을 살펴 폰 알림(새방클, 이사장님 승인 261216 「1」)
         LSSupportsOpeningDocumentsInPlace: false   # 1.6.9 받은 동영상은 길눈 보관함으로 옮겨 틂
         CFBundleDocumentTypes:   # 1.6.9 카톡·문자·사진에서 공유 → 길눈으로 동영상 받기(길눈은 다른 앱 다음 차례로만 나섬)
           - CFBundleTypeName: 동영상
@@ -74,6 +75,7 @@ targets:
           - GilnunApp.swift
           - GilnunIntent.swift
           - Info.plist
+      - path: Gongtong   # 261216-AJ1 알림장(새방클)
       - path: Jabong
         excludes:
           - MomSensor.swift   # 1.6.7 몸 센서는 Gilnun/MomSensor.swift 로 옮김(같은 이름 두 벌 막기)
@@ -91,7 +93,8 @@ targets:
         AdaHomeURL: https://lvd.ada.or.kr/jabong/
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [location, audio, remote-notification, voip]   # 2.1.0 긴급통화가 전화처럼 울리게
+        UIBackgroundModes: [location, audio, remote-notification, voip, fetch]   # 2.1.0 긴급통화가 전화처럼 울리게. 261216-AJ1 알림장 뒤 살피기(새방클)
+        BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.jabong.allimjang]
         NSLocationWhenInUseUsageDescription: 도움을 청한 분이 계신 곳까지 찾아가는 데 위치가 필요합니다.
         NSLocationAlwaysAndWhenInUseUsageDescription: 봉사 가는 길에 안내를 이어 가려면 항상 위치가 필요합니다.
         NSCameraUsageDescription: 도움을 청한 분과 화상으로 연결해 현장을 살피고, 보폭을 잴 때 걸은 거리를 재며, 지하철역 안을 그리는 동안 걷는 길을 동영상으로 담고 승강장 문 번호 표지를 읽어 그 표지 사진과 함께 점지도에 남기는 데 카메라를 씁니다. 동영상과 사진은 시각장애인 길 안내 점지도 점검에만 씁니다.

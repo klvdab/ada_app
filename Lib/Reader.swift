@@ -41,6 +41,7 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var audio: AVAudioPlayer?
     private var token = 0
     private var apsu: [Int: Int] = [:]   // 0.6.3 문단마다 앞에 기다리는 문단 수(서버가 알려 줌)
+    private var naeryeoBon = false       // 0.9.1 내려받은 책(글 전체를 폰에서 읽음) — 지나간 문단을 비우지 않음
     private var store: Store { Store.shared }
     // 0.8.0 이어 듣기
     var ieoSijak: Int = -1                 // 화면에서 연 첫 작품(이어 들은 뒤 화면에 돌아와도 그 자리로 되돌아가지 않게)
@@ -153,7 +154,9 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: kind == "geul" ? .spokenAudio : .moviePlayback, options: [])
         if kind == "geul" {
             pos = Int(saved?.pos ?? 0)
+            naeryeoBon = false
             if let local = Offline.loadParas(i) {
+                naeryeoBon = true
                 for (k, v) in local.enumerated() { paras[k] = v }
                 modu = local.count
             } else {
@@ -284,6 +287,16 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private func pageStart(_ o: Int) -> Int { (o / 60) * 60 }
 
+    // 0.9.1 (261209-L34) 긴 책을 오래 들을 때 멀리 지나간 문단을 앱 메모리에서 비움 — 다시 가면 서버에서 다시 받음(내려받은 책은 그대로)
+    private func jinanBiugi(_ o: Int) {
+        guard !naeryeoBon, paras.count > 360 else { return }
+        let lo = pageStart(o) - 60, hi = pageStart(o) + 180
+        for k in Array(paras.keys) where k < lo || k >= hi { paras[k] = nil; wons[k] = nil }
+        for k in Array(pageTasks.keys) where k < lo || k >= hi { pageTasks[k] = nil }
+        for k in Array(audioTasks.keys) where k / 10 < o - 2 || k / 10 > o + 12 { audioTasks[k] = nil }
+        for k in Array(apsu.keys) where k < o - 2 || k > o + 12 { apsu[k] = nil }
+    }
+
     private func loadPage(_ o: Int) async {
         let pg = pageStart(o)
         if paras[pg] != nil { return }
@@ -330,7 +343,7 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
             let cut = String(txt.prefix(600))
             let h = Reader.hash(cut, v)
             let cache = Offline.cacheDir.appendingPathComponent("\(h).mp3")
-            if FileManager.default.fileExists(atPath: cache.path) { return cache }
+            if FileManager.default.fileExists(atPath: cache.path) { SoriJeojang.manjim(cache); return cache }   // 0.9.1 다시 들은 소리는 최근 것으로
             do {
                 let y = try await API.yocheong(cut, voice: v)
                 if let a = y.ap { self.apsu[o] = a }   // 0.6.3
@@ -344,6 +357,7 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     if o != self.pos && (o < self.pos || o > self.pos + 4) { return nil }
                     if let d = try await API.sori(hh) {
                         try d.write(to: cache)
+                        SoriJeojang.sseum()   // 0.9.1 들은 소리 저장 상한 — 스무 개마다 살핌
                         return cache
                     }
                     let ap = Double(self.apsu[o] ?? 0)
@@ -402,6 +416,7 @@ final class Reader: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let my = token
         let target = max(0, modu > 0 ? min(o, modu - 1) : o)
         pos = target
+        jinanBiugi(target)   // 0.9.1
         playing = true
         audio?.stop()
         Task {

@@ -15,10 +15,12 @@ import AVFoundation
 
 @main
 struct ByodApp: App {
+    init() { Allimjang.shared.jeonghagi(beonho: "byod", ireum: "LVD 송출", bappeum: { Bang.shared.kyeojim }) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
+                .allimjang()   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
                 .onAppear { ByodOllim.shared.sijak(); ByodGirok.shared.sijak(); HyeonjangJari.shared.sijak() }   // 1.8.0 이용 기록. 1.21.0 행사장 자리 알리기
         }
     }
@@ -295,8 +297,17 @@ struct CheotView: View {
                     Danchu(geul: "피디 화면") { pdGoreumBoim = true }   // 1.20.0 이 폰에서 열기·노트북 큐알을 하나로
                     Danchu(geul: "관계자 붙이기 큐알 보기") { gwanQrBogi() }
                 }
+                // 1.22.0 (261216 새방클, 이사장님 지시 「그 버튼을 위로 올려 줘」) 송수신기 해설 — 플린트 2 와이파이에 붙어 있으면 첫 화면에 바로(더 보기 맨 아래에서 옮김)
+                if !ssimGeul.isEmpty {
+                    Geul("송수신기 해설 (플린트 2)", gulgeum: true, saek: Saek.norang)
+                        .accessibilityAddTraits(.isHeader)
+                    if !suhsinGeul.isEmpty { Danchu(geul: suhsinGeul, keun: true) { suhsinSongchul() } }
+                    Danchu(geul: ssimGeul) { ssimBakkugi() }
+                    if !keugiGeul.isEmpty { Danchu(geul: keugiGeul) { suKeugiBakkugi() } }
+                }
                 Danchu(geul: "인터넷 방송 시작", keun: true) { gagi(.live) }   // 1.20.0 (공유기 없이)
-                // 261109 「TV해설방송 하기」는 앱스토어 지침(방송사 허락)으로 아이폰 앱에서 뺌. 누리집과 안드로이드에는 그대로
+                // 1.22.0 (261216 이사장님 결정 「아이폰에 넣는 것으로한다. 문제 삼을 때는 다른 방법을 찾을 거니」) TV해설방송 하기를 다시 넣음 — 안드로이드와 같은 자리
+                Danchu(geul: "TV해설방송 하기", keun: true) { gagi(.tv) }
                 Danchu(geul: "교육 녹화 시작", keun: true) { gagi(.gyoyuk) }   // 1.20.0
                 if let p = ollim.saePan {
                     Danchu(geul: "LVD 송출 새 판 \(p)이 나왔습니다. 두드리면 \(ByodOllim.gos)에서 업데이트합니다") { ollim.yeolgi() }
@@ -331,6 +342,7 @@ struct CheotView: View {
                     Danchu(geul: "기기 점검: 소리 장치와 연결 보기") { gigiGeul = Sori.gigiJeomgeom(); gigiBoim = true }
                     Danchu(geul: "새로고침") { saerogochim() }
                     Danchu(geul: ollim.seoljeongGeul) { ollim.seoljeongNureum() }
+                    Danchu(geul: "알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { Allimjang.shared.dasiBogi() }   // 261216-AJ1 알림장 다시 보기(새방클)
                     Danchu(geul: malsoriOn ? "프로그램 말소리 끄기" : "프로그램 말소리 켜기") { malsoriBakkugi() }
                     Danchu(geul: "도움말") { gagi(.doumal) }
                     Danchu(geul: hyeonPonOn ? "이 아이폰은 무대 현장음 폰: 켜짐. 누르면 끕니다" : "이 아이폰은 무대 현장음 폰: 꺼짐. 누르면 켭니다") {   // 1.14.0
@@ -342,10 +354,7 @@ struct CheotView: View {
                     Danchu(geul: kiugiOn ? "플 소리 키우기: 켜짐. 누르면 끕니다" : "플 소리 키우기: 꺼짐. 누르면 켭니다") { kiugiBakkugi() }
                     Danchu(geul: tteugiGeul) { tteugiBakkugi() }   // 1.16.0
                     Danchu(geul: konsolGeul) { konsolBakkugi() }   // 1.16.0
-                    // 261107 (이사장님 승인) 수신기 해설 — 방송을 시작하지 않고 플 상태만 보고 조절
-                    if !ssimGeul.isEmpty { Danchu(geul: ssimGeul) { ssimBakkugi() } }
-                    if !keugiGeul.isEmpty { Danchu(geul: keugiGeul) { suKeugiBakkugi() } }
-                    if !suhsinGeul.isEmpty { Danchu(geul: suhsinGeul) { suhsinSongchul() } }
+                    // 261107 수신기 해설 단추 셋은 1.22.0 부터 첫 화면 「송수신기 해설 (플린트 2)」 묶음으로 옮김
                     // 261107 (이사장님 승인) 폰 없이 인터넷 방송 — 핫스팟을 공유기에 기억시킴
                     if !inetGeul.isEmpty { Geul(inetGeul) }
                     if !inetGeul.isEmpty {
@@ -373,6 +382,7 @@ struct CheotView: View {
             let pn = haeseolsaPhone.filter { $0.isNumber }.count; if pn == 10 || pn == 11 { phoneJamgeum = true }   // 261106 이미 바른 번호가 있으면 칸을 닫아 둠
             if Jaryo.pail("deut.html") == nil || Jaryo.pail("pd.html") == nil { Jaryo.batgi { _ in damgim = Jaryo.damgimMal } }   // 듣는 화면(1.9.0 피디 화면)을 한 번도 받지 못했으면 조용히 받아 둠
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { bangChojeom = true }
+            peulDanchuGochigi(beonho: false)   // 1.22.0 플에 붙어 있으면 첫 화면에 송수신기 해설 묶음
         }
         .onReceive(tik) { _ in
             if meomchumMal && Date().timeIntervalSince(meomchumDaegi) > 5 { meomchumMal = false }
@@ -389,6 +399,7 @@ struct CheotView: View {
             let bb = YeongsangNokhwa.shared.bogiBanghyang
             if bb != bogiBanghyang { bogiBanghyang = bb }
             if Self.tikSu % 60 == 30 && !bang.kyeojim && YeongsangOlligi.nameum { YeongsangOlligi.shared.sijak() }
+            if Self.tikSu % 10 == 6 && !deo { peulDanchuGochigi(beonho: false) }   // 1.22.0 첫 화면 송수신기 해설 묶음 — 10초마다 플 상태(플 와이파이가 아니면 3초 안에 조용히 넘어감)
         }
         .confirmationDialog("피디 화면", isPresented: $pdGoreumBoim, titleVisibility: .visible) {   // 1.20.0
             Button("이 폰에서 피디 화면 열기") { pdHwamyeonYeolgi() }
@@ -547,7 +558,7 @@ struct CheotView: View {
     }
 
     // 1.16.0 듣기 화면 저절로 뜨기, 음향 콘솔 입력 — 방송 전에도 공유기에 붙어 있으면 바꿈
-    private func peulDanchuGochigi() {
+    private func peulDanchuGochigi(beonho: Bool = true) {   // 1.22.0 beonho: 해설사 번호를 플에 넘길지(더 보기를 열 때만, 10초 읽기에서는 넘기지 않음)
         Flint.mutgi("/status") { j in
             DispatchQueue.main.async {
                 switch j?["ttuigi"] as? String {
@@ -582,7 +593,7 @@ struct CheotView: View {
                     let hs: String = it["hotspot"] as? String ?? "없음"
                     let hm: String = it["hotspot_mal"] as? String ?? ""
                     inetGeul = "플 인터넷 방송: \(bm2). 번호 \(bh). 핫스팟 \(hs), \(hm)"
-                    Flint.beonhoNeomgigi()
+                    if beonho { Flint.beonhoNeomgigi() }
                 } else { inetGeul = "" }
             }
         }

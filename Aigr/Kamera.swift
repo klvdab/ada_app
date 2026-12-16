@@ -19,6 +19,36 @@ private var junbi = false
 private var majimakPB: CVPixelBuffer?
 private var majimakT = Date.distantPast
 private let ciCtx = CIContext()
+private var dev: AVCaptureDevice?
+private var miriT = Date.distantPast
+
+// MARK: 0.4.2 보는 넓이(0.5배·1배·2배)
+enum Neolbi: Int, CaseIterable { case neolge = 0, botong = 1, gakkapge = 2
+var ireum: String { ["넓게 (0.5배)", "보통 (1배)", "가깝게 (2배)"][rawValue] }
+var bae: CGFloat { [0.5, 1, 2][rawValue] } }
+/// 고른 넓이 — 폰에 남김. 처음은 보통
+var neolbi: Neolbi = Neolbi(rawValue: UserDefaults.standard.object(forKey: "kamera_neolbi") as? Int ?? 1) ?? .botong {
+didSet { UserDefaults.standard.set(neolbi.rawValue, forKey: "kamera_neolbi"); q.async { self.baesuMatchugi() } }
+}
+/// 이 폰에 초광각 카메라가 있어 넓게(0.5배) 볼 수 있는지
+private(set) var chogwanggak = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil
+/// 지금 화면의 긴 쪽 시야(도) — 사람 알림 거리 어림에 씀
+private(set) var sijyaDo: Double = 64
+
+/// 고른 넓이를 카메라 확대 배수로(q 위에서). 가상 카메라는 배수 1이 초광각, 첫 바꿈 배수가 광각(1배)
+private func baesuMatchugi() {
+guard let d = dev else { return }
+let ilbae: CGFloat = d.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
+var z = ilbae * neolbi.bae
+z = max(d.minAvailableVideoZoomFactor, min(z, min(d.maxAvailableVideoZoomFactor, 8)))
+do { try d.lockForConfiguration(); d.videoZoomFactor = z; d.unlockForConfiguration() } catch { return }
+let f = Double(d.activeFormat.videoFieldOfView)   // 배수 1일 때 긴 쪽 시야
+sijyaDo = f > 10 ? 2 * atan(tan(f / 2 * .pi / 180) / Double(z)) * 180 / .pi : 64
+Girok.shared.namgi("kamera_neolbi", ["bae": Double(neolbi.bae), "zoom": Double(z), "sijya": Int(sijyaDo)])
+}
+
+/// 0.4.2 안경 장면 작은 화면 — 안경으로 볼 때도 함께 보는 분이 화면을 보시게(0.3초에 한 장, 메인에서 부름)
+var angyeongMiriBatgi: ((UIImage) -> Void)?
 
 /// 장면이 올 때마다 즉시 겹에 넘김(vq 위에서 부름)
 var jangmyeonBatgi: ((CVPixelBuffer, CGImagePropertyOrientation) -> Void)?
@@ -52,13 +82,17 @@ self.q.async {
 if !self.junbi {
 self.session.beginConfiguration()
 if self.session.canSetSessionPreset(.hd1920x1080) { self.session.sessionPreset = .hd1920x1080 }
-guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+// 0.4.2 넓게 보기 — 초광각이 있는 폰은 가상 카메라(초광각+광각)를 써서 확대 배수로 0.5배·1배·2배를 고름(이사장님 261214 「카메라 각도를 넓히거나 조절」)
+guard let dev = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back)
+?? AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back)
+?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
 let inp = try? AVCaptureDeviceInput(device: dev), self.session.canAddInput(inp) else {
 self.session.commitConfiguration()
 DispatchQueue.main.async { f(false) }
 return
 }
 self.session.addInput(inp)
+self.dev = dev
 self.videoOut.alwaysDiscardsLateVideoFrames = true
 self.videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
 self.videoOut.setSampleBufferDelegate(self, queue: self.vq)
@@ -66,6 +100,7 @@ if self.session.canAddOutput(self.videoOut) { self.session.addOutput(self.videoO
 self.session.commitConfiguration()
 self.junbi = true
 }
+self.baesuMatchugi()
 if !self.session.isRunning { self.session.startRunning() }
 let ok2 = self.session.isRunning
 DispatchQueue.main.async { f(ok2) }
@@ -142,7 +177,18 @@ return im2.jpegData(compressionQuality: 0.85)
 func angyeongJangmyeon(_ pb: CVPixelBuffer) {
 // 261213: 모의 안경(폰 뒤 카메라)은 장면이 가로로 누워 올 수 있으므로 가로가 더 길면 폰 카메라처럼 세움
 let bh: CGImagePropertyOrientation = CVPixelBufferGetWidth(pb) > CVPixelBufferGetHeight(pb) ? .right : .up
-vq.async { self.angyeongBh = bh; self.badeum(pb, bh, nil) }
+vq.async {
+self.angyeongBh = bh
+self.badeum(pb, bh, nil)
+// 0.4.2 작은 화면에 안경 장면(긴 쪽 480점으로 줄여 0.3초에 한 장)
+if let f = self.angyeongMiriBatgi, Date().timeIntervalSince(self.miriT) > 0.3 {
+self.miriT = Date()
+let ci = CIImage(cvPixelBuffer: pb).oriented(bh)
+let r = 480 / max(ci.extent.width, ci.extent.height)
+let ci2 = r < 1 ? ci.transformed(by: CGAffineTransform(scaleX: r, y: r)) : ci
+if let cg = self.ciCtx.createCGImage(ci2, from: ci2.extent) { let im = UIImage(cgImage: cg); DispatchQueue.main.async { f(im) } }
+}
+}
 }
 
 func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {

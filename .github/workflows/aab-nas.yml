@@ -1,0 +1,35 @@
+# 플레이 판(AAB)을 나스에 잠깐 거쳐 두기 (대클 261207 — 이사장님 지시 「다 지어진거는 스토어들에 올려 줘」)
+# 플레이 콘솔 화면이 나스에서 받아 올리도록, play-aab-<앱> 갈래의 AAB 를 5MB 조각으로 나스 한 번 쓰는 주소에 보냄.
+name: aab-nas
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "앱 (gilnun, jabong ...)"
+        default: "gilnun"
+      juso:
+        description: "나스 한 번 쓰는 주소(키 포함)"
+        required: true
+jobs:
+  bonaegi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: AAB 받기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --depth 1 -b "play-aab-${{ github.event.inputs.flavor }}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" aab
+          ls -l aab
+      - name: 나스로 조각 보내기
+        env:
+          JUSO: ${{ github.event.inputs.juso }}
+        run: |
+          echo "::add-mask::$JUSO"
+          cd aab && split -b 5m -d -a 3 "${{ github.event.inputs.flavor }}.aab" jogak_
+          i=0
+          for f in jogak_*; do
+            curl -sS --fail --retry 3 -X POST --data-binary @"$f" -H 'Content-Type: application/octet-stream' "${JUSO}&a=ollim&i=${i}"; echo
+            i=$((i+1))
+          done
+          echo "모두 ${i}조각, 원본 $(stat -c %s ${{ github.event.inputs.flavor }}.aab) 바이트"

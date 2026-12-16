@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       hal:
-        description: "할 일 (boda = 보기만, gonggae = 통과한 판 공개, saepan = 새 판 심사 내기, jadong = 통과하면 저절로 공개로 바꾸기)"
+        description: "할 일 (boda = 보기만, gonggae = 통과한 판 공개, saepan = 새 판 심사 내기, jadong = 통과하면 저절로 공개로 바꾸기, jeopgeun = 손쉬운 사용 표시 — sae=2면 큰 글자·음성 제어까지)"
         default: "boda"
       bundle:
         description: "앱 (kr.or.ada.app = 길눈, kr.or.ada.jabong = 자봉)"

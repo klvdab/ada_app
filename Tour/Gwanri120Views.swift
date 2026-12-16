@@ -12,19 +12,16 @@ struct SignupView: View {
     @State private var name = ""
     @State private var tel = ""
     @State private var pw = ""
-    @State private var pw2 = ""
-    @State private var note = ""
     @State private var mal = ""
     @AccessibilityFocusState private var malF: Bool
     var body: some View {
         Form {
             Section {
-                Text("이름, 전화번호, 비밀번호를 적어 보내시면 협회에서 확인한 뒤 열어 드립니다. 전화번호가 곧 아이디가 됩니다.")
+                // 261215-T13 (새방클, 이사장님 지시 「좀 단순하게」) 칸은 이름·전화번호·비밀번호 셋만
+                Text("이름, 전화번호, 비밀번호를 넣고 보내십시오. 전화번호가 아이디입니다.")
                 TextField("이름", text: $name)
-                TextField("전화번호 (아이디가 됩니다)", text: $tel).keyboardType(.phonePad)
-                SecureField("비밀번호 (일곱 글자 이상)", text: $pw)
-                SecureField("비밀번호 한 번 더", text: $pw2)
-                TextField("협회에 전할 말 (없어도 됩니다)", text: $note, axis: .vertical)
+                TextField("전화번호", text: $tel).keyboardType(.phonePad)
+                SecureField("비밀번호 (네 글자 이상)", text: $pw)
                 Button("가입 신청 보내기") { Task { await bonae() } }
                 if !mal.isEmpty { Text(mal).accessibilityFocused($malF) }
             }
@@ -35,10 +32,9 @@ struct SignupView: View {
         let t = tel.filter { $0.isNumber }
         if name.trimmingCharacters(in: .whitespaces).isEmpty { alri("이름을 적어 주십시오."); return }
         if t.count < 9 || t.count > 12 { alri("전화번호를 정확히 적어 주십시오."); return }
-        if pw.count < 7 { alri("비밀번호는 여섯 글자보다 길게 정해 주십시오."); return }
-        if pw != pw2 { alri("비밀번호 두 칸이 서로 다릅니다."); return }
-        let j = await TourAPI.call("signup", ["id": t, "name": name.trimmingCharacters(in: .whitespaces), "pw": pw, "tel": tel.trimmingCharacters(in: .whitespaces), "note": note])
-        if TourAPI.ok(j) { pw = ""; pw2 = ""; alri("신청을 보냈습니다. 협회에서 확인한 뒤 열어 드립니다." + ((j["again"] as? Bool) == true ? " 앞서 넣으신 신청은 이번 것으로 바뀝니다." : "") + " 열리면 아이디 " + t + "로 들어오십시오.") }
+        if pw.count < 4 { alri("비밀번호는 네 글자 이상으로 정해 주십시오."); return }
+        let j = await TourAPI.call("signup", ["id": t, "name": name.trimmingCharacters(in: .whitespaces), "pw": pw, "tel": tel.trimmingCharacters(in: .whitespaces)])
+        if TourAPI.ok(j) { pw = ""; alri("신청을 보냈습니다. 협회에서 확인한 뒤 열어 드립니다." + ((j["again"] as? Bool) == true ? " 앞서 넣으신 신청은 이번 것으로 바뀝니다." : "") + " 열리면 아이디 " + t + "로 들어오십시오.") }
         else { alri(TourAPI.err(j)) }
     }
     private func alri(_ t: String) { mal = t; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { malF = true } }
@@ -55,13 +51,15 @@ struct PwView: View {
     var body: some View {
         Form {
             Section {
-                if gangje { Text("처음 들어오셨습니다. 쓰실 비밀번호로 바꿔 주십시오.").font(.headline) }
-                SecureField("지금 비밀번호", text: $old)
-                SecureField("새 비밀번호 (일곱 글자 이상)", text: $new1)
-                SecureField("새 비밀번호 한 번 더", text: $new2)
+                // 261215-T13 (새방클, 이사장님 승인 「1」) 새로 정해야 할 때는 새 비밀번호 한 칸만
+                if gangje { Text("새로 쓰실 비밀번호를 한 번만 넣어 주십시오. 네 글자 이상이면 됩니다.").font(.headline) }
+                if !gangje { SecureField("지금 비밀번호", text: $old) }
+                SecureField("새 비밀번호 (네 글자 이상)", text: $new1)
+                if !gangje { SecureField("새 비밀번호 한 번 더", text: $new2) }
                 Button("비밀번호 바꾸기") {
                     Task {
-                        if new1 != new2 { mal = "새 비밀번호 두 칸이 서로 다릅니다."; store.say(mal); return }
+                        if !gangje && new1 != new2 { mal = "새 비밀번호 두 칸이 서로 다릅니다."; store.say(mal); return }
+                        if new1.count < 4 { mal = "새 비밀번호는 네 글자 이상으로 정해 주십시오."; store.say(mal); return }
                         let j = await TourAPI.call("change_pw", ["old": old, "new": new1])
                         if TourAPI.ok(j) {
                             TourAPI.token = geulja(j["token"]); old = ""; new1 = ""; new2 = ""
@@ -85,6 +83,7 @@ struct GwanriSection: View {
         if store.isMaster {
             Section("알림 — " + g.alertLine) {
                 if g.signups > 0 { NavigationLink("기다리는 가입 신청 \(g.signups)건 보기") { SignupsView().dwiro() } }
+                if g.ijeum > 0 { NavigationLink("비밀번호 잊은 분 \(g.ijeum)명 보기") { IjeumGwanView().dwiro() } }
                 if g.reviews > 0 { NavigationLink("봐 달라는 코스 \(g.reviews)건 보기") { ReviewsView().dwiro() } }
                 if g.finals > 0 { NavigationLink("승인 기다리는 시나리오 \(g.finals)건 보기") { FinalsView().dwiro() } }
                 Button("알림 다시 살피기") { Task { await g.loadAlerts(tell: true) } }
@@ -98,6 +97,7 @@ struct GwanriSection: View {
             }
             Section("최고관리자 도구") {
                 NavigationLink("가입 신청 함") { SignupsView().dwiro() }
+                NavigationLink("비밀번호 잊은 분") { IjeumGwanView().dwiro() }
                 NavigationLink("명부 관리") { UsersView().dwiro() }
                 NavigationLink("판 기록 — 누가 어떤 판을 쓰나") { PanGirokView().dwiro() }
                 NavigationLink("반 관리") { ClassesView().dwiro() }
@@ -876,5 +876,63 @@ enum Ju {
     static func banJul(_ j: [String: Any], _ jigeum: Bool) -> String {
         let n = ((j["members"] as? [String]) ?? []).count
         return geulja(j["name"]) + " — \(n)명" + (jigeum ? ", 지금 수업 반" : "")
+    }
+}
+
+// MARK: - 1.5.1 (261215 새방클, 이사장님 승인 「1」) 비밀번호를 잊었어요 — 전화번호만 넣으면 협회 알림에 올라감
+struct IjeumView: View {
+    @State private var tel = ""
+    @State private var mal = ""
+    @AccessibilityFocusState private var malF: Bool
+    var body: some View {
+        Form {
+            Section {
+                Text("아이디는 가입하신 전화번호입니다. 전화번호를 넣고 보내시면 협회에 알려집니다. 협회에서 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌려 드리면, 그 네 자리로 들어오셔서 새 비밀번호를 정하시면 됩니다.")
+                TextField("전화번호", text: $tel).keyboardType(.phonePad)
+                Button("협회에 알리기") {
+                    Task {
+                        let t = tel.filter { $0.isNumber }
+                        if t.count < 9 || t.count > 12 { alri("전화번호를 정확히 적어 주십시오."); return }
+                        let j = await TourAPI.call("ijeum", ["id": t])
+                        alri(TourAPI.ok(j) ? geulja(j["mal"]) : TourAPI.err(j))
+                    }
+                }
+                if !mal.isEmpty { Text(mal).accessibilityFocused($malF) }
+            }
+        }
+        .navigationTitle("비밀번호를 잊었어요")
+    }
+    private func alri(_ t: String) { mal = t; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { malF = true } }
+}
+
+// 최고관리자 — 비밀번호 잊은 분
+struct IjeumGwanView: View {
+    @EnvironmentObject var store: TourStore
+    @State private var L: [[String: Any]]? = nil
+    var body: some View {
+        List {
+            AllimJul()
+            if let L {
+                Section(L.isEmpty ? "기다리는 분이 없습니다." : "기다리는 분 \(L.count)명 — 되돌리면 비밀번호가 그분 휴대폰 번호 뒤 네 자리가 됩니다") {
+                    Jang(items: L.map { Mok(id: geulja($0["id"]), j: $0) }) { x in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(geulja(x.j["name"]) + " (" + x.id + ")").font(.headline)
+                            Button("뒤 네 자리로 되돌리기 — " + geulja(x.j["name"])) { Task { await cheori("ijeum_doerigi", x) } }.buttonStyle(.borderless)
+                            Button("내리기 — " + geulja(x.j["name"])) { Task { await cheori("ijeum_naerigi", x) } }.buttonStyle(.borderless)
+                        }
+                    }
+                }
+            } else { Text("훑는 중입니다.") }
+        }
+        .navigationTitle("비밀번호 잊은 분")
+        .task { await load() }
+    }
+    private func load() async { let j = await TourAPI.call("list_ijeum"); L = TourAPI.ok(j) ? ((j["list"] as? [[String: Any]]) ?? []) : [] }
+    private func cheori(_ a: String, _ x: Mok) async {
+        let j = await TourAPI.call(a, ["id": x.id])
+        if !TourAPI.ok(j) { store.say(TourAPI.err(j)) }
+        else if a == "ijeum_doerigi" { store.say(geulja(x.j["name"]) + " 님 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌렸습니다. 그분께 뒤 네 자리로 들어오시라고 알려 주십시오.") }
+        else { store.say("내렸습니다.") }
+        await load(); await Gwan.shared.loadAlerts(tell: false)
     }
 }

@@ -31,10 +31,12 @@ final class Gwan: ObservableObject {
     @Published var reviews = 0
     @Published var finals = 0
     @Published var claude = 0
+    @Published var ijeum = 0   // 1.5.1 비밀번호 잊은 분
     var alertLine: String {
-        if signups + reviews + finals + claude == 0 { return "기다리는 것이 없습니다." }
+        if signups + reviews + finals + claude + ijeum == 0 { return "기다리는 것이 없습니다." }
         var a: [String] = []
         if signups > 0 { a.append("기다리는 가입 신청 \(signups)건") }
+        if ijeum > 0 { a.append("비밀번호 잊은 분 \(ijeum)명") }
         if reviews > 0 { a.append("봐 달라는 코스 \(reviews)건") }
         if finals > 0 { a.append("승인 기다리는 시나리오 \(finals)건") }
         if claude > 0 { a.append("클 초안이 온 요청 \(claude)건 (코스를 열어 클에게 대본 맡기기에서 받으십시오)") }
@@ -44,8 +46,8 @@ final class Gwan: ObservableObject {
         let j = await TourAPI.call("alerts")
         guard TourAPI.ok(j) else { return }
         signups = Int(sutja(j["signups"]) ?? 0); reviews = Int(sutja(j["reviews"]) ?? 0)
-        finals = Int(sutja(j["finals"]) ?? 0); claude = Int(sutja(j["claude"]) ?? 0)
-        if tell && signups + reviews + finals + claude > 0 { TourStore.shared.say(alertLine + " 코스 탭 알림 줄에서 골라 주십시오.") }
+        finals = Int(sutja(j["finals"]) ?? 0); claude = Int(sutja(j["claude"]) ?? 0); ijeum = Int(sutja(j["ijeum"]) ?? 0)
+        if tell && signups + reviews + finals + claude + ijeum > 0 { TourStore.shared.say(alertLine + " 코스 탭 알림 줄에서 골라 주십시오.") }
     }
 
     // ---- 반(수업 모둠) ----

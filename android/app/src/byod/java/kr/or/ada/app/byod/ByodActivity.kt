@@ -73,6 +73,8 @@ class ByodActivity : Activity() {
     private lateinit var ssimDanchu: Button     // 261107 콘솔 쓰임새(현장음 / 수신기 해설)
     private lateinit var suKeugiDanchu: Button  // 261107 수신기 받는 크기(1.9.2 keugiDanchu 와 다름)
     private lateinit var suhsinDanchu: Button   // 261107 수신기 해설 송출
+    private lateinit var suhsinTeul: LinearLayout   // 1.20.0 첫 화면 송수신기 해설 묶음
+    private var beonhoNeomgil = true   // 1.20.0 해설사 번호를 플에 넘길지(더 보기를 열 때만, 10초 읽기에서는 넘기지 않음)
     private var konsolKeugi = -1
     private var suhsinKeu = false
     private lateinit var inetJul: TextView     // 261107 플 인터넷 방송 상태
@@ -122,6 +124,7 @@ class ByodActivity : Activity() {
             // 1.3.0 배프에 아직 못 올린 행사가 있으면 1분마다 다시 올려 봄
             if (++tikSu % 60 == 0 && !Bang.kyeojim && !Haengsa.dolgo) Thread { if (Haengsa.nameum(this@ByodActivity) || GamchumDaegi.mokrok(this@ByodActivity).isNotEmpty() || MudaeNokhwa.nameum(this@ByodActivity)) Haengsa.sijak(this@ByodActivity, false) }.start()   // 1.5.0 감출 인터넷 녹음도, 1.9.0 (261024-B17) 무대 영상 녹화 조각도
             if (tikSu % 10 == 3 && !Bang.kyeojim && Haengsa.anKkeutnam(this@ByodActivity)) Haengsa.anKkeutnanMaegam(this@ByodActivity)   // 1.16.5 방송 끝 없이 꺼진 지난 방송 — 10초마다 플에 붙었는지 보고 마감
+            if (tikSu % 10 == 6 && ::deoAn.isInitialized && deoAn.visibility != View.VISIBLE) peulDanchuGochigi(false)   // 1.20.0 첫 화면 송수신기 해설 묶음 — 10초마다 플 상태(플 와이파이가 아니면 조용히 넘어감)
             if (tikSu % 60 == 30 && !Bang.kyeojim) { val app = applicationContext; Thread { if (HyeonjangSeobeo.galNameum(app)) HyeonjangSeobeo.galOlligiDwi(app) }.start() }   // 1.9.0 (261024-B17) 갈래 2·3 녹음도 1분마다 다시 올려 봄
             h.postDelayed(this, 1000)
         }
@@ -153,6 +156,7 @@ class ByodActivity : Activity() {
         Ollim.makgi = { if (Bang.kyeojim) "방송 중에는 업데이트하지 않습니다. 방송을 멈춘 뒤 업데이트를 눌러 주십시오." else null }
         Ollim.byeonhwa = { if (!doumalYeollim) cheotHwamyeon() }
         Ollim.sijak(this)
+        kr.or.ada.app.Allimjang.sijak(this, "byod", "LVD 송출", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         Ollim.intentBoda(this, intent)
         Haengsa.allim = { m -> h.post { if (malsoriOn && ttsDoem) malhagi(m) else mom.announceForAccessibility(m) } }   // 1.3.0
     }
@@ -285,6 +289,13 @@ class ByodActivity : Activity() {
         bangJungTeul.addView(danchu("피디 화면") { pdGoreugi() })
         bangJungTeul.addView(danchu("관계자 붙이기 큐알 보기") { gwanQrBogi() })   // 1.9.0 진행요원·현장영상해설사·무대 카메라가 찍고 붙음
         mom.addView(bangJungTeul)
+        // 1.20.0 (261216 새방클, 이사장님 지시 「그 버튼을 위로 올려 줘」) 송수신기 해설 — 플린트 2 와이파이에 붙어 있으면 첫 화면에 바로(더 보기 맨 아래에서 옮김)
+        suhsinTeul = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        suhsinTeul.addView(geul("송수신기 해설 (플린트 2)", 22f, gulgeum = true).apply { setTextColor(Saek.norang); if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
+        suhsinDanchu = danchu("", keun = true) { suhsinSongchul() }; suhsinDanchu.visibility = View.GONE; suhsinTeul.addView(suhsinDanchu)
+        ssimDanchu = danchu("") { ssimBakkugi() }; ssimDanchu.visibility = View.GONE; suhsinTeul.addView(ssimDanchu)
+        suKeugiDanchu = danchu("") { suKeugiBakkugi() }; suKeugiDanchu.visibility = View.GONE; suhsinTeul.addView(suKeugiDanchu)
+        mom.addView(suhsinTeul)
         mom.addView(danchu("인터넷 방송 시작", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.LIVE).putExtra("jemok", "인터넷 방송")) })   // 1.4.0 (261016-B12) 한 폰 한 화면에서, 1.5.0 이름
         mom.addView(danchu("TV해설방송 하기", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java).putExtra("juso", GyoyukActivity.TV).putExtra("jemok", "TV해설방송")) })   // 1.5.0
         mom.addView(danchu("교육 녹화 시작", keun = true) { startActivity(Intent(this, GyoyukActivity::class.java)) })   // 1.4.0 (261016-B12) 교육 녹화를 앱 안에서
@@ -331,6 +342,7 @@ class ByodActivity : Activity() {
         deoAn.addView(danchu("기기 점검: 소리 장치와 연결 보기") { val t = gigiJeomgeom(this); android.app.AlertDialog.Builder(this).setTitle("기기 점검").setMessage(t).setPositiveButton("닫기", null).setNeutralButton("결과 복사") { _, _ -> try { (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("기기 점검", t)); malhagi("기기 점검 결과를 복사했습니다.") } catch (_: Exception) { } }.show() })   // 1.1.3 (261007-B5), 1.1.4 결과 복사
         deoAn.addView(danchu("새로고침") { saerogochim() })
         deoAn.addView(danchu(Ollim.seoljeongMal(this)) { Ollim.seoljeongNureum(this) })   // 1.1.2 업데이트 — 새로고침 바로 아래 한 곳
+        deoAn.addView(danchu("알림장 다시 보기 — 이번 판 인사와 바뀐 것 듣기") { kr.or.ada.app.Allimjang.dasiBogi(this) })   // 261216-AJ1 알림장 다시 보기(새방클)
         malsoriDanchu = danchu(if (malsoriOn) "프로그램 말소리 끄기" else "프로그램 말소리 켜기") { malsoriBakkugi() }
         deoAn.addView(malsoriDanchu)
         deoAn.addView(danchu("도움말") { doumalHwamyeon() })
@@ -345,9 +357,7 @@ class ByodActivity : Activity() {
         konsolDanchu = danchu(konsolMal(null)) { konsolBakkugi() }   // 1.16.0
         deoAn.addView(konsolDanchu)
         // 261107 (이사장님 승인) 수신기 해설 — 방송을 시작하지 않고 플 상태만 보고 조절
-        ssimDanchu = danchu("") { ssimBakkugi() }; ssimDanchu.visibility = View.GONE; deoAn.addView(ssimDanchu)
-        suKeugiDanchu = danchu("") { suKeugiBakkugi() }; suKeugiDanchu.visibility = View.GONE; deoAn.addView(suKeugiDanchu)
-        suhsinDanchu = danchu("") { suhsinSongchul() }; suhsinDanchu.visibility = View.GONE; deoAn.addView(suhsinDanchu)
+        // 261107 수신기 해설 단추 셋은 1.20.0 부터 첫 화면 「송수신기 해설 (플린트 2)」 묶음(suhsinTeul)으로 옮김
         // 261107 (이사장님 승인) 폰 없이 인터넷 방송 — 핫스팟을 공유기에 기억시킴
         inetJul = geul(""); inetJul.visibility = View.GONE; deoAn.addView(inetJul)
         hsMuk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -682,15 +692,16 @@ class ByodActivity : Activity() {
         else -> "음향 콘솔 입력: 안 씀. 누르면 씁니다"
     }
     private fun gongyugiSangtae(): org.json.JSONObject? = try { Flint.mutgi(this, "/status")?.let { org.json.JSONObject(it) } } catch (_: Exception) { null }
-    private fun peulDanchuGochigi() {
+    private fun peulDanchuGochigi(beonho: Boolean = true) {
         Thread {
             val j = gongyugiSangtae()
-            h.post { tteugiDanchu.text = tteugiMal(j); konsolDanchu.text = konsolMal(j); suhsinDanchuGochigi(j) }
+            h.post { beonhoNeomgil = beonho; tteugiDanchu.text = tteugiMal(j); konsolDanchu.text = konsolMal(j); suhsinDanchuGochigi(j); beonhoNeomgil = true }
         }.start()
     }
     // 261107 수신기 해설 — 공유기 1.9.5부터
     private fun suhsinDanchuGochigi(j: org.json.JSONObject?) {
-        if (j == null || !j.has("konsol_ssim")) { ssimDanchu.visibility = View.GONE; suKeugiDanchu.visibility = View.GONE; suhsinDanchu.visibility = View.GONE; return }
+        if (j == null || !j.has("konsol_ssim")) { ssimDanchu.visibility = View.GONE; suKeugiDanchu.visibility = View.GONE; suhsinDanchu.visibility = View.GONE; suhsinTeul.visibility = View.GONE; return }
+        suhsinTeul.visibility = View.VISIBLE
         val hs = j.optString("konsol_ssim") == "haeseol"
         ssimDanchu.text = if (hs) "콘솔 쓰임새: 수신기 해설. 누르면 현장음으로" else "콘솔 쓰임새: 현장음. 누르면 수신기 해설로"
         konsolKeugi = j.optInt("konsol_keugi", -1)
@@ -708,7 +719,7 @@ class ByodActivity : Activity() {
             val bm = it.optString("mal")
             inetJul.text = "플 인터넷 방송: " + bm.ifEmpty { "나가지 않음" } + ". 번호 " + it.optString("beonho", "없음") + ". 핫스팟 " + it.optString("hotspot", "없음") + ", " + it.optString("hotspot_mal")
             inetJul.visibility = View.VISIBLE; hsDanchu.visibility = View.VISIBLE
-            Thread { Flint.beonhoNeomgigi(this) }.start()
+            if (beonhoNeomgil) Thread { Flint.beonhoNeomgigi(this) }.start()
         }
     }
     private fun hsNeoki(hsI: EditText, hsB: EditText) {

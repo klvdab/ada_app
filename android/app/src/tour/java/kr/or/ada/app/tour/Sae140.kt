@@ -16,7 +16,7 @@ import android.widget.TextView
 import org.json.JSONObject
 
 object MalDaebon {
-    val KAN = listOf("text" to "대본", "access" to "이동 구간 안내", "touch" to "만져 볼 것", "safe" to "조심할 것", "gpos" to "현장영상해설사 위치")
+    val KAN = listOf("text" to "대본", "access" to "이동 구간 안내", "touch" to "만져 볼 것", "safe" to "조심할 것", "gpos" to "현장영상해설사 위치", "nanugi" to "저절로 나누기")   // 1.5.0 저절로 나누기 — Gyuchik150
     fun ireum(k: String) = KAN.firstOrNull { it.first == k }?.second ?: "대본"
     private val SU = listOf("열두" to 12, "열하나" to 11, "열한" to 11, "열" to 10, "아홉" to 9, "여덟" to 8, "일곱" to 7, "여섯" to 6,
         "다섯" to 5, "네" to 4, "넷" to 4, "세" to 3, "셋" to 3, "두" to 2, "둘" to 2, "한" to 1, "하나" to 1)
@@ -144,6 +144,7 @@ internal fun TourActivity.malKkeut(neoki: Boolean, kkalm: String = "") {
 }
 
 private fun TourActivity.malNeoki(k: Kos, s: Spot, kn: String, t: String, kkalm: String = "") {
+    if (kn == "nanugi") { g150Batgi(s, t); return }   // 1.5.0 저절로 나누기 — 바로 붙이지 않고 칸 나누기를 먼저 알림
     if (kn == "text") k.setSpotText(s, MalDaebon.ipgi(k.spotText(s), t)) else s.d.put(kn, MalDaebon.ipgi(s.s(kn), t))
     var m = (if (kkalm.isEmpty()) "" else "$kkalm ") + k.spotLab(s) + " " + MalDaebon.ireum(kn) + " 칸에 넣었습니다."
     if (MalDaebon.jwau(t)) m += " 왼쪽이나 오른쪽이라는 말이 들어 있습니다. 시계 방향으로 고쳐 주십시오."
