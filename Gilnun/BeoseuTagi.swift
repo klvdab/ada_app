@@ -200,6 +200,13 @@ final class BeoseuTagi {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.kkeut(mal: false) }
                 return
             }
+            // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 서울 밖처럼 앞쪽 정류장 자료가 없어
+            //   「다음 정류장에서 내리십니다」가 나오지 않을 때를 위해, 내리실 정류장 400미터 안에 들면 알람(한 정거장 남짓 앞)
+            if d <= 400 && !dahamAllim && allin.insert("naerim_allam").inserted {
+                Jindong.naerimJeon()
+                SoriEngine.shared.mal("곧 내리실 \(nr.nm) 정류장입니다. 하차 벨을 누를 준비를 하십시오.", .annae)
+                Girok.shared.namgi("beoseu_naerim_allam", ["nm": nr.nm, "m": Int(d)])
+            }
         }
         guard Date().timeIntervalSince(jinanTtae) > 12 else { return }
         jinanTtae = Date()
@@ -223,6 +230,7 @@ final class BeoseuTagi {
                     if let ne = ne, (l[1]["no"] as? String) == ne.no {
                         mal += " 다음 정류장에서 내리십니다."
                         self.dahamAllim = true
+                        if self.allin.insert("naerim_allam").inserted { Jindong.naerimJeon() }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 한 번만
                     }
                 }
                 SoriEngine.shared.mal(mal, ne?.no == no ? .gyeonggo : .annae)

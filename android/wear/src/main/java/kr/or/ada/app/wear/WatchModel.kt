@@ -191,6 +191,7 @@ object WatchModel {
                 "notification" -> longArrayOf(0, 120, 120, 120)
                 "retry" -> longArrayOf(0, 200, 100, 200, 100, 200)
                 "long" -> longArrayOf(0, 450)
+                "naerim" -> longArrayOf(0, 400, 150, 150, 150, 400)   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람
                 else -> longArrayOf(0, 40)
             }
             v.vibrate(VibrationEffect.createWaveform(gil, -1))
@@ -199,7 +200,7 @@ object WatchModel {
 
     /** 방향 진동 — 폰이 보낸 무늬(left·right·arrive). 그 밖은 짧게 한 번(아이폰과 같음) */
     fun jindongHagi(mu: String) {
-        haptic(when (mu) { "left", "right", "arrive" -> mu; else -> "click" })
+        haptic(when (mu) { "left", "right", "arrive", "naerim" -> mu; else -> "click" })
     }
 
     // MARK: 단추

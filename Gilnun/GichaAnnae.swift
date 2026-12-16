@@ -25,6 +25,7 @@ final class GichaAnnae {
     private var yeokBatneun = false
     private var mokYeok: Yeok?            // 내리실 역(목적지에서 가장 가까운 기차역)
     private var naerilM: Double = 8000
+    private var naerimAllam: Set<String> = []   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 역마다 한 번
     private var said: [String: Date] = [:]
     /// 2.98.0 역마다 가장 가까웠던 거리 — 「지나고 있습니다」는 역을 실제로 지날 때(가장 가까운 자리를 넘어설 때)만
     private var gajangGakka: [String: Double] = [:]
@@ -57,7 +58,7 @@ final class GichaAnnae {
     func kkeut() {
         guard kyeojim else { return }
         kyeojim = false
-        fx = []; vh = []; said = [:]; gajangGakka = [:]; got = [:]; stopTtae = nil; stopSaid = ""; tteonSaid = ""
+        fx = []; vh = []; said = [:]; gajangGakka = [:]; got = [:]; naerimAllam = []; stopTtae = nil; stopSaid = ""; tteonSaid = ""
         head = nil; headFrom = nil; teoneolSaid = []; yeolcha = nil; yeolchaChateun = []; mokYeok = nil
         cgIreo = []; cgTeoneol = []; cgSaid = []; cgMatTtae = .distantPast; cgM = nil; jariTtae = .distantPast
         daeumMalhan = []; yeokSigakPyo = [:]; yeokSeoji = []   // 2.99.0 다음 여정에 지난 열차의 서는 역이 남지 않게
@@ -175,6 +176,11 @@ final class GichaAnnae {
             let dm = daeum(me)
             var t = "\(tteonYeok)을 떠났습니다."
             if let d = dm { t += " 가는 쪽으로 다음 역은 \(d.0.ireum), 약 \(Annae.geoMal(d.1))입니다." }
+            // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 떠난 역 다음이 내리실 역이면
+            if let d = dm, naeril(d.0) == true, naerimAllam.insert(d.0.ireum).inserted {
+                Jindong.naerimJeon()
+                t += " 다음 역에서 내리십니다. 내리실 준비를 하십시오."
+            }
             mal(t + namMal(me, y))
             yeolchaMatchugi(tteonYeok, now, y, daeumYeok: dm?.0)
             return
@@ -194,8 +200,11 @@ final class GichaAnnae {
             got[a.0.ireum] = now; said[a.0.ireum] = now
             let nr = naeril(a.0)
             let si = yeokSigak(a.0)
-            if nr == true { mal("곧 \(a.0.ireum)에 도착합니다. 여기서 내리십니다. 내릴 준비를 하십시오.") }
-            else if nr == false { mal("곧 \(a.0.ireum)에 섭니다. 내리실 역은 아닙니다.\(si)") }
+            if nr == true {
+                // 2.504.0 (261217) 앞 역에서 알람을 못 울렸으면(앞 역을 서지 않고 지났을 때 등) 여기서라도 한 번
+                if naerimAllam.insert(a.0.ireum).inserted { Jindong.naerimJeon() }
+                mal("곧 \(a.0.ireum)에 도착합니다. 여기서 내리십니다. 내릴 준비를 하십시오.")
+            } else if nr == false { mal("곧 \(a.0.ireum)에 섭니다. 내리실 역은 아닙니다.\(si)") }
             else { mal("곧 \(a.0.ireum)에 도착합니다.\(si)") }
             return
         }
@@ -208,6 +217,11 @@ final class GichaAnnae {
             var t = "지금 \(n.0.ireum)을 지나고 있습니다."
             let dm = daeum(me)
             if let d = dm { t += " 가는 쪽으로 다음 역은 \(d.0.ireum), 약 \(Annae.geoMal(d.1))입니다." }
+            // 2.504.0 (261217) 서지 않고 지난 역 다음이 내리실 역이어도 한 정거장 전 알람
+            if let d = dm, naeril(d.0) == true, naerimAllam.insert(d.0.ireum).inserted {
+                Jindong.naerimJeon()
+                t += " 다음 역에서 내리십니다. 내리실 준비를 하십시오."
+            }
             mal(t)
             // 2.97.0 서지 않고 지나는 역에서도 다음 역을 시간표로 봄 — 그 역에 서는지 미리 알아야 「곧 섭니다」를 잘못 말하지 않음
             if let yc = yeolcha, let d = dm { daeumSigakMal(yc, d.0) }

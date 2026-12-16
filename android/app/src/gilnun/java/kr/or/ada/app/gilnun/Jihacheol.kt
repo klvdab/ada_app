@@ -517,6 +517,7 @@ object JihacheolEngine : SensorEventListener {
         } else if (hj2 >= 0 && nam > 1 && hj2 + 1 < g0.gugan.size) {
             val dn = ireum(g0.jina[i + 1])
             mal = "${ji}역입니다. 다음 ${dn}역에서 내려 ${g0.gugan[hj2 + 1].hoseon}으로 갈아타십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
+            if (malHam) Jindong.naerimJeon()   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 갈아타려고 내리는 역도
             MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
             Ppareun.malhagi(hoseon, dn, ji)
         } else if (nam <= 0) {
@@ -529,6 +530,7 @@ object JihacheolEngine : SensorEventListener {
         } else if (nam == 1) {
             val dn = ireum(g0.jina[i + 1])
             mal = "${ji}역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi)
+            if (malHam) Jindong.naerimJeon()   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람
             MunHwagin.sijakHagi(ctx, dn, MunBanghyang.si(hoseon, dn))
             Ppareun.malhagi(hoseon, dn, ji)
         } else if (nam == 2) {

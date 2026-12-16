@@ -33,6 +33,7 @@ object GichaAnnae {
     private var yeokBatneun = false
     private var mokYeok: Yeok? = null
     private var naerilM = 8000.0
+    private val naerimAllam = HashSet<String>()   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 역마다 한 번
     private val said = HashMap<String, Long>()
     /** 2.67.0 역마다 가장 가까웠던 거리 — 「지나고 있습니다」는 역을 실제로 지날 때만(아이폰과 같음) */
     private val gajangGakka = HashMap<String, Double>()
@@ -65,7 +66,7 @@ object GichaAnnae {
     fun kkeut() {
         if (!kyeojim) return
         kyeojim = false
-        fx.clear(); vh.clear(); said.clear(); gajangGakka.clear(); got.clear(); stopTtae = 0L; stopSaid = ""; tteonSaid = ""
+        fx.clear(); vh.clear(); said.clear(); gajangGakka.clear(); got.clear(); naerimAllam.clear(); stopTtae = 0L; stopSaid = ""; tteonSaid = ""
         head = null; headFrom = null; teoneolSaid.clear(); yeolcha = null; yeolchaChateun.clear(); mokYeok = null
         daeumMalhan.clear(); yeokSigakPyo.clear()
         cgIreo = emptySet(); cgTeoneol = emptyList(); cgSaid.clear(); cgMatTtae = 0L; cgM = null; jariTtae = 0L
@@ -188,6 +189,11 @@ object GichaAnnae {
             val dm = daeum(me)
             var t = "${tteonYeok}을 떠났습니다."
             if (dm != null) t += " 가는 쪽으로 다음 역은 ${dm.first.ireum}, 약 ${Annae.geoMal(dm.second)}입니다."
+            // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 떠난 역 다음이 내리실 역이면
+            if (dm != null && naeril(dm.first) == true && naerimAllam.add(dm.first.ireum)) {
+                Jindong.naerimJeon()
+                t += " 다음 역에서 내리십니다. 내리실 준비를 하십시오."
+            }
             mal(t + namMal(me, y))
             yeolchaMatchugi(tteonYeok, now, dm?.first)
             return
@@ -207,7 +213,11 @@ object GichaAnnae {
             got[ap.first.ireum] = now; said[ap.first.ireum] = now
             val si = yeokSigak(ap.first)
             when (naeril(ap.first)) {
-                true -> mal("곧 ${ap.first.ireum}에 도착합니다. 여기서 내리십니다. 내릴 준비를 하십시오.")
+                true -> {
+                    // 2.504.0 (261217) 앞 역에서 알람을 못 울렸으면 여기서라도 한 번
+                    if (naerimAllam.add(ap.first.ireum)) Jindong.naerimJeon()
+                    mal("곧 ${ap.first.ireum}에 도착합니다. 여기서 내리십니다. 내릴 준비를 하십시오.")
+                }
                 false -> mal("곧 ${ap.first.ireum}에 섭니다. 내리실 역은 아닙니다.$si")
                 null -> mal("곧 ${ap.first.ireum}에 도착합니다.$si")
             }
@@ -222,6 +232,11 @@ object GichaAnnae {
             var t = "지금 ${n.first.ireum}을 지나고 있습니다."
             val dm = daeum(me)
             if (dm != null) t += " 가는 쪽으로 다음 역은 ${dm.first.ireum}, 약 ${Annae.geoMal(dm.second)}입니다."
+            // 2.504.0 (261217) 서지 않고 지난 역 다음이 내리실 역이어도 한 정거장 전 알람
+            if (dm != null && naeril(dm.first) == true && naerimAllam.add(dm.first.ireum)) {
+                Jindong.naerimJeon()
+                t += " 다음 역에서 내리십니다. 내리실 준비를 하십시오."
+            }
             mal(t)
             // 2.66.0 서지 않고 지나는 역에서도 다음 역을 시간표로 봄(아이폰과 같음)
             val yc = yeolcha

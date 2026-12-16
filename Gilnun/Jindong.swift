@@ -31,6 +31,13 @@ enum Jindong {
         WatchLink.shared.jindongBonae("arrive")
     }
 
+    // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 알람 소리와 함께 길게·짧게·길게 진동, 폰과 워치 함께
+    static func naerimJeon() {
+        SoriEngine.shared.sori(.naerimAllam)
+        hagi("naerim")
+        WatchLink.shared.jindongBonae("naerim")
+    }
+
     static func hagi(_ mu: String) {
         DispatchQueue.main.async {
             let muni: [(Double, Double)]   // (시작, 길이)
@@ -39,6 +46,7 @@ enum Jindong {
             case "right": muni = [(0, 0.6)]
             case "arrive": muni = [(0, 0.15), (0.3, 0.15), (0.6, 0.15)]
             case "long": muni = [(0, 0.8)]
+            case "naerim": muni = [(0, 0.4), (0.55, 0.15), (0.85, 0.4)]   // 2.504.0 내리기 한 정거장 전
             default: muni = [(0, 0.12)]
             }
             guard let e = engine else { daesin(mu); return }
@@ -61,7 +69,7 @@ enum Jindong {
 
     private static func daesin(_ mu: String) {
         switch mu {
-        case "arrive": UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case "arrive", "naerim": UINotificationFeedbackGenerator().notificationOccurred(.success)
         case "right", "long": UINotificationFeedbackGenerator().notificationOccurred(.warning)
         default: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }

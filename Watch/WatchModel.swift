@@ -232,6 +232,8 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate, CLLocatio
         case "left":   dev.play(.directionDown); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dev.play(.directionDown) }
         case "right":  dev.play(.directionUp)
         case "arrive": dev.play(.success); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { dev.play(.success) }
+        // 2.504.0 (261217, 이사장님 승인 「이번」) 내리기 한 정거장 전 — 알림 진동 세 번
+        case "naerim": dev.play(.notification); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { dev.play(.notification) }; DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dev.play(.notification) }
         default:       dev.play(.click)
         }
     }

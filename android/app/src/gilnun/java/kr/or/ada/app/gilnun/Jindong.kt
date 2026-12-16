@@ -35,6 +35,13 @@ object Jindong {
         WatchLink.jindongBonae("arrive")
     }
 
+    // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 알람 소리와 함께 길게·짧게·길게 진동, 폰과 워치 함께
+    fun naerimJeon() {
+        Eum.naegi(EumJong.NAERIM)
+        hagi("naerim")
+        WatchLink.jindongBonae("naerim")
+    }
+
     /** 폰만 울림 — mu: left, right, arrive, long, 그 밖은 짧게 한 번 */
     @Suppress("DEPRECATION")
     fun hagi(mu: String) {
@@ -46,6 +53,7 @@ object Jindong {
                 "right" -> longArrayOf(0, 600)
                 "arrive" -> longArrayOf(0, 150, 150, 150, 150, 150)
                 "long" -> longArrayOf(0, 800)
+                "naerim" -> longArrayOf(0, 400, 150, 150, 150, 400)   // 2.504.0 내리기 한 정거장 전
                 else -> longArrayOf(0, 120)
             }
             try {

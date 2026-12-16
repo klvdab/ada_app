@@ -483,6 +483,7 @@ final class JihacheolEngine {
         } else if let hj2 = hwanJa.firstIndex(of: g.i + 1), nam > 1, hj2 + 1 < g.gugan.count {
             let dn = JihacheolEngine.ireum(g.jina[g.i + 1])
             mal = "\(ji)역입니다. 다음 \(dn)역에서 내려 \(g.gugan[hj2 + 1].hoseon)으로 갈아타십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi: tanSi)
+            if malHam { Jindong.naerimJeon() }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 갈아타려고 내리는 역도
             MunHwagin.shared.sijakHagi(dn, yesang: MunBanghyang.si(hoseon, dn))
             MunBanghyang.ppareun(hoseon, dn, jeon: ji)
         } else if nam <= 0 {
@@ -495,6 +496,7 @@ final class JihacheolEngine {
         } else if nam == 1 {
             let dn = JihacheolEngine.ireum(g.jina[g.i + 1])
             mal = "\(ji)역입니다. 다음 역에서 내리십니다. 내리실 준비를 하십시오." + MunBanghyang.mal(dn, hoseon, tanSi: tanSi)
+            if malHam { Jindong.naerimJeon() }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람
             MunHwagin.shared.sijakHagi(dn, yesang: MunBanghyang.si(hoseon, dn))
             MunBanghyang.ppareun(hoseon, dn, jeon: ji)
         } else if nam == 2 {

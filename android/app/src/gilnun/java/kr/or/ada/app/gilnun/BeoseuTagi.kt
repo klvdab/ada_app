@@ -184,6 +184,13 @@ object BeoseuTagi {
                 main.postDelayed({ kkeut() }, 60000)
                 return
             }
+            // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 서울 밖처럼 앞쪽 정류장 자료가 없어
+            //   「다음 정류장에서 내리십니다」가 나오지 않을 때를 위해, 내리실 정류장 400미터 안에 들면 알람(아이폰과 같음)
+            if (d <= 400 && allin.add("naerim_allam")) {
+                Jindong.naerimJeon()
+                Sori.mal("곧 내리실 ${nr.nm} 정류장입니다. 하차 벨을 누를 준비를 하십시오.", MalGeup.ANNAE)
+                Girok.namgi("beoseu_naerim_allam", mapOf("nm" to nr.nm, "m" to d.toInt()))
+            }
         }
         val now = System.currentTimeMillis()
         if (now - jinanTtae < 12000) return
@@ -208,7 +215,10 @@ object BeoseuTagi {
                         val dum = l.optJSONObject(1)
                         if (dum != null) {
                             mal += " 다음은 ${dum.optString("nm")}입니다."
-                            if (ne != null && dum.optString("no") == ne.no) mal += " 다음 정류장에서 내리십니다."
+                            if (ne != null && dum.optString("no") == ne.no) {
+                                mal += " 다음 정류장에서 내리십니다."
+                                if (allin.add("naerim_allam")) Jindong.naerimJeon()   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 한 번만
+                            }
                         }
                     }
                     Sori.mal(mal, if (ne?.no == no) MalGeup.GYEONGGO else MalGeup.ANNAE)

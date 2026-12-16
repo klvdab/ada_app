@@ -17,7 +17,7 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG }
+enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, NAERIM }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
 
 object Eum {
     private const val SR = 22050
@@ -35,6 +35,7 @@ object Eum {
         EumJong.DORAOM -> listOf(880.0 to 0.08, 0.0 to 0.04, 1320.0 to 0.1)
         EumJong.DINGDONG -> listOf(1318.5 to 0.14, 0.0 to 0.03, 1046.5 to 0.3)
         EumJong.TTAENG -> listOf(1320.0 to 0.2)
+        EumJong.NAERIM -> listOf(880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.15, 0.0 to 0.12, 880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.25)   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(아이폰 naerimAllam 과 같은 값)
     }
 
     private fun mandeulgi(jg: List<Pair<Double, Double>>): ShortArray {
@@ -59,7 +60,7 @@ object Eum {
     fun naegi(j: EumJong) {
         main.post {
             if (Sori.malAnham) return@post   // 2.6.0 긴급통화 중에는 알림 소리도 내지 않음(아이폰과 같음)
-            if (Sori.deutneunJung && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG) return@post
+            if (Sori.deutneunJung && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG && j != EumJong.NAERIM) return@post
             val s = gotgan.getOrPut(j) { mandeulgi(jogak(j)) }
             teulgi(s)
         }
