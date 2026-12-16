@@ -74,3 +74,9 @@ object Tongsin {
         kkeut(o)
     }
 }
+
+// 2.504.0 (261217) 내리기 한 정거장 전 알람 — 시험에서는 울린 횟수만 셈
+object Jindong {
+    var naerimSu = 0
+    fun naerimJeon() { naerimSu += 1 }
+}

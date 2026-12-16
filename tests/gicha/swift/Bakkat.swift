@@ -89,3 +89,9 @@ final class Tongsin {
         return try JSONSerialization.data(withJSONObject: o)
     }
 }
+
+// 2.504.0 (261217) 내리기 한 정거장 전 알람 — 시험에서는 울린 횟수만 셈
+enum Jindong {
+    static var naerimSu = 0
+    static func naerimJeon() { naerimSu += 1 }
+}
