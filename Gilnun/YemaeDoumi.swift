@@ -79,6 +79,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음
     private var chaeumDaebon = ""
     weak var web: WKWebView?
+    /// 2.504.0 (261217-I121, 이사장님 12-17 14시 19분 「예매를 해주는거지」) 누리집이 결제용으로 띄우는 새 창(네이버페이·토스페이) — 전에는 열리지 않아 결제까지 갈 수 없었음. 이 창에는 대본을 넣지 않음
+    @Published var gyeoljeJul: [WKWebView] = []   // 새 창이 또 새 창(카드사 확인)을 띄우면 차례로 쌓음
+    var gyeoljeWeb: WKWebView? { gyeoljeJul.last }
     /// 2.504.0 (261213-I110, 이사장님 15시 53분·56분 「1」) 항공사 창을 연 뒤 길눈이 채우는 동안 — 「만지지 마시고 기다려 주세요」, 가운데 음 1초마다, 손이 닿아도 받지 않음
     @Published var gidarim = false
     private var gidarimTimer: Timer?
@@ -89,7 +92,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     static let isyongjaDangye: Set<String> = ["goreugi", "dongui", "jikjeop", "jari", "jari_an", "seungaek_yocheong", "gyeolje", "eopseum", "allim"]   // 2.504.0 (261213-I119) allim: 누리집 안내 창
 
     func sijak(_ c: YemaeChapyeon) {
-        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
+        chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
         if c.jong.hasPrefix("hanggong") {
@@ -186,7 +189,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             return "탑승객 칸을 길눈이 채우려면 설정의 내 서류 보관함, 적어 두기에 이름, 생년월일, 성별, 연락처, 이메일을 한 번 적어 두십시오. 지금은 직접 넣으십시오."
         }
         let it = [("saengil", "생년월일"), ("seongbyeol", "성별"), ("yeonrak", "연락처"), ("imeil", "이메일")].filter { o[$0.0] != nil }.map { $0.1 }
-        return "내 서류 보관함에 적어 두신 \(ir)님의 \(it.joined(separator: ", "))로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오. 길눈은 결제 단추를 누르지 않습니다."
+        return "내 서류 보관함에 적어 두신 \(ir)님의 \(it.joined(separator: ", "))로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오."
     }
 
     /// 2.504.0 이용자가 「내 정보로 채우기」를 누르신 때만 누리집에 넘김(넘긴 값은 기록에 남기지 않음)
@@ -208,7 +211,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     /// 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로
-    static let GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
+    static let GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 카드 번호를 보지 않습니다."
 
     func donguiHagi() {
         dongui = false
@@ -223,7 +226,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             return
         }
         gidarimKkeut()
-        chapyeon = nil; web = nil; iljeongMureum = false; doDal = false
+        chapyeon = nil; web = nil; gyeoljeJul = []; iljeongMureum = false; doDal = false
         GilGil.shared.cheotHwamyeon()
     }
 
@@ -279,6 +282,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     // MARK: 대본이 보내는 말
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.webView === web else { return }   // 결제 창이 보내는 말은 받지 않음
         guard let s = m.body as? String, let d = s.data(using: .utf8),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         let dangye = (o["dangye"] as? String) ?? ""
@@ -330,11 +334,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     static let LOGIN_TIP = "회원 로그인은 한 번 하시면 이 폰의 길눈 안에 기억되어 다음 예매 때 다시 하지 않으셔도 됩니다. 폰의 비밀번호 자동 채우기에 저장해 두시면 아이디와 비밀번호를 치지 않고 넣으실 수 있습니다. 길눈은 아이디와 비밀번호를 보지도 저장하지도 않습니다."
 
     // MARK: 누리집
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { isyongjaCharye = false; neoki(w) }   // 2.504.0 (261213-I112) 새 화면 — 이용자 차례 풂
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { guard w === web else { return }; isyongjaCharye = false; neoki(w) }   // 2.504.0 (261213-I112) 새 화면 — 이용자 차례 풂
 
     /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        if jadong && !jikjeop { completionHandler(true); return }
+        if w === web && jadong && !jikjeop { completionHandler(true); return }   // 결제 창의 물음은 늘 이용자가 답하심
         gidarimKkeut(); isyongjaCharye = true
         hwaginKkeut = completionHandler
         hwagin = message
@@ -345,6 +349,32 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         SoriEngine.shared.mal("누리집 알림. \(message)")
         allim = message
         completionHandler()
+    }
+    /// 결제 창 열기 — 누리집이 window.open 으로 부르는 창
+    func webView(_ w: WKWebView, createWebViewWith cf: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard chapyeon != nil else { return nil }
+        let p = WKWebView(frame: .zero, configuration: cf)
+        p.customUserAgent = w.customUserAgent
+        p.navigationDelegate = self
+        p.uiDelegate = self
+        gidarimKkeut(); isyongjaCharye = true
+        gyeoljeJul.append(p)
+        Girok.shared.namgi("yemae_gyeolje_chang", ["jong": chapyeon?.jong ?? ""])
+        allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
+        SoriEngine.shared.mal(allim)
+        return p
+    }
+    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); allim = "새 창이 닫혔습니다."; SoriEngine.shared.mal(allim) } }
+    func gyeoljeDakgi() { if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.mal(allim) }
+
+    /// 토스·네이버·카드사 앱 열기 — 누리집 주소(http)가 아닌 앱 주소는 아이폰에 넘김
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url, let sc = u.scheme?.lowercased(), !["http", "https", "about", "blob", "data", "javascript", "file"].contains(sc) else { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        guard chapyeon != nil else { return }
+        UIApplication.shared.open(u, options: [:]) { ok in
+            if !ok { SoriEngine.shared.mal("결제에 쓸 앱이 이 폰에 없습니다. 앱을 먼저 설치하시거나 다른 결제 방법을 고르십시오.") }
+        }
     }
     func hwaginDap(_ ye: Bool) { hwaginKkeut?(ye); hwaginKkeut = nil; hwagin = nil }
 }
@@ -363,6 +393,7 @@ struct YemaeWeb: UIViewRepresentable {
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
+        cf.preferences.javaScriptCanOpenWindowsAutomatically = true   // 2.504.0 (261217-I121) 결제 창이 막히지 않게
         // 2.504.0 (261213-I110, 이사장님 15시 56분 「1」) 항공사 예매 화면도 컴퓨터 화면으로 — 휴대폰이면 에어부산·트리니티·파라타가 휴대폰 전용 누리집으로 넘겨 대본이 시작도 못 함
         // 2.504.0 (261213-I117, 서버 크롬 진단 12-13 19시 46분) 고속버스·시외버스도 휴대폰이면 휴대폰 전용 화면으로 넘어가 대본이 멈춤 — 컴퓨터 화면으로. 여객선은 휴대폰 화면에서만 되므로 그대로
         let hanggong = YemaeDoumi.shared.chapyeon.map { $0.jong.hasPrefix("hanggong") || $0.jong == "gosok" || $0.jong == "siwoe" } ?? false
@@ -380,6 +411,13 @@ struct YemaeWeb: UIViewRepresentable {
     static func dismantleUIView(_ w: WKWebView, coordinator: ()) {
         w.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
     }
+}
+
+/// 누리집이 띄운 결제 창을 그대로 보여 줌
+struct GyeoljeWeb: UIViewRepresentable {
+    let web: WKWebView
+    func makeUIView(context: Context) -> WKWebView { web }
+    func updateUIView(_ w: WKWebView, context: Context) {}
 }
 
 struct YemaeDoumiView: View {
@@ -418,7 +456,11 @@ struct YemaeDoumiView: View {
                 Button("일정에 넣기") { d.iljeongNeoki() }.buttonStyle(KeunDanchu())
                 Button("넣지 않고 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
             }
-            YemaeWeb()
+            ZStack {
+                YemaeWeb().accessibilityHidden(d.gyeoljeWeb != nil)
+                if let p = d.gyeoljeWeb { GyeoljeWeb(web: p).id(ObjectIdentifier(p)) }
+            }
+            if d.gyeoljeWeb != nil { Button("새 창 닫기") { d.gyeoljeDakgi() }.buttonStyle(KeunDanchu()) }
             Button("예매 도우미 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
         }
         .padding(.horizontal)

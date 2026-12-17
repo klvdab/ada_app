@@ -244,11 +244,11 @@ object WatchModel {
     fun gingeup() {
         haptic("start")
         askPhone("gingeup", null, { eopseum ->
-            speak(if (eopseum) MOT_MAL else "폰에 긴급통화 요청을 보내지 못했습니다. 다시 눌러 주십시오.", "failure")
+            speak(if (eopseum) MOT_MAL else "폰에 영상통화 요청을 보내지 못했습니다. 다시 눌러 주십시오.", "failure")
         }) { r ->
             dapMal = r.optString("dapMal", "")
             byeonhwa?.invoke()
-            speak(dapMal.ifEmpty { "폰 길눈이 긴급통화를 요청합니다." }, "success")
+            speak(dapMal.ifEmpty { "폰 길눈이 영상통화를 요청합니다." }, "success")
         }
     }
 

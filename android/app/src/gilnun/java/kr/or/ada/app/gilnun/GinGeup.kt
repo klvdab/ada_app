@@ -351,11 +351,14 @@ object GinGeup {
             if (g == GinGeupGalrae.JIIN && s != null) {
                 getText("/eyec/jiin.php", mapOf("a" to "jjik", "owner" to owner, "id" to s.id, "room" to r))
             }
+            // 2.504.0 (261217-A122, 아이폰과 같음) 서버가 쉬는 것과 통신이 안 되는 것을 가려 말함
+            majimakKod = 0
             val ok = getText(REL, q) != null
+            val swim = majimakKod >= 400
             main.post {
                 if (sangtae != GinGeupSangtae.YOCHEONG || room != r) return@post
                 if (!ok) {
-                    kkeut("요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
+                    kkeut(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." else "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
                     return@post
                 }
                 main.removeCallbacks(jindoR)
@@ -409,7 +412,7 @@ object GinGeup {
     /** 갤럭시 워치의 긴급통화 — 마지막으로 요청하신 가족·지인 한 분(받겠다고 하신 분이 한 분뿐이면 그분), 없으면 자원봉사자.
      *  명단을 아직 받지 않았으면 먼저 받아 봄(3초 안에). 워치에 돌려줄 말은 dap 으로 */
     fun watchYocheong(dap: (String) -> Unit) {
-        if (sangtae != GinGeupSangtae.EOPSEUM) { dap("이미 긴급통화 중입니다. 폰 길눈의 긴급통화서비스 화면에서 끊으실 수 있습니다."); return }
+        if (sangtae != GinGeupSangtae.EOPSEUM) { dap("이미 영상통화 중입니다. 폰 길눈의 영상통화 화면에서 끊으실 수 있습니다."); return }
         hwamyeonYeolgi()
         var han = false
         val hagi: () -> Unit = {
@@ -1114,11 +1117,13 @@ object GinGeup {
 
     // MARK: 나스 — 일하는 줄에서만 부름(기다리며 받음). 200 이면 본문, 아니면 null
 
+    @Volatile private var majimakKod = 0
     fun getText(pail: String, q: Map<String, String>): String? = try {
         val c = URL(Tongsin.juso(pail, q)).openConnection() as HttpURLConnection
         c.useCaches = false
         c.connectTimeout = 10000
         c.readTimeout = 10000
+        majimakKod = c.responseCode
         val t = if (c.responseCode == 200) c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } else null
         c.disconnect()
         t

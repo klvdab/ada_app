@@ -206,6 +206,8 @@ object MalHagi {
     /** 2.105.0 말벗 대답이 6초를 넘겨 그만둔 것인가(「지금은 대답이 늦습니다」로 말씀드림) */
     private var malbeotNeujeum = false
     private var malbeotSwim = false
+    /** 2.504.0 (261217-A122, 이사장님 말씀 12-17 「한 마디 답하고 끊어졌다」, 아이폰 I121과 같음) 말벗 대답 뒤에는 단추나 부름말 없이 이어 들음 — 길 안내·걷기·찾기 중에는 예전대로 */
+    private var malbeotIeo = false
     /** 2.105.0 대답을 기다리는 중인가(말씀을 마치신 뒤 0.6초부터) — 이때도 하이 길눈이 들음 */
     val gidarimJung: Boolean get() = sangtae == MalSangtae.ARABONEUN && System.currentTimeMillis() - deureunTtae > 600
     private val ho: String get() = Seoljeong.ho
@@ -759,7 +761,7 @@ object MalHagi {
             choegeunMal.clear()
             ieoGeumman = true
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi(sd, "같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 긴급통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
+            dapHagi(sd, "같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 영상통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]
@@ -1292,8 +1294,10 @@ object MalHagi {
         cheoriSok(listOf(s2), dap2)
     }
 
-    private fun dapHagi(sd: Int, t: String, mutneun: Boolean) {
-        if (sd != sedae) return
+    private fun dapHagi(sd: Int, t: String, mutneun0: Boolean) {
+        if (sd != sedae) { malbeotIeo = false; return }
+        val mutneun = mutneun0 || malbeotIeo
+        malbeotIeo = false
         bakkum(MalSangtae.SWIM)
         if (t.isNotEmpty()) { dapMal = t; byeonhwa?.invoke() }
         if (t.isEmpty()) { jadongYeolim = 0; Girok.namgi("dap_kkeut"); return }
@@ -1400,6 +1404,15 @@ object MalHagi {
             if (System.currentTimeMillis() - pj.ttae > 180000L) { pyoJul = null; return@let }
             if (z.length <= 10 && listOf("그만", "취소", "됐어", "안해", "필요없").any { z.startsWith(it) || z.endsWith(it) }) {
                 pyoJul = null; dap("표 예매를 그만두겠습니다.", false); return
+            }
+            // 2.504.0 (261217-A122, 이사장님 시험 12-17 12시 51분, 아이폰 I121과 같음) 묻는 중에 「비행기 아니」면 그만두고, 「고속버스 예매하자」면 그 예매로 새로 시작
+            if (listOf("비행기", "항공", "고속버스", "시외버스", "여객선", "배편", "기차", "열차").any { z.contains(it) } && !z.contains("예매") && listOf("아니", "말고", "안타", "싫").any { z.contains(it) }) {
+                pyoJul = null; Girok.namgi("pyo_tal_aniya", mapOf("mal" to z.take(20)))
+                dap("${pj.tal} 예매를 그만두었습니다. 다른 것으로 가시려면 고속버스 예매하자, 여객선 예매하자처럼 말씀해 주십시오.", false); return
+            }
+            if (z.contains("예매") && listOf("비행기", "항공", "고속버스", "시외버스", "여객선", "배편", "기차", "열차").any { z.contains(it) }) {
+                pyoJul = null; Girok.namgi("pyo_tal_bakkum", mapOf("mal" to z.take(20)))
+                pyoMureumHagi(t, z, dap); return
             }
             // 2.504.0 (261213-A110, 이사장님 승인, 아이폰과 같음) 묻는 중에 들린 「시리야」·「길눈아」 같은 부르는 말은 대답으로 받지 않고 다시 여쭘
             if (z.length <= 10 && bureumMalMan(z)) {
@@ -2585,6 +2598,7 @@ object MalHagi {
                         YemaeDoumi.majimakChatgi = arrayOf("", o.optString("chul", chul), "", o.optString("dochak", dochak), nal, sg, "bae")
                     }
                     val hubo = o?.has("hubo") == true
+                    val chaeum = o?.optBoolean("chaeum", false) == true   // 2.504.0 (261217-A122) 서버가 예매 화면 채우기까지 된다고 할 때만 「예매해 줘」를 권함
                     if ((jong == "gosok" || jong == "siwoe") && YemaeDoumi.majimakChatgi == null && !hubo) pyoSilpaeTtae = System.currentTimeMillis()
                     // 2.504.0 (이사장님 12-11 15시 44분) 「비행기표 있는지」·「자리」·「값」을 물으시면 항공사마다 남은 자리와 값을 한꺼번에 알아봄
                     val mcA = YemaeDoumi.majimakChatgi
@@ -2597,7 +2611,7 @@ object MalHagi {
                         }
                         return@json
                     }
-                    val kkori = if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
+                    val kkori = if (!hubo && !chaeum) "" else if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, YemaeDoumi.majimakChatgi != null && !hubo) }   // 2.504.0 (261213-A120) 찾은 것이 있으면 이어 들음
                 }
             }
@@ -3449,7 +3463,7 @@ object MalHagi {
         } else {
             // 2.17.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
             malbeotMutgi(t) { d ->
-                if (d != null) dap(d, false)
+                if (d != null) { malbeotIeo = !ilhaneunJung; dap(d, false) }   // 말벗과는 주고받기(261217)
                 else if (malbeotSwim) { malbeotSwim = false; dap("지금은 말벗 서버가 쉬고 있어 그 물음에는 대답하지 못합니다. 길 안내와 다른 명령은 그대로 됩니다.", false) }
                 else if (malbeotNeujeum) dap("지금은 대답이 늦습니다. 다시 물어 주십시오.", true)   // 2.105.0 6초가 지나면 기다리기를 끝냄
                 else {
@@ -4150,7 +4164,7 @@ object MalSajeon {
         "cheoeum" to listOf("처음으로", "처음부터", "다시 시작"),
         "dasi" to listOf("다시 말해", "뭐라고", "한 번 더", "못 들었어"),
         "geuman" to listOf("그만", "취소", "멈춰", "조용히 해"),
-        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
+        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "영상통화", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
         "doumal" to listOf("도움말", "무슨 말 할 수", "할 수 있는 말"),
         "kol_beonho" to listOf("전화번호", "번호 알려", "연락처"),
         "sigan_now" to listOf("몇 시", "지금 시간", "오늘 며칠", "무슨 요일", "날짜"),

@@ -111,7 +111,7 @@ internal object YeokJeonhwa {
         val seon = if (y.seon.isEmpty()) "" else " " + y.seon
         val apmal = if (gakkai) "가장 가까운 역은 $ireum${seon}입니다. " else ""
         if (y.galrae == "eopseum" || y.jeonhwa.isEmpty()) {
-            return Gyeolgwa.Malman(apmal + "${ireum}은 공개된 전화번호가 없습니다. 개찰구 옆 호출 단추나 승강장의 비상전화로 역 직원을 부르실 수 있습니다. 급하시면 도와줘라고 말씀하시면 긴급통화서비스로 현장영상해설사에게 요청합니다.")
+            return Gyeolgwa.Malman(apmal + "${ireum}은 공개된 전화번호가 없습니다. 개찰구 옆 호출 단추나 승강장의 비상전화로 역 직원을 부르실 수 있습니다. 급하시면 도와줘라고 말씀하시면 영상통화로 현장영상해설사에게 요청합니다.")
         }
         return when (y.galrae) {
             "daepyo" -> {

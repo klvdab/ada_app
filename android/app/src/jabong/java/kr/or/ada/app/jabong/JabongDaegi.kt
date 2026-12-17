@@ -49,6 +49,9 @@ object JabongDaegi {
     val kind: String get() = d?.getString("jb.daegiKind", "") ?: ""
     val byeol: String get() = d?.getString("jb.daegiByeol", "") ?: ""
     /** 긴급통화 받기를 켜 둠 */
+    /** 2.504.0 (261217-A48, 아이폰과 같음) 부름을 건네는 서버가 쉬는 중 */
+    @Volatile var seobeoSwim = false
+        private set
     val kyeojim: Boolean get() = d?.getBoolean("jb.daegiOn", false) ?: false
     val galraeIreum: String get() = if (kind.isEmpty()) "가족·지인" else if (kind == "haeseolsa") "현장영상해설사" else "자원봉사자"
 
@@ -164,10 +167,12 @@ object JabongDaegi {
         q["yagan"] = if (yagan) "1" else "0"   // 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」)
         val gd0 = naGd; if (gd0.isNotEmpty()) q["gd"] = gd0   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 한 폰 표
         il.execute {
+            JbTongsin.majimakKod = 0
             val t = JbTongsin.getText(REL, q)
+            val swim = t == null && JbTongsin.majimakKod >= 400
             val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
-                if (j == null) { kkeut("통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."); return@post }
+                if (j == null) { kkeut(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 받기를 켜지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." else "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."); return@post }
                 if (!j.optBoolean("ok", false)) { kkeut(j.optString("msg", "").ifEmpty { "함께하기를 마치지 못했습니다." }); return@post }
                 d?.edit()?.putString("jb.daegiKind", kind0)?.putString("jb.daegiByeol", b)?.putBoolean("jb.daegiOn", true)?.putBoolean("jb.geobu", false)?.apply()
                 majimakDaegi = System.currentTimeMillis()
@@ -208,7 +213,10 @@ object JabongDaegi {
             val q = hashMapOf("a" to "daegi", "k" to kk, "on" to (if (on) "1" else "0"), "kind" to ki, "who" to by, "hangsang" to "1")
             q["yagan"] = if (yagan) "1" else "0"   // 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」)
             val gd0 = naGd; if (gd0.isNotEmpty()) q["gd"] = gd0   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 한 폰 표
-            JbTongsin.getText(REL, q)
+            JbTongsin.majimakKod = 0
+            val t0 = JbTongsin.getText(REL, q)
+            val s = t0 == null && JbTongsin.majimakKod >= 400
+            if (s != seobeoSwim) { seobeoSwim = s; main.post { byeonhwa?.invoke() } }
             if (on) majimakDaegi = System.currentTimeMillis()
             kkeut?.let { main.post(it) }
         }
@@ -471,7 +479,7 @@ object JabongUlim {
         val jemok = jemok(gal, who)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(CH, "자봉 긴급통화 울림", NotificationManager.IMPORTANCE_HIGH)
+            val ch = NotificationChannel(CH, "자봉 영상통화 울림", NotificationManager.IMPORTANCE_HIGH)
             ch.setSound(null, null)          // 벨소리는 따로 냄(겹치지 않게)
             ch.enableVibration(false)
             ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -553,11 +561,11 @@ class JabongDaegiService : Service() {
             if (!JabongDaegi.kyeojim) { stopSelf(); return START_NOT_STICKY }
         }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("jabong_daegi", "자봉 긴급통화 받기", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("jabong_daegi", "자봉 영상통화 받기", NotificationManager.IMPORTANCE_LOW))
         val yeolgi = PendingIntent.getActivity(this, 5, Intent(this, JabongActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "jabong_daegi") else Notification.Builder(this)
-        val n = b.setContentTitle("자봉 — 긴급통화를 받고 있습니다")
+        val n = b.setContentTitle("자봉 — 영상통화를 받고 있습니다")
             .setContentText("길손님이 도움을 청하면 전화처럼 울립니다")
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentIntent(yeolgi).setOngoing(true).build()

@@ -25,6 +25,8 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     @Published private(set) var byeol: String
     @Published private(set) var kyeojim: Bool          // 영상통화 받기를 켜 둠
     @Published private(set) var sangtae = ""
+    /// 2.504.0 (261217-I49) 부름을 건네는 서버가 쉬는 중 — 「받고 있음」이라고 잘못 알리지 않게
+    @Published private(set) var seobeoSwim = false
     /// 2.4.0 가족·지인으로 등록된 길손님 이름들과, 그분들이 부르실 내 이름
     @Published private(set) var gajok: [String]
     @Published private(set) var gajokIreum: String
@@ -170,10 +172,11 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }   // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 한 폰 표 — 같은 폰의 내 길눈 요청은 울리지 않게
         if kind == "haeseolsa" { q["tel"] = hwagin } else { q["surye"] = hwagin }
         q["yagan"] = yagan ? "1" : "0"   // 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」)
-        guard let dt = try? await Tongsin.shared.getSae(REL, q),
-              let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else {
-            return "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."
+        let dt: Data
+        do { dt = try await Tongsin.shared.getSae(REL, q) } catch {
+            return (error as? URLError)?.code == .badServerResponse ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 받기를 켜지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." : "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."
         }
+        guard let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else { return "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오." }
         guard (j["ok"] as? Bool) == true else { return (j["msg"] as? String) ?? "함께하기를 마치지 못했습니다." }
         await MainActor.run {
             self.kind = kind; self.byeol = b; self.kyeojim = true; self.geobu = false
@@ -201,7 +204,10 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         var q = ["a": "daegi", "k": k, "on": on ? "1" : "0", "kind": kd, "who": w, "hangsang": "1"]
         q["yagan"] = yagan ? "1" : "0"   // 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」)
         if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }   // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 한 폰 표
-        _ = try? await Tongsin.shared.getSae(REL, q)
+        var swim = false
+        do { _ = try await Tongsin.shared.getSae(REL, q) } catch { swim = (error as? URLError)?.code == .badServerResponse }
+        let s = swim
+        await MainActor.run { self.seobeoSwim = s }
     }
 
     /// 폰 알림 주소를 나스에 맡김

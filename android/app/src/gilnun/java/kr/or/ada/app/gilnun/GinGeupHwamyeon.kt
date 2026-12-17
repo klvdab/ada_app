@@ -16,7 +16,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 
-class GinGeupHwamyeon : Hwamyeon("긴급통화서비스") {
+class GinGeupHwamyeon : Hwamyeon("영상통화") {
     private var gurin: GinGeupSangtae? = null
     private var cheotDanchu: Button? = null
     private var geulView: TextView? = null
@@ -151,7 +151,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
     private var salpimR: Runnable? = null
 
     private fun beonhoMal(): String =
-        "연결 번호 ${beonho.toList().joinToString(" ")}. 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 긴급통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
+        "연결 번호 ${beonho.toList().joinToString(" ")}. 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 영상통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
 
     override fun chaeugi(t: GilnunActivity) {
         chojeomJul = null
@@ -168,7 +168,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
         }
         if (allim.isNotEmpty()) t.geul(allim, true)
         // 2.42.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14, 아이폰과 같은 자리)
-        val ne = t.ipryeok("받는 분 화면에 뜰 내 이름 — 긴급통화 때 보입니다", false)
+        val ne = t.ipryeok("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", false)
         ne.setText(GinGeup.naIrum)
         ne.doAfterTextChanged { GinGeup.naIrum = it?.toString() ?: "" }
         if (yetBangsik) yetHwamyeon(t)

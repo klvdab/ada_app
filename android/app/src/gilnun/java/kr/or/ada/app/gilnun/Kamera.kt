@@ -299,7 +299,7 @@ object Kamera {
               bunseok: (KameraJang) -> Unit, dwe: (Boolean) -> Unit) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { sijak(a, b, bogi, ganMs, bunseok, dwe) }; return }
         if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) {
-            Sori.mal("긴급통화 중에는 카메라 눈을 쓸 수 없습니다.")
+            Sori.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다.")
             dwe(false)
             return
         }

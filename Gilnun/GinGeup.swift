@@ -205,11 +205,14 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             if g == .jiin, let s = s {
                 _ = try? await Tongsin.shared.getSae("/eyec/jiin.php", ["a": "jjik", "owner": owner, "id": s.id, "room": r])
             }
-            let ok = (try? await Tongsin.shared.getSae(self.REL, q)) != nil
+            // 2.504.0 (261217-I121) 서버가 쉬는 것과 통신이 안 되는 것을 가려 말함 — 오지 않을 답을 기다리거나 헛되이 다시 누르지 않게
+            var ok = true; var seobeoSwim = false
+            do { _ = try await Tongsin.shared.getSae(self.REL, q) } catch { ok = false; seobeoSwim = (error as? URLError)?.code == .badServerResponse }
+            let swim = seobeoSwim, doem = ok
             await MainActor.run {
                 guard self.sangtae == .yocheong, self.room == r else { return }
-                if !ok {
-                    self.kkeut("요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
+                if !doem {
+                    self.kkeut(swim ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." : "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
                     return
                 }
                 self.jindoTimer?.invalidate()

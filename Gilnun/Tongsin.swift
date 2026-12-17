@@ -89,6 +89,9 @@ final class Tongsin: ObservableObject {
 
     /// 지금 이 순간의 답만 — 받아 둔 것을 쓰지 않고 담지도 않음(통화·신호처럼 옛것이 해가 되는 것)
     func getSae(_ pail: String, _ q: [String: String] = [:]) async throws -> Data {
+        // 2.504.0 (261217-I121) 예매 대본(.js)은 가운데 통신망이 네 시간까지 옛것을 내주므로 10분마다 바뀌는 꼬리를 붙여 새것을 받음
+        var q = q
+        if pail.hasSuffix(".js") { q["t"] = String(Int(Date().timeIntervalSince1970 / 600)) }
         guard let url = juso(pail, q) else { throw URLError(.badURL) }
         var r = URLRequest(url: url)
         r.cachePolicy = .reloadIgnoringLocalCacheData

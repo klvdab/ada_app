@@ -58,6 +58,9 @@ object JbTongsin {
         return bon + ieum + q.entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }
     }
 
+    /** 2.504.0 (261217-A48) 마지막 답 번호 — 서버가 쉬는 것(400 이상)과 통신이 안 되는 것(0)을 가림 */
+    @Volatile var majimakKod = 0
+
     /** 일하는 줄에서만 부름 — 200 이면 본문, 아니면 null */
     fun getText(pail: String, q: Map<String, String>, handO: Int = 10000): String? = try {
         val c = URL(juso(pail, q)).openConnection() as HttpURLConnection
@@ -65,6 +68,7 @@ object JbTongsin {
         c.connectTimeout = handO
         c.readTimeout = handO
         c.setRequestProperty("Accept", "application/json")
+        majimakKod = c.responseCode
         val t = if (c.responseCode == 200) c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } else null
         c.disconnect()
         t

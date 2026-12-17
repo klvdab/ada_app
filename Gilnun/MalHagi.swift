@@ -282,6 +282,7 @@ final class MalHagi: ObservableObject {
         myeongBeon += 1
         araboGidarim = 0
         malbeotGidarim = 0
+        malbeotIeo = false
         jadongYeolim = 0
         ieoSu = 0
         dasiHanbeon = false
@@ -1361,8 +1362,10 @@ final class MalHagi: ObservableObject {
         return t.contains("예매") ? t : t + "예매"
     }
 
-    private func dapHagi(_ t: String, _ mutneun: Bool) {
+    private func dapHagi(_ t: String, _ mutneun0: Bool) {
         sangtae = .swim
+        let mutneun = mutneun0 || malbeotIeo
+        malbeotIeo = false
         // 2.142.0 (261126, 이사장님 승인 「네」) 기다리는 동안 연 부름 귀를 대답 앞에서 내려놓음 —
         //   11-26 12시 48분 말벗 대답 뒤 그 귀가 열린 것으로 남아 대답 뒤 「길눈아」 귀를 새로 열지 못하고 51초 동안 부르셔도 듣지 않던 일(「몇 번을 불러야 답을 하니」)
         if araboYeolrim {
@@ -1392,6 +1395,7 @@ final class MalHagi: ObservableObject {
             // 2.129.0 (261120-I83, 이사장님 승인 2026-11-20 「1」) 길눈이 일하는 중(안내·걷기·찾기)이면 길눈이 여쭌 때만 한 번 이어 듣고,
             //   묻지 않은 대답 뒤에는 이어 듣지 않고 바로 부름말 기다림으로 — 옆에서 하는 말을 알아듣고 「바꿀까요?」를 거듭 여쭈다 하던 일을 잊던 일
             // 2.130.0 (261121-I84, 이사장님 승인 2026-11-21 「1」) 새 말은 언제나 부름말(길눈아·하이 길눈)로 시작 — 길눈이 여쭌 대화 안에서만 부름말 없이 이어 들음(첫 화면도 같음)
+            // 2.504.0 (261217-I121, 이사장님 말씀 12-17) 다만 말벗과 이야기할 때는 묻지 않은 대답 뒤에도 이어 들음(길눈이 일하는 중이 아닐 때)
             if !mutneun {
                 Girok.shared.namgi("ieo_an", ["kkadak": MalHagi.ilhaneunJung ? "iljung" : "bureum_pilyo"])
             }
@@ -1750,6 +1754,18 @@ final class MalHagi: ObservableObject {
             else if ["그만", "취소", "됐어", "안해", "필요없"].contains(where: { z.hasPrefix($0) || z.hasSuffix($0) }) && z.count <= 10 {
                 pyoJul = nil
                 dap("표 예매를 그만두겠습니다.", false)
+                return
+            } else if ["비행기", "항공", "고속버스", "시외버스", "여객선", "배편", "기차", "열차"].contains(where: { z.contains($0) }), ["아니", "말고", "안타", "싫"].contains(where: { z.contains($0) }), !z.contains("예매") {
+                // 2.504.0 (261217-I121, 이사장님 시험 12-17 12시 51분 「비행기 아니」를 도시 이름으로 찾던 일) 탈것을 물리는 말 — 그만두고 무엇으로 가실지 여쭘
+                pyoJul = nil
+                Girok.shared.namgi("pyo_tal_aniya", ["mal": String(z.prefix(20))])
+                dap("\(pj.tal) 예매를 그만두었습니다. 다른 것으로 가시려면 고속버스 예매하자, 여객선 예매하자처럼 말씀해 주십시오.", false)
+                return
+            } else if z.contains("예매"), ["비행기", "항공", "고속버스", "시외버스", "여객선", "배편", "기차", "열차"].contains(where: { z.contains($0) }) {
+                // 2.504.0 (261217-I121, 이사장님 시험 12-17 12시 52분 「고속버스 예매하자」를 공항 이름으로 거듭 찾던 일) 묻는 중에 다른 탈것 예매를 말씀하시면 그 예매로 새로 시작
+                pyoJul = nil
+                Girok.shared.namgi("pyo_tal_bakkum", ["mal": String(z.prefix(20))])
+                pyoMureumHagi(t, z, dap)
                 return
             } else if z.count <= 10 && MalHagi.bureumMalMan(z) {
                 // 2.504.0 (261213-I109, 이사장님 승인) 묻는 중에 들린 「시리야」·「길눈아」 같은 부르는 말은 대답(터미널 이름)으로 받지 않고 다시 여쭘 — 12-13 「Siri야」를 터미널로 찾던 일
@@ -3306,6 +3322,7 @@ final class MalHagi: ObservableObject {
                 var jong = (z.contains("비행기") || z.contains("항공편") || z.contains("항공권")) ? "hanggong" : ((z.contains("여객선") || z.contains("배편") || z.contains("가는배")) ? "bae" : (z.contains("시외버스") ? "siwoe" : "gosok"))
                 var mal = "차편을 지금 받지 못했습니다."
                 var hubo = false
+                var chaeum = false
                 // 2.504.0 (261213-I117, 12-13 16시 4분 시험 — 시외버스 찾기가 실패했는데 앞서 찾은 비행기 결과가 남아 「4시 예매해 줘」에 김포→김해 비행기 창이 열린 일) 새로 찾을 때 앞 결과를 지움
                 YemaeDoumi.shared.majimakChatgi = nil
                 YemaeDoumi.shared.hanggongHoesa = [:]
@@ -3322,6 +3339,7 @@ final class MalHagi: ObservableObject {
                     if let d = try? await Tongsin.shared.getSae("yemae.php", ["a": jong, "chul": chulQ, "dochak": dochak, "nal": fm.string(from: nal), "si": si]),
                        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mm = o["mal"] as? String, !mm.isEmpty {
                         mal = mm; hubo = o["hubo"] != nil
+                        chaeum = (o["chaeum"] as? Bool) == true   // 2.504.0 (261217-I121) 서버가 예매 화면 채우기까지 된다고 할 때만 「예매해 줘」를 권함 — 안 되는 것을 된다고 말하지 않게
                         // 예매 도우미가 쓸 수 있게 고속버스 결과를 기억(「17시 차 예매해 줘」)
                         if jong == "gosok" || jong == "siwoe", let ck = o["chul_k"] as? String, let dk = o["dochak_k"] as? String {
                             let sg = ((o["chapyeon"] as? [[String: Any]]) ?? []).filter { ($0["maejin"] as? Bool) != true && (($0["jansuk"] as? Int) ?? 1) > 0 }.compactMap { $0["sigan"] as? String }
@@ -3369,7 +3387,7 @@ final class MalHagi: ObservableObject {
                 if !bakkwo.isEmpty && YemaeDoumi.shared.majimakChatgi != nil { mal = bakkwo + mal }
                 // 2.504.0 (261213-I118) 버스 차편을 끝내 찾지 못함 — 「몇 시 차 예매해 줘」에 처음부터 다시 묻지 않게 때를 적어 둠
                 if (jong == "gosok" || jong == "siwoe") && YemaeDoumi.shared.majimakChatgi == nil && !hubo { self.pyoSilpaeTtae = Date() }
-                dap(mal + (hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il < 1 ? " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." : ((YemaeDoumi.shared.majimakChatgi?.sigan.isEmpty ?? true) ? " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." : " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다.")))))), YemaeDoumi.shared.majimakChatgi != nil && !hubo)   // 2.504.0 (261213-I119) 「몇 시 것을 예매해 줘」를 여쭌 뒤 귀를 닫던 일 — 찾은 것이 있으면 이어 들음
+                dap(mal + (!hubo && !chaeum ? "" : hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il < 1 ? " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." : ((YemaeDoumi.shared.majimakChatgi?.sigan.isEmpty ?? true) ? " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." : " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다.")))))), YemaeDoumi.shared.majimakChatgi != nil && !hubo)   // 2.504.0 (261213-I119) 「몇 시 것을 예매해 줘」를 여쭌 뒤 귀를 닫던 일 — 찾은 것이 있으면 이어 들음
             }
             return true
         }
@@ -4819,6 +4837,7 @@ final class MalHagi: ObservableObject {
                 guard let self = self else { return }
                 if let d = d {
                     self.mureum = .eopseum
+                    self.malbeotIeo = !MalHagi.ilhaneunJung   // 말벗과는 주고받기(261217)
                     dap(d, false)
                 } else if self.malbeotSwim {
                     self.malbeotSwim = false
@@ -4865,6 +4884,8 @@ final class MalHagi: ObservableObject {
     private var malbeotBeon = 0
     private var malbeotGidarim = 0
     private var malbeotSwim = false
+    /// 2.504.0 (261217-I121, 이사장님 말씀 12-17 「한 마디 답하고 끊어졌다」) 말벗 대답 뒤에는 단추나 부름말 없이 이어 들음 — 길 안내·걷기·찾기 중에는 예전대로(옆 사람 말을 알아듣지 않게)
+    private var malbeotIeo = false
 
     /// 2.49.0 말벗 — 명령이 아닌 질문은 협회 리눅스 서버의 인공지능(엑사원)에게. 지금 자리·가는 곳·앞의 대화 넉 마디를 함께 넘김
     private func malbeotMutgi(_ t: String, _ kkeut: @escaping (String?) -> Void) {

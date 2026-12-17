@@ -74,6 +74,64 @@ object YemaeDoumi {
     /** 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음 */
     private var chaeumDaebon = ""
     var web: WebView? = null
+    /** 2.504.0 (261217-A122, 이사장님 12-17 14시 19분 「예매를 해주는거지」, 아이폰과 같음) 누리집이 결제용으로 띄우는 새 창 — 대본도 길눈 다리도 넣지 않음 */
+    val gyeoljeJul = ArrayList<WebView>()
+    fun gyeoljeBiugi() { gyeoljeJul.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; gyeoljeJul.clear() }
+    fun gyeoljeDakgi(w: WebView?) {
+        val i = if (w == null) gyeoljeJul.size - 1 else gyeoljeJul.indexOf(w)
+        if (i < 0) return
+        while (gyeoljeJul.size > i) { val p = gyeoljeJul.removeAt(gyeoljeJul.size - 1); (p.parent as? ViewGroup)?.removeView(p); main.post { p.destroy() } }
+        allim = "새 창이 닫혔습니다."; Sori.mal(allim); MalHagi.hwalseong?.get()?.dasiGeurigi()
+    }
+
+    /** 토스·네이버·카드사 앱 열기 — 누리집 주소(http)가 아닌 앱 주소는 폰에 넘김. 앱이 없으면 앱 장터로 */
+    fun aepYeolgi(v: WebView, u: String): Boolean {
+        val sc = u.substringBefore(":").lowercase()
+        if (sc in setOf("http", "https", "about", "blob", "data", "javascript", "file", "content")) return sc == "file" || sc == "content"
+        var kkureomi: String? = null
+        try {
+            val i = if (sc == "intent") android.content.Intent.parseUri(u, android.content.Intent.URI_INTENT_SCHEME) else android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
+            kkureomi = i.`package`
+            i.addCategory(android.content.Intent.CATEGORY_BROWSABLE); i.component = null; i.selector = null
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            v.context.startActivity(i)
+        } catch (e: Exception) {
+            val k = kkureomi
+            val yeolrim = k != null && try {
+                v.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$k")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true
+            } catch (e2: Exception) { false }
+            Sori.mal(if (yeolrim) "결제에 쓸 앱이 이 폰에 없어 앱 장터를 엽니다." else "결제에 쓸 앱이 이 폰에 없습니다. 앱을 먼저 설치하시거나 다른 결제 방법을 고르십시오.")
+        }
+        return true
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun saeChang(v: WebView, msg: android.os.Message): Boolean {
+        if (chapyeon == null) return false
+        val p = WebView(v.context)
+        p.settings.javaScriptEnabled = true
+        p.settings.domStorageEnabled = true
+        p.settings.userAgentString = v.settings.userAgentString
+        p.settings.useWideViewPort = true; p.settings.loadWithOverviewMode = true
+        p.settings.setSupportMultipleWindows(true); p.settings.javaScriptCanOpenWindowsAutomatically = true
+        CookieManager.getInstance().setAcceptThirdPartyCookies(p, true)
+        p.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(w: WebView, q: android.webkit.WebResourceRequest): Boolean = aepYeolgi(w, q.url.toString())
+        }
+        p.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(w: WebView, dialog: Boolean, gesture: Boolean, m: android.os.Message): Boolean = saeChang(w, m)
+            override fun onCloseWindow(w: WebView) { gyeoljeDakgi(w) }
+        }
+        (msg.obj as WebView.WebViewTransport).webView = p
+        msg.sendToTarget()
+        gyeoljeJul.add(p)
+        gidarimKkeut(); isyongjaCharye = true
+        Girok.namgi("yemae_gyeolje_chang", mapOf("jong" to (chapyeon?.jong ?: "")))
+        allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
+        Sori.mal(allim)
+        main.post { MalHagi.hwalseong?.get()?.dasiGeurigi() }
+        return true
+    }
     private val main = Handler(Looper.getMainLooper())
     /** 2.504.0 (261213-A111, 이사장님 15시 53분·56분 「1」, 아이폰과 같음) 항공사 창을 연 뒤 길눈이 채우는 동안 — 「만지지 마시고 기다려 주세요」, 가운데 음 1초마다, 손이 닿아도 받지 않음 */
     var gidarim = false
@@ -105,13 +163,14 @@ object YemaeDoumi {
     fun gidarimKkeut() { if (gidarim) { gidarim = false; gidarimBun++ } }
 
     fun sijak(c: YemaeChapyeon) {
+        gyeoljeBiugi()
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
         if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 열었습니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
-        Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
-        if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
+        Tongsin.geul(c.daebon, mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
+        if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
     }
 
@@ -147,7 +206,7 @@ object YemaeDoumi {
         val ir = o["ireum"]
         if (ir == null || o["saengil"] == null) return "탑승객 칸을 길눈이 채우려면 설정의 내 서류 보관함, 적어 두기에 이름, 생년월일, 성별, 연락처, 이메일을 한 번 적어 두십시오. 지금은 직접 넣으십시오."
         val hang = listOf("saengil" to "생년월일", "seongbyeol" to "성별", "yeonrak" to "연락처", "imeil" to "이메일").filter { o[it.first] != null }.joinToString(", ") { it.second }
-        return "내 서류 보관함에 적어 두신 ${ir}님의 ${hang}로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오. 길눈은 결제 단추를 누르지 않습니다."
+        return "내 서류 보관함에 적어 두신 ${ir}님의 ${hang}로 탑승객 칸을 채울까요? 채우시려면 내 정보로 채우기, 아니면 직접 넣기를 누르십시오."
     }
 
     /** 2.504.0 이용자가 「내 정보로 채우기」를 누르신 때만 누리집에 넘김(넘긴 값은 기록에 남기지 않음) */
@@ -164,7 +223,7 @@ object YemaeDoumi {
     fun seungaekJikjeop() { seungaekMureum = false; Sori.mal("탑승객 정보를 직접 넣으십시오."); web?.evaluateJavascript("window.gilnunSeungaek && window.gilnunSeungaek(null)", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     /** 2.504.0 결제 화면 안내 — 카드 번호를 외우지 않아도 되게 간편결제로 */
-    const val GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 결제 단추를 누르지도, 카드 번호를 보지도 않습니다."
+    const val GYEOLJE_TIP = "결제는 카카오페이, 네이버페이, 토스페이, 삼성페이 같은 간편결제를 고르시면 그 앱이 열려 지문이나 얼굴, 비밀번호 여섯 자리로 본인 승인만 하시면 됩니다. 카드 번호를 외우실 필요가 없습니다. 길눈은 카드 번호를 보지 않습니다."
 
     fun donguiHagi() { dongui = false; gidarimSijak(); web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
@@ -177,7 +236,7 @@ object YemaeDoumi {
         }
         gidarimKkeut()
         try { CookieManager.getInstance().flush() } catch (_: Exception) {}   // 로그인이 폰 안에 남게
-        chapyeon = null; web?.destroy(); web = null; iljeongMureum = false; doDal = false
+        chapyeon = null; gyeoljeBiugi(); web?.destroy(); web = null; iljeongMureum = false; doDal = false
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
     }
 
@@ -314,8 +373,14 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             // 2.504.0 (261213-A111) 길눈이 채우는 동안에는 손이 닿아도 받지 않음
             w.setOnTouchListener { _, _ -> d.gidarim }
             w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
-            w.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { d.isyongjaCharye = false; d.neoki(v) } }
+            w.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(v: WebView, url: String) { d.isyongjaCharye = false; d.neoki(v) }
+                override fun shouldOverrideUrlLoading(v: WebView, q: android.webkit.WebResourceRequest): Boolean = d.aepYeolgi(v, q.url.toString())
+            }
+            // 2.504.0 (261217-A122) 결제용 새 창을 쓰는 누리집(고속버스·시외버스·노랑풍선)만 새 창을 받음
+            if (d.chapyeon?.jong in setOf("gosok", "siwoe", "hanggong_yb")) { w.settings.setSupportMultipleWindows(true); w.settings.javaScriptCanOpenWindowsAutomatically = true }
             w.webChromeClient = object : WebChromeClient() {
+                override fun onCreateWindow(v: WebView, dialog: Boolean, gesture: Boolean, m: android.os.Message): Boolean = d.saeChang(v, m)
                 override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean {
                     if (d.jadong && !d.jikjeop) { result.confirm(); return true }
                     d.gidarimKkeut(); d.isyongjaCharye = true
@@ -333,8 +398,11 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             d.web = w
         }
         (w.parent as? ViewGroup)?.removeView(w)
-        w.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(900))
-        t.buchigi(w)
+        val boil = d.gyeoljeJul.lastOrNull() ?: w   // 새 창이 있으면 그 창을 보임
+        (boil.parent as? ViewGroup)?.removeView(boil)
+        boil.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(900))
+        t.buchigi(boil)
+        if (boil !== w) t.danchu("새 창 닫기") { d.gyeoljeDakgi(null) }
         t.danchu("예매 도우미 닫기") { d.dakgi() }
     }
 }
@@ -416,7 +484,7 @@ object HanggongJosa {
         val c = YemaeChapyeon("", chul, "", dochak, nal, "", 1, j)
         jusoOf[j] = c.juso
         if (daebon[j] != null) main.post { if (bun == myBun && namun.contains(j)) yeolgi(j, c.juso) }
-        else Tongsin.geul(c.daebon, emptyMap()) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun && namun.contains(j)) yeolgi(j, c.juso) } }
+        else Tongsin.geul(c.daebon, mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) daebon[j] = s; if (bun == myBun && namun.contains(j)) yeolgi(j, c.juso) } }
     }
 
     /** 기다리는 시간(1분 50초) — 길눈으로 돌아오면 다시 셈 */

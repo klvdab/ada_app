@@ -22,10 +22,10 @@ class TonghwaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("gilnun_tonghwa", "길눈 긴급통화", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("gilnun_tonghwa", "길눈 영상통화", NotificationManager.IMPORTANCE_LOW))
         val yeolgi = PendingIntent.getActivity(this, 7, Intent(this, GilnunActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "gilnun_tonghwa") else Notification.Builder(this)
-        val n = b.setContentTitle("길눈 긴급통화")
+        val n = b.setContentTitle("길눈 영상통화")
             .setContentText("통화 중입니다. 화면을 잠가도 이어집니다.")
             .setSmallIcon(android.R.drawable.sym_call_outgoing)
             .setContentIntent(yeolgi)

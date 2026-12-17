@@ -3,11 +3,15 @@ import Foundation
 
 enum JabongPan {
     static let pan = "2.504.0"
-    static let bild = "261209-I48"
+    static let bild = "261217-I49"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.504.0", bild: "261217-I49", nal: "2026-12-17", naeyong: [
+            "길눈 2.504.0과 같은 날 같은 판으로 지음(이사장님 지시 12-17)",
+            "영상통화 받기 — 부름을 건네는 협회 서버가 쉬는 동안에는 「받고 있음」이라고 하지 않고 지금은 울리지 않는다고 알림. 점지도 그리기와 올리기는 그대로"
+        ]),
         Gochim(pan: "2.504.0", bild: "261209-I48", nal: "2026-12-09", naeyong: [
             "폰 버벅거림 줄이기(이사장님 승인 2026-12-09 21시 「1」) — 위성을 1초마다 가장 정확히 받는 것은 점지도 그리기 화면에 들어와 있거나 길을 그리는 동안뿐, 켜 두기만 할 때는 덜 자주(배터리·열 아낌)",
             "협회로 올린 길은 폰에 자리를 5초에 하나만 남김(원본은 협회에, 그린 길 지도 보기는 그대로) — 그린 길이 많아져도 앱이 무거워지지 않게",

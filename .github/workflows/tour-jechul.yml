@@ -9,10 +9,23 @@ on:
       bundle:
         description: "낼 앱의 번들 아이디"
         default: "kr.or.ada.tourstudio"
+      pan:
+        description: "(길눈) 낼 판 번호 — 적으면 tools/pan_jechul.py 로 냄"
+        default: ""
+      bild:
+        description: "(길눈) 낼 짓기 번호"
+        default: ""
+      bogi:
+        description: "(길눈) 1 이면 살피기만"
+        default: "1"
+      saeroun:
+        description: "(길눈) 새로운 기능 글(줄바꿈은 역빗금 n)"
+        default: ""
 permissions:
   contents: read
 jobs:
   jechul:
+    if: ${{ github.event.inputs.pan == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: 열쇠 풀어 놓기
@@ -97,3 +110,35 @@ jobs:
           print("판 상태:", v2.get("appStoreState") or v2.get("appVersionState"))
           PY
           python3 /tmp/jechul.py
+
+  # 1.3 (261217-PJ1, 대클) 길눈 새 판 — 판 번호를 적었을 때만
+  pan_jechul:
+    if: ${{ github.event.inputs.pan != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 열쇠 풀어 놓기
+        env:
+          ASC_BUNDLE: ${{ secrets.ASC_BUNDLE }}
+        run: |
+          umask 077
+          B="$RUNNER_TEMP/bundle.txt"
+          printf '%s\n' "$ASC_BUNDLE" | tr -d '\r' > "$B"
+          KID=$(grep -m1 '^KEY_ID=' "$B" | cut -d= -f2- | tr -d ' ')
+          IID=$(grep -m1 '^ISSUER_ID=' "$B" | cut -d= -f2- | tr -d ' ')
+          mkdir -p "$HOME/private_keys"
+          sed -n '/BEGIN PRIVATE KEY/,/END PRIVATE KEY/p' "$B" > "$HOME/private_keys/AuthKey_$KID.p8"
+          rm -f "$B"
+          echo "::add-mask::$IID"
+          echo "ASC_KEY_ID=$KID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID=$IID" >> "$GITHUB_ENV"
+          pip install --quiet pyjwt cryptography
+
+      - name: 살피고 심사에 내기
+        env:
+          BUNDLE: ${{ github.event.inputs.bundle }}
+          PAN: ${{ github.event.inputs.pan }}
+          BILD: ${{ github.event.inputs.bild }}
+          BOGI: ${{ github.event.inputs.bogi }}
+          SAEROUN: ${{ github.event.inputs.saeroun }}
+        run: python3 tools/pan_jechul.py

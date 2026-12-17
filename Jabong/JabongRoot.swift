@@ -86,7 +86,7 @@ struct BongsaTab: View {
             }
             OllimJul()   // 2.12.0 새 판이 있을 때만 — 두드리면 테스트플라이트에서 업데이트
             NavigationLink { JbHamkkeView() } label: {
-                Text(g.geobu ? "영상통화 받기 — 받지 않기로 하심" : (g.kyeojim ? "영상통화 받기 — 받고 있음" : "영상통화 받기 — 길손님이 도움을 청하면 전화처럼 울립니다"))
+                Text(g.geobu ? "영상통화 받기 — 받지 않기로 하심" : (g.kyeojim ? (g.seobeoSwim ? "영상통화 받기 — 지금은 협회 서버가 쉬어 울리지 않습니다" : "영상통화 받기 — 받고 있음") : "영상통화 받기 — 길손님이 도움을 청하면 전화처럼 울립니다"))
             }.buttonStyle(KeunDanchu())
             // 2.2.0 점지도 그리기(속까지 앱)
             NavigationLink { GeurigiView() } label: {
@@ -112,7 +112,7 @@ struct BongsaTab: View {
 
     private func jigeumSangtae() {
         var m = "자봉 번호 \(nae.beonho), \(nae.ireum)님."
-        m += g.kyeojim ? " 영상통화를 받고 있습니다." : " 영상통화는 받지 않는 중입니다."
+        m += g.kyeojim ? (g.seobeoSwim ? " 영상통화는 지금 협회 서버가 쉬어 울리지 않습니다." : " 영상통화를 받고 있습니다.") : " 영상통화는 받지 않는 중입니다."
         if gr.sangtae != .swim { m += " " + gr.sangtaeMal() }   // 2.2.0
         // 261019 이사장님 승인 「1」 — 보폭을 실제로 잰 때만 보폭 수를 알림
         m += s.bopok > 0.2 && s.bopokJaem ? " 보폭은 \(Int((s.bopok * 100).rounded()))센티미터입니다." : " 아직 보폭을 재지 않으셨습니다. 점지도를 그리기 전에 한 번 재 주십시오."

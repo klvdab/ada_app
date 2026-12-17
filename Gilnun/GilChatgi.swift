@@ -100,8 +100,8 @@ struct GilChatgiView: View {
     }
     private func chatgi() {
         let q = mal.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        pyeonjip = false   // 2.504.0 (261217-I121, 이사장님 말씀 12-17 「편집창이 떠서 없어지지도 않고 버티는건」) 빈 칸에서 엔터를 쳐도 편집이 끝나고 자판이 내려감(예전에는 빈 칸이면 그대로 남음)
         guard !q.isEmpty else { return }
-        pyeonjip = false
         // 2.93.0 (261017-I47, 이사장님 승인 2026-10-17) 자동 입력 — 엔터를 치면 맨 위 후보로(딱 맞는 이름이면 그것, 역·정류장·터미널로 끝나면 적으신 그대로 찾기)
         if let h = Chajeun.shared.wi(q) { GilGil.shared.path.append(GilHwamyeon.mokjeok(h.j)); return }
         GilGil.shared.path.append(GilHwamyeon.gyeolgwa(q))
@@ -174,6 +174,10 @@ struct GilChatgiView: View {
                         .accessibilityFocused($meoriChojeom)
                         .onSubmit { chatgi() }
                         .onChange(of: mal) { v in if v.contains("\n") { chatgi(); mal = mal.replacingOccurrences(of: "\n", with: "") } }
+                    if pyeonjip {   // 2.504.0 (261217-I121) 편집을 그만두는 단추 — 자판을 내리고 화면을 되돌림
+                        Button("적기 그만두기 — 자판 닫기") { mal = ""; pyeonjip = false }
+                            .buttonStyle(KeunDanchu())
+                    }
                     // 2.93.0 (261017-I47, 이사장님 승인 2026-10-17) 자동 입력 — 요즘 찾으신 곳과 즐겨찾기에서 맞는 곳 세 줄까지(웹 길눈 jachu.js에서 옮김)
                     if !mal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { JachuHubo(mal: mal) }
                     NavigationLink(value: GilHwamyeon.jeulgyeo) { Text("즐겨찾기 — 자주 가는 곳") }
@@ -248,6 +252,10 @@ struct GilChatgiView: View {
             if p { gut = gutHigi(); MalHagi.shared.pyeonjipSijak() }
             else { gut = nil; MalHagi.shared.pyeonjipKkeut() }
         }
+        // 2.504.0 (261217-I121) 편집하시는 사이에 길 안내나 점지도가 시작되면 편집을 끝내 안내 화면이 보이게 함 — 편집칸이 안내 자리를 차지하고 남던 일
+        .onChange(of: y.jigeum != nil) { i in if i { pyeonjip = false } }
+        .onChange(of: jeom.gil != nil) { i in if i { pyeonjip = false } }
+        .onChange(of: jeom.muleum != nil) { i in if i { pyeonjip = false } }
         .onDisappear { if pyeonjip { pyeonjip = false; gut = nil; MalHagi.shared.pyeonjipKkeut() } }
     }
 }
