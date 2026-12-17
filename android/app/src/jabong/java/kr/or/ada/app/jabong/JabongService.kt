@@ -34,7 +34,7 @@ class JabongService : Service() {
         try {
             // 2.42.0 말하며 걷기 — 마이크 허락이 있으면 마이크 쓰임도 함께 알려 화면이 꺼져도 들음(못 받으면 위치만)
             var maik = false
-            if (Build.VERSION.SDK_INT >= 30 && JbMalgeotgi.sseunda(this) &&
+            if (Build.VERSION.SDK_INT >= 30 && (JbMalgeotgi.sseunda(this) || Tomak.kyeojim(this)) &&
                 androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 try { startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); maik = true } catch (e: Exception) { Girok.namgi("jb_service_maik", mapOf("e" to (e.message ?: "").take(60))) }
             }

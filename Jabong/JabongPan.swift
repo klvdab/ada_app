@@ -2,12 +2,18 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.504.0"
-    static let bild = "261217-I50"
+    static let pan = "2.505.0"
+    static let bild = "261218-I51"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.505.0", bild: "261218-I51", nal: "2026-12-18", naeyong: [
+            "★걸으며 하는 말 모두 녹음(이사장님 지시 12-17) — 걷기 시작부터 다 걸었습니다까지 말소리를 모두 담아 말을 시작한 걸음 자리에 묶음. 말하며 걷기가 켜져 있으면 목소리가 하나도 남지 않던 잘못을 바로잡음",
+            "그리는 동안 폰은 딩동 소리·안내 말을 내지 않음(화면 글과 진동만), 화면 맨 위에 「녹음 중」 한 줄. 마이크가 막혀 있으면 그 자리에서 설정 열기",
+            "단추와 같은 뜻의 말은 글자로 보이고 단추에 불. 표시를 남긴 뒤 10초 안의 첫마디만 길손님께 들려 드리고, 나머지는 협회 원본에만 남김",
+            "도움말 「걸으며 하는 말 모두 녹음」·「꺾임과 굽은 길」·「방향은 시계 방향으로」와 교육 일곱째 약속 고침"
+        ]),
         Gochim(pan: "2.504.0", bild: "261217-I50", nal: "2026-12-17", naeyong: [
             "★폰 속 원본 지키기 — 올린 길의 폰 속 자리를 5초에 하나로 줄이던 것(12-09)을 거둠. 협회 나스가 랜섬웨어로 잠겨 폰에 남은 것이 하나뿐인 원본일 수 있음",
             "전에 올린 길이 새 협회 서버에 없으면 앱을 켤 때 폰에 남은 길을 저절로 다시 올림(서버가 없다고 분명히 답한 것만). 길을 지울 때 협회 서버에 아직 없을 수 있으면 미리 알림. 도움말 고침"

@@ -50,7 +50,7 @@ final class JabongMalgeotgi: ObservableObject {
         guard kyeojim else { return }
         semNamgi("kkeut")
         kyeojim = false
-        if deutneun { deutneun = false; MalDeutgi.shared.meomchugi() }
+        if deutneun { deutneun = false; gwiDatgi() }
     }
 
     func bulKyeogi(_ ireum: String) {
@@ -60,6 +60,9 @@ final class JabongMalgeotgi: ObservableObject {
             if Date().timeIntervalSince(s.bulTtae) >= 2.9 { s.bul = nil }
         }
     }
+
+    /// 2.505.0 (261218) 모두 녹음 중에는 알아듣기만 쉬고 마이크는 열어 둠 — 닫았다 열면 그 사이 말이 녹음에서 빠짐
+    private func gwiDatgi() { if JabongNokeum.shared.dolda { MalDeutgi.shared.swigi() } else { MalDeutgi.shared.meomchugi() } }
 
     private func dasi(_ cho: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + cho) { [weak self] in self?.yeolgi() }
@@ -75,7 +78,7 @@ final class JabongMalgeotgi: ObservableObject {
         let ok = MalDeutgi.shared.myeongryeong(gidarim: 10) { [weak self] alts in
             guard let s = self else { return }
             s.deutneun = false
-            MalDeutgi.shared.meomchugi()
+            s.gwiDatgi()
             guard s.kyeojim else { return }
             let beorim = SoriEngine.shared.malhaneunJung
             if alts.isEmpty { s.semBin += 1 }

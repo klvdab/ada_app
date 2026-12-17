@@ -70,6 +70,14 @@ final class MalDeutgi: NSObject {
     // 2.66.0 소리 크기 — 귀가 열려 있는 동안 들어온 가장 큰 소리(0~1)와 말소리 크기를 넘은 길이(초)
     private var _choedae: Float = 0
     private var _malCho: Double = 0
+    /// 2.505.0 (261218) 점지도 앱이 걷는 동안 하는 말을 모두 녹음할 때 — 들어오는 소리 조각을 함께 받음(소리 줄에서 부름)
+    private var _nokeumBatgi: ((AVAudioPCMBuffer) -> Void)?
+    var nokeumBatgi: ((AVAudioPCMBuffer) -> Void)? {
+        get { jamgeum.lock(); defer { jamgeum.unlock() }; return _nokeumBatgi }
+        set { jamgeum.lock(); _nokeumBatgi = newValue; jamgeum.unlock() }
+    }
+    /// 2.505.0 알아듣기 없이 마이크만 엶(녹음용)
+    func maikManYeolgi() -> Bool { maikYeolgi(.myeongryeong) }
     private func tapBatgi(_ buf: AVAudioPCMBuffer) {
         var rms: Float = 0
         if let ch = buf.floatChannelData, buf.frameLength > 0 {
@@ -84,6 +92,7 @@ final class MalDeutgi: NSObject {
         jamgeum.lock()
         _beopeoSu &+= 1
         let q = _tapReq
+        let nb = _nokeumBatgi
         let sg = _gwiDatim ? nil : _saeGeup
         if !_gwiDatim && (q != nil || sg != nil) {
             if rms > _choedae { _choedae = rms }
@@ -92,6 +101,7 @@ final class MalDeutgi: NSObject {
         jamgeum.unlock()
         q?.append(buf)
         sg?(buf)
+        nb?(buf)
     }
     /// 2.27.0 새 알아듣기 부품(iOS 26) — 이번 듣기에 쓰는 것, 잇달아 막힌 수
     private var sae: AnyObject?

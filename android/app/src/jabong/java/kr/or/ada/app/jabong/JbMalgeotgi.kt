@@ -63,9 +63,12 @@ object JbMalgeotgi {
     fun sseunda(c: Context): Boolean = c.getSharedPreferences("jabong", Context.MODE_PRIVATE).getBoolean("jb.malgeotgi", true)
     fun sseugi(c: Context, v: Boolean) { c.getSharedPreferences("jabong", Context.MODE_PRIVATE).edit().putBoolean("jb.malgeotgi", v).apply() }
 
+    /** 2.505.0 (261218) 모두 녹음(JbNokeum)이 마이크를 쥐고 있을 때 — 글자는 거기서 받으므로 이쪽 귀는 열지 않고 켜짐 표시만 */
+    val bada: Boolean get() = if (JbNokeum.dolda) JbNokeum.baro else kyeojim
+
     fun sijak(c: Context) {
         ctx = c.applicationContext
-        if (kyeojim) return
+        if (kyeojim || JbNokeum.dolda) return
         if (!MalDeutgi.heorakItda(c) || !MalDeutgi.sseulSuItda(c)) { Girok.namgi("jb_malgeotgi", mapOf("ok" to false)); return }
         kyeojim = true; silpae = 0
         semNomatch = 0; semSigan = 0; semBeorim = 0; semJal = 0; beorimMal.clear(); semGijeok = System.currentTimeMillis()
