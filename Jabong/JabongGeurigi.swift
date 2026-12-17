@@ -86,6 +86,8 @@ struct GrGarae: Codable { var si: Int; var gal: String; var mal: String? = nil }
 
 struct GrGil: Codable, Identifiable {
     var id: String
+    var dasi: Bool? = nil        // 2.504.0 (261217-I50) 전에 올렸으나 새 협회 서버에 없어 다시 올리는 길
+    var saeSeobeo: Bool? = nil   // 2.504.0 (261217-I50) 새 협회 서버에 있는 것을 확인함
     var jul: Bool?   // 2.504.0 협회로 올린 뒤 폰에 남긴 자리를 5초에 하나로 줄였음
     var sijak: Date
     var kkeut: Date?
@@ -342,11 +344,7 @@ final class JeomGeurigi: ObservableObject {
 
     init() {
         if let d = try? Data(contentsOf: JeomGeurigi.mokPail), let m = try? JSONDecoder().decode([GrGil].self, from: d) { geurinGil = m }
-        // 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 이미 올린 길은 폰에 자리를 5초에 하나만 남김 — 원본은 협회에 있음, 지도 보기는 그대로
-        if geurinGil.contains(where: { $0.olim && $0.jul != true }) {
-            for i in geurinGil.indices where geurinGil[i].olim && geurinGil[i].jul != true { JeomGeurigi.jariJulgi(&geurinGil[i]) }
-            mokJeojang()
-        }
+        // 2.504.0 (261217-I50) 올린 길의 폰 속 원본은 줄이지 않음 — 협회 나스가 랜섬웨어로 잠긴 뒤에는 폰에 남은 것이 하나뿐인 원본일 수 있음(261209-I48 의 줄이기를 거둠)
         // 그리다가 앱이 꺼졌으면 남은 길을 되살려 멈춤으로 둠 — 다시 걷기를 누르시면 이어 그림
         if let d = try? Data(contentsOf: JeomGeurigi.jigeumPail), let g = try? JSONDecoder().decode(GrGil.self, from: d), g.kkeut == nil {
             gil = g
@@ -1931,7 +1929,7 @@ final class JeomGeurigi: ObservableObject {
         if majimakId == id { majimakId = nil }
         mokJeojang()
         Girok.shared.namgi("jb_gil_jium", ["id": id, "olim": g.olim])
-        alrigi("그린 길을 지웠습니다." + (g.olim ? " 협회에 올린 길은 협회 창고에 그대로 남습니다." : ""))
+        alrigi("그린 길을 지웠습니다." + (g.olim && g.saeSeobeo == true ? " 협회에 올린 길은 협회 창고에 그대로 남습니다." : ""))
     }
 
     /// 그린 길 올리기 — 협회 서버가 걸음 잣대로 점검해 통과한 길만 점지도 창고에 넣음
@@ -1979,7 +1977,7 @@ final class JeomGeurigi: ObservableObject {
         let saeks = heum.filter { !(($0["mal"] as? String) ?? "").isEmpty }.map { ($0["saek"] as? String) ?? "빨강" }
         if (r["olim"] as? Bool) == true {
             geurinGil[i].olim = true
-            JeomGeurigi.jariJulgi(&geurinGil[i])   // 2.504.0 올린 뒤 폰에 남는 자리 줄이기(앱이 무거워지지 않게)
+            geurinGil[i].saeSeobeo = true   // 2.504.0 (261217-I50) 새 협회 서버에 있음
             // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 나스가 번호를 숫자로 줘도 놓치지 않게(부탁 다 그렸습니다 잇기)
             let seobeoBeonho = Nas.gul(r["id"])
             geurinGil[i].seobeoId = seobeoBeonho.isEmpty ? nil : seobeoBeonho
@@ -1987,6 +1985,12 @@ final class JeomGeurigi: ObservableObject {
             geurinGil[i].heumSaek = mals.isEmpty ? nil : saeks
             mokJeojang()
             if majimakId == id { majimakId = nil }
+            if g.dasi == true {   // 2.504.0 (261217-I50) 다시 올린 길 — 축하·기록판 셈 없이 조용히 다음 길로
+                Girok.shared.namgi("jb_dasi_olim", ["id": id, "seobeo": geurinGil[i].seobeoId ?? ""])
+                allim = "전에 올려 주신 길을 협회에 다시 올렸습니다. 고맙습니다."
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.motOllinOlligi() }
+                return
+            }
             Hamkke.geurimAllim(gil: g.id, geori: Int(Double(g.georeum) * g.bopok))   // 함께한 기록판은 올린 길만 셈
             Girok.shared.namgi("jb_olim", ["id": id, "seobeo": geurinGil[i].seobeoId ?? ""])
             // 2.18.0 (261010-I12, 이사장님 승인 2026-10-10) 흠이 있어도 받은 길(보완 필요)은 부탁 다 그렸습니다로 잇지 않음
@@ -2050,6 +2054,8 @@ final class JeomGeurigi: ObservableObject {
             "secs": Int((g.kkeut ?? Date()).timeIntervalSince(g.sijak)), "steps": g.georeum, "stride": g.bopok,
             "bopokMode": g.bopokMode, "pts": pts, "marks": marks, "sori": sori, "app": "ios-jabong-" + JabongPan.pan
         ]
+        if g.dasi == true { body["dasi"] = true }
+        if g.jul == true { body["jul"] = true }   // 폰에서 자리를 줄였던 길 — 협회가 걸음 기록(gs)으로 되살릴 수 있게 알림
         if let gd = try? enc.encode(g.gs ?? []), let gs = try? JSONSerialization.jsonObject(with: gd) { body["gs"] = gs }
         // 2.42.0 보폭 세 번 기록·보폭 근원, 2.41.0 말하며 걷기의 말 기록 — 협회 원본에 함께 남김
         if let bg = g.bopokGeunwon, !bg.isEmpty { body["bopokGeunwon"] = bg }
@@ -2077,13 +2083,38 @@ final class JeomGeurigi: ObservableObject {
 
     // MARK: 저장
 
-    /// 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 올린 길의 자리를 5초에 하나로 — 멈췄다 이은 자리와 마지막 자리는 꼭 남김
-    static func jariJulgi(_ g: inout GrGil) {
-        guard g.jul != true else { return }
-        let n = g.pts.count
-        g.pts = g.pts.enumerated().filter { i, p in i % 5 == 0 || p.cut != nil || i == n - 1 }.map { $0.element }
-        g.jul = true
-        Girok.shared.namgi("jb_jari_julgi", ["id": g.id, "jeon": n, "hu": g.pts.count])
+    private var dasiSalpim = false
+    /// 2.504.0 (261217-I50) 전에 올린 길이 새 협회 서버에 있는지 살펴, 없으면 폰에 남은 원본을 조용히 다시 올림(앱을 켤 때 한 번).
+    ///   서버가 「찾지 못했습니다」라고 분명히 답한 것만 — 통신이 안 되거나 서버가 쉬면 아무것도 바꾸지 않음
+    func dasiOlligiSalpigi() {
+        guard !dasiSalpim, sangtae == .swim else { return }
+        dasiSalpim = true
+        let mok = geurinGil.filter { $0.olim && $0.saeSeobeo != true && ($0.georeum >= 10 || $0.yeok != nil) }.map { ($0.id, $0.seobeoId ?? "") }
+        guard !mok.isEmpty else { return }
+        Task {
+            var eop: Set<String> = [], it: Set<String> = []
+            for (id, sid) in mok {
+                guard let d = try? await Tongsin.shared.getSae("jeom.php", ["a": "get", "id": sid.isEmpty ? "eopseum" : sid]),
+                      let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let ok = o["ok"] as? Bool else { break }
+                if ok { it.insert(id) } else if ((o["msg"] as? String) ?? "").contains("찾지 못했습니다") { eop.insert(id) }
+            }
+            let e = eop, t = it
+            await MainActor.run {
+                for i in self.geurinGil.indices {
+                    if t.contains(self.geurinGil[i].id) { self.geurinGil[i].saeSeobeo = true }
+                    if e.contains(self.geurinGil[i].id) {
+                        self.geurinGil[i].olim = false; self.geurinGil[i].dasi = true; self.geurinGil[i].seobeoId = nil
+                        self.geurinGil[i].heum = nil; self.geurinGil[i].heumSaek = nil
+                    }
+                }
+                self.mokJeojang()
+                Girok.shared.namgi("jb_dasi_olligi", ["itda": t.count, "eopda": e.count])
+                if !e.isEmpty {
+                    self.allim = "협회 서버를 새로 세워, 전에 올려 주신 길 \(e.count)개를 폰에서 다시 올립니다. 그대로 두시면 됩니다."
+                    self.motOllinOlligi()
+                }
+            }
+        }
     }
 
     func jeojang() {
@@ -2490,7 +2521,7 @@ struct GrinGilView: View {
                         }
                     }.font(.title3)
                     if jiulkka {
-                        Text("이 길을 지울까요? 폰 안의 길과 목소리 토막이 지워집니다." + (gil.olim ? " 협회에 올린 길은 그대로 남습니다." : "")).font(.title3.bold())
+                        Text("이 길을 지울까요? 폰 안의 길과 목소리 토막이 지워집니다." + (gil.olim ? (gil.saeSeobeo == true ? " 협회에 올린 길은 그대로 남습니다." : " 이 길은 협회 서버에 아직 없을 수 있어, 지우시면 되찾지 못할 수 있습니다.") : "")).font(.title3.bold())
                         Button("네 — 이 길 지우기") { jiulkka = false; g.jiugi(id); dismiss() }.buttonStyle(KeunDanchu())
                         Button("아니오 — 지우지 않기") { jiulkka = false }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["아니오"])
                     } else {

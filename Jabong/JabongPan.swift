@@ -3,11 +3,15 @@ import Foundation
 
 enum JabongPan {
     static let pan = "2.504.0"
-    static let bild = "261217-I49"
+    static let bild = "261217-I50"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.504.0", bild: "261217-I50", nal: "2026-12-17", naeyong: [
+            "★폰 속 원본 지키기 — 올린 길의 폰 속 자리를 5초에 하나로 줄이던 것(12-09)을 거둠. 협회 나스가 랜섬웨어로 잠겨 폰에 남은 것이 하나뿐인 원본일 수 있음",
+            "전에 올린 길이 새 협회 서버에 없으면 앱을 켤 때 폰에 남은 길을 저절로 다시 올림(서버가 없다고 분명히 답한 것만). 길을 지울 때 협회 서버에 아직 없을 수 있으면 미리 알림. 도움말 고침"
+        ]),
         Gochim(pan: "2.504.0", bild: "261217-I49", nal: "2026-12-17", naeyong: [
             "길눈 2.504.0과 같은 날 같은 판으로 지음(이사장님 지시 12-17)",
             "영상통화 받기 — 부름을 건네는 협회 서버가 쉬는 동안에는 「받고 있음」이라고 하지 않고 지금은 울리지 않는다고 알림. 점지도 그리기와 올리기는 그대로"

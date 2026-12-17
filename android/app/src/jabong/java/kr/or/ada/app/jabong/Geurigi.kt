@@ -207,10 +207,7 @@ object Geurigi {
         if (ctx != null) return
         ctx = c.applicationContext
         try { mokPail()?.takeIf { it.exists() }?.let { geurinGil = JSONArray(it.readText()) } } catch (e: Exception) {}
-        // 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 이미 올린 길은 폰에 자리를 5초에 하나만 남김 — 원본은 협회에 있음, 지도 보기는 그대로
-        var julim = false
-        for (i in 0 until geurinGil.length()) { val o = geurinGil.optJSONObject(i) ?: continue; if (o.optBoolean("olim", false) && !o.optBoolean("jul", false)) { jariJulgi(o); julim = true } }
-        if (julim) mokJeojang()
+        // 2.504.0 (261217-A49, 아이폰 I50과 같음) 올린 길의 폰 속 원본은 줄이지 않음 — 협회 나스가 랜섬웨어로 잠긴 뒤에는 폰에 남은 것이 하나뿐인 원본일 수 있음
         try {
             val f = jigeumPail()
             if (f != null && f.exists()) {
@@ -786,14 +783,42 @@ object Geurigi {
         }
     }
 
-    /** 2.504.0 (이사장님 승인 2026-12-09 21시 「1」) 올린 길의 자리를 5초에 하나로 — 멈췄다 이은 자리와 마지막 자리는 꼭 남김 */
-    private fun jariJulgi(o: JSONObject) {
-        if (o.optBoolean("jul", false)) return
-        val p = o.optJSONArray("pts") ?: return
-        val n = p.length(); val sae = JSONArray()
-        for (i in 0 until n) { val j = p.optJSONObject(i) ?: continue; if (i % 5 == 0 || j.has("cut") || i == n - 1) sae.put(j) }
-        o.put("pts", sae); o.put("jul", true)
-        Girok.namgi("jb_jari_julgi", mapOf("id" to o.optString("id"), "jeon" to n, "hu" to sae.length()))
+    private var dasiSalpim = false
+    /** 2.504.0 (261217-A49, 아이폰 I50과 같음) 전에 올린 길이 새 협회 서버에 있는지 살펴, 없으면 폰에 남은 원본을 조용히 다시 올림(앱을 켤 때 한 번).
+     *  서버가 「찾지 못했습니다」라고 분명히 답한 것만 — 통신이 안 되거나 서버가 쉬면 아무것도 바꾸지 않음 */
+    fun dasiOlligiSalpigi() {
+        if (dasiSalpim || sangtae != Sangtae.SWIM) return
+        dasiSalpim = true
+        val mok = ArrayList<Pair<String, String>>()
+        for (i in 0 until geurinGil.length()) {
+            val o = geurinGil.optJSONObject(i) ?: continue
+            if (o.optBoolean("olim", false) && !o.optBoolean("saeSeobeo", false) && (o.optInt("georeum", 0) >= 10 || o.has("yeok"))) mok.add(o.optString("id") to o.optString("seobeoId"))
+        }
+        if (mok.isEmpty()) return
+        Thread {
+            val eop = HashSet<String>(); val it0 = HashSet<String>()
+            for ((id, sid) in mok) {
+                val t = JbTongsin.getText("jeom.php", mapOf("a" to "get", "id" to sid.ifEmpty { "eopseum" })) ?: break
+                val j = try { JSONObject(t) } catch (e: Exception) { break }
+                if (!j.has("ok")) break
+                if (j.optBoolean("ok", false)) it0.add(id) else if (j.optString("msg").contains("찾지 못했습니다")) eop.add(id)
+            }
+            main.post {
+                for (i in 0 until geurinGil.length()) {
+                    val o = geurinGil.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id in it0) o.put("saeSeobeo", true)
+                    if (id in eop) { o.put("olim", false); o.put("dasi", true); o.remove("seobeoId"); o.remove("heum"); o.remove("heumSaek") }
+                }
+                mokJeojang()
+                Girok.namgi("jb_dasi_olligi", mapOf("itda" to it0.size, "eopda" to eop.size))
+                if (eop.isNotEmpty()) {
+                    allim = "협회 서버를 새로 세워, 전에 올려 주신 길 ${eop.size}개를 폰에서 다시 올립니다. 그대로 두시면 됩니다."
+                    bakkwim?.invoke()
+                    motOllinOlligi()
+                }
+            }
+        }.start()
     }
 
     /** 2.21.0 지도에 보낼 것 — 지금 그리는 길 */
@@ -1514,7 +1539,7 @@ object Geurigi {
         if (majimakId == id) majimakId = null
         mokJeojang()
         Girok.namgi("jb_gil_jium", mapOf("id" to id, "olim" to j.optBoolean("olim", false)))
-        alrigi("그린 길을 지웠습니다." + if (j.optBoolean("olim", false)) " 협회에 올린 길은 협회 창고에 그대로 남습니다." else "")
+        alrigi("그린 길을 지웠습니다." + if (j.optBoolean("olim", false) && j.optBoolean("saeSeobeo", false)) " 협회에 올린 길은 협회 창고에 그대로 남습니다." else "")
     }
 
     /** 그린 길 올리기 — 협회 서버가 걸음 잣대로 점검해 통과한 길만 점지도 창고에 넣음 */
@@ -1571,9 +1596,16 @@ object Geurigi {
         for (i in 0 until heum.length()) { val h = heum.optJSONObject(i) ?: continue; val m = h.optString("mal"); if (m.isNotEmpty()) { mals.put(m); saeks.put(h.optString("saek", "빨강")) }; if (h.optString("saek") == "빨강") ppal++ }
         val malMok = JbBowan.jjalgeMal((0 until mals.length()).map { mals.optString(it) })   // 2.39.0 (261126, 이사장님 지시) 고칠 곳을 끝없이 읽지 않음 — 가짓수와 앞의 두 가지만
         if (r.optBoolean("olim", false)) {
-            o.put("olim", true); jariJulgi(o); o.put("seobeoId", r.optString("id")); if (mals.length() > 0) { o.put("heum", mals); o.put("heumSaek", saeks) } else { o.remove("heum"); o.remove("heumSaek") }
+            o.put("olim", true); o.put("saeSeobeo", true); o.put("seobeoId", r.optString("id")); if (mals.length() > 0) { o.put("heum", mals); o.put("heumSaek", saeks) } else { o.remove("heum"); o.remove("heumSaek") }
             mokJeojang()
             if (majimakId == id) majimakId = null
+            if (g.optBoolean("dasi", false)) {   // 2.504.0 (261217-A49) 다시 올린 길 — 축하·기록판 셈 없이 조용히 다음 길로
+                Girok.namgi("jb_dasi_olim", mapOf("id" to id, "seobeo" to r.optString("id")))
+                allim = "전에 올려 주신 길을 협회에 다시 올렸습니다. 고맙습니다."
+                bakkwim?.invoke()
+                main.postDelayed({ motOllinOlligi() }, 1000)
+                return
+            }
             Hamkke.geurimAllim(g.optString("id"), (g.optInt("georeum", 0) * g.optDouble("bopok", Seoljeong.bopok)).toInt())   // 함께한 기록판은 올린 길만 셈
             Girok.namgi("jb_olim", mapOf("id" to id, "seobeo" to r.optString("id")))
             // 2.19.0 (261010-A15, 이사장님 승인 2026-10-10) 흠이 있어도 받은 길(보완 필요)은 부탁 다 그렸습니다로 잇지 않음
@@ -1646,6 +1678,8 @@ object Geurigi {
         g.optJSONArray("malgirok")?.takeIf { it.length() > 0 }?.let { b.put("malgirok", it) }
         g.optJSONObject("yeok")?.let { b.put("yeok", it) }   // 2.45.0 (자봉 6단계) 지하철역 안 토막 — 협회가 역 단위로 모음
         b.put("app", "android-jabong-" + JabongPan.pan)
+        if (g.optBoolean("dasi", false)) b.put("dasi", true)
+        if (g.optBoolean("jul", false)) b.put("jul", true)   // 폰에서 자리를 줄였던 길 — 협회가 걸음 기록(gs)으로 되살릴 수 있게 알림
         // 2.21.0 AI 밑그림과 견준 것 — 협회 점검에 참고로만(점지도에는 싣지 않음)
         g.optJSONObject("mit")?.let { m ->
             val mo = JSONObject().put("geori", m.optInt("geori")).put("kkeok", m.optJSONArray("kkeok")?.length() ?: 0)

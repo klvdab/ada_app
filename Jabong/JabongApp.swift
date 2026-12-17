@@ -22,7 +22,7 @@ final class JabongAppDelegate: NSObject, UIApplicationDelegate {
         Allimjang.shared.jeonghagi(beonho: "jabong", ireum: "길눈 점지도")   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         JabongYeongsang.shared.olligi()   // 다음 판 — 못 올린 역 안 동영상(와이파이에서만, 와이파이에 이어지면 저절로)
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { JeomGeurigi.shared.motOllinOlligi(); JabongYeongsang.shared.olligi() }   // 다음 판 — 못 올린 길·동영상 저절로
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { JeomGeurigi.shared.motOllinOlligi(); DispatchQueue.main.asyncAfter(deadline: .now() + 6) { JeomGeurigi.shared.dasiOlligiSalpigi() }; JabongYeongsang.shared.olligi() }   // 다음 판 — 못 올린 길·동영상 저절로
         }
         JabongBonche.shared.sijak()
         return true

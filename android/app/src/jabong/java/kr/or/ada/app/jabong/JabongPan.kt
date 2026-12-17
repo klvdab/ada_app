@@ -4,11 +4,15 @@ package kr.or.ada.app.jabong
 
 object JabongPan {
     const val pan = "2.504.0"
-    const val bild = "261217-A48"
+    const val bild = "261217-A49"
 
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261217-A49", "2026-12-17", listOf(
+            "★폰 속 원본 지키기 — 올린 길의 폰 속 자리를 5초에 하나로 줄이던 것(12-09)을 거둠. 협회 나스가 랜섬웨어로 잠겨 폰에 남은 것이 하나뿐인 원본일 수 있음",
+            "전에 올린 길이 새 협회 서버에 없으면 앱을 켤 때 폰에 남은 길을 저절로 다시 올림(서버가 없다고 분명히 답한 것만). 길을 지울 때 협회 서버에 아직 없을 수 있으면 미리 알림. 도움말 고침",
+        )),
         Gochim("2.504.0", "261217-A48", "2026-12-17", listOf(
             "길눈 2.504.0과 같은 날 같은 판으로 지음(이사장님 지시 12-17, 아이폰 261217-I49와 같음)",
             "이름을 아이폰과 같이 「긴급통화」에서 「영상통화」로 맞춤(이사장님 결정 12-04)",
