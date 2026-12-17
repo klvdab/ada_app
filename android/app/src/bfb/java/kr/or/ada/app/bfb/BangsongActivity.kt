@@ -270,7 +270,7 @@ class BangsongActivity : Activity() {
 
     /** 한 번 알릴 말 — 프로그램 말소리가 켜져 있으면 말로, 아니면 낭독기에 */
     private fun allim(t: String) {
-        if (malsoriOn && ttsDoem) { try { kr.or.ada.app.SoriJurim.malhagi(tts, t, "lvd") } catch (_: Exception) { }   // 2.19.0 만지면 남은 말을 10%로 }
+        if (malsoriOn && ttsDoem) { try { kr.or.ada.app.SoriJurim.malhagi(tts, t, "lvd") } catch (_: Exception) { } }   // 2.19.0 만지면 남은 말을 10%로
         else if (::mom.isInitialized) mom.announceForAccessibility(t)
     }
 
