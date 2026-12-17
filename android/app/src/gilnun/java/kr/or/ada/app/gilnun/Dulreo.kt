@@ -384,7 +384,7 @@ object Dulreo {
     /** 사진 읽어 주기 — mode: boki(보기), jasehi(자세히). (되었나, 말) */
     fun sajin(jpeg: ByteArray, mode: String, kkeut: (Boolean, String) -> Unit) {
         DrNet.sajinBonaegi("https://lvd.ada.or.kr/jeom/sajin.php", mode, jpeg) { o ->
-            if (o == null) { kkeut(false, "사진을 보내지 못했습니다. 통신을 확인하시고 다시 해 보십시오."); return@sajinBonaegi }
+            if (o == null) { kkeut(false, if (Tongsin.yeongyeol) "사진을 읽어 주는 협회 서버가 지금 쉬고 있습니다. 폰에는 문제가 없습니다." else "인터넷이 끊겨 사진을 보내지 못했습니다. 통신을 확인하시고 다시 해 보십시오."); return@sajinBonaegi }
             val m = Jeomjido.gul(o, "mal")
             kkeut(o.optBoolean("ok", false), if (m.isEmpty()) "읽지 못했습니다." else m)
         }

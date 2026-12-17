@@ -29,7 +29,10 @@ if not b: print("낼 빌드가 없거나 아직 처리 중 — 내지 않음"); 
 if not SAE: print("새로운 기능 글이 없음 — 내지 않음"); sys.exit(1)
 GO = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 v = next((x for x in vs if x["attributes"]["appStoreState"] in GO), None)
-at = {"versionString": PAN, "releaseType": "AFTER_APPROVAL"}   # 통과하면 바로 출시 — 이사장님 결정 12-01
+CHULSI = os.environ.get("CHULSI") or "MANUAL"   # MANUAL = 통과해도 저절로 나가지 않음(12-18 점검단 확인 뒤), AFTER_APPROVAL = 통과하면 바로 출시
+if CHULSI not in ("MANUAL", "AFTER_APPROVAL"): print("출시 방식이 틀림"); sys.exit(1)
+at = {"versionString": PAN, "releaseType": CHULSI}
+print("출시 방식", CHULSI)
 if v: mal("PATCH", "appStoreVersions/" + v["id"], mom={"data": {"type": "appStoreVersions", "id": v["id"], "attributes": at}})
 else: v = mal("POST", "appStoreVersions", mom={"data": {"type": "appStoreVersions", "attributes": dict(at, platform="IOS"), "relationships": {"app": {"data": {"type": "apps", "id": A}}}}})["data"]
 mal("PATCH", "appStoreVersions/%s/relationships/build" % v["id"], mom={"data": {"type": "builds", "id": b[0]["id"]}})

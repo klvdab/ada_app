@@ -21,6 +21,9 @@ on:
       saeroun:
         description: "(길눈) 새로운 기능 글(줄바꿈은 역빗금 n)"
         default: ""
+      chulsi:
+        description: "(길눈) 출시 방식 — MANUAL(수동) 또는 AFTER_APPROVAL(통과하면 바로)"
+        default: "MANUAL"
 permissions:
   contents: read
 jobs:
@@ -141,4 +144,5 @@ jobs:
           BILD: ${{ github.event.inputs.bild }}
           BOGI: ${{ github.event.inputs.bogi }}
           SAEROUN: ${{ github.event.inputs.saeroun }}
+          CHULSI: ${{ github.event.inputs.chulsi }}
         run: python3 tools/pan_jechul.py

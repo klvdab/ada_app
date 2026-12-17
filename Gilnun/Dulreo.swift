@@ -229,7 +229,7 @@ enum Dulreo {
         s("\r\n--\(gyeong)--\r\n")
         guard let d = await Tongsin.shared.postYangsik("sajin.php", b, "multipart/form-data; boundary=\(gyeong)"),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
-            return (false, "사진을 보내지 못했습니다. 통신을 확인하시고 다시 해 보십시오.")
+            return (false, Tongsin.shared.yeongyeol ? "사진을 읽어 주는 협회 서버가 지금 쉬고 있습니다. 폰에는 문제가 없습니다." : "인터넷이 끊겨 사진을 보내지 못했습니다. 통신을 확인하시고 다시 해 보십시오.")
         }
         return ((o["ok"] as? Bool) == true, (o["mal"] as? String) ?? "읽지 못했습니다.")
     }
