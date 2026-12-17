@@ -13,6 +13,8 @@
 //   기준을 바꿀 때는 아래 Gijun 한곳만 고치면 됨.
 import CoreImage
 import Foundation
+import AVFoundation
+import UIKit
 
 enum JangmyeonSangtae: String {
     case joeum = "좋음"
@@ -50,6 +52,7 @@ final class JangmyeonPumjil {
     private var jigeum: JangmyeonSangtae = .joeum
     private var malhan: JangmyeonSangtae = .joeum
     private var nappeunSijak: Date?
+    private var malhanTtae = Date.distantPast   // 0.4.4 어두움을 다시 알린 때(30초마다)
 
     // 잰 것(기록용)
     private(set) var georeunSu = 0
@@ -65,6 +68,16 @@ final class JangmyeonPumjil {
         let (s, gap) = JangmyeonPumjil.sangtae(ci, hoesaek16, ctx)
         majimakGap = gap
         let ji = Date()
+        // 0.4.4 (261217 새방클, 이사장님 승인 「고치는거 승인이야. 손전등을 켜기만하면 않돼고 끄는것까지」) 어두우면 폰 손전등을 켜고, 밝아지면 끔
+        switch Sonjeondeung.shared.jaegi(s, nappeunSijak.map { ji.timeIntervalSince($0) } ?? 0) {
+        case .salpim: return (false, nil)                       // 손전등을 잠깐 끄고 둘레 밝기를 보는 중 — 이 장면은 보내지 않음
+        case .kyeom:                                             // 방금 켬 — 어둡다는 말 대신 켰다고 알림
+            malhan = .eodum; jigeum = .eodum; malhanTtae = ji
+            Girok.shared.namgi("bogi_pumjil", ["sangtae": "어두움", "gap": gap, "sonjeondeung": true])
+            return (false, "어두워서 폰 손전등을 켰습니다. 밝아지면 저절로 끕니다")
+        case .kkeum(let m): if let m = m { return (s == .joeum, m) }
+        case .geudaero: break
+        }
         if s == .joeum {
             nappeunSijak = nil
             jigeum = .joeum
@@ -80,8 +93,14 @@ final class JangmyeonPumjil {
         if nappeunSijak == nil { nappeunSijak = ji }
         if malhan != s, ji.timeIntervalSince(nappeunSijak!) >= Gijun.malGidaryeo {
             malhan = s
+            malhanTtae = ji
             Girok.shared.namgi("bogi_pumjil", ["sangtae": s.rawValue, "gap": gap])
             return (false, s.mal)
+        }
+        // 0.4.4 (261217 이사장님 시험: 새벽 모의 안경이 「아무 반응이 없다」 — 어둡다는 말을 한 번만 해서 놓치심) 어두운 동안은 30초마다 다시 알림
+        if s == .eodum, malhan == .eodum, ji.timeIntervalSince(malhanTtae) >= 30 {
+            malhanTtae = ji
+            return (false, Sonjeondeung.shared.kyeojim ? "손전등을 켰는데도 너무 어둡습니다. 불을 켜거나 밝은 곳으로 가 주십시오" : "아직 너무 어두워 볼 수 없습니다. 불을 켜거나 밝은 곳으로 가 주십시오")
         }
         return (false, nil)
     }
@@ -136,5 +155,87 @@ final class JangmyeonPumjil {
         }
         let p = hap / su
         return jegop / su - p * p
+    }
+}
+
+/// 0.4.4 폰 손전등 (261217 새방클, 이사장님 승인 「손전등을 켜기만하면 않돼고 끄는것까지 해 줘」)
+///   폰 카메라나 모의 안경(폰 뒤 카메라)으로 「보는 대로 읽기」 중 어두우면 켬. 진짜 메타 안경일 때는 폰 손전등이 쓸모없어 켜지 않고 말로만 알림.
+///   끄는 때: ①켠 지 1분마다 1.2초 끄고 둘레 밝기를 봐서 밝으면 끈 채로 두고 「밝아져 손전등을 껐습니다」 ②장면이 4초 넘게 안 들어오면(보는 대로 읽기·카메라·모의 안경을 끔) 저절로 끔 ③앱이 뒤로 가면 끔
+final class Sonjeondeung {
+    static let shared = Sonjeondeung()
+    enum Gyeol { case geudaero, kyeom, salpim, kkeum(String?) }
+
+    private(set) var kyeojim = false
+    private var kyeonTtae = Date.distantPast
+    private var salpimSijak: Date?
+    private var majimakJangmyeon = Date.distantPast
+    private var sigye: Timer?
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.kkeugi("dwiro") }
+    }
+
+    /// 폰 손전등이 장면을 밝힐 수 있는가 — 진짜 안경으로 볼 때는 아님
+    private var sseulSuInna: Bool { !(Kamera.shared.angyeongJung && !Kamera.shared.angyeongMoui) }
+
+    /// 장면 하나마다(장면 재는 줄에서) — 어두움이 이어진 초를 함께 받음
+    func jaegi(_ s: JangmyeonSangtae, _ nappeunCho: Double) -> Gyeol {
+        majimakJangmyeon = Date()
+        jikimi()
+        let ji = Date()
+        if let p = salpimSijak {
+            if ji.timeIntervalSince(p) < 1.2 { return .salpim }   // 끈 뒤 카메라 밝기가 자리 잡기를 기다림
+            salpimSijak = nil
+            if s == .eodum { deung(true); kyeonTtae = ji; return .salpim }   // 아직 어두움 — 조용히 다시 켬
+            kyeojim = false
+            Girok.shared.namgi("sonjeondeung", ["on": false, "kkadak": "balgajim"])
+            return .kkeum("둘레가 밝아져 손전등을 껐습니다")
+        }
+        guard sseulSuInna else { if kyeojim { kkeugi("angyeong") }; return .geudaero }
+        if kyeojim {
+            if ji.timeIntervalSince(kyeonTtae) >= 60 { deung(false); salpimSijak = ji; return .salpim }
+            return .geudaero
+        }
+        if s == .eodum && nappeunCho >= JangmyeonPumjil.Gijun.malGidaryeo {
+            if deung(true) {
+                kyeojim = true; kyeonTtae = ji
+                Girok.shared.namgi("sonjeondeung", ["on": true])
+                return .kyeom
+            }
+        }
+        return .geudaero
+    }
+
+    /// 끄기(장면이 끊김·앱이 뒤로 감·진짜 안경)
+    func kkeugi(_ kkadak: String) {
+        salpimSijak = nil
+        guard kyeojim else { return }
+        kyeojim = false
+        deung(false)
+        Girok.shared.namgi("sonjeondeung", ["on": false, "kkadak": kkadak])
+    }
+
+    private func jikimi() {
+        guard kyeojim, sigye == nil else { return }
+        DispatchQueue.main.async {
+            guard self.sigye == nil else { return }
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+                guard let s = self else { t.invalidate(); return }
+                if !s.kyeojim && s.salpimSijak == nil { t.invalidate(); s.sigye = nil; return }
+                if Date().timeIntervalSince(s.majimakJangmyeon) > 4 { s.kkeugi("jangmyeon_eopseum"); t.invalidate(); s.sigye = nil }
+            }
+        }
+    }
+
+    @discardableResult
+    private func deung(_ on: Bool) -> Bool {
+        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back), d.hasTorch else { return false }
+        do {
+            try d.lockForConfiguration()
+            if on { if d.isTorchAvailable { try d.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel) } else { d.unlockForConfiguration(); return false } }
+            else { d.torchMode = .off }
+            d.unlockForConfiguration()
+            return true
+        } catch { return false }
     }
 }

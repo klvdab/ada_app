@@ -41,11 +41,16 @@ DispatchQueue.main.async { f(j) }
 }
 
 /// 비밀번호 확인 — 서버에 비밀번호가 아직 없으면 처음 넣은 숫자 4자리가 비밀번호가 됨
-static func jeom(_ k: String, _ f: @escaping (Bool) -> Void) {
+/// 0.4.4 (261217 새방클, 이사장님 승인) 셋으로 나눠 돌려줌 — 참: 맞음, 거짓: 서버가 틀렸다고 답함, nil: 서버에 닿지 못함(인터넷·서버 문제)
+///   전에는 닿지 못해도 「틀림」으로 쳐서, 바르게 넣어도 「맞지 않습니다」가 되고 저장한 번호까지 지워졌음(261217 새벽 일곱 번 틀림)
+static func jeom(_ k: String, _ f: @escaping (Bool?) -> Void) {
 var r = URLRequest(url: juso("jeom", k))
 r.timeoutInterval = 15
 r.cachePolicy = .reloadIgnoringLocalCacheData
-URLSession.shared.dataTask(with: r, completionHandler: bannae { j in f((j?["ok"] as? Bool) == true) }).resume()
+URLSession.shared.dataTask(with: r, completionHandler: bannae { j in
+guard let j = j, let ok = j["ok"] as? Bool else { f(nil); return }
+f(ok)
+}).resume()
 }
 
 private static func mojum(_ k: String, _ a: String, _ kan: [String: String], _ sajin: Data?, _ f: @escaping ([String: Any]?) -> Void) {

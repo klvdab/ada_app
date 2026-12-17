@@ -89,6 +89,12 @@ final class KameraNun: NSObject, ARSessionDelegate {
 
     /// 카메라 눈 켜기 — 다른 카메라 눈은 끔(카메라 눈은 한 번에 한 가지만)
     func kyeogi(_ i: KameraIl, chatneun: (String, [String])? = nil) {
+        // 0.4.4 (261217 새방클, 이사장님 승인) 모의 안경이 폰 뒤 카메라를 쓰는 동안 문 찾기·발 앞 알림이 카메라를 빼앗지 않게
+        if (i == .mun || i == .teok) && Kamera.shared.angyeongJung && Kamera.shared.angyeongMoui {
+            mal("모의 안경이 폰 뒤 카메라를 쓰고 있어 \(i.ireum)는 지금 쓸 수 없습니다. 모의 안경을 끈 뒤 다시 말씀해 주십시오.", true)
+            Girok.shared.namgi("kameranun_makhim", ["il": i.rawValue, "moui": true])
+            return
+        }
         let ap = il
         if ap != nil && ap != i { kkeugi(malHagi: false) }
         if ap == i && i != .geulChatgi { mal("이미 \(i.ireum) 중입니다. 그만하시려면 그만이라고 말씀하십시오.", true); return }

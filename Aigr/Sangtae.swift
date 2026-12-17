@@ -184,8 +184,28 @@ Sori.shared.allim(t)
 
 func cheoeum() {
 guard !K.isEmpty else { return }
-Seobeo.jeom(K) { ok in
-if ok { self.bimilOK = true; self.kameraJunbi() } else { self.K = ""; UserDefaults.standard.removeObject(forKey: "aigrK") }
+// 0.4.4 저장한 번호가 있으면 먼저 들여보내고(서버에 닿지 않아도 폰 안 기능은 쓰시게) 뒤에서 확인
+bimilOK = true
+kameraJunbi()
+bimilHwagin(0)
+}
+
+/// 0.4.4 저장한 번호를 서버에 확인 — 진짜로 틀렸다는 답일 때만 지움, 닿지 못하면 30초 뒤 다시(다섯 번까지)
+private func bimilHwagin(_ beon: Int) {
+let k0 = K
+guard !k0.isEmpty else { return }
+Seobeo.jeom(k0) { ok in
+guard self.K == k0 else { return }
+if ok == true { return }
+if ok == false {
+self.K = ""; UserDefaults.standard.removeObject(forKey: "aigrK")
+self.bimilOK = false
+self.allim("시험 비밀번호가 바뀌었습니다. 새 번호를 넣어 주십시오.")
+Girok.shared.namgi("bimil_bakkwim")
+return
+}
+Girok.shared.namgi("bimil_seobeo_mot", ["beon": beon])
+if beon < 5 { DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self.bimilHwagin(beon + 1) } }
 }
 }
 
@@ -193,16 +213,20 @@ func bimilNeoki(_ beonho: String) {
 let b = beonho.filter { $0.isNumber }
 guard b.count == 4 else { allim("숫자 4자리를 넣어 주십시오."); return }
 Seobeo.jeom(b) { ok in
-if ok {
+if ok == true {
 self.K = b
 UserDefaults.standard.set(b, forKey: "aigrK")
 self.bimilOK = true
 self.allim("들어왔습니다. 찍고 해설 받기 단추를 누르거나, 말로 찍기를 켜 주십시오.")
 Girok.shared.namgi("bimil_ok")
 self.kameraJunbi()
-} else {
+} else if ok == false {
 self.allim("비밀번호가 맞지 않습니다. 다시 넣어 주십시오.")
 Girok.shared.namgi("bimil_teullim")
+} else {
+// 0.4.4 서버에 닿지 못함 — 틀렸다고 하지 않음
+self.allim("서버에 닿지 못했습니다. 인터넷이 되는지 살펴본 뒤 다시 넣어 주십시오. 번호가 맞는지는 아직 확인하지 못했습니다.")
+Girok.shared.namgi("bimil_seobeo_mot", ["neoki": true])
 }
 }
 }
