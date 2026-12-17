@@ -249,7 +249,7 @@ final class Malsori {
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
         let u = AVSpeechUtterance(string: t)
         u.voice = AVSpeechSynthesisVoice(language: "ko-KR")
-        synth.speak(u)
+        SoriJurim.shared.malhagi(synth, u)   // 1.24.0 만지면 남은 말을 10%로
     }
 }
 

@@ -202,7 +202,7 @@ class WebHwamyeon : Activity() {
         // 2.15.1 (261203-L26, 새방클, 이사장님 지적 261203) 톡백으로 화면을 만지면 TV·라디오(웹) 소리를 10퍼센트로, 6초 동안 만지지 않으면 되돌림
         mom.accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {
             override fun onRequestSendAccessibilityEvent(host: android.view.ViewGroup, child: android.view.View, event: android.view.accessibility.AccessibilityEvent): Boolean {
-                if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) Deut.manjimTtae = System.currentTimeMillis()
+                if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) { Deut.manjimTtae = System.currentTimeMillis(); kr.or.ada.app.SoriJurim.manjim(minOf(7.0, 0.8 + (event.text.joinToString("").length + (event.contentDescription?.length ?: 0)) * 0.075) + 2) }   // 2.19.0 (261217) 모든 앱 같은 10% 잣대
                 return super.onRequestSendAccessibilityEvent(host, child, event)
             }
         }

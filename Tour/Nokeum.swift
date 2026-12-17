@@ -153,6 +153,7 @@ final class Deutgi: ObservableObject {
     @Published private(set) var jigeum = ""     // 듣는 파일 이름
     private var p: AVPlayer?
     private var kkeutGwan: NSObjectProtocol?
+    private var jurimId: UUID?   // 1.7.0 소리 10% 줄이기
     func deutgi(kosId: String, f: String) async {
         if jigeum == f { meomchum(); return }
         meomchum()
@@ -166,6 +167,8 @@ final class Deutgi: ObservableObject {
             Task { @MainActor in Deutgi.shared.jigeum = "" }
         }
         jigeum = f
+        p?.volume = SoriJurim.shared.gyesu   // 1.7.0 (261217) 화면을 만지면 10%
+        if jurimId == nil { jurimId = SoriJurim.shared.butigi { [weak self] g in MainActor.assumeIsolated { self?.p?.volume = g } } }
         p?.play()
     }
     func meomchum() {

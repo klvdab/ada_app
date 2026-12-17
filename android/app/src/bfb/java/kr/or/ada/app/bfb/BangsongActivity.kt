@@ -39,7 +39,7 @@ import java.util.Locale
 class BangsongActivity : Activity() {
 
     companion object {
-        const val PAN = "2.18.0"   // 2.18.0(261216-L29) 알림장(새방클, 이사장님 승인 261216 「1」). 2.17.0(261216-L28) 영화해설(폰이 영화 소리를 듣고 해설을 맞춤, 마이크는 영화해설 화면에서만) 첫 화면에 더함. 방송 알림을 문자 대신 폰 알림으로 — 더 보기 「방송 알림 받기」를 켜 두면 앱을 닫아도 새로 열린 현장영상해설·TV해설방송을 알림(새방클, 이사장님 승인 261215 「1」). 2.16.0(261203-L27) 행사장 근처 저절로 연결 — LVD 송출 앱이 남긴 행사장 자리 150미터 안이면 「현장영상해설 방송 연결」을 누른 것처럼 붙음, 위치는 폰 안에서만(새방클, 이사장님 승인 261203 「지금 넣자」). 2.15.1(261203-L26) 261203 이사장님 시험 뒤 — 현장영상해설 방송 연결 단추 한 번으로 행사장 와이파이와 방송 연결(설정 앱으로 보내지 않음), TV방송으로도 돌아가기, 바뀌기·돌아가기 30초 안, 만지면 라디오·TV 소리 10퍼센트, 입장 번호는 그날만, 라디오 기록. 이전 2.15.0(261202-L25) 261202 앱을 켤 때 조용히(저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만), 화면을 만지면 대기 소리 작게(새방클, 이사장님 승인 「1」). 2.14.1(261129-L24) 영상 화면 「연결이 약합니다」를 사실대로, 「잇다」를 「연결」로, 카메라를 못 쓸 때 「지금은 소리만」(새방클, 이사장님 승인 261129 「1」). 2.14.0(261128-L23) 첫 화면에 「TV방송 보기」 — 아이폰·웹과 같게(새방클, 이사장님 승인 261128 「1」). 2.13.1(261128-L22) 영상 묶음이 없으면 소리부터, 준비되면 저절로 영상 화면. 2.13.0(261126-L21) 첫 화면에 「라디오와 화면해설방송 듣기」·「아까 듣던 ○○ 다시 듣기」, 라디오를 듣다가 현장영상해설 방송이 열리면 앱 듣기로 돌아와 곧바로 들려 드림(새방클, 이사장님 지시 261126 「웹과 앱을 동일하게」). 2.12.1(261126-L20) 도움말에 짧은 주소 항목(새방클, 이사장님 승인 261126). 2.12.0(261123-L19) 해설 소리 따로 줄기를 들음 — 영상이 밀려도 해설은 안 끊김, 첫 화면에 지금 나가는 인터넷 방송 목록을 늘 두고 누르면 곧바로(영상은 영상 화면으로), 더 보기 인터넷 방송 목록도 첫 화면 목록으로(새방클, 이사장님 승인 261123 「1」). 2.11.3(261116-L18) 영상이 준비되면 영상 화면을 저절로 엶(새방클, 대표님 지시 261116). 2.11.2(261116-L17) 인터넷 방송이 짧은 끊김으로 8초 넘게 늦어지면 같은 방송에 다시 붙어 앞으로 당김(새방클, 대표님 지시 261116 「모든 기능 점검」). 2.11.1(261115-L16) 플 와이파이에 붙어 있어도 플에 송출이 10초 넘게 없고 인터넷 방송이 나가고 있으면 인터넷 방송을 들려 드리고, 행사장 해설이 시작되면 현장 방송으로 돌아감(새방클, 이사장님 승인 261115 「1」). 2.11.0(261105-L15) 대기 안내와 대기 음악. 2.10.0(261104-L14) 알림 소리에 끊기지 않게, 점검 듣기, 방해 금지 단추 / 2.9.0: 2.9.0(261104-L13) 플이 바쁠 때도 현장 방송을 놓치지 않게 3초까지 기다림 / 2.8.0: 2.8.0(261028-L12) 입장 번호와 행운권 추첨 — 첫 화면 「내 입장 번호」, 행사장에서 듣는 동안 번호를 알리고 당첨되면 진동·알림·말로(새방클, 이사장님 승인 2026-10-28 「1」). 2.7.0(261026-L11) 오푸스(시험) — 송출이 오푸스도 내보내면 저절로 오푸스로 듣고, 없으면 지금 방식(새방클, 이사장님 승인 2026-10-26). 2.6.1(261026-L10) 현장영상해설 소리 더 크게(보통·두 배·네 배, 새방클, 이사장님 지시 2026-10-26). 2.6.0(261025-L9) 한 번에 듣기 — 송출 앱이 만든 엔에프시 태그·큐알로 앱이 열리고 행사장 와이파이에 붙어 곧바로 들림(새방클, 이사장님 승인 2026-10-25). 2.5.1(261025-L8) 인터넷 없는 행사장 와이파이 붙잡기 — 모바일 데이터를 끄지 않아도 BYOD 방송이 연결됨(새방클, 이사장님 승인 2026-10-25). 2.5.0(261024-L7) 대조표 미진한 부분 고치기(새방송클, 이사장님 지시 2026-10-24) — 인터넷 방송 영상으로 보기(늦게 들어와도). 2.4.1(261023-L6) 이용 기록 — 듣기 상태가 바뀔 때마다 협회 서버에 남김(새방클, 이사장님 지시 2026-10-22). 2.4.0(261023-L5) 아이피타임 방식 BYOD 방송도 저절로 찾아 들음(와이파이 안에서 8080번 문을 연 LVD 송출 폰 찾기, 찾은 자리 기억), 도움말 두 항목(새방클, 이사장님 지시 2026-10-23). 2.3.0(261019-L4) 다시 듣기 내려받기를 앱 안에서(소리 mp3 두 가지·받아쓰기 글, 와이파이가 아니면 데이터 크기를 먼저 여쭘), 다시 듣기도 화면 잠가도 이어지고 전화 오면 멈춤, BYOD 방송 이름, 도움말 네 항목 더함(방클, 이사장님 결정 2026-10-19). 2.2.0(261018-L3) LVD 방송 정리 — 지금 현장영상해설 듣기 하나로(행사장이면 현장 방송, 아니면 인터넷 방송을 앱 안에서), TV해설방송 듣기·다시 듣기 첫 화면, 방송 알림 받기, 그 밖에 들을 거리(방클, 이사장님 승인 「1」). 2.1.0(261016-L2) 더 보기에 TV해설방송 듣기·TV방송·라디오방송, 「인터넷 생방송 듣기」로 이름 줄임, 앱 안 누리집 화면의 겹친 뒤로 감춤(방클, 이사장님 승인 「1」). 2.0.0(261015-L1) LVD 방송 첫 판(배프 웹 껍데기 1.2.1의 뒤를 이음) — 배프 웹 껍데기를 속까지 앱으로: 행사장 와이파이 저절로 붙기와 저절로 듣기, 도움 요청, 화면 잠가도 듣기, 통화 때 멈춤, 벗어나면 알림, 같은 폰 LVD 송출과 부딪치지 않기, 인터넷 생방송·다시 듣기, 도움말, 새 판 알림(방송클, 이사장님 승인 「1」)
+        const val PAN = "2.19.0"   // 2.19.0(261217-L30) 소리 10% 줄이기(만지면 모든 소리 10%, 남은 말도 10%로 이어 말함)·첫 화면 TV 해설 방송 알림. 2.18.0(261216-L29) 알림장(새방클, 이사장님 승인 261216 「1」). 2.17.0(261216-L28) 영화해설(폰이 영화 소리를 듣고 해설을 맞춤, 마이크는 영화해설 화면에서만) 첫 화면에 더함. 방송 알림을 문자 대신 폰 알림으로 — 더 보기 「방송 알림 받기」를 켜 두면 앱을 닫아도 새로 열린 현장영상해설·TV해설방송을 알림(새방클, 이사장님 승인 261215 「1」). 2.16.0(261203-L27) 행사장 근처 저절로 연결 — LVD 송출 앱이 남긴 행사장 자리 150미터 안이면 「현장영상해설 방송 연결」을 누른 것처럼 붙음, 위치는 폰 안에서만(새방클, 이사장님 승인 261203 「지금 넣자」). 2.15.1(261203-L26) 261203 이사장님 시험 뒤 — 현장영상해설 방송 연결 단추 한 번으로 행사장 와이파이와 방송 연결(설정 앱으로 보내지 않음), TV방송으로도 돌아가기, 바뀌기·돌아가기 30초 안, 만지면 라디오·TV 소리 10퍼센트, 입장 번호는 그날만, 라디오 기록. 이전 2.15.0(261202-L25) 261202 앱을 켤 때 조용히(저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만), 화면을 만지면 대기 소리 작게(새방클, 이사장님 승인 「1」). 2.14.1(261129-L24) 영상 화면 「연결이 약합니다」를 사실대로, 「잇다」를 「연결」로, 카메라를 못 쓸 때 「지금은 소리만」(새방클, 이사장님 승인 261129 「1」). 2.14.0(261128-L23) 첫 화면에 「TV방송 보기」 — 아이폰·웹과 같게(새방클, 이사장님 승인 261128 「1」). 2.13.1(261128-L22) 영상 묶음이 없으면 소리부터, 준비되면 저절로 영상 화면. 2.13.0(261126-L21) 첫 화면에 「라디오와 화면해설방송 듣기」·「아까 듣던 ○○ 다시 듣기」, 라디오를 듣다가 현장영상해설 방송이 열리면 앱 듣기로 돌아와 곧바로 들려 드림(새방클, 이사장님 지시 261126 「웹과 앱을 동일하게」). 2.12.1(261126-L20) 도움말에 짧은 주소 항목(새방클, 이사장님 승인 261126). 2.12.0(261123-L19) 해설 소리 따로 줄기를 들음 — 영상이 밀려도 해설은 안 끊김, 첫 화면에 지금 나가는 인터넷 방송 목록을 늘 두고 누르면 곧바로(영상은 영상 화면으로), 더 보기 인터넷 방송 목록도 첫 화면 목록으로(새방클, 이사장님 승인 261123 「1」). 2.11.3(261116-L18) 영상이 준비되면 영상 화면을 저절로 엶(새방클, 대표님 지시 261116). 2.11.2(261116-L17) 인터넷 방송이 짧은 끊김으로 8초 넘게 늦어지면 같은 방송에 다시 붙어 앞으로 당김(새방클, 대표님 지시 261116 「모든 기능 점검」). 2.11.1(261115-L16) 플 와이파이에 붙어 있어도 플에 송출이 10초 넘게 없고 인터넷 방송이 나가고 있으면 인터넷 방송을 들려 드리고, 행사장 해설이 시작되면 현장 방송으로 돌아감(새방클, 이사장님 승인 261115 「1」). 2.11.0(261105-L15) 대기 안내와 대기 음악. 2.10.0(261104-L14) 알림 소리에 끊기지 않게, 점검 듣기, 방해 금지 단추 / 2.9.0: 2.9.0(261104-L13) 플이 바쁠 때도 현장 방송을 놓치지 않게 3초까지 기다림 / 2.8.0: 2.8.0(261028-L12) 입장 번호와 행운권 추첨 — 첫 화면 「내 입장 번호」, 행사장에서 듣는 동안 번호를 알리고 당첨되면 진동·알림·말로(새방클, 이사장님 승인 2026-10-28 「1」). 2.7.0(261026-L11) 오푸스(시험) — 송출이 오푸스도 내보내면 저절로 오푸스로 듣고, 없으면 지금 방식(새방클, 이사장님 승인 2026-10-26). 2.6.1(261026-L10) 현장영상해설 소리 더 크게(보통·두 배·네 배, 새방클, 이사장님 지시 2026-10-26). 2.6.0(261025-L9) 한 번에 듣기 — 송출 앱이 만든 엔에프시 태그·큐알로 앱이 열리고 행사장 와이파이에 붙어 곧바로 들림(새방클, 이사장님 승인 2026-10-25). 2.5.1(261025-L8) 인터넷 없는 행사장 와이파이 붙잡기 — 모바일 데이터를 끄지 않아도 BYOD 방송이 연결됨(새방클, 이사장님 승인 2026-10-25). 2.5.0(261024-L7) 대조표 미진한 부분 고치기(새방송클, 이사장님 지시 2026-10-24) — 인터넷 방송 영상으로 보기(늦게 들어와도). 2.4.1(261023-L6) 이용 기록 — 듣기 상태가 바뀔 때마다 협회 서버에 남김(새방클, 이사장님 지시 2026-10-22). 2.4.0(261023-L5) 아이피타임 방식 BYOD 방송도 저절로 찾아 들음(와이파이 안에서 8080번 문을 연 LVD 송출 폰 찾기, 찾은 자리 기억), 도움말 두 항목(새방클, 이사장님 지시 2026-10-23). 2.3.0(261019-L4) 다시 듣기 내려받기를 앱 안에서(소리 mp3 두 가지·받아쓰기 글, 와이파이가 아니면 데이터 크기를 먼저 여쭘), 다시 듣기도 화면 잠가도 이어지고 전화 오면 멈춤, BYOD 방송 이름, 도움말 네 항목 더함(방클, 이사장님 결정 2026-10-19). 2.2.0(261018-L3) LVD 방송 정리 — 지금 현장영상해설 듣기 하나로(행사장이면 현장 방송, 아니면 인터넷 방송을 앱 안에서), TV해설방송 듣기·다시 듣기 첫 화면, 방송 알림 받기, 그 밖에 들을 거리(방클, 이사장님 승인 「1」). 2.1.0(261016-L2) 더 보기에 TV해설방송 듣기·TV방송·라디오방송, 「인터넷 생방송 듣기」로 이름 줄임, 앱 안 누리집 화면의 겹친 뒤로 감춤(방클, 이사장님 승인 「1」). 2.0.0(261015-L1) LVD 방송 첫 판(배프 웹 껍데기 1.2.1의 뒤를 이음) — 배프 웹 껍데기를 속까지 앱으로: 행사장 와이파이 저절로 붙기와 저절로 듣기, 도움 요청, 화면 잠가도 듣기, 통화 때 멈춤, 벗어나면 알림, 같은 폰 LVD 송출과 부딪치지 않기, 인터넷 생방송·다시 듣기, 도움말, 새 판 알림(방송클, 이사장님 승인 「1」)
         const val BILD = "261216-L29"
         const val BAEP = "https://lvd.ada.or.kr/bfblive/"
     }
@@ -74,6 +74,9 @@ class BangsongActivity : Activity() {
     private lateinit var gorgiAn: LinearLayout   // 2.2.0 인터넷 방송 고르기
     private lateinit var gitaAn: LinearLayout    // 2.2.0 그 밖에 들을 거리
     private var boyeojunGorgi = ""
+    // 2.19.0 지금 나가는 TV 해설 방송(제목은 「채널 — 방송 제목」)과 그 묶음 자리
+    @Volatile private var tvMok: List<Deut.InteonetBang> = emptyList()
+    private lateinit var tvAn: LinearLayout
     @Volatile private var jigeumMok: List<Deut.InteonetBang> = emptyList()   // 2.13.0 (261123 새방클, 이사장님 승인 「1」) 듣기를 켜지 않아도 늘 보이는 지금 나가는 인터넷 방송
     private var mokBatneunJung = false
     private var mokCheot = true
@@ -119,7 +122,7 @@ class BangsongActivity : Activity() {
         ttung = ScrollView(this).apply { setBackgroundColor(Saek.bada); isFillViewport = true }
         ttung.accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {   // 2.16.0 톡백으로 화면을 만지면 대기 음악·안내를 6초 동안 아주 작게
             override fun onRequestSendAccessibilityEvent(host: android.view.ViewGroup, child: android.view.View, event: android.view.accessibility.AccessibilityEvent): Boolean {
-                if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) Deut.manjimTtae = System.currentTimeMillis()
+                if (event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) { Deut.manjimTtae = System.currentTimeMillis(); kr.or.ada.app.SoriJurim.manjim(minOf(7.0, 0.8 + (event.text.joinToString("").length + (event.contentDescription?.length ?: 0)) * 0.075) + 2) }   // 2.19.0 (261217) 모든 앱 같은 10% 잣대
                 return super.onRequestSendAccessibilityEvent(host, child, event)
             }
         }
@@ -267,7 +270,7 @@ class BangsongActivity : Activity() {
 
     /** 한 번 알릴 말 — 프로그램 말소리가 켜져 있으면 말로, 아니면 낭독기에 */
     private fun allim(t: String) {
-        if (malsoriOn && ttsDoem) { try { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "lvd") } catch (_: Exception) { } }
+        if (malsoriOn && ttsDoem) { try { kr.or.ada.app.SoriJurim.malhagi(tts, t, "lvd") } catch (_: Exception) { }   // 2.19.0 만지면 남은 말을 10%로 }
         else if (::mom.isInitialized) mom.announceForAccessibility(t)
     }
 
@@ -315,6 +318,9 @@ class BangsongActivity : Activity() {
         gorgiAn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }   // 2.2.0
         mom.addView(gorgiAn)
         boyeojunGorgi = ""
+        // 2.19.0 (261217 새방클, 이사장님 승인 「네. 모두 승인」) 지금 TV 해설 방송이 있으면 첫 화면에 알리고, 누르면 고르는 단계 없이 곧바로 해설
+        tvAn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        mom.addView(tvAn)
         mom.addView(danchu("TV해설방송 듣기") { webYeolgi("TV해설방송 듣기", "https://lvd.ada.or.kr/lvds/haeseol_deutgi.html") })
         // 2.13.0 (261126 새방클, 이사장님 지시 「웹과 앱을 동일하게」) 라디오와 화면해설방송 — 웹과 같은 화면. 앱 듣기와 소리가 겹치지 않게 먼저 멈춤
         mom.addView(danchu("라디오와 화면해설방송 듣기") { radioYeolgi("") })
@@ -557,6 +563,7 @@ class BangsongActivity : Activity() {
         mokBatneunJung = true
         Thread {
             var l: List<Deut.InteonetBang>? = null
+            var tl: List<Deut.InteonetBang>? = null
             try {
                 val k = java.net.URL(Deut.JUNGYE + "/moklok").openConnection() as java.net.HttpURLConnection
                 k.connectTimeout = 6000; k.readTimeout = 8000; k.useCaches = false
@@ -565,15 +572,20 @@ class BangsongActivity : Activity() {
                 k.disconnect()
                 val a = t?.let { org.json.JSONObject(it).optJSONArray("rows") }
                 if (a != null) {
-                    val m = mutableListOf<Deut.InteonetBang>(); val sb = Deut.soriBang.toMutableSet()
+                    val m = mutableListOf<Deut.InteonetBang>(); val sb = Deut.soriBang.toMutableSet(); val tm = mutableListOf<Deut.InteonetBang>()
                     for (i in 0 until a.length()) {
                         val o = a.optJSONObject(i) ?: continue
+                        if (o.optString("jong") == "tv" && o.optString("sid").isNotEmpty() && o.optInt("maji", 0) <= 30) {   // 2.19.0
+                            val ch = o.optString("chan"); val tt = o.optString("title")
+                            tm.add(Deut.InteonetBang(o.optString("sid"), if (ch.isEmpty()) tt else if (tt.isEmpty()) ch else "$ch — $tt", o.optString("who"), o.optInt("cho"), false))
+                            continue
+                        }
                         if (o.optString("jong") != "live" && o.optString("jong") != "bangsong") continue
                         if (o.optString("sid").isEmpty() || o.optInt("maji", 0) > 30) continue
                         if (o.optBoolean("sori", false)) sb.add(o.optString("sid"))
                         m.add(Deut.InteonetBang(o.optString("sid"), o.optString("title"), o.optString("who"), o.optInt("cho"), o.optBoolean("hls", false)))   // 2.13.1 영상 묶음(hls)이 실제로 있을 때만 영상 방송으로 — 없으면 소리부터, 준비되면 저절로 영상 화면
                     }
-                    Deut.soriBang = sb; l = m
+                    Deut.soriBang = sb; l = m; tl = tm
                 }
             } catch (_: Exception) { }
             h.post {
@@ -587,6 +599,21 @@ class BangsongActivity : Activity() {
                     if (saero.isNotEmpty() && !Deut.kyeojim && apeul && kkeut == null)
                         allim("지금 나가는 인터넷 방송이 있습니다. " + (if (saero[0].jemok.isEmpty()) "" else saero[0].jemok + ". ") + "화면 목록에서 누르시면 곧바로 나옵니다.")
                     mokCheot = false
+                }
+                val tsae = tl
+                if (tsae != null) {   // 2.19.0 TV 해설 방송 — 바뀔 때만 다시 그림, 새로 열리면 한 번 알림
+                    val tyet = tvMok.map { it.sid }.toSet()
+                    if (tsae.map { it.sid } != tvMok.map { it.sid }) {
+                        tvMok = tsae
+                        tvAn.removeAllViews()
+                        if (tsae.isNotEmpty()) {
+                            tvAn.addView(geul("지금 TV 해설 방송 ${tsae.size}개 — 누르시면 곧바로 나옵니다", 20f, true))
+                            for (b in tsae) tvAn.addView(danchu(b.jemok + (if (b.who.isEmpty()) "" else " — " + b.who + " 해설사") + " — 누르면 듣기") { tvHaeseolYeolgi(b.sid) })
+                        }
+                    }
+                    val tsaero = tsae.filter { it.sid !in tyet }
+                    if (tsaero.isNotEmpty() && !Deut.kyeojim && apeul && kkeut == null)
+                        allim("지금 TV 해설 방송이 열렸습니다. " + tsaero[0].jemok + (if (tsaero[0].who.isEmpty()) "" else ", " + tsaero[0].who + " 해설사") + ". 첫 화면 목록에서 누르시면 곧바로 나옵니다.")
                 }
                 kkeut?.invoke(jigeumMok.size)
             }
@@ -742,6 +769,12 @@ class BangsongActivity : Activity() {
         b.visibility = if (boim) View.VISIBLE else View.GONE
     }
     /// 2.13.0 라디오와 화면해설방송 화면 열기 — 앱 듣기(대기 음악 포함)를 먼저 멈춤. id 가 있으면 그 방송에 커서
+    /** 2.19.0 TV 해설 방송 곧바로 듣기 — 앱 듣기와 소리가 겹치지 않게 먼저 멈추고, 듣는 화면에 방송 번호를 넘겨 바로 틂 */
+    private fun tvHaeseolYeolgi(sid: String) {
+        if (Deut.kyeojim) DeutService.kkeugi(this)
+        webYeolgi("TV해설방송 듣기", "https://lvd.ada.or.kr/lvds/haeseol_deutgi.html?sid=" + java.net.URLEncoder.encode(sid, "UTF-8"))
+    }
+
     private fun radioYeolgi(id: String) {
         if (Deut.kyeojim) DeutService.kkeugi(this)
         val q = if (id.isEmpty()) "" else "&id=" + java.net.URLEncoder.encode(id, "UTF-8")

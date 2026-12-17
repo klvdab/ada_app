@@ -33,11 +33,15 @@ class Jikim(private val ctx: Context, private val meomchumInga: () -> Boolean, p
     }
 
     fun sijak() { if (dolgo) return; dolgo = true; majimak = 0; hd.postDelayed(salpim, 1000) }
+    private var tonG = 1f   // 1.22.0
     fun meomchugi() { dolgo = false; ullim = false; hd.removeCallbacks(salpim); try { ton?.release() } catch (_: Exception) { }; ton = null }
 
     private fun ullida() {
         try {
-            if (ton == null) ton = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 60)
+            // 1.22.0 (261217) 화면을 만지면 경고음도 10% — 크기가 바뀌면 새로 만듦
+            val tg = kr.or.ada.app.SoriJurim.gyesu
+            if (ton != null && tg != tonG) { try { ton?.release() } catch (_: Exception) { }; ton = null }
+            if (ton == null) { ton = ToneGenerator(AudioManager.STREAM_NOTIFICATION, maxOf(1, (60 * tg).toInt())); tonG = tg }
             ton?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
         } catch (_: Exception) { }
         try {

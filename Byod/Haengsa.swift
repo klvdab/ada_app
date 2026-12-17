@@ -182,12 +182,15 @@ final class HaengsaOlligi {
 final class NokeumDeutgi {
     static let shared = NokeumDeutgi()
     private var p: AVAudioPlayer?
+    private var jurimId: UUID?   // 1.24.0 소리 10% 줄이기
     var deutneunJung: Bool { p?.isPlaying ?? false }
     func teulgi(_ sid: String) -> Bool {
         let d = HaengsaOlligi.teo.appendingPathComponent(sid)
         let mp3 = d.appendingPathComponent("nokeum.mp3")
         let u = FileManager.default.fileExists(atPath: mp3.path) ? mp3 : (NokeumDeutgi.wav(sid) ?? mp3)   // 1.7.0 아이피타임 방식 뮤 녹음도
         guard let pl = try? AVAudioPlayer(contentsOf: u) else { return false }
+        pl.volume = SoriJurim.shared.gyesu   // 1.24.0 (261217) 화면을 만지면 10%
+        if jurimId == nil { jurimId = SoriJurim.shared.butigi { [weak self] g in self?.p?.volume = g } }
         p = pl
         return pl.play()
     }

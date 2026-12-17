@@ -277,7 +277,7 @@ final class Danchu: ObservableObject {
         syn.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: t)
         u.voice = AVSpeechSynthesisVoice(language: "ko-KR")
-        syn.speak(u)
+        SoriJurim.shared.malhagi(syn, u)   // 1.7.0 (261217) 만지면 남은 말을 10%로
     }
     /// 소리 없는 1초짜리 wav
     static func goyo() -> Data {

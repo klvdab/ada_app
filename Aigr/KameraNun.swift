@@ -197,7 +197,7 @@ final class KameraNun: NSObject, ARSessionDelegate {
     private func sori(_ jogak: [(Double, Double)]) {
         Sori.shared.jariYeolgi()
         player = try? AVAudioPlayer(data: KameraNun.wav(jogak))
-        player?.volume = 0.7
+        player?.volume = 0.7 * SoriJurim.shared.gyesu   // 0.4.3 (261217) 만지면 10%
         player?.play()
     }
 
@@ -671,7 +671,7 @@ final class KameraNun: NSObject, ARSessionDelegate {
         let k = min(max((b + 4) / 14, 0), 1)
         let hz = 220 * pow(2, k * 3)
         ttilPlayer = try? AVAudioPlayer(data: KameraNun.wav([(hz, 0.06)]))
-        ttilPlayer?.volume = 0.6
+        ttilPlayer?.volume = 0.6 * SoriJurim.shared.gyesu   // 0.4.3
         ttilPlayer?.play()
     }
 

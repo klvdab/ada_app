@@ -52,7 +52,7 @@ object Deut {
     @Volatile var kyeojim = false         // 듣기 일꾼이 도는가
     @Volatile var jeoljeoloSijak = false   // 2.16.0 (261202 새방클, 이사장님 승인 「1」) 앱을 켤 때 저절로 들은 것이면 대기 음악·되풀이 안내 없이 한 번만 짧게
     @Volatile var manjimTtae = 0L          // 2.16.0 톡백으로 화면을 만진 때 — 6초 동안 대기 소리를 아주 작게
-    fun manjimGyesu(): Float = if (System.currentTimeMillis() - manjimTtae < 6000L) 0.1f else 1f   // 2.15.1 이사장님 원칙 「무조건 10퍼센트」
+    fun manjimGyesu(): Float = kr.or.ada.app.SoriJurim.gyesu   // 2.19.0 (261217) 모든 앱 같은 「소리 10% 줄이기」로 — 되돌림은 톡백이 다 읽고 2초 뒤(길눈과 같게)   // 2.15.1 이사장님 원칙 「무조건 10퍼센트」
     @Volatile var deullim = false         // 지금 소리가 나오는가
     @Volatile var jemok = ""              // 행사 이름
     @Volatile var sangtae = "듣기가 꺼져 있습니다."
@@ -335,6 +335,7 @@ class DeutService : Service() {
             // 3. 받아 틀기
             val g0 = Deut.gal   // 2.11.0 고른 해설 갈래가 바뀌면 다시 붙음
             var at: AudioTrack? = null
+            var atG = 1f   // 2.19.0
             try {
                 val jm = jm0
                 Deut.jemok = jm
@@ -369,6 +370,7 @@ class DeutService : Service() {
                         if (ax > 28000.0) x = Math.signum(x) * minOf(32767.0, 28000.0 + (ax - 28000.0) * 0.2)
                         pcm[i] = x.toInt().toShort()
                     }
+                    val ggat = kr.or.ada.app.SoriJurim.gyesu; if (ggat != atG) { try { at.setVolume(ggat) } catch (_: Exception) { }; atG = ggat }   // 2.19.0 해설 소리도 만지면 10%
                     at.write(pcm, 0, r)
                     if (tonghwaJung()) { jamsi = true; Deut.bakkum("전화 중이라 잠시 멈추었습니다. 통화가 끝나면 저절로 다시 들려 드립니다.", false); break }
                 }
@@ -420,6 +422,7 @@ class DeutService : Service() {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
             at = t
+            var tG = 1f   // 2.19.0
             t.play()
             Deut.jemok = jm
             val mal = (if (jm.isNotEmpty()) jm + " 행사 " else "") + "현장영상해설에 연결되었습니다. 맑은 소리(오푸스 시험)로 듣습니다."
@@ -465,6 +468,7 @@ class DeutService : Service() {
                             if (ax > 28000.0) x = Math.signum(x) * minOf(32767.0, 28000.0 + (ax - 28000.0) * 0.2)
                             pcm[i] = x.toInt().toShort()
                         }
+                        val ggt = kr.or.ada.app.SoriJurim.gyesu; if (ggt != tG) { try { t.setVolume(ggt) } catch (_: Exception) { }; tG = ggt }   // 2.19.0
                         t.write(pcm, 0, m)
                         nawatda = true   // 소리가 실제로 나온 뒤에야 오푸스로 들은 것으로 봄
                     }
@@ -649,6 +653,7 @@ class DeutService : Service() {
     /** 인터넷 방송 틀기 — 끝나거나, 멈추거나, 행사장에 들어서거나, 다른 것을 고르면 돌아감 */
     private fun inteonetTeulgi(sid: String) {
         val mp = MediaPlayer()
+        var jid: Long? = null   // 2.19.0
         val jalmot = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -658,6 +663,8 @@ class DeutService : Service() {
             mp.setOnPreparedListener { l.countDown() }
             mp.prepareAsync()
             if (!l.await(15, java.util.concurrent.TimeUnit.SECONDS) || jalmot.get()) { swigi(2000); return }
+            mp.setVolume(kr.or.ada.app.SoriJurim.gyesu, kr.or.ada.app.SoriJurim.gyesu)   // 2.19.0 인터넷 방송도 만지면 10%
+            jid = kr.or.ada.app.SoriJurim.butigi { g -> try { mp.setVolume(g, g) } catch (_: Exception) { } }
             mp.start()
             Deut.deullim = true
             Deut.deunneunSid = sid; Deut.allyeo()   // 2.13.0
@@ -704,6 +711,7 @@ class DeutService : Service() {
             Deut.deullim = false
             Deut.deunneunSid = ""   // 2.13.0
             if (!Deut.bogiJung) bogiDugi(null)   // 2.5.0 이 방송을 그만 들으면 영상으로 보기도 거둠(영상으로 넘어간 때는 그대로)
+            kr.or.ada.app.SoriJurim.tteigi(jid)   // 2.19.0
             try { mp.stop() } catch (_: Exception) { }
             try { mp.release() } catch (_: Exception) { }
         }

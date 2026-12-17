@@ -15,7 +15,7 @@ import AVFoundation
 
 @main
 struct ByodApp: App {
-    init() { Allimjang.shared.jeonghagi(beonho: "byod", ireum: "LVD 송출", bappeum: { Bang.shared.kyeojim }) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
+    init() { Allimjang.shared.jeonghagi(beonho: "byod", ireum: "LVD 송출", bappeum: { Bang.shared.kyeojim }); SoriJurim.sijak() }   // 1.24.0 소리 10% 줄이기(261217)   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
     var body: some Scene {
         WindowGroup {
             RootView()

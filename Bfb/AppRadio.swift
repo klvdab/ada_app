@@ -38,7 +38,8 @@ final class AppRadio: NSObject, ObservableObject {
 
     private override init() {
         super.init()
-        NotificationCenter.default.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)   // 2.16.1
+        // 2.20.0 (261217) 모든 앱 같은 「소리 10% 줄이기」로 — 되돌림은 보이스오버가 다 읽고 2초 뒤(전에는 6초)
+        SoriJurim.shared.butigi { [weak self] g in guard let s = self, !s.jigeumId.isEmpty else { return }; s.player.volume = g }
     }
 
     /// 2.16.1 화면을 만지면 10퍼센트로, 6초 동안 만지지 않으면 되돌림
@@ -105,7 +106,7 @@ final class AppRadio: NSObject, ObservableObject {
             }
         ]
         player.automaticallyWaitsToMinimizeStalling = true
-        player.volume = Date().timeIntervalSince(manjimTtae) < 6 ? 0.1 : 1
+        player.volume = SoriJurim.shared.gyesu   // 2.20.0
         player.replaceCurrentItem(with: it)
         player.play()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: jigeumIreum, MPMediaItemPropertyArtist: "LVD 방송 라디오", MPNowPlayingInfoPropertyIsLiveStream: true]

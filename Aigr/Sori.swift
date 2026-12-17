@@ -29,6 +29,8 @@ var haeseolMalhaneunJung: Bool { malJong == .haeseol && syn.isSpeaking }
 override init() {
 super.init()
 syn.delegate = self
+// 0.4.3 (261217 이사장님 원칙 「화면을 터치하면 모든 음향 10%」) 땡 소리 등 소리 자리도 함께 줄임
+SoriJurim.shared.butigi { [weak self] g in self?.player.volume = g }
 }
 
 /// 소리 자리를 엶 — 말 듣기·말하기·땡을 함께
@@ -72,7 +74,7 @@ let u = AVSpeechUtterance(string: g)
 u.voice = AVSpeechSynthesisVoice(language: "ko-KR")
 u.rate = AVSpeechUtteranceDefaultSpeechRate
 MalDeutgi.shared.mukgi(chogi: 1.5 + Double(g.count) * 0.16)
-syn.speak(u)
+SoriJurim.shared.malhagi(syn, u)   // 0.4.3 (261217) 만지면 남은 말을 10%로 이어 말함
 }
 
 func meomchugi() { syn.stopSpeaking(at: .immediate) }

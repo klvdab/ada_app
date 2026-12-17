@@ -132,6 +132,7 @@ class ByodActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kr.or.ada.app.SoriJurim.buchigi(this)   // 1.22.0 (261217) 화면을 만지면 앱 소리 10%
         Girok.sijak(applicationContext)   // 1.8.0 이용 기록
         HyeonjangJari.sijak(this)   // 1.19.0 BYOD 현장 방송 동안 행사장 자리 알리기
         title = "LVD 송출"
@@ -236,7 +237,7 @@ class ByodActivity : Activity() {
 
     private fun malhagi(t: String) {
         if (!malsoriOn || !ttsDoem) return
-        try { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "byod") } catch (_: Exception) { }
+        try { kr.or.ada.app.SoriJurim.malhagi(tts, t, "byod") } catch (_: Exception) { }   // 1.22.0 만지면 남은 말을 10%로
     }
 
     // ───── 첫 화면 ─────
@@ -1085,6 +1086,7 @@ class ByodActivity : Activity() {
     // ───── 1.3.0 지난 행사 기록 — 다섯 개씩, 이름을 누르면 결과보고와 녹음 듣기 ─────
     private var haengsaJjok = 0
     private var deutgiPlayer: android.media.MediaPlayer? = null
+    private var deutgiJid: Long? = null   // 1.22.0 소리 10% 줄이기
 
     private fun deutgiMeomchum() { try { deutgiPlayer?.release() } catch (_: Exception) { }; deutgiPlayer = null }
 
@@ -1109,7 +1111,7 @@ class ByodActivity : Activity() {
                 val f = java.io.File(java.io.File(Haengsa.teo(this), x.sid), "nokeum.mp3").takeIf { it.isFile } ?: Haengsa.deutgiWav(this, x.sid)
                 if (f != null && f.isFile) an.addView(danchu("녹음 듣기") {
                     if (deutgiPlayer != null) { deutgiMeomchum(); malhagi("녹음을 멈추었습니다.") }
-                    else try { deutgiPlayer = android.media.MediaPlayer().apply { setDataSource(f.path); prepare(); start(); setOnCompletionListener { deutgiMeomchum() } } } catch (_: Exception) { malhagi("녹음을 틀지 못했습니다.") }
+                    else try { deutgiPlayer = android.media.MediaPlayer().apply { setDataSource(f.path); prepare(); setVolume(kr.or.ada.app.SoriJurim.gyesu, kr.or.ada.app.SoriJurim.gyesu); start(); setOnCompletionListener { deutgiMeomchum() } }; if (deutgiJid == null) deutgiJid = kr.or.ada.app.SoriJurim.butigi { g -> try { deutgiPlayer?.setVolume(g, g) } catch (_: Exception) { } } } catch (_: Exception) { malhagi("녹음을 틀지 못했습니다.") }
                 })
                 val b = danchu(x.jemok + ", " + nal + ", " + gil + (if (x.olim) ", 다시 듣기에 올림" else ", 아직 못 올림")) {
                     val yeol = an.visibility != View.VISIBLE

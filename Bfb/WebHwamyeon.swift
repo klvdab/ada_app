@@ -58,6 +58,7 @@ struct WebPan: UIViewRepresentable {
         w.navigationDelegate = context.coordinator
         w.uiDelegate = context.coordinator   // 2.18.0 영화해설 마이크 허락
         context.coordinator.web = w
+        SoriJurim.shared.web(w)   // 2.20.0 (261217) 웹 화면 소리도 만지면 10%(아이폰은 그동안 잠시 끔)
         // 2.14.0 (261126 이사장님 지시 「웹과 앱을 동일하게」) 라디오와 화면해설방송 화면은 방송사 주소를 열어야 하므로 막기를 붙이지 않음
         if juso.contains("/bfblive/chae.html") {
             if let u = URL(string: juso) { w.load(URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData)) }
@@ -96,7 +97,7 @@ final class Batgi: NSObject, WKNavigationDelegate, WKDownloadDelegate, WKUIDeleg
     private var manjimTtae = Date.distantPast
     override init() {
         super.init()
-        NotificationCenter.default.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)
+        // 2.20.0 (261217) 만지면 줄이기는 SoriJurim 이 맡음(모든 앱 같게) — 전에 따로 하던 6초 끄기는 쓰지 않음
     }
     @objc private func manjim(_ n: Notification) {
         guard let w = web, w.window != nil else { return }

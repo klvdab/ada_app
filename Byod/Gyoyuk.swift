@@ -204,7 +204,8 @@ struct GyoyukPan: UIViewRepresentable {
         c.userContentController.add(SeoljeongYeolgi.shared, name: "lvdSeoljeong")   // 1.17.1 화면의 「설정 열기」 단추
         c.userContentController.addUserScript(WKUserScript(source: GyoyukGirok.JS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let w = WKWebView(frame: .zero, configuration: c)
-        GyoyukPan.jigeumWeb = w   // 1.19.1
+        GyoyukPan.jigeumWeb = w
+        SoriJurim.shared.web(w)   // 1.24.0 (261217) TV 화면 등 웹 소리도 만지면 10%(아이폰은 그동안 잠시 끔)   // 1.19.1
         w.uiDelegate = context.coordinator
         w.navigationDelegate = GyoyukGirok.shared
         w.isOpaque = false

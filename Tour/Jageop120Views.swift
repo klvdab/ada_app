@@ -44,13 +44,17 @@ final class Teulgi: ObservableObject {
     static let shared = Teulgi()
     @Published var jigeum = ""
     private var p: AVPlayer?
+    private var jurimId: UUID?   // 1.7.0 소리 10% 줄이기
     func teul(_ u: URL, _ key: String) {
         if jigeum == key { meomchum(); return }
         meomchum()
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
         let it = AVPlayerItem(url: u)
-        p = AVPlayer(playerItem: it); jigeum = key; p?.play()
+        p = AVPlayer(playerItem: it); jigeum = key
+        p?.volume = SoriJurim.shared.gyesu   // 1.7.0 (261217) 화면을 만지면 10%
+        if jurimId == nil { jurimId = SoriJurim.shared.butigi { [weak self] g in MainActor.assumeIsolated { self?.p?.volume = g } } }
+        p?.play()
         NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: it, queue: .main) { _ in Task { @MainActor in Teulgi.shared.jigeum = "" } }
     }
     func meomchum() { p?.pause(); p = nil; jigeum = "" }

@@ -16,7 +16,7 @@ final class Moksori: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         u.rate = ppareugi
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
-        syn.speak(u)
+        SoriJurim.shared.malhagi(syn, u)   // 1.7.0 (261217) 만지면 남은 말을 10%로
         malham = true
     }
     func meomchum() { syn.stopSpeaking(at: .immediate); malham = false }

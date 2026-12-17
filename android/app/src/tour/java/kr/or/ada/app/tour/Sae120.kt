@@ -925,7 +925,7 @@ internal fun TourActivity.naeboHwamyeon() {
     }
     geul("점자 대본과 대본집·안내문·운영표는 점자정보단말기에서 바로 읽히는 한글 글자판(CP949)으로 저장됩니다.", jakge = true)
     geul("참가자 안내문 소리 판", jemok = true)
-    danchu("안내문 폰 음성으로 미리 듣기") { tts?.speak(Wonchik.noticeText(k), TextToSpeech.QUEUE_FLUSH, null, "notice") }
+    danchu("안내문 폰 음성으로 미리 듣기") { kr.or.ada.app.SoriJurim.malhagi(tts, Wonchik.noticeText(k), "notice") }
     danchu("듣기 멈춤") { tts?.stop(); deutgiMeomchum() }
     if (!k.isGyobon) {
         if (Nokeumgi.jung && Nokeumgi.galle == "notice") danchu("다 읽었습니다 (녹음 끝)", keun = true) { annaeNokeumKkeut(k) }
@@ -1225,7 +1225,7 @@ internal fun TourActivity.deutgiUrl(u: String) {
     deutgiMeomchum(); tts?.stop()
     try {
         val p = MediaPlayer(); p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-        p.setDataSource(u); p.setOnPreparedListener { it.start() }; p.setOnCompletionListener { deutgiMeomchum() }
+        p.setDataSource(u); p.setOnPreparedListener { it.setVolume(kr.or.ada.app.SoriJurim.gyesu, kr.or.ada.app.SoriJurim.gyesu); it.start() }; p.setOnCompletionListener { deutgiMeomchum() }
         p.setOnErrorListener { _, _, _ -> deutgiMeomchum(); malhagi("소리를 틀지 못했습니다."); true }
         player = p; deunneun = u; p.prepareAsync()
     } catch (e: Exception) { malhagi("소리를 틀지 못했습니다.") }
@@ -1478,7 +1478,7 @@ internal fun TourActivity.hjBoyeo(h: Hw.Hyeonjang, i: Int) {
 internal fun TourActivity.hjIlgeojugi(c: JSONObject) {
     val spots = hjSpots(c); val i = s12.hjIdx
     val t = if (i >= 0 && i < spots.size) spots[i].geul("text") else if (i == spots.size) c.geul("closing") else c.geul("opening")
-    if (ttsOk) tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "hj")
+    if (ttsOk) kr.or.ada.app.SoriJurim.malhagi(tts, t, "hj")
 }
 internal fun TourActivity.hjTimerSijak(h: Hw.Hyeonjang, s: JSONObject) {
     s12.hjLeft = max(1, ((s.su("stay") ?: 1.0) * 60).roundToInt()); s12.hjTimer = true

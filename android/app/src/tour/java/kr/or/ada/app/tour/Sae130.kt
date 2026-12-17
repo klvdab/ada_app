@@ -157,7 +157,7 @@ internal val TourActivity.danchuOn: Boolean get() = sp.getBoolean("danchuOn", fa
 internal fun TourActivity.malhae(t: String) {
     malhagi(t)
     val am = getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-    if (danchuOn && malsori && !Nokeumgi.jung && !s14.jung && !am.isTouchExplorationEnabled && ttsOk) tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "danchu")
+    if (danchuOn && malsori && !Nokeumgi.jung && !s14.jung && !am.isTouchExplorationEnabled && ttsOk) kr.or.ada.app.SoriJurim.malhagi(tts, t, "danchu")
 }
 internal fun TourActivity.danchuKyeogi(v: Boolean) {
     sp.edit().putBoolean("danchuOn", v).apply()

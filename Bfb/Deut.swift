@@ -64,6 +64,9 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     @Published private(set) var sangtae = "듣기가 꺼져 있습니다."
     @Published private(set) var gorgi: [InteonetBang] = []   // 2.2.0 인터넷 방송이 여럿일 때 고를 것
     @Published private(set) var bogiBang: InteonetBang? = nil  // 2.5.0 듣는 인터넷 방송이 영상으로도 볼 수 있으면 그 방송
+    /// 2.20.0 (261217 새방클, 이사장님 승인 「네. 모두 승인」) 지금 나가는 TV 해설 방송 — 첫 화면에 알리고 누르면 곧바로(제목은 「채널 — 방송 제목」)
+    @Published private(set) var tvMok: [InteonetBang] = []
+    private(set) var tvSaeMok: [InteonetBang] = []   // 이번에 새로 생긴 TV 해설 방송(한 번만 알리려고)
     @Published private(set) var jigeumMok: [InteonetBang] = []  // 2.13.0 (261123 새방클, 이사장님 승인 「1」) 듣기를 켜지 않아도 첫 화면에 늘 보이는 지금 나가는 인터넷 방송
     private(set) var bogiJung = false                           // 2.5.0 영상으로 보는 중 — 소리(mp3)는 쉼
     var mal: ((String) -> Void)?
@@ -99,7 +102,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
     private var jamjamAllim = false
     /// 2.16.0 보이스오버로 화면을 만지면 6초 동안 대기 음악·안내를 아주 작게
     private(set) var manjimTtae = Date.distantPast
-    private var manjimGyesu: Float { Date().timeIntervalSince(manjimTtae) < 6 ? 0.1 : 1 }   // 2.16.1 이사장님 원칙 「무조건 10퍼센트」
+    private var manjimGyesu: Float { SoriJurim.shared.gyesu }   // 2.20.0 (261217) 모든 앱 같은 「소리 10% 줄이기」로 — 되돌림은 보이스오버가 다 읽고 2초 뒤(길눈과 같게)   // 2.16.1 이사장님 원칙 「무조건 10퍼센트」
     private var mutneunJung = false
     private var sojaeBatneun = false
     private var eumakData: Data?
@@ -149,7 +152,16 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(kkeunkim(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         nc.addObserver(self, selector: #selector(gilBakkwim(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
-        nc.addObserver(self, selector: #selector(manjim(_:)), name: UIAccessibility.elementFocusedNotification, object: nil)   // 2.16.0
+        // 2.20.0 (261217 이사장님 원칙 「화면을 터치하면 모든 음향 10%」) 대기 소리뿐 아니라 해설 방송 소리(현장·오푸스·인터넷)까지 함께 줄임
+        SoriJurim.shared.butigi { [weak self] g in
+            guard let s = self else { return }
+            s.daegiEumak?.volume = 0.45 * Deut.KG[Deut.kgM] * g
+            s.daegiMent?.volume = Deut.KG[Deut.kgM] * g
+            s.inetEumak?.volume = 0.35 * Deut.KG[Deut.kgM] * g
+            s.player.volume = g
+            s.playerOpus.volume = g
+            s.avp?.volume = g
+        }
     }
 
     /// 2.16.0 보이스오버가 다른 항목으로 옮기면 대기 소리를 곧바로 줄임(6초 뒤 1초마다 다시 키움)
@@ -576,6 +588,15 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
             for r in rows where r["sori"] as? Bool ?? false { if let id = r["sid"] as? String { Deut.soriBang.insert(id) } }
             let l = rows.map { InteonetBang(id: $0["sid"] as? String ?? "", jemok: $0["title"] as? String ?? "", who: $0["who"] as? String ?? "", cho: $0["cho"] as? Int ?? 0,
                                             yeongsang: ($0["hls"] as? Bool ?? false)) }.filter { !$0.id.isEmpty }   // 2.14.1 영상 묶음(hls)이 실제로 있을 때만 영상 방송으로 — 없으면 소리부터 틀고, 준비되면 저절로 영상 화면(11-27 이어서 방송에서 영상 화면이 비고 소리도 안 나던 일)
+            // 2.20.0 TV 해설 방송(jong tv)도 따로 받아 둠 — 바뀔 때만 고침
+            let tvRows = ((j["rows"] as? [[String: Any]]) ?? []).filter { ($0["jong"] as? String ?? "") == "tv" && Deut.majiCho($0) <= 30 }
+            let tl = tvRows.map { r -> InteonetBang in
+                let ch = r["chan"] as? String ?? "", tt = r["title"] as? String ?? ""
+                return InteonetBang(id: r["sid"] as? String ?? "", jemok: ch.isEmpty ? tt : (tt.isEmpty ? ch : ch + " — " + tt), who: r["who"] as? String ?? "", cho: r["cho"] as? Int ?? 0, yeongsang: false)
+            }.filter { !$0.id.isEmpty }
+            let tvYet = Set(s.tvMok.map { $0.id })
+            s.tvSaeMok = tl.filter { !tvYet.contains($0.id) }
+            if tl.map({ $0.id }) != s.tvMok.map({ $0.id }) { s.tvMok = tl }
             let yet = Set(s.jigeumMok.map { $0.id })
             if l.map({ $0.id + ($0.yeongsang ? "v" : "") }) != s.jigeumMok.map({ $0.id + ($0.yeongsang ? "v" : "") }) { s.jigeumMok = l }
             kkeut(l.filter { !yet.contains($0.id) })
@@ -644,6 +665,7 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
         it.preferredForwardBufferDuration = 2
         let p = AVPlayer(playerItem: it)
         p.automaticallyWaitsToMinimizeStalling = false
+        p.volume = SoriJurim.shared.gyesu   // 2.20.0
         avp = p
         avpMeomchumTtae = nil
         p.playImmediately(atRate: 1)

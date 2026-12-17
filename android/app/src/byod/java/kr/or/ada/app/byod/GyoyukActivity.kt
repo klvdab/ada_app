@@ -81,6 +81,7 @@ class GyoyukActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kr.or.ada.app.SoriJurim.buchigi(this)   // 1.22.0 (261217) 화면을 만지면 웹(TV 등) 소리 10%
         jemok = intent.getStringExtra("jemok") ?: "현장영상해설교육 녹화"
         title = jemok
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // 녹화하는 동안 화면이 꺼지지 않게
@@ -118,6 +119,7 @@ class GyoyukActivity : Activity() {
         mom.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         mom.addView(dwiroDanchu(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(mom)
+        kr.or.ada.app.SoriJurim.web(web)   // 1.22.0
         if (!heorakIssum()) heorakMutgi(null)
         Girok.namgi("gyoyuk_yeolgi", mapOf("hwamyeon" to jemok))   // 1.16.5
         try { web.clearCache(true) } catch (_: Exception) { }   // 1.16.4 (261116) 폰이 담아 둔 옛 화면 말고 늘 새 화면을 받음

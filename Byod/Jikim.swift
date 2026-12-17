@@ -9,6 +9,7 @@ import UIKit
 final class Jikim {
     private var timer: Timer?
     private var player: AVAudioPlayer?
+    private var jurimId: UUID?   // 1.24.0 소리 10% 줄이기
     private var ullim = false
     private let meomchumInga: () -> Bool
     private let bakkwim: (Bool) -> Void
@@ -40,7 +41,8 @@ final class Jikim {
         try? ss.setActive(true)
         do {
             let p = try AVAudioPlayer(data: Jikim.sorimun())
-            p.numberOfLoops = -1; p.volume = 0.6
+            p.numberOfLoops = -1; p.volume = 0.6 * SoriJurim.shared.gyesu   // 1.24.0 (261217) 화면을 만지면 10%
+            if jurimId == nil { jurimId = SoriJurim.shared.butigi { [weak self] g in self?.player?.volume = 0.6 * g } }
             p.prepareToPlay(); p.play()
             player = p
         } catch { }

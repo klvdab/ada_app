@@ -88,7 +88,9 @@ class BogiHwamyeon : Activity() {
         }
     }
 
+    private var bogiJid: Long? = null   // 2.19.0 소리 10% 줄이기
     override fun onCreate(savedInstanceState: Bundle?) {
+        kr.or.ada.app.SoriJurim.buchigi(this)   // 2.19.0
         super.onCreate(savedInstanceState)
         Girok.sijak(applicationContext)
         sid = intent.getStringExtra("sid") ?: ""
@@ -134,7 +136,9 @@ class BogiHwamyeon : Activity() {
         bv.setOnPreparedListener { mp ->
             dasiSu = 0
             dasiDanchu.visibility = View.GONE
-            try { mp.setVolume(1f, 1f) } catch (_: Exception) { }
+            try { mp.setVolume(kr.or.ada.app.SoriJurim.gyesu, kr.or.ada.app.SoriJurim.gyesu) } catch (_: Exception) { }
+            kr.or.ada.app.SoriJurim.tteigi(bogiJid)   // 2.19.0 (261217) 영상 소리도 만지면 10%
+            bogiJid = kr.or.ada.app.SoriJurim.butigi { g -> try { mp.setVolume(g, g) } catch (_: Exception) { } }
             bv.start()
             allim("영상으로 연결되었습니다.")
             try { Girok.namgi("bogi", mapOf("mal" to "영상 연결됨", "sid" to sid)) } catch (_: Exception) { }
@@ -264,6 +268,7 @@ class BogiHwamyeon : Activity() {
     }
 
     override fun onDestroy() {
+        kr.or.ada.app.SoriJurim.tteigi(bogiJid)   // 2.19.0
         hd.removeCallbacksAndMessages(null)
         meomchugi()
         Deut.bogiJung = false

@@ -80,7 +80,7 @@ sealed class Hw {
 
 class TourActivity : Activity() {
     companion object {
-        const val PAN = "1.6.0"; const val BILDEU = "261216-T15"   // 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
+        const val PAN = "1.7.0"; const val BILDEU = "261217-T16-T15"   // 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
         const val WEB_JUSO = "https://lvd.ada.or.kr/lvdts/lvdts.html"
         const val PAN_IREUM = "LVD투어스튜디오 ${PAN}판 (빌드 ${BILDEU})"
         const val SAJIN = 71; const val HEORAK_KAMERA = 72; const val HEORAK_JARI = 73; const val HEORAK_MIC = 74; const val SAJIN_GAJYEO = 75; const val HEORAK_GEOLEUM = 76
@@ -119,6 +119,7 @@ class TourActivity : Activity() {
         set(v) { sp.edit().putString("memoKan", v).apply() }
     internal var memoGeul = ""
     internal var micGidarim: (() -> Unit)? = null
+    internal var playerJid: Long? = null   // 1.6.0 소리 10% 줄이기
     internal var player: MediaPlayer? = null; internal var deunneun = ""
     internal var panMok: List<JSONObject>? = null; internal var hyujiMok: List<JSONObject>? = null
     internal val sp get() = getSharedPreferences("tour", MODE_PRIVATE)
@@ -129,6 +130,8 @@ class TourActivity : Activity() {
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
+        kr.or.ada.app.SoriJurim.buchigi(this)   // 1.6.0 (261217) 화면을 만지면 앱 소리 10%
+        if (playerJid == null) playerJid = kr.or.ada.app.SoriJurim.butigi { g -> try { player?.setVolume(g, g) } catch (_: Exception) { } }
         Api.ctx = applicationContext
         Api.naga = { m -> main.post { naga(m) } }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Saek.bada(this@TourActivity)) }
@@ -830,7 +833,7 @@ class TourActivity : Activity() {
         val t = k.spotText(s)
         geul(t.ifEmpty { "대본이 아직 없습니다." }).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTextIsSelectable(true) }
         if (t.isNotEmpty()) {
-            danchu("폰 목소리로 듣기 (연습용)") { if (ttsOk) tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "daebon") else malhagi("폰 목소리를 쓸 수 없습니다.") }
+            danchu("폰 목소리로 듣기 (연습용)") { if (ttsOk) kr.or.ada.app.SoriJurim.malhagi(tts, t, "daebon") else malhagi("폰 목소리를 쓸 수 없습니다.") }
             danchu("멈추기") { tts?.stop() }
         }
         yeonseupSection(k, s)
@@ -1249,7 +1252,7 @@ class TourActivity : Activity() {
                     val p = MediaPlayer()
                     p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     p.setDataSource(u)
-                    p.setOnPreparedListener { it.start() }
+                    p.setOnPreparedListener { it.setVolume(kr.or.ada.app.SoriJurim.gyesu, kr.or.ada.app.SoriJurim.gyesu); it.start() }   // 1.6.0
                     p.setOnCompletionListener { deutgiMeomchum(); malhagi("다 들었습니다."); draw() }
                     p.setOnErrorListener { _, _, _ -> deutgiMeomchum(); malhagi("소리를 틀지 못했습니다."); draw(); true }
                     player = p; p.prepareAsync()
@@ -1525,6 +1528,7 @@ val DOUM: List<Pair<String, String>> = listOf(
     "대본 살펴보기·원칙 16개 점검표" to "코스 탭의 대본 살펴보기·원칙 16개 점검표를 누르면 웹 4단계와 같은 잣대로 다음 할 일, 살펴볼 것(빈 대본, 금지어, 상대 방향, 더듬다, 분면, 시계 방향 차례, 머무는 시간 넘침, 오프닝·클로징 빠진 것), 원칙 16개를 차례로 됨·손볼 것·사람이 판단으로 나눈 표, 사람이 읽어야 아는 것이 나옵니다. 번호는 작성원칙 통합본 16개의 번호입니다.",
     "현장영상해설 탭" to "현장에서 지금 지점의 대본을 크게 보여 줍니다. 다음 지점 단추로 차례대로 넘기고, 연습할 때는 폰 목소리로 듣기를 씁니다.",
     "협회 최종 승인 요청" to "코스 탭의 내보내기·협회 최종 승인 요청에서 협회에 최종 승인 요청하기를 누릅니다. 대본이 한 곳도 없으면 요청할 수 없고, 대본 없는 지점이나 살펴볼 것이 남아 있으면 그 수를 먼저 알려 드리고 한 번 묻습니다. 보내기를 누르면 시나리오 전체와 답사 사진·소리가 협회 DB에 원본으로 저장되고, 협회 DB에 전송 완료라는 알림과 판 번호·사진 수·소리 수가 나옵니다. 코스 목록에는 승인 기다리는 중, 승인 완료와 승인번호, 돌려보냄과 까닭이 표시됩니다.",
+    "화면을 만지면 앱 소리 10%" to "보이스오버(안드로이드는 톡백)로 화면을 만지시면 투어스튜디오에서 나는 모든 소리(녹음 듣기·폰 목소리 읽기·안내 말)가 곧바로 10%로 작아집니다. 보이스오버가 만지신 줄을 다 읽고 2초 뒤 원래 크기로 돌아옵니다. 앱이 하던 안내 말도 끊기지 않고 작은 소리로 이어서 나옵니다. 보이스오버·톡백 소리를 또렷이 들으시게 하려는 협회 원칙입니다(261217). 아이폰의 웹 화면(TV 화면 등)은 아이폰이 소리 크기를 바꾸지 못하게 막아 두어, 그동안 잠시 소리를 끄고 되돌립니다.",
     "알림장 — 새 판 인사와 바뀐 것" to "투어스튜디오를 껐다가 켜시면 새 판 소식이 있을 때 첫 화면이 알림장으로 열립니다. 알림장은 제목, 인사, 바뀐 것을 한 줄에 하나씩 차례로 읽어 드립니다. 새 판이 나왔는데 아직 업데이트하지 않으셨으면 제목이 「투어스튜디오 새 판 ○○이 나왔습니다」이고, 아래에 업데이트 단추와 「나중에 — 앱으로 들어가기」 단추가 있습니다. 업데이트를 누르면 새 판을 받아 설치 화면을 엽니다. 나중에나 뒤로 단추를 누르시면 다음에 켜실 때 다시 알려 드립니다. 업데이트하고 처음 켜시면 「이번 판에서 바뀐 것」을 한 번 보여 드리고, 시작하기를 누르시면 앱으로 들어갑니다. 앱을 쓰고 계시거나 닫혀 있을 때 새 판이 나오면 지금처럼 폰 맨 윗줄 알림으로 알려 드립니다. 설정 업데이트 단추 아래의 「알림장 다시 보기」를 누르시면 언제든 다시 들으실 수 있습니다.",   // 261216-AJ1 새방클
     "폰에 남은 시나리오 모두 올리기" to "설정의 「폰에 남은 시나리오 모두 올리기」를 누르시면, 폰에 남아 있는 시나리오(서버에 아직 못 올린 고친 것)를 모두 찾아 서버에 다시 올립니다. 서버에 이미 있는 코스는 그대로 두고, 그 코스는 열어서 「폰에 남은 것 올리기」로 올리실 수 있습니다. 다 올린 뒤 못 올린 녹음과 사진도 이어서 올립니다. 폰에는 서버에 저장되기 전의 고친 것만 남으므로, 남은 것이 없을 수 있습니다. 그때는 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오.",   // 261216-T15 폰에 남은 시나리오 모두 올리기(새방클, 이사장님 승인 「1」)
     "새로고침과 업데이트" to "설정 맨 위의 새로고침은 코스 목록과 지금 코스를 서버에서 다시 받습니다. 그 아래 업데이트는 새 판이 있는지 살피고, 있으면 받아서 설치 화면을 엽니다.",
