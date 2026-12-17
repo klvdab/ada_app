@@ -125,6 +125,12 @@ jobs:
           DEVELOPMENT_TEAM: ${{ env.TEAM_ID }}
         run: xcodegen generate --spec "$SPEC"   # 1.1.0 앱마다 따로 된 설계도
 
+      - name: 여기야 맞춤 시험 (길눈만)
+        if: ${{ inputs.eoneu == 'ada' }}
+        run: |
+          mkdir -p /tmp/yg && cp tools/yeogi_sihum/main.swift Gilnun/YeogiYa.swift /tmp/yg/
+          swiftc /tmp/yg/main.swift /tmp/yg/YeogiYa.swift -o /tmp/yg/s && /tmp/yg/s
+
       - name: 짓기(archive)
         run: |
           mkdir -p build

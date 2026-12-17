@@ -506,7 +506,7 @@ final class JeomEngine: ObservableObject {
         // 다음 판(261201) 꺾이는 곳은 걸음 좌표(그린 분 몸이 돈 각도)에서 찾음 — 위성 자국이 아님
         kkeoks = JeomEngine.kkeokChatgi(p)
         yeokGil = g.yeok
-        bangGijun = nil; bangMoeum = []
+        bangGijun = nil; bangMoeum = []; yeogiChogihwa()
         bangMalHam = false; rideTaT = nil; rideMeom = false; rideBalSu = 0
         kkeokHan = []
         // 2.114.0 고칠 곳 — 그린 이 걸음 자리(st)에 가장 가까운 점
@@ -1120,6 +1120,7 @@ final class JeomEngine: ObservableObject {
                 Girok.shared.namgi("jeom_bang_majchum", ["gb": Int(gb), "pyeong": Int(pyeong)])
             }
         }
+        bangDasiGeorum()   // 「여기야」로 맞춘 뒤 방향 새로 잡기
         guard let seg = S.segBang else { return }
         if now < S.dolgiKkaji { S.gyeolgwa = []; S.dallaSu = 0; S.majaSu = 0; georeumNaagagi(); return }   // 2.63.0 도는 동안에도 걸음은 나아감
         guard let h = nachimban else { return }
@@ -1240,6 +1241,109 @@ final class JeomEngine: ObservableObject {
         S.yeop += bocok * sin(df * RAD)
         pandan()
         georeumNaagagi()
+    }
+
+    // MARK: 「여기야」 맞춤 (2.504.0, 261217-I122, 이사장님 승인 2026-12-17 16시 1분) — 안드로이드와 똑같이 고칠 것
+    /// 걸음과 방향의 작은 어긋남은 걸을수록 쌓임. 만져서 아는 표시에 닿아 말씀하실 때만 그 표시로 자리를 맞추고,
+    ///   방향은 그 뒤 고르게 걸으신 세 걸음으로 새로 잡음. 말씀이 없으면 길눈이 짐작으로 맞추지 않음
+    private var yeogiSu = 0                 // 마지막으로 맞춘 때의 걸음 수
+    private var yeogiMut: (Date, [Int])?    // 여쭌 때와 표시 차례들
+    private var bangDasi = 0                // 방향을 새로 잡으려고 살필 남은 걸음
+    private var bangDasiH: [(Double, Int)] = []
+    var yeogiMutneunJung: Bool { georeoJung && yeogiMut.map { Date().timeIntervalSince($0.0) < 30 } ?? false }
+
+    private func yeogiChogihwa() { yeogiSu = 0; yeogiMut = nil; bangDasi = 0; bangDasiH = [] }
+
+    /// z 띄어쓰기를 뺀 말. 이 기능의 말이 아니면 nil, 맞으면 (들려 드릴 말, 되물음인가)
+    func yeogiBatda(_ z: String) -> (String, Bool)? {
+        guard georeoJung else { return nil }
+        if let m = yeogiMut {
+            if Date().timeIntervalSince(m.0) < 30 {
+                if let n = YeogiYa.beonho(z, m.1.count) { return yeogiOlmgim(m.1[n]) }
+                if ["아니", "취소", "됐어", "모르"].contains(where: { z.hasPrefix($0) }) { yeogiMut = nil; return ("맞추지 않았습니다. 자리는 그대로입니다.", false) }
+                if let im = YeogiYa.mal(z) ?? (z.count <= 10 ? YeogiYa.ireumMal(z) : nil), !im.gal.isEmpty {
+                    let l = YeogiYa.hubo(yeogiPyosi().filter { m.1.contains($0.i) }, jin: yeogiJin, georeun: 1000, mal: im)
+                    if l.count == 1 { return yeogiOlmgim(l[0].i) }
+                }
+            } else { yeogiMut = nil }
+        }
+        guard let im = YeogiYa.mal(z) else { return nil }
+        return yeogiMatchugi(im)
+    }
+
+    private var yeogiJin: Double { S.jin ?? (idx < nu.count ? nu[idx] : 0) }
+    private func yeogiPyosi() -> [YeogiYa.Pyosi] {
+        pyo.indices.map { YeogiYa.Pyosi(i: $0, ireum: pyo[$0].p.ireum, s: nu[min(pyo[$0].i, nu.count - 1)]) }
+    }
+    private func yeogiApdwi(_ s: Double) -> String {
+        let d = s - yeogiJin
+        return abs(d) < bocok ? "바로 여기" : "점지도로 \(georeum(abs(d))) \(d > 0 ? "앞" : "뒤")"
+    }
+
+    func yeogiMatchugi(_ im: YeogiYa.Mal) -> (String, Bool) {
+        guard georeoJung, !nu.isEmpty else { return ("지금은 점지도를 따라 걷는 중이 아닙니다.", false) }
+        if tagiJung != nil { return ("탈것을 타고 가시는 동안에는 맞추지 않습니다. 내리신 뒤에 말씀해 주십시오.", false) }
+        let jin = yeogiJin, p = yeogiPyosi()
+        let l = YeogiYa.hubo(p, jin: jin, georeun: Double(max(0, S.stepSu - yeogiSu)) * bocok, mal: im)
+        Girok.shared.namgi("jeom_yeogi", ["gal": im.gal, "su": l.count, "jin": Int(jin)])
+        if l.isEmpty {
+            yeogiMut = nil
+            if !im.gal.isEmpty, let g = p.filter({ YeogiYa.gallae($0.ireum) == im.gal }).min(by: { abs($0.s - jin) < abs($1.s - jin) }) {
+                return ("맞추지 않았습니다. 가장 가까운 \(g.ireum) 표시가 \(yeogiApdwi(g.s))에 있어 너무 멉니다. 멈추고 주변을 확인하십시오.", false)
+            }
+            return ("가까이에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
+        }
+        if l.count == 1 { return yeogiOlmgim(l[0].i) }
+        let l3 = Array(l.prefix(3))
+        yeogiMut = (Date(), l3.map { $0.i })
+        return ("가까이에 표시가 \(l.count)개 있습니다. " + l3.enumerated().map { "\($0.offset + 1)번 \($0.element.ireum), \(yeogiApdwi($0.element.s))." }.joined(separator: " ") + " 몇 번입니까?", true)
+    }
+
+    private func yeogiOlmgim(_ n: Int) -> (String, Bool) {
+        yeogiMut = nil
+        guard n < pyo.count else { return ("맞추지 못했습니다.", false) }
+        let t = pyo[n], k = min(t.i, pts.count - 1), s = nu[min(k, nu.count - 1)], jeon = yeogiJin, jeonI = idx
+        let nm = t.p.ireum
+        Girok.shared.namgi("jeom_yeogi_matchum", ["ireum": String(nm.prefix(16)), "jeon": (jeon * 10).rounded() / 10, "s": (s * 10).rounded() / 10, "yeop": (S.yeop * 10).rounded() / 10, "su": S.stepSu - yeogiSu])
+        if !dwiro {
+            for i in pyo.indices where i != n {
+                if pyo[i].i > k { if pyo[i].i <= jeonI + 8 { pyo[i].said = false; pyo[i].near = false; pyo[i].said30 = false } }   // 뒤로 옮겼으면 앞의 표시를 다시 알림
+                else if pyo[i].i < k || pyo[i].i <= jeonI {
+                    if !pyo[i].near && pyo[i].p.ireum.contains("건너기 끝") { geonneolOn = false; geonneol = nil; S.gidarim = false }
+                    pyo[i].said = true; pyo[i].near = true; pyo[i].said30 = true
+                }
+            }
+            for q in kkeoks {   // 몸으로 이미 지나오신 꺾임은 말하지 않고, 다시 앞이 된 꺾임은 다시 알림
+                for c in ["a", "b", "c"] { if q.i < k { kkeokHan.insert("k\(q.i)\(c)") } else if q.i > k { kkeokHan.remove("k\(q.i)\(c)") } }
+            }
+            for i in naksang.indices where naksang[i].s1 > s { naksang[i].yego = false }
+        }
+        pyo[n].said = true; pyo[n].near = true; pyo[n].said30 = true
+        if nm == "엘리베이터 내림" || nm == "에스컬레이터 내림" { rideTaT = nil; rideBalSu = 0; rideMeom = false }
+        idx = k; S.jin = s; S.yeop = 0; S.gyeolgwa = []; hdJul = []; majchumSu = 0; S.dallaSu = 0; S.majaSu = 0
+        S.kijun = nil; S.malKijun = nil; dolgiMok = nil
+        if S.gyeol == "beoseo" || S.gyeol == "heundeul" { S.gyeol = "" }
+        yeogiSu = S.stepSu
+        bangDasiH = []; bangDasi = dwiro ? 0 : 10
+        onMove(pts[k].lat, pts[k].lon, 0, nil)
+        guard gil != nil, !dochakHam else { return ("", false) }
+        var m = jigeumPyoMal(pyo[n])
+        if t.p.hwaginPilyo == true && !m.isEmpty { m += " 이 표시는 아직 확인이 필요합니다. 지팡이로 먼저 확인하십시오." }
+        return ("\(nm) 자리로 맞췄습니다. " + (m.isEmpty ? daeumMalGil() : m), false)
+    }
+
+    /// 맞춘 뒤 고르게 걸으신 세 걸음으로 방향을 새로 잡음(길과 35도 안일 때만 — 엉뚱한 쪽으로 걸으시면 그대로 두어 벗어남 경고가 나게)
+    private func bangDasiGeorum() {
+        guard bangDasi > 0 else { return }
+        if gil?.georeumJwa != true || dwiro || bangMoeum.count < 3 { bangDasi = 0; return }
+        if Date() < S.dolgiKkaji { bangDasiH = []; return }
+        guard let h = nachimban else { return }
+        bangDasi -= 1
+        bangDasiH.append((h - S.dolrim, idx)); if bangDasiH.count > 3 { bangDasiH.removeFirst() }
+        guard bangDasiH.count == 3, let gb = gilBang(bangDasiH[0].1, 3), let go = YeogiYa.bangGochim(bangDasiH.map { $0.0 }, gb: gb), let b = bangGijun else { return }
+        bangGijun = b + go
+        bangDasi = 0; bangDasiH = []; S.yeop = 0; S.gyeolgwa = []; hdJul = []; majchumSu = 0
+        Girok.shared.namgi("jeom_yeogi_bang", ["go": (go * 10).rounded() / 10])
     }
 
     /// 2.143.0 방향 맞춤 — 걸어 나간 거리 j 둘레(뒤 15미터·앞 20미터)에서 몸이 향한 쪽(h)과 20도 안으로 맞는 점지도 구간, 가장 가까운 자리

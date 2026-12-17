@@ -66,6 +66,8 @@ struct TtaraPan: View {
                 }
                 Button("다음에 무엇이 있습니까") { jeom.daeumMuot() }
                     .buttonStyle(KeunDanchu())
+                Button("여기야 — 만진 표시로 자리 맞추기") { MalHagi.shared.yeogiDanchu() }   // 2.504.0 (261217-I122)
+                    .buttonStyle(KeunDanchu())
                 NavigationLink(value: GilHwamyeon.munje) { Text("여기 문제 있어요 — 점자블록 없어짐, 공사 등 알리기") }
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: GilHwamyeon.gingeup) { Text("도움 청하기 — 영상통화서비스") }

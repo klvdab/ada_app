@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.504.0"
         private set
-    const val bild = "261217-A122"
+    const val bild = "261217-A123"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.504.0", "261217-A123", "2026-12-17", listOf(
+            "★점지도 「여기야」 맞춤(이사장님 승인 2026-12-17 16시 1분) — 계단·점자블록 갈림·횡단보도·문처럼 만져서 아는 표시에 닿아 「여기야」나 「여기 계단이야」 하시면 점지도 자리를 그 표시로 맞추고, 그 뒤 고르게 걸으신 세 걸음으로 방향을 새로 잡음. 비슷한 표시가 여럿이면 번호로 여쭘. 말씀이 없으면 짐작으로 맞추지 않음. 너무 먼 표시로는 맞추지 않음",
+            "도움말에 「점지도 따라 걷기 — 여기야로 자리 맞추기」 넣음"
+        )),
         Gochim("2.504.0", "261217-A122", "2026-12-17", listOf(
             "영상통화 — 이름을 아이폰과 같이 「긴급통화」에서 「영상통화」로 맞춤(이사장님 결정 12-04). 연결하는 협회 서버가 쉬는 동안에는 기다리게 하지 않고 바로 그렇게 알리고 112·119나 가족·지인 전화를 권함",
             "고속버스 예매 결제까지(이사장님 말씀 12-17 「예매를 해주는거지」) — 비회원 예매에서 적어 두신 휴대폰 번호와 생년월일을 채우고, 약관 동의와 금액 승인을 여쭌 뒤 네이버페이·토스페이 결제 창을 엶. 누리집이 띄우는 결제 새 창과 결제 앱을 길눈이 열지 못하던 것 고침, 「새 창 닫기」 단추. 시험은 가짜 화면까지, 실제 결제는 아직. 도움말 고침",

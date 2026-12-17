@@ -581,7 +581,7 @@ object JeomEngine {
         // 다음 판(261201) 꺾이는 곳은 걸음 좌표(그린 분 몸이 돈 각도)에서 찾음 — 위성 자국이 아님
         kkeoks = kkeokChatgi(p)
         yeokGil = g.yeok
-        bangGijun = null; bangMoeum.clear()
+        bangGijun = null; bangMoeum.clear(); yeogiChogihwa()
         biconT = 0L; bangMalHam = false; rideTaT = 0L; rideMeom = false; rideBalSu = 0
         kkeokHan.clear()
         // 2.79.0 고칠 곳 — 그린 이 걸음 자리(st)에 가장 가까운 점
@@ -1177,6 +1177,7 @@ object JeomEngine {
                 }
             }
         }
+        bangDasiGeorum()   // 「여기야」로 맞춘 뒤 방향 새로 잡기
         val seg = S.segBang ?: return
         if (now < S.dolgiKkaji) { S.gyeolgwa.clear(); S.dallaSu = 0; S.majaSu = 0; georeumNaagagi(); return }   // 2.35.0 도는 동안에도 걸음은 나아감
         val h = nachimban ?: return
@@ -1304,6 +1305,110 @@ object JeomEngine {
 
     /** 2.109.0 방향 맞춤 — 걸어 나간 거리 j 둘레(뒤 15미터·앞 20미터)에서 몸이 향한 쪽(h)과 20도 안으로 맞는 점지도 구간, 가장 가까운 자리 */
     private var majchumSu = 0
+
+    // MARK: 「여기야」 맞춤 (2.504.0, 261217-A123, 이사장님 승인 2026-12-17 16시 1분) — 아이폰과 똑같이 고칠 것
+    //   만져서 아는 표시에 닿아 말씀하실 때만 그 표시로 자리를 맞추고, 방향은 그 뒤 고르게 걸으신 세 걸음으로 새로 잡음
+    private var yeogiSu = 0
+    private var yeogiMutT = 0L
+    private var yeogiMut: List<Int> = emptyList()
+    private var bangDasi = 0
+    private val bangDasiH = ArrayList<Pair<Double, Int>>()
+    val yeogiMutneunJung: Boolean get() = georeoJung && yeogiMut.isNotEmpty() && System.currentTimeMillis() - yeogiMutT < 30_000
+
+    private fun yeogiChogihwa() { yeogiSu = 0; yeogiMut = emptyList(); bangDasi = 0; bangDasiH.clear() }
+
+    /** z 띄어쓰기를 뺀 말. 이 기능의 말이 아니면 null, 맞으면 (들려 드릴 말, 되물음인가) */
+    fun yeogiBatda(z: String): Pair<String, Boolean>? {
+        if (!georeoJung) return null
+        if (yeogiMutneunJung) {
+            val m = yeogiMut
+            YeogiYa.beonho(z, m.size)?.let { return yeogiOlmgim(m[it]) }
+            if (listOf("아니", "취소", "됐어", "모르").any { z.startsWith(it) }) { yeogiMut = emptyList(); return Pair("맞추지 않았습니다. 자리는 그대로입니다.", false) }
+            val im = YeogiYa.mal(z) ?: (if (z.length <= 10) YeogiYa.ireumMal(z) else null)
+            if (im != null && im.gal.isNotEmpty()) {
+                val l = YeogiYa.hubo(yeogiPyosi().filter { m.contains(it.i) }, yeogiJin(), 1000.0, im)
+                if (l.size == 1) return yeogiOlmgim(l[0].i)
+            }
+        } else yeogiMut = emptyList()
+        val im = YeogiYa.mal(z) ?: return null
+        return yeogiMatchugi(im)
+    }
+
+    private fun yeogiJin(): Double = S.jin ?: (if (idx < nu.size) nu[idx] else 0.0)
+    private fun yeogiPyosi(): List<YeogiYa.Pyosi> = pyo.mapIndexed { i, q -> YeogiYa.Pyosi(i, q.p.ireum, nu[min(q.i, nu.size - 1)]) }
+    private fun yeogiApdwi(s: Double): String {
+        val d = s - yeogiJin()
+        return if (abs(d) < bocok) "바로 여기" else "점지도로 ${georeum(abs(d))} ${if (d > 0) "앞" else "뒤"}"
+    }
+
+    fun yeogiMatchugi(im: YeogiYa.Mal): Pair<String, Boolean> {
+        if (!georeoJung || nu.isEmpty()) return Pair("지금은 점지도를 따라 걷는 중이 아닙니다.", false)
+        if (tagiJung != null) return Pair("탈것을 타고 가시는 동안에는 맞추지 않습니다. 내리신 뒤에 말씀해 주십시오.", false)
+        val jin = yeogiJin(); val p = yeogiPyosi()
+        val l = YeogiYa.hubo(p, jin, max(0, S.stepSu - yeogiSu) * bocok, im)
+        Girok.namgi("jeom_yeogi", mapOf("gal" to im.gal, "su" to l.size, "jin" to jin.toInt()))
+        if (l.isEmpty()) {
+            yeogiMut = emptyList()
+            val g = if (im.gal.isEmpty()) null else p.filter { YeogiYa.gallae(it.ireum) == im.gal }.minByOrNull { abs(it.s - jin) }
+            if (g != null) return Pair("맞추지 않았습니다. 가장 가까운 ${g.ireum} 표시가 ${yeogiApdwi(g.s)}에 있어 너무 멉니다. 멈추고 주변을 확인하십시오.", false)
+            return Pair("가까이에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
+        }
+        if (l.size == 1) return yeogiOlmgim(l[0].i)
+        val l3 = l.take(3)
+        yeogiMutT = System.currentTimeMillis(); yeogiMut = l3.map { it.i }
+        return Pair("가까이에 표시가 ${l.size}개 있습니다. " + l3.mapIndexed { i, q -> "${i + 1}번 ${q.ireum}, ${yeogiApdwi(q.s)}." }.joinToString(" ") + " 몇 번입니까?", true)
+    }
+
+    private fun yeogiOlmgim(n: Int): Pair<String, Boolean> {
+        yeogiMut = emptyList()
+        val t = pyo.getOrNull(n) ?: return Pair("맞추지 못했습니다.", false)
+        val k = min(t.i, pts.size - 1); val s = nu[min(k, nu.size - 1)]; val jeon = yeogiJin(); val jeonI = idx
+        val nm = t.p.ireum
+        Girok.namgi("jeom_yeogi_matchum", mapOf("ireum" to nm.take(16), "jeon" to Jeomjido.bannol(jeon * 10) / 10.0, "s" to Jeomjido.bannol(s * 10) / 10.0, "yeop" to Jeomjido.bannol(S.yeop * 10) / 10.0, "su" to S.stepSu - yeogiSu))
+        if (!dwiro) {
+            for (q in pyo) {
+                if (q === t) continue
+                if (q.i > k) { if (q.i <= jeonI + 8) { q.said = false; q.near = false; q.said30 = false } }   // 뒤로 옮겼으면 앞의 표시를 다시 알림
+                else if (q.i < k || q.i <= jeonI) {
+                    if (!q.near && q.p.ireum.contains("건너기 끝")) { geonneolOn = false; geonneolI = -1; S.gidarim = false }
+                    q.said = true; q.near = true; q.said30 = true
+                }
+            }
+            for (q in kkeoks) for (c in listOf("a", "b", "c")) {   // 몸으로 이미 지나오신 꺾임은 말하지 않고, 다시 앞이 된 꺾임은 다시 알림
+                if (q.i < k) kkeokHan.add("k${q.i}$c") else if (q.i > k) kkeokHan.remove("k${q.i}$c")
+            }
+            for (z in naksang) if (z.s1 > s) { z.yego = false }
+        }
+        t.said = true; t.near = true; t.said30 = true
+        if (nm == "엘리베이터 내림" || nm == "에스컬레이터 내림") { rideTaT = 0L; rideBalSu = 0; rideMeom = false }
+        idx = k; S.jin = s; S.yeop = 0.0; S.gyeolgwa.clear(); hdJul.clear(); majchumSu = 0; S.dallaSu = 0; S.majaSu = 0
+        S.kijun = null; S.malKijun = null; dolgiMok = null
+        if (S.gyeol == "beoseo" || S.gyeol == "heundeul") S.gyeol = ""
+        yeogiSu = S.stepSu
+        bangDasiH.clear(); bangDasi = if (dwiro) 0 else 10
+        onMove(pts[k].lat, pts[k].lon, 0.0)
+        if (gil == null || dochakHam) return Pair("", false)
+        var m = jigeumPyoMal(t)
+        if (t.p.hwaginPilyo && m.isNotEmpty()) m += " 이 표시는 아직 확인이 필요합니다. 지팡이로 먼저 확인하십시오."
+        return Pair("$nm 자리로 맞췄습니다. " + (if (m.isEmpty()) daeumMalGil() else m), false)
+    }
+
+    /** 맞춘 뒤 고르게 걸으신 세 걸음으로 방향을 새로 잡음(길과 35도 안일 때만 — 엉뚱한 쪽으로 걸으시면 그대로 두어 벗어남 경고가 나게) */
+    private fun bangDasiGeorum() {
+        if (bangDasi <= 0) return
+        if (gil?.georeumJwa != true || dwiro || bangMoeum.size < 3) { bangDasi = 0; return }
+        if (System.currentTimeMillis() < S.dolgiKkaji) { bangDasiH.clear(); return }
+        val h = nachimban ?: return
+        bangDasi -= 1
+        bangDasiH.add(Pair(h - S.dolrim, idx)); if (bangDasiH.size > 3) bangDasiH.removeAt(0)
+        if (bangDasiH.size != 3) return
+        val gb = gilBang(bangDasiH[0].second, 3.0) ?: return
+        val go = YeogiYa.bangGochim(bangDasiH.map { it.first }, gb) ?: return
+        val b = bangGijun ?: return
+        bangGijun = b + go
+        bangDasi = 0; bangDasiH.clear(); S.yeop = 0.0; S.gyeolgwa.clear(); hdJul.clear(); majchumSu = 0
+        Girok.namgi("jeom_yeogi_bang", mapOf("go" to Jeomjido.bannol(go * 10) / 10.0))
+    }
     private fun majchumChatgi(j: Double, h: Double): Double? {
         val last = nu.lastOrNull() ?: return null
         if (last <= 10) return null

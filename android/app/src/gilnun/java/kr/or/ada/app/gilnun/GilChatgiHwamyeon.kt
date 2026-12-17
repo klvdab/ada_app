@@ -305,6 +305,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         cheot = t.danchu((if (jm.dwit) "되돌아가는 중" else "점지도 따라 걷는 중") + " — 지금 어디입니까") { jm.jigeumEodiDeutgi() }
         JeomPan.dareunMun(t)         // 2.49.0 (261015-A37, 이사장님 승인) 다른 문으로 — 아이폰처럼 지금 어디입니까 바로 아래
         t.danchu("다음에 무엇이 있습니까") { Sori.mal(jm.daeumMuotMal()) }
+        t.danchu("여기야 — 만진 표시로 자리 맞추기") { MalHagi.yeogiDanchu() }   // 2.504.0 (261217-A123, 아이폰과 같음)
         JeomPan.ttaraChuga(t)        // 여기 문제 있어요, 도움 청하기
         t.pyeolchigi("따라 걷기 다른 할 일", ttaraPyeol) { ttaraPyeol = !ttaraPyeol }
         if (ttaraPyeol) {

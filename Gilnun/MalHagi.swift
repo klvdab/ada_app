@@ -383,6 +383,27 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.504.0 (261217-I122) 단추로 「여기야」를 누르셨을 때 — 표시가 여럿이면 여쭙고 마이크를 한 번 엶
+    func yeogiDanchu() {
+        let d = JeomEngine.shared.yeogiMatchugi(YeogiYa.Mal(gal: "", kkeut: nil))
+        guard !d.0.isEmpty else { return }
+        SoriEngine.shared.mal(d.0, .annae)
+        guard d.1 else { return }
+        hwaginBiugi()
+        let yeolgi = { [weak self] in
+            guard let self = self, self.sijakham, JeomEngine.shared.yeogiMutneunJung, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
+                  !self.pyeonjipJung, !JeonhwaGamsi.shared.jeonhwaJung, MalDeutgi.heorakItda else { return }
+            self.dasiHanbeon = false
+            self.jadongYeolim = 1
+            self.myeongryeongYeolgi(sori: true)
+        }
+        if Seoljeong.shared.malKyeojim {
+            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + min(12, 1.2 + Double(d.0.count) * 0.09), execute: yeolgi)
+        }
+    }
+
     /// 2.501.0 (261205, 이사장님 승인 「1」) 말로 그린 길 — 「지금 어디 계십니까?」를 여쭙고 마이크를 한 번 엶(q가 비면 하던 말이 끝난 뒤 엶)
     func malgilJariMutgi(_ q: String) {
         hwaginBiugi()
@@ -1881,6 +1902,12 @@ final class MalHagi: ObservableObject {
         // 0-MG. 2.501.0 (261205, 이사장님 건의·승인 「1」) 말로 그린 길 — 「지금 어디 계십니까」의 대답, 걷는 중 「다음」·「이전 단계」·「지금 ○○이야」
         if (MalgilEngine.shared.jariMutneun || MalgilEngine.shared.geotneun) && MalgilEngine.shared.malBatgi(t) {
             dap("", false)
+            return
+        }
+        // 0-YG. 2.504.0 (261217-I122, 이사장님 승인 2026-12-17) 점지도를 따라 걷는 중 「여기야」·「여기 계단이야」 — 만져서 아는 표시로 자리를 맞춤
+        if let d = JeomEngine.shared.yeogiBatda(z) {
+            hwaginBiugi()
+            dap(d.0, d.1)
             return
         }
         // 0-JD. 2.501.0 (261205, 이사장님 승인 「순서대로하자」) 「여기를 쓰레기장으로 담아 줘」 — 지도에 없는 나만의 곳을 말로 즐겨찾기에 담음
@@ -4401,7 +4428,7 @@ final class MalHagi: ObservableObject {
         var l = gakkaunYeok
         l += Jeulgyeo.shared.mokrok.prefix(30).map { $0.ireum }
         l += ["출구", "번 출구", "여기가 어디야", "길 위의 음악", "라디오 틀어 줘", "뉴스 들려줘", "집으로 가자",
-              "점지도 따라 가자", "점지도로 가자", "음성 안내해", "이번 역은", "역에서 탔어", "1호선", "2호선", "3호선", "4호선", "5호선", "6호선", "7호선", "8호선", "9호선"]   // 2.502.0 (261207) 잘못 받아 적힌 말
+              "점지도 따라 가자", "점지도로 가자", "음성 안내해", "이번 역은", "역에서 탔어", "여기야", "여기 계단이야", "여기 문이야", "1호선", "2호선", "3호선", "4호선", "5호선", "6호선", "7호선", "8호선", "9호선"]   // 2.502.0 (261207) 잘못 받아 적힌 말
         return Array(l.prefix(80))
     }
 

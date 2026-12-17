@@ -352,6 +352,27 @@ object MalHagi {
         }
     }
 
+    /** 2.504.0 (261217-A123) 단추로 「여기야」를 누르셨을 때 — 표시가 여럿이면 여쭙고 마이크를 한 번 엶 */
+    fun yeogiDanchu() {
+        val d = JeomEngine.yeogiMatchugi(YeogiYa.Mal("", null))
+        if (d.first.isEmpty()) return
+        if (!d.second) { Sori.mal(d.first); return }
+        main.post {
+            hwaginBiugi()
+            malHuHagi(d.first) {
+                val c = ctx
+                val a = hwalseong?.get()
+                if (c != null && JeomEngine.yeogiMutneunJung && sangtae == MalSangtae.SWIM && GinGeup.sangtae == GinGeupSangtae.EOPSEUM &&
+                    !pyeonjipJung && !JeonhwaGamsi.jeonhwaJung && MalDeutgi.heorakItda(c) &&
+                    a != null && !a.isFinishing && a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                    dasiHanbeon = false
+                    jadongYeolim = 1
+                    yeolgi(true)
+                }
+            }
+        }
+    }
+
     /** 2.501.0 (261205, 이사장님 건의·승인 「1」, 아이폰과 같음) 말로 그린 길 — 「지금 어디 계십니까?」를 여쭙고 마이크를 한 번 엶(q가 비면 하던 말이 끝날 즈음 엶) */
     fun malgilJariMutgi(q: String) {
         main.post {
@@ -1537,6 +1558,12 @@ object MalHagi {
         // 0-MG. 2.501.0 (261205, 이사장님 건의·승인 「1」, 아이폰과 같음) 말로 그린 길 — 「지금 어디 계십니까」의 대답, 걷는 중 「다음」·「이전 단계」·「지금 ○○이야」
         if ((MalgilEngine.jariMutneun || MalgilEngine.geotneun) && MalgilEngine.malBatgi(t)) {
             dap("", false)
+            return
+        }
+        // 0-YG. 2.504.0 (261217-A123, 이사장님 승인 2026-12-17, 아이폰과 같음) 점지도를 따라 걷는 중 「여기야」·「여기 계단이야」 — 만져서 아는 표시로 자리를 맞춤
+        JeomEngine.yeogiBatda(z)?.let { d ->
+            hwaginBiugi()
+            dap(d.first, d.second)
             return
         }
         // 0-JD. 2.501.0 (261205, 이사장님 승인 「순서대로하자」, 아이폰과 같음) 「여기를 쓰레기장으로 담아 줘」 — 지도에 없는 나만의 곳을 말로 즐겨찾기에 담음
