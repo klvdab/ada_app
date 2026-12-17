@@ -619,7 +619,7 @@ object Jeomjido {
                     val kk: Double
                     if (eoS <= 50 && ap <= 80 && (dw > 80 || ap <= dw)) { dwit = false; kk = ap } else if (eoE <= 50 && dw <= 80) { dwit = true; kk = dw } else return
                     bon.add(id)
-                    val naeM = if (nae) "길손이 그린 길" else "점지도"
+                    val naeM = if (nae) "나만의 길" else "점지도"
                     val nm = if (dwit) "${to}에서 ${from}까지 되돌아가는 $naeM" else (if (title.isEmpty()) "${from}에서 ${to}까지 $naeM" else "$title $naeM")
                     l.add(Pair(JeomHubo(nm, listOf(JeomGugan(id, dwit)), deung.uppercase(Locale.US), dist), kk))
                 }

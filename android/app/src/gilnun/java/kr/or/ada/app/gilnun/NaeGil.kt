@@ -155,6 +155,25 @@ object NaeGil {
         jeojang()
     }
 
+    /** 2.505.0 공개본 — 양 끝 20미터 자르기, 이름·날짜·목소리 빼기, 보폭은 60센티미터 걸음으로 바꿔 적어 본인 보폭을 남기지 않음. 너무 짧으면 null(아이폰 gonggaeBon 과 같음) */
+    fun gonggaeBon(g: JeomGil, nm: String): JeomGil? {
+        val sb = g.stride?.takeIf { it > 0.3 } ?: 0.7
+        val a = g.pts.firstOrNull()?.st ?: return null
+        val b = g.pts.lastOrNull()?.st ?: return null
+        if ((b - a) * sb < 70) return null
+        val sA = a + 20 / sb; val sB = b - 20 / sb; val bae = sb / 0.6
+        val p0 = g.pts.filter { (it.st ?: -1.0) in sA..sB }
+        if (p0.size < 5) return null
+        val tt0 = p0[0].t ?: return null
+        val d0 = p0[0].dg ?: return null
+        val p = p0.map { it.copy(st = Math.round(((it.st ?: sA) - sA) * bae).toDouble(), t = (it.t ?: tt0) - tt0, dg = (it.dg ?: d0) - d0, cad = null) }
+        val m = g.marks.filter { (it.st?.toDouble() ?: -1.0) in sA..sB }.map { q ->
+            q.copy(st = Math.round(((q.st ?: 0) - sA) * bae).toInt(), t = (q.t ?: tt0) - tt0, sori = null,
+                mal = q.mal?.replace(Regex("[0-9]{2,4}[- ]?[0-9]{3,4}[- ]?[0-9]{4}|[0-9]+ ?호(?!선)"), ""))
+        }
+        return g.copy(title = nm, from = nm, to = "", who = "길손", made = "", dist = Math.round((sB - sA) * sb).toDouble(), pts = p, marks = m, nae = false, stride = 0.6)
+    }
+
     // 잠금말 — 폰의 열쇠 칸에만. 서버에는 잠금말의 지문(되돌릴 수 없는 값)만 갑니다.
     var jamgeum: String
         get() = KeuJamgeum.pulgi(JeomSeol.geul("naeGilJamgeum")) ?: ""
@@ -353,40 +372,102 @@ object NaeGeurigi {
         }
     }
 
-    fun sijak(c: Context? = null) {
+    /** 2.505.0 이름을 여쭌 때 — 1분 안에 하시는 다음 말씀을 길 이름으로 받음 */
+    private var ireumTtae = 0L
+    /** 방금 그려 담은 길(이름을 아직 안 붙임) */
+    var damginId: String? = null; private set
+
+    fun sijak(c: Context? = null) { Sori.mal(sijakMal(c)) }
+    fun sijakMal(c: Context? = null): String {
         pts0.clear(); marks0.clear(); t0 = System.currentTimeMillis(); majimak = 0L
+        c?.let { NaeGil.sijak(it) }
         val cx = c ?: NaeGil.ctxOrNull()
         if (!MomSensor.dollyeo && cx != null) { MomSensor.kyeogi(cx); momNaega = true }
         st0 = MomSensor.georeumSu
+        if (!MomSensor.dollyeo) { geurineun = false; return "이 폰은 걸음과 몸 방향을 잴 수 없어 나만의 길을 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다." }
         geurineun = true
-        damgilGeot = false
+        damgilGeot = false; damginId = null
         tik.removeCallbacks(jjikgi); tik.postDelayed(jjikgi, 1000)
-        if (!MomSensor.dollyeo) {
-            Sori.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 길손이 그린 길을 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
-            geurineun = false; return
-        }
-        Sori.mal("그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 걸음과 몸이 도는 방향으로 그립니다.")
+        Girok.namgi("naegil_sijak")
+        return "나만의 길을 그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 남길 것이 있는 자리에서는 여기 계단처럼 말씀하시고, 다 오시면 도착이라고 말씀해 주십시오. 이 길은 이 폰에만 담기고 본인만 보십니다."
     }
 
-    fun kkeut() {
+    fun kkeut() { Sori.mal(kkeutMal()) }
+    /** 다 걸으면 곧바로 이 폰에 담아 잃지 않게 하고, 이름은 그다음에 여쭘 */
+    fun kkeutMal(): String {
         geurineun = false
         tik.removeCallbacks(jjikgi)
         if (momNaega && !JeomEngine.georeoJung) { MomSensor.kkeugi(); momNaega = false }
-        damgilGeot = pts0.size >= 3
-        Sori.mal(if (pts0.size < 3) "점이 너무 적어 담을 수 없습니다. 다시 걸어 주십시오."
-            else "걷기를 마쳤습니다. ${Jeomjido.bannol(gilLen).toInt()}미터, 표시 ${marks0.size}개입니다. 이름을 적고 점지도에 올리기를 누르십시오. 모든 분께 공개됩니다.")
+        if (pts0.size < 3 || gilLen < 1) { damgilGeot = false; return "걸음이 너무 적어 담지 않았습니다. 다시 걸어 주십시오." }
+        val g = gilMandeulgi("")
+        NaeGil.damgi(g)
+        damginId = g.id; damgilGeot = true; ireumTtae = System.currentTimeMillis()
+        Girok.namgi("naegil_kkeut", mapOf("m" to gilLen.toInt(), "pyosi" to marks0.size))
+        return "걷기를 마치고 나만의 길에 담았습니다. ${Annae.geotgiMal(gilLen)}, 표시 ${marks0.size}개입니다. 이 길의 이름을 말씀해 주십시오. 보기를 들면 우리 집에서 약국까지입니다."
+    }
+    /** 담은 길에 이름 붙이기 */
+    fun ireumButigi(nm: String): String {
+        val g = damginId?.let { NaeGil.chatgi(it) }
+        if (g == null) { damgilGeot = false; return "이름을 붙일 길이 없습니다." }
+        NaeGil.damgi(g.copy(title = nm, from = nm))
+        damgilGeot = false; damginId = null; ireumTtae = 0L
+        return "$nm, 이 이름으로 나만의 길에 담았습니다. 본인만 보십니다. 나만의 길에서 $nm 가자라고 말씀하시면 따라 걸으실 수 있습니다."
     }
 
-    fun sangtae() {
-        if (pts0.isEmpty()) { Sori.mal("아직 그리지 않았습니다."); return }
-        Sori.mal("지금까지 ${Jeomjido.bannol(gilLen).toInt()}미터, 점 ${pts0.size}개, 표시 ${marks0.size}개입니다.")
+    /** 말로 하기 — 나만의 길에 관한 말이면 (대답, 이어 들을지), 아니면 null. 아이폰 NaeGeurigi.malDap 과 같음 */
+    fun malDap(t00: String, a: GilnunActivity?, c: Context?): Pair<String, Boolean>? {
+        val t = t00.trim(); val z = MalSajeon.ttuk(t)
+        if (damgilGeot && System.currentTimeMillis() - ireumTtae < 60000 && z.isNotEmpty()) {
+            if (listOf("나중에", "그만", "취소", "됐어", "몰라").any { z.startsWith(it) }) { ireumTtae = 0L; return "알겠습니다. 날짜 이름으로 담아 두었습니다. 이름은 나만의 길 화면에서 붙이실 수 있습니다." to false }
+            val nm = t.replace(Regex("(이라고|라고|으로|로)?\\s*(해 ?줘|해 ?주세요|담아 ?줘|저장해 ?줘)$"), "").replace(Regex("\\s*(입니다|이에요|예요|이야)$"), "").trim()
+            return ireumButigi(nm.ifEmpty { t }.take(40)) to false
+        }
+        val naGil = z.contains("나만의길") || z.contains("나의길") || z.contains("내길그리")
+        if (naGil && !geurineun && listOf("시작", "그리", "그릴", "그려").any { z.contains(it) }) return sijakMal(c) to false
+        if (geurineun) {
+            if (listOf("도착", "다왔", "그리기끝", "여기가끝", "나만의길끝", "나의길끝", "다걸었").any { z.startsWith(it) }) return kkeutMal() to true
+            val dwi = if (z.startsWith("여기")) z.drop(2) else ""
+            val mutneun = listOf("어디", "문제", "몇", "뭐", "무엇").any { dwi.contains(it) } || listOf("가끝", "맞", "야").any { dwi.startsWith(it) }
+            if (dwi.isNotEmpty() && dwi.length <= 22 && !mutneun) {
+                val nm = t.replace(Regex("^여기(는|에|가|서)?\\s*"), "").replace(Regex("\\s*(입니다|이야|야|있어|있습니다|표시해 ?줘|표시)$"), "").trim()
+                if (nm.isNotEmpty()) return pyoMal(nm.take(20)) to false
+            }
+            if (naGil) return sangtaeMal() to false
+        }
+        // 「나만의 길에서 약국 가자」
+        Regex("(나만의|나의)\\s*길에서").find(t)?.let { r ->
+            val mok = t.substring(r.range.last + 1).replace(Regex("\\s*(으로|로|까지|에)?\\s*(가자|가 ?줘|갈래|가고 싶어|안내해 ?줘|안내|따라 ?가자|찾아 ?줘|찾아)\\s*$"), "").trim()
+            val k = MalSajeon.ttuk(mok)
+            if (k.isEmpty()) return null
+            c?.let { NaeGil.sijak(it) }
+            val l = NaeGil.mokrok.filter { MalSajeon.ttuk(it.title).contains(k) }
+            val g = l.firstOrNull() ?: return "나만의 길에 $mok${MalHagi.eun(mok)} 없습니다. 나만의 길 시작이라고 말씀하시면 걸어서 그리실 수 있습니다." to false
+            // 이름이 「가에서 나까지」이고 찾는 말이 앞쪽(가)에만 있으면 거꾸로
+            val pa = g.title.split("에서")
+            val dwit = pa.size >= 2 && MalSajeon.ttuk(pa[0]).contains(k) && !MalSajeon.ttuk(pa.drop(1).joinToString("")).contains(k)
+            if (a != null) Handler(Looper.getMainLooper()).postDelayed({ JeomEngine.sijak(a, g, dwit) }, 1800)
+            return "나만의 길, ${g.title}" + (if (dwit) ", 되돌아가는 쪽으로" else "") + " 따라 걷습니다." + (if (l.size > 1) " 같은 말이 든 길이 ${l.size}개라 가장 나중에 그리신 길로 갑니다." else "") to false
+        }
+        if (naGil && z.length <= 14) {
+            c?.let { NaeGil.sijak(it) }
+            a?.cheotHwamyeonEuro(NaeGilHwamyeon())
+            return "나만의 길을 엽니다. 그려 두신 길이 ${NaeGil.mokrok.size}개 있습니다." to false
+        }
+        return null
     }
 
-    fun pyo(nm: String, mal: String = "") {
-        val p = pts0.lastOrNull() ?: run { Sori.mal("걷기 시작 뒤 한두 걸음 걸으신 다음 눌러 주십시오."); return }
+    fun sangtae() { Sori.mal(sangtaeMal()) }
+    fun sangtaeMal(): String = if (pts0.isEmpty()) "아직 그리지 않았습니다." else "나만의 길을 그리는 중입니다. 지금까지 ${Annae.geotgiMal(gilLen)}, 표시 ${marks0.size}개입니다."
+
+    fun pyo(nm: String, mal: String = "") { Sori.mal(pyoMal(nm, mal)) }
+    fun pyoMal(nm: String, mal: String = ""): String {
+        val p = pts0.lastOrNull() ?: return "걷기 시작 뒤 한두 걸음 걸으신 다음 말씀해 주십시오."
         marks0.add(JeomPyo(p.lat, p.lon, nm, null, null, mal, p.t, p.acc, null, p.st?.toInt()))
-        Sori.mal(nm + (if (mal.isEmpty()) "" else ", $mal") + " 남겼습니다. 모두 ${marks0.size}개입니다.")
+        return nm + (if (mal.isEmpty()) "" else ", $mal") + " 남겼습니다."
     }
+    /** 방금 남긴 표시 — 그 자리에서 빼기 */
+    val majimakPyo: String? get() = marks0.lastOrNull()?.ireum
+    fun pyoBbaegi() { val m = marks0.removeLastOrNull() ?: return; Sori.mal("${m.ireum} 표시를 뺐습니다.") }
 
     fun gilMandeulgi(ireum: String): JeomGil {
         val f = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA)
@@ -396,7 +477,7 @@ object NaeGeurigi {
         return JeomGil(id, nm, nm, "", "본인", f.format(now), Jeomjido.bannol(gilLen), pts, marks, nae = true, stride = bopok)
     }
 
-    fun biugi() { damgilGeot = false }
+    fun biugi() { damginId?.let { NaeGil.jiugi(it) }; damgilGeot = false; damginId = null }
 }
 
 // MARK: 내 문 — 지금 선 자리를 내 문으로 담아 두면 문까지 안내에서 가장 먼저 씀(폰 안에만)

@@ -15,7 +15,8 @@ enum GilHwamyeon: Hashable {
     case gingeup
     case jiinGoreugi
     case jiinMyeongdan
-    case jeomMok      // 2.10.0 가까운 점지도
+    case jeomMok      // 2.10.0 가까운 점지도 → 2.505.0 점지도(나만의 길과 함께)
+    case naeGil       // 2.505.0 나만의 길
     case jeomGil(JeomMok)   // 2.78.0 길 고르기 — 이 길 따라 걷기, 거꾸로 걷기
     case munje        // 2.10.0 여기 문제 있어요
     case doe          // 2.13.0 되짚어 나가기
@@ -55,6 +56,7 @@ struct GilChatgiTab: View {
                     case .jiinGoreugi: JiinGoreugiView()
                     case .jiinMyeongdan: JiinMyeongdanView()
                     case .jeomMok: GakkaunJeomView()
+                    case .naeGil: NaeGilView()
                     case .jeomGil(let j): JeomGilGoreugiView(j: j)
                     case .munje: MunjeView()
                     case .doe: DoeView()
@@ -76,6 +78,7 @@ struct GilChatgiView: View {
     @ObservedObject private var y = YeojeongEngine.shared
     @ObservedObject private var doe = DoeEngine.shared
     @ObservedObject private var malgil = MalgilEngine.shared
+    @ObservedObject private var naeGeurigi = NaeGeurigi.shared   // 2.505.0
     @ObservedObject private var jeom = JeomEngine.shared
     @ObservedObject private var sj = Seoljeong.shared   // 2.52.0 처음 안내 줄
     @ObservedObject private var bs = BangsongEngine.shared   // 2.59.0 방송 이어 듣기
@@ -142,7 +145,7 @@ struct GilChatgiView: View {
                 }
                 if boim(\.malgil, malgil.geotneun) {
                     // 2.14.0 말로 그린 길을 걷는 중이면 맨 위에
-                    NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 실내 길 — 따라 걷는 중, \(malgil.jemok)") }
+                    NavigationLink(value: GilHwamyeon.malgil) { Text("말로 적은 나만의 길 — 따라 걷는 중, \(malgil.jemok)") }
                         .buttonStyle(KeunDanchu())
                 }
                 if boim(\.doe, doe.sangtae != .swim) {
@@ -180,6 +183,8 @@ struct GilChatgiView: View {
                     }
                     // 2.93.0 (261017-I47, 이사장님 승인 2026-10-17) 자동 입력 — 요즘 찾으신 곳과 즐겨찾기에서 맞는 곳 세 줄까지(웹 길눈 jachu.js에서 옮김)
                     if !mal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { JachuHubo(mal: mal) }
+                    NavigationLink(value: GilHwamyeon.jeomMok) { Text(naeGeurigi.geurineun ? "점지도 — 나만의 길을 그리는 중" : "점지도 — 둘레의 점지도와 나만의 길").accessibilityInputLabels(["점지도"]) }   // 2.505.0 겉으로(이사장님 「맞아」 12-18)
+                        .buttonStyle(KeunDanchu())
                     NavigationLink(value: GilHwamyeon.jeulgyeo) { Text("즐겨찾기 — 자주 가는 곳") }
                         .buttonStyle(KeunDanchu())
                     NavigationLink(value: GilHwamyeon.chajeun) { Text("요즘 찾으신 곳 — 다시 한 번에 가기") }   // 2.93.0
@@ -217,13 +222,9 @@ struct GilChatgiView: View {
                             }
                         }
                             .buttonStyle(KeunDanchu())
-                        NavigationLink(value: GilHwamyeon.jeomMok) { Text("가까운 점지도 — 골라서 따라 걷기") }
-                            .buttonStyle(KeunDanchu())
                         NavigationLink(value: GilHwamyeon.doe) { Text("되짚어 나가기 — 들어온 길로 혼자 나오기") }
                             .buttonStyle(KeunDanchu())
                         NavigationLink(value: GilHwamyeon.qr) { Text("QR 찾기 — 카메라로 둘레의 QR 저절로 찾기") }
-                            .buttonStyle(KeunDanchu())
-                        NavigationLink(value: GilHwamyeon.malgil) { Text("말로 그린 실내 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") }
                             .buttonStyle(KeunDanchu())
                         NavigationLink(value: GilHwamyeon.yudo) { Text("음성유도기와 승강기 — 가까운 역의 음성유도기, 엘리베이터") }
                             .buttonStyle(KeunDanchu())

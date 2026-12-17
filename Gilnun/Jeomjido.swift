@@ -503,7 +503,7 @@ enum Jeomjido {
             let kkeut: Double
             if ap <= 80 && (dw > 80 || ap <= dw) { dwit = false; kkeut = ap } else if dw <= 80 { dwit = true; kkeut = dw } else { continue }
             bon.insert(g.id)
-            let nm = dwit ? "\(g.to)에서 \(g.from)까지 되돌아가는 길손이 그린 길" : (g.title.isEmpty ? "\(g.from)에서 \(g.to)까지 길손이 그린 길" : "\(g.title) 길손이 그린 길")
+            let nm = dwit ? "\(g.to)에서 \(g.from)까지 되돌아가는 나만의 길" : (g.title.isEmpty ? "\(g.from)에서 \(g.to)까지 나만의 길" : "\(g.title), 나만의 길")
             l.append((JeomHubo(mal: nm, gugan: [JeomGugan(id: g.id, dwit: dwit)], deunggeup: "", geori: g.dist), kkeut))
         }
         func sun(_ d: String) -> Int { d == "A" ? 0 : (d == "B" ? 1 : (d == "C" ? 2 : 3)) }
@@ -742,6 +742,25 @@ final class NaeGil: ObservableObject {
     func jiugi(_ id: String) {
         mokrok.removeAll { $0.id == id }
         jeojang()
+    }
+
+    /// 2.505.0 공개본 — 양 끝 20미터 자르기, 이름·날짜·목소리 빼기, 보폭은 60센티미터 걸음으로 바꿔 적어 본인 보폭을 남기지 않음. 너무 짧으면 nil
+    static func gonggaeBon(_ g: JeomGil, _ nm: String) -> JeomGil? {
+        let sb = (g.stride ?? 0) > 0.3 ? g.stride! : 0.7
+        guard let a = g.pts.first?.st, let b = g.pts.last?.st, (b - a) * sb >= 70 else { return nil }
+        let jal = 20 / sb, sA = a + jal, sB = b - jal, bae = sb / 0.6
+        var x = g
+        x.pts = g.pts.filter { p in (p.st ?? -1) >= sA && (p.st ?? -1) <= sB }
+        guard x.pts.count >= 5, let t0 = x.pts.first?.t, let d0 = x.pts.first?.dg else { return nil }
+        x.pts = x.pts.map { p in var q = p; q.st = (((p.st ?? sA) - sA) * bae).rounded(); q.t = (p.t ?? t0) - t0; q.dg = (p.dg ?? d0) - d0; q.cad = nil; return q }
+        x.marks = g.marks.filter { m in Double(m.st ?? -1) >= sA && Double(m.st ?? -1) <= sB }.map { m in
+            var q = m; q.st = Int(((Double(m.st ?? 0) - sA) * bae).rounded()); q.t = (m.t ?? t0) - t0; q.sori = nil
+            if let ml = m.mal { q.mal = ml.replacingOccurrences(of: "[0-9]{2,4}[- ]?[0-9]{3,4}[- ]?[0-9]{4}|[0-9]+ ?호(?!선)", with: "", options: .regularExpression) }
+            return q
+        }
+        x.title = nm; x.from = nm; x.to = ""; x.who = "길손"; x.made = ""; x.stride = 0.6
+        x.dist = ((sB - sA) * sb).rounded(); x.nae = false
+        return x
     }
 
     // 잠금말 — 폰의 열쇠 칸에만. 서버에는 잠금말의 지문(되돌릴 수 없는 값)만 갑니다.

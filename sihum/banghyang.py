@@ -2,7 +2,10 @@
 import re,subprocess,sys,os
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def ttegi(p,head):
-    s=open(os.path.join(R,p),encoding='utf-8').read(); i=s.index(head); n=0; k=s.index('{',i) if '{' in s[i:i+400] else None
+    s=open(os.path.join(R,p),encoding='utf-8').read(); i=s.index(head); n=0
+    z=s.index('\n',i)
+    if '{' not in s[i:z]: return s[i:z]
+    k=s.index('{',i) if '{' in s[i:i+400] else None
     j=k
     while True:
         c=s[j]; n+= c=='{'; n-= c=='}'; j+=1
@@ -12,7 +15,7 @@ def ttegi(p,head):
 Q=[l.split() for l in open(os.path.join(R,'sihum/banghyang.txt'),encoding='utf-8') if l.strip() and l[0]!='#']
 mode=sys.argv[1]; A='android/app/src/gilnun/java/kr/or/ada/app/gilnun/'; B='android/app/src/jabong/java/kr/or/ada/app/jabong/'
 if mode=='kt':
-    src='import kotlin.math.*\nobject Jeomjido { '+ttegi(A+'Jeomjido.kt','fun bannol(').replace('private ','')+' }\n'
+    src='import kotlin.math.*\nimport java.util.*\nobject Jeomjido { '+ttegi(A+'Jeomjido.kt','fun bannol(').replace('private ','')+' }\n'
     src+='object G {\n'+ttegi(A+'JeomEngine.kt','fun garaeDolligi(')+'\n'+ttegi(A+'JeomEngine.kt','fun goyu(')+'\n'+ttegi(A+'JeomEngine.kt','fun sigyeSu(')+'\n}\nobject J {\n'+ttegi(B+'Geurigi.kt','fun sigye(d: Double)')+'\n}\n'
     src+='fun main() { var bad = 0\nfun ok(n: String, a: String, b: String) { if (a != b) { bad++; println("틀림 $n 나온 답 $a 바른 답 $b") } }\n'
     for q in Q:

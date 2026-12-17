@@ -117,6 +117,7 @@ struct TtaraPan: View {
 
 /// 가까운 점지도 — 다섯씩, 누르면 따라 걷기, 보이스오버 동작으로 되돌아가기
 struct GakkaunJeomView: View {
+    @ObservedObject private var nae = NaeGil.shared
     @State private var mok: [JeomMok]?
     @State private var ieum: [JeomIeum]?
     @State private var mot = false
@@ -124,6 +125,12 @@ struct GakkaunJeomView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                // 2.505.0 (이사장님 「맞아」 12-18) 점지도 화면 하나에 — 나만의 길과 둘레의 점지도를 함께
+                NavigationLink(value: GilHwamyeon.naeGil) { Text("나만의 길 — " + (nae.mokrok.isEmpty ? "걸어서 그려 두기" : "그려 두신 길 \(nae.mokrok.count)개")).accessibilityInputLabels(["나만의 길"]) }
+                    .buttonStyle(KeunDanchu())
+                NavigationLink(value: GilHwamyeon.malgil) { Text("말로 적은 나만의 길 — 몸으로 익힌 실내 길 따라 걷기").accessibilityInputLabels(["말로 적은 나만의 길"]) }
+                    .buttonStyle(KeunDanchu())
+                Text("둘레의 점지도").font(.headline).accessibilityAddTraits(.isHeader)
                 if let m = mok {
                     if m.isEmpty {
                         Text("올라온 점지도가 없습니다. 자봉이 그려 올리면 여기에 나옵니다.").font(.title3)
@@ -163,7 +170,7 @@ struct GakkaunJeomView: View {
             }
             .padding()
         }
-        .sokHwamyeon("가까운 점지도")
+        .sokHwamyeon("점지도")
         .task {
             if mok == nil { batgi() }
             if ieum == nil { let r = await Jeomjido.ieumMok(); await MainActor.run { ieum = r ?? [] } }
@@ -284,8 +291,6 @@ struct JeomSeoljeongView: View {
                     Text("보폭 재기 — 지금 \(Seoljeong.bopokModeIreum(s.bopokMode)) " + (s.bopokJaem ? String(format: "%.2f미터", s.bopok) : "아직 재지 않음"))
                 }
                 .buttonStyle(KeunDanchu())
-                NavigationLink { NaeGilView() } label: { Text("길손이 그린 길 — 늘 다니는 길을 걸어서 그려 모두와 나누기").accessibilityInputLabels(["길손이 그린 길"]) }
-                    .buttonStyle(KeunDanchu())
                 NavigationLink { JaegiView() } label: { Text("걸음 오차 재기 — 걸음으로 잰 거리와 실제 거리 견주기").accessibilityInputLabels(["걸음 오차 재기"]) }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { NaeMunView() } label: { Text("내 문 — 지금 선 자리를 내 문으로 담아 두기").accessibilityInputLabels(["내 문"]) }
@@ -352,20 +357,24 @@ final class NaeGeurigi: ObservableObject {
         return abs(b - a) * bopok
     }
 
-    func sijak() {
+    /// 2.505.0 이름을 여쭌 때 — 1분 안에 하시는 다음 말씀을 길 이름으로 받음
+    private var ireumTtae = Date.distantPast
+    /// 방금 그려 담은 길(이름을 아직 안 붙임)
+    private(set) var damginId: String?
+
+    func sijak() { SoriEngine.shared.mal(sijakMal()) }
+    func sijakMal() -> String {
         pts = []; marks = []; t0 = Date(); majimak = .distantPast
         let ms = MomSensor.shared
         if !ms.dollyeo { ms.kyeogi(); momNaega = true }
         st0 = ms.georeumSu
-        guard ms.dollyeo else {
-            SoriEngine.shared.mal("이 폰은 걸음과 몸 방향을 잴 수 없어 길손이 그린 길을 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다.")
-            return
-        }
+        guard ms.dollyeo else { return "이 폰은 걸음과 몸 방향을 잴 수 없어 나만의 길을 그릴 수 없습니다. 길눈은 걷는 동안 위성을 쓰지 않습니다." }
         geurineun = true
-        damgilGeot = false
+        damgilGeot = false; damginId = nil
         tik?.invalidate()
         tik = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jjikgi() }
-        SoriEngine.shared.mal("그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 걸음과 몸이 도는 방향으로 그립니다.")
+        Girok.shared.namgi("naegil_sijak", [:])
+        return "나만의 길을 그리기 시작했습니다. 폰을 가슴 앞에 세워 들고 평소대로 걸으십시오. 남길 것이 있는 자리에서는 여기 계단처럼 말씀하시고, 다 오시면 도착이라고 말씀해 주십시오. 이 길은 이 폰에만 담기고 본인만 보십니다."
     }
 
     private func jjikgi() {
@@ -383,26 +392,87 @@ final class NaeGeurigi: ObservableObject {
         pts.append(p)
     }
 
-    func kkeut() {
+    func kkeut() { SoriEngine.shared.mal(kkeutMal()) }
+    /// 다 걸으면 곧바로 이 폰에 담아 잃지 않게 하고, 이름은 그다음에 여쭘
+    func kkeutMal() -> String {
         ssak = nil
         tik?.invalidate(); tik = nil
         geurineun = false
         if momNaega && !JeomEngine.shared.georeoJung { MomSensor.shared.kkeugi(); momNaega = false }
-        damgilGeot = pts.count >= 3
-        SoriEngine.shared.mal(pts.count < 3 ? "점이 너무 적어 담을 수 없습니다. 다시 걸어 주십시오."
-                                             : "걷기를 마쳤습니다. \(Int(gilLen.rounded()))미터, 표시 \(marks.count)개입니다. 이름을 적고 점지도에 올리기를 누르십시오. 모든 분께 공개됩니다.")
+        guard pts.count >= 3, gilLen >= 1 else { damgilGeot = false; return "걸음이 너무 적어 담지 않았습니다. 다시 걸어 주십시오." }
+        let g = gilMandeulgi("")
+        NaeGil.shared.damgi(g)
+        damginId = g.id; damgilGeot = true; ireumTtae = Date()
+        Girok.shared.namgi("naegil_kkeut", ["m": Int(gilLen), "pyosi": marks.count])
+        return "걷기를 마치고 나만의 길에 담았습니다. \(Annae.geotgiMal(gilLen)), 표시 \(marks.count)개입니다. 이 길의 이름을 말씀해 주십시오. 보기를 들면 우리 집에서 약국까지입니다."
+    }
+    /// 담은 길에 이름 붙이기
+    func ireumButigi(_ nm: String) -> String {
+        guard let id = damginId, var g = NaeGil.shared.chatgi(id) else { damgilGeot = false; return "이름을 붙일 길이 없습니다." }
+        g.title = nm; g.from = nm
+        NaeGil.shared.damgi(g)
+        damgilGeot = false; damginId = nil; ireumTtae = .distantPast
+        return "\(nm), 이 이름으로 나만의 길에 담았습니다. 본인만 보십니다. 나만의 길에서 \(nm) 가자라고 말씀하시면 따라 걸으실 수 있습니다."
     }
 
-    func sangtae() {
-        guard !pts.isEmpty else { SoriEngine.shared.mal("아직 그리지 않았습니다."); return }
-        SoriEngine.shared.mal("지금까지 \(Int(gilLen.rounded()))미터, 점 \(pts.count)개, 표시 \(marks.count)개입니다.")
+    /// 말로 하기 — 나만의 길에 관한 말이면 (대답, 이어 들을지), 아니면 nil. 안드로이드 NaeGeurigi.malDap 과 같음
+    func malDap(_ t0: String) -> (String, Bool)? {
+        let t = t0.trimmingCharacters(in: .whitespacesAndNewlines), z = MalSajeon.ttuk(t)
+        if damgilGeot, Date().timeIntervalSince(ireumTtae) < 60, !z.isEmpty {
+            if ["나중에", "그만", "취소", "됐어", "몰라"].contains(where: { z.hasPrefix($0) }) { ireumTtae = .distantPast; return ("알겠습니다. 날짜 이름으로 담아 두었습니다. 이름은 나만의 길 화면에서 붙이실 수 있습니다.", false) }
+            var nm = t.replacingOccurrences(of: "(이라고|라고|으로|로)?\\s*(해 ?줘|해 ?주세요|담아 ?줘|저장해 ?줘)$", with: "", options: .regularExpression)
+            nm = nm.replacingOccurrences(of: "\\s*(입니다|이에요|예요|이야)$", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            return (ireumButigi(String((nm.isEmpty ? t : nm).prefix(40))), false)
+        }
+        let naGil = z.contains("나만의길") || z.contains("나의길") || z.contains("내길그리")
+        if naGil, !geurineun, ["시작", "그리", "그릴", "그려"].contains(where: { z.contains($0) }) { return (sijakMal(), false) }
+        if geurineun {
+            if ["도착", "다왔", "그리기끝", "여기가끝", "나만의길끝", "나의길끝", "다걸었"].contains(where: { z.hasPrefix($0) }) { return (kkeutMal(), true) }
+            let dwi = z.hasPrefix("여기") ? String(z.dropFirst(2)) : ""
+            let mutneun = ["어디", "문제", "몇", "뭐", "무엇"].contains(where: { dwi.contains($0) }) || ["가끝", "맞", "야"].contains(where: { dwi.hasPrefix($0) })
+            if !dwi.isEmpty, dwi.count <= 22, !mutneun {
+                let nm = t.replacingOccurrences(of: "^여기(는|에|가|서)?\\s*", with: "", options: .regularExpression)
+                    .replacingOccurrences(of: "\\s*(입니다|이야|야|있어|있습니다|표시해 ?줘|표시)$", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+                if !nm.isEmpty { return (pyoMal(String(nm.prefix(20))), false) }
+            }
+            if naGil { return (sangtaeMal(), false) }
+        }
+        // 「나만의 길에서 약국 가자」
+        if let r = t.range(of: "(나만의|나의)\\s*길에서", options: .regularExpression) {
+            let mok = String(t[r.upperBound...]).replacingOccurrences(of: "\\s*(으로|로|까지|에)?\\s*(가자|가 ?줘|갈래|가고 싶어|안내해 ?줘|안내|따라 ?가자|찾아 ?줘|찾아)\\s*$", with: "", options: .regularExpression)
+            let k = MalSajeon.ttuk(mok)
+            guard !k.isEmpty else { return nil }
+            let l = NaeGil.shared.mokrok.filter { MalSajeon.ttuk($0.title).contains(k) }
+            guard let g = l.first else { return ("나만의 길에 \(mok.trimmingCharacters(in: .whitespaces))\(MalHagi.eun(mok.trimmingCharacters(in: .whitespaces))) 없습니다. 나만의 길 시작이라고 말씀하시면 걸어서 그리실 수 있습니다.", false) }
+            // 이름이 「가에서 나까지」이고 찾는 말이 앞쪽(가)에만 있으면 거꾸로
+            let pa = g.title.components(separatedBy: "에서")
+            let dwit = pa.count >= 2 && MalSajeon.ttuk(pa[0]).contains(k) && !MalSajeon.ttuk(pa.dropFirst().joined()).contains(k)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { JeomEngine.shared.sijak(g, dwit: dwit) }
+            return ("나만의 길, \(g.title)" + (dwit ? ", 되돌아가는 쪽으로" : "") + " 따라 걷습니다." + (l.count > 1 ? " 같은 말이 든 길이 \(l.count)개라 가장 나중에 그리신 길로 갑니다." : ""), false)
+        }
+        if naGil, z.count <= 14 {
+            TabGil.shared.tab = 0
+            GilGil.shared.cheotHwamyeon()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.naeGil) }
+            return ("나만의 길을 엽니다. 그려 두신 길이 \(NaeGil.shared.mokrok.count)개 있습니다.", false)
+        }
+        return nil
     }
 
-    func pyo(_ nm: String, _ mal: String = "") {
-        guard let p = pts.last else { SoriEngine.shared.mal("걷기 시작 뒤 한두 걸음 걸으신 다음 눌러 주십시오."); return }
+    func sangtae() { SoriEngine.shared.mal(sangtaeMal()) }
+    func sangtaeMal() -> String {
+        pts.isEmpty ? "아직 그리지 않았습니다." : "나만의 길을 그리는 중입니다. 지금까지 \(Annae.geotgiMal(gilLen)), 표시 \(marks.count)개입니다."
+    }
+
+    func pyo(_ nm: String, _ mal: String = "") { SoriEngine.shared.mal(pyoMal(nm, mal)) }
+    func pyoMal(_ nm: String, _ mal: String = "") -> String {
+        guard let p = pts.last else { return "걷기 시작 뒤 한두 걸음 걸으신 다음 말씀해 주십시오." }
         marks.append(JeomPyo(lat: p.lat, lon: p.lon, name: nm, kind: nil, cnt: nil, mal: mal, t: p.t, acc: p.acc, dist: nil, st: p.st.map { Int($0) }))
-        SoriEngine.shared.mal(nm + (mal.isEmpty ? "" : ", " + mal) + " 남겼습니다. 모두 \(marks.count)개입니다.")
+        return nm + (mal.isEmpty ? "" : ", " + mal) + " 남겼습니다."
     }
+    /// 방금 남긴 표시 — 그 자리에서 빼기
+    var majimakPyo: String? { marks.last.map { $0.ireum } }
+    func pyoBbaegi() { guard let m = marks.popLast() else { return }; objectWillChange.send(); SoriEngine.shared.mal("\(m.ireum) 표시를 뺐습니다.") }
 
     func gilMandeulgi(_ ireum: String) -> JeomGil {
         let f = DateFormatter()
@@ -416,14 +486,13 @@ final class NaeGeurigi: ObservableObject {
         return g
     }
 
-    func biugi() { damgilGeot = false }
+    func biugi() { if let id = damginId { NaeGil.shared.jiugi(id) }; damgilGeot = false; damginId = nil }
 }
 
 struct NaeGilView: View {
     @ObservedObject private var gr = NaeGeurigi.shared
     @ObservedObject private var nae = NaeGil.shared
     @State private var ireum = ""
-    @State private var hosuHwagin = false   // 2.503.0 이름에 호수가 있을 때 한 번 여쭘
     @State private var hanmadi = ""
     @State private var jamgeum = ""
     @State private var allim = ""
@@ -437,11 +506,17 @@ struct NaeGilView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !allim.isEmpty { Text(allim).font(.title3).accessibilityFocused($allimChojeom) }
                 if gr.geurineun {
-                    Button("걷기 끝 — 그리기 마치기") { gr.kkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["걷기 끝"])
-                    Button("지금 상태 알려 주기") { gr.sangtae() }.buttonStyle(KeunDanchu())
-                    Text("그 자리에 닿았을 때 누르십시오.").font(.body)
-                    ForEach(0..<PYO.count, id: \.self) { i in
-                        Button(PYO[i].1) { gr.pyo(PYO[i].0) }.buttonStyle(KeunDanchu())
+                    Text("● 나만의 길을 그리는 중").font(.title3.bold()).accessibilityLabel("나만의 길을 그리는 중")
+                    // 방금 남긴 것과 빼기를 남기는 단추 바로 위에
+                    if let m = gr.majimakPyo {
+                        Text("방금 남긴 것 — \(m)").font(.title3)
+                        Button("빼기 — \(m)") { gr.pyoBbaegi() }.buttonStyle(KeunDanchu())
+                    }
+                    Text("그 자리에 닿았을 때 누르시거나 말씀하십시오").font(.headline).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        ForEach(0..<PYO.count, id: \.self) { i in
+                            Button(PYO[i].0) { gr.pyo(PYO[i].0) }.buttonStyle(KeunDanchu())
+                        }
                     }
                     TextField("여기 남길 한마디 — 받아쓰기로 말씀하셔도 됩니다", text: $hanmadi)
                         .textFieldStyle(.roundedBorder).font(.title3)
@@ -452,57 +527,33 @@ struct NaeGilView: View {
                         hanmadi = ""
                     }
                     .buttonStyle(KeunDanchu())
+                    Button("지금 상태 알려 주기") { gr.sangtae() }.buttonStyle(KeunDanchu())
+                    Button("도착 — 나만의 길에 담기") { gr.kkeut() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["도착"])
                 } else if gr.damgilGeot {
-                    TextField("이 길 이름 — 예: 우리 집에서 마을버스까지", text: $ireum)
+                    Text("나만의 길에 담았습니다. 이름을 붙여 주십시오.").font(.title3)
+                    TextField("이 길 이름 — 예: 우리 집에서 약국까지", text: $ireum)
                         .textFieldStyle(.roundedBorder).font(.title3)
-                    // 2.503.0 (261209, 이사장님 승인 「1」 — 「나만의 길로 하지 말고 길손이 그린 길로, 무조건 공개」) 나만 쓰기를 없애고 늘 점지도에 올림
-                    Button("점지도에 올리기 — 모두가 따라 걷고 함께 고쳐 갑니다") {
+                    Button("이 이름으로 하기") {
                         let nm = ireum.trimmingCharacters(in: .whitespaces)
                         guard !nm.isEmpty else { alrigi("이 길 이름을 먼저 적어 주십시오."); return }
-                        guard gr.pts.count >= 5 else { alrigi("점이 적어 올릴 수 없습니다. 몇 걸음 더 걸어 다시 그려 주십시오."); return }
-                        // 길 이름에 집 호수(○○호)가 있으면 한 번 여쭘 — 모든 분께 공개되므로
-                        if !hosuHwagin, nm.range(of: "[0-9]+ ?호", options: .regularExpression) != nil {
-                            hosuHwagin = true
-                            alrigi("이름에 호수가 들어 있습니다. 그리신 길은 모든 분께 공개되니, 호수 대신 아파트 정문처럼 적어 주시겠습니까? 그대로 올리시려면 한 번 더 누르십시오.")
-                            return
-                        }
-                        hosuHwagin = false
-                        let g = gr.gilMandeulgi(nm)
-                        alrigi("협회 점지도에 보내는 중입니다.")
-                        Task {
-                            let (ok, m) = await Jeomjido.olligi(g)
-                            await MainActor.run {
-                                if ok {
-                                    var x = g
-                                    x.ollim = true
-                                    nae.damgi(x)
-                                    gr.biugi()
-                                    ireum = ""
-                                    alrigi("올렸습니다. \(nm)에서 \(m)까지 \(Int(g.dist))미터입니다. 이제 모든 분의 따라 걷기에서 길손이 그린 길로 나오고, 되돌아가기도 함께 나옵니다. 따라 걷는 분들이 고칠 곳을 알려 주시면 함께 고쳐 갑니다.")
-                                } else {
-                                    alrigi(m)
-                                }
-                            }
-                        }
+                        ireum = ""
+                        alrigi(gr.ireumButigi(nm))
                     }
                     .buttonStyle(KeunDanchu())
-                    Button("담지 않고 버리기") { gr.biugi(); alrigi("그린 길을 버렸습니다.") }
+                    Button("방금 그린 길 버리기") { gr.biugi(); alrigi("방금 그린 길을 버렸습니다.") }
                         .buttonStyle(KeunDanchu())
                 } else {
-                    Button("걷기 시작 — 그리기 시작") {
-                        SoriEngine.shared.mal("그리신 길은 모든 분께 공개됩니다. 집 호수 대신 아파트 정문처럼 이름을 붙여 주십시오.")
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { gr.sijak() }
-                    }.buttonStyle(KeunDanchu())
-                    Text("늘 다니는 길을 걸어서 그려 모두와 나누는 자리입니다. 다 걸으신 뒤 이름을 적고 점지도에 올리시면, 다른 시각장애인도 따라 걸을 수 있고 따라 걷는 분들이 고칠 곳을 알려 주어 길이 함께 다듬어집니다. 그리신 길은 모든 분께 공개되니, 집 호수 대신 아파트 정문처럼 이름을 붙여 주십시오. 길과 표시와 길 이름만 올라가고 전화번호 같은 것은 가지 않습니다.")
+                    Button("나만의 길 시작 — 걸어서 그리기") { gr.sijak() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["나만의 길 시작"])
+                    Text("늘 다니시는 길을 혼자 걸어서 그려 두는 자리입니다. 그린 길은 이 폰에만 담기고 본인만 보십니다. 걸으시면서 여기 계단, 여기 오름턱처럼 말씀하시면 그 자리에 표시가 남고, 다 오시면 도착이라고 말씀하시면 됩니다. 다른 분과 나누고 싶으실 때만 길을 골라 나누기를 누르십시오.")
                         .font(.body)
                 }
-                Text("내가 그린 길 — \(nae.mokrok.count)개").font(.title3.weight(.semibold))
+                Text("그려 두신 나만의 길 — \(nae.mokrok.count)개").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 if nae.mokrok.isEmpty {
                     Text("아직 그려 두신 길이 없습니다.").font(.body)
                 } else {
                     Mokrok5(nae.mokrok) { g in
                         NavigationLink { NaeGilSangseView(id: g.id) } label: {
-                            Text("\(g.title) · \(Int(g.dist))미터 · 표시 \(g.marks.count)개 · \(g.made)" + (g.matgim ? " · 맡겨 둠" : " · 이 기기에만") + (g.ollim ? " · 모두와 나눔" : ""))
+                            Text("\(g.title) · \(Annae.geotgiMal(g.dist)) · 표시 \(g.marks.count)개" + (g.ollim ? " · 나눔" : " · 나만 봄"))
                         }
                         .buttonStyle(KeunDanchu())
                     }
@@ -540,13 +591,65 @@ struct NaeGilView: View {
             }
             .padding()
         }
-        .sokHwamyeon("길손이 그린 길")
+        .sokHwamyeon("나만의 길")
     }
 
     private func alrigi(_ t: String) {
         allim = t
         SoriEngine.shared.mal(t)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { allimChojeom = true }
+    }
+}
+
+/// 2.505.0 (261218, 이사장님 결정 12-18 「그래 그렇게 적용하자」) 나누기 — 원본은 본인만, 나눌 때만 개인 정보를 뺀 공개본을 따로 만들어 먼저 들려 드리고 「예」 뒤에 올림.
+///   나눈 공개본은 거두지 않음(이사장님 결정 12-18) — 나누기 전에 알림
+struct NanugiKan: View {
+    let g: JeomGil
+    @State private var pyeol = false
+    @State private var ireum = ""
+    @State private var bon: JeomGil?
+    @State private var mal = ""
+    @AccessibilityFocusState private var chojeom: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !pyeol {
+                Button("나누기 — 개인 정보를 뺀 공개본을 모두와") { pyeol = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["나누기"])
+            } else {
+                if !mal.isEmpty { Text(mal).font(.title3).accessibilityFocused($chojeom) }
+                if let b = bon {
+                    Button("예 — 이대로 나누기") {
+                        alrigi("나누는 중입니다.")
+                        Task {
+                            let (ok, m) = await Jeomjido.olligi(b)
+                            await MainActor.run {
+                                if ok { var x = g; x.ollim = true; NaeGil.shared.damgi(x); SoriEngine.shared.mal("나누었습니다. 고맙습니다. 이제 다른 분들도 이 길을 따라 걸을 수 있습니다.") }
+                                else { alrigi(m) }
+                            }
+                        }
+                    }.buttonStyle(KeunDanchu())
+                    Button("아니오 — 나누지 않기") { bon = nil; pyeol = false; mal = ""; SoriEngine.shared.mal("나누지 않았습니다.") }.buttonStyle(KeunDanchu())
+                } else {
+                    TextField("나눌 길이 시작되는 곳의 이름 — 예: 약수역 5번 출구", text: $ireum).textFieldStyle(.roundedBorder).font(.title3)
+                    Button("나눌 내용 먼저 듣기") {
+                        let nm = ireum.trimmingCharacters(in: .whitespaces)
+                        guard !nm.isEmpty else { alrigi("집 주소나 호수 대신, 누구나 아는 곳의 이름을 적어 주십시오."); return }
+                        if nm.range(of: "[0-9]+ ?호(?!선)", options: .regularExpression) != nil { alrigi("이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return }
+                        guard let b = NaeGil.gonggaeBon(g, nm) else { alrigi("양 끝을 20미터씩 자르면 남는 길이 너무 짧아 나누기 어렵습니다."); return }
+                        bon = b
+                        let p = b.marks.map { m in m.ireum + ((m.mal ?? "").isEmpty ? "" : " " + m.mal!) }
+                        alrigi("나눌 내용입니다. \(nm)에서 시작하는 \(Annae.geotgiMal(b.dist)) 길입니다. " + (p.isEmpty ? "표시는 없습니다. " : "표시는 " + p.joined(separator: ", ") + "입니다. ")
+                            + "시작과 끝은 20미터씩 잘랐고, 이름과 그리신 날짜, 보폭은 넣지 않았습니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
+                    }.buttonStyle(KeunDanchu())
+                    Button("그만두기") { pyeol = false; mal = "" }.buttonStyle(KeunDanchu())
+                }
+            }
+        }
+    }
+    private func alrigi(_ t: String) {
+        mal = t
+        SoriEngine.shared.mal(t)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { chojeom = true }
     }
 }
 
@@ -565,31 +668,14 @@ struct NaeGilSangseView: View {
                     Button("되돌아가기로 걷기 — 끝에서 처음으로") { JeomEngine.shared.sijak(g, dwit: true) }
                         .buttonStyle(KeunDanchu())
                     if g.ollim {
-                        Text("이미 모두와 나눈 길입니다.").font(.title3)
+                        Text("개인 정보를 뺀 공개본을 나누셨습니다. 이 폰의 원본은 본인만 보십니다.").font(.title3)
                     } else {
-                        Button("모두가 쓰도록 점지도에 올리기") {
-                            guard g.pts.count >= 5 else { SoriEngine.shared.mal("이 길은 자리가 적어 올릴 수 없습니다."); return }
-                            SoriEngine.shared.mal("올리는 중입니다.")
-                            Task {
-                                let (ok, m) = await Jeomjido.olligi(g)
-                                await MainActor.run {
-                                    if ok {
-                                        var x = g
-                                        x.ollim = true
-                                        nae.damgi(x)
-                                        SoriEngine.shared.mal("\(g.title)\(MalHagi.eul(g.title)) 모두가 쓰도록 올렸습니다. 이제 다른 분들도 이 길을 따라 걸을 수 있습니다.")
-                                    } else {
-                                        SoriEngine.shared.mal(m)
-                                    }
-                                }
-                            }
-                        }
-                        .buttonStyle(KeunDanchu())
+                        NanugiKan(g: g)   // 2.505.0
                     }
                     // 2.503.0 (261209) 길손이 그린 길은 늘 공개 — 잠금말로 맡기기는 새로 쓰지 않음(이미 맡긴 길 찾아오기는 그대로)
                     if false { Button(g.matgim ? "다시 맡기기 — 잠금말을 걸어 서버에" : "맡기기 — 잠금말을 걸어 서버에") {
                         let lock = nae.jamgeum
-                        guard !lock.isEmpty else { SoriEngine.shared.mal("잠금말이 없어 맡기지 못했습니다. 길손이 그린 길 화면의 맡겨 둔 길 찾아오기 펼치기에서 잠금말을 먼저 정해 주십시오."); return }
+                        guard !lock.isEmpty else { SoriEngine.shared.mal("잠금말이 없어 맡기지 못했습니다. 나만의 길 화면의 맡겨 둔 길 찾아오기 펼치기에서 잠금말을 먼저 정해 주십시오."); return }
                         SoriEngine.shared.mal("맡기는 중입니다.")
                         Task {
                             let ok = await nae.matgigi(g, lock)
@@ -605,7 +691,7 @@ struct NaeGilSangseView: View {
             }
             .padding()
         }
-        .sokHwamyeon("내가 그린 길")
+        .sokHwamyeon("나만의 길")
         .confirmationDialog("이 길을 지울까요? 맡겨 둔 것도 함께 지웁니다.", isPresented: $jiulGeot, titleVisibility: .visible) {
             Button("지우기", role: .destructive) {
                 nae.matgimJiugi(id)

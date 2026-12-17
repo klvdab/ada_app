@@ -114,7 +114,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         }
         // 말로 그린 길을 걷는 중이거나 되짚어 나가기 중이면 지금 차례 위에(속 화면을 떠나도 찾기 쉽게)
         if (MalgilEngine.geotneun) {
-            t.danchu("말로 그린 실내 길 — 따라 걷는 중, ${MalgilEngine.jemok}") { t.yeolgi(MalgilHwamyeon()) }
+            t.danchu("말로 적은 나만의 길 — 따라 걷는 중, ${MalgilEngine.jemok}") { t.yeolgi(MalgilHwamyeon()) }
         }
         if (DoeEngine.sangtae != DoeEngine.Sangtae.SWIM) {
             t.danchu(if (DoeEngine.sangtae == DoeEngine.Sangtae.GIEOK) "되짚어 나가기 — 길을 기억하는 중, 나가실 때 누르십시오" else "되짚어 나가기 — 나가는 길 안내 중") {
@@ -179,6 +179,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                 }
                 // 2.63.0 (261017-A51, 이사장님 승인 2026-10-17) 자동 입력 — 요즘 찾으신 곳과 즐겨찾기에서 맞는 곳 세 줄까지(웹 길눈 jachu.js에서 옮김, 아이폰과 같음)
                 Chajeun.huboDalgi(t, e)
+                t.danchu(if (NaeGeurigi.geurineun) "점지도 — 나만의 길을 그리는 중" else "점지도 — 둘레의 점지도와 나만의 길") { t.yeolgi(JeomMokrokHwamyeon()) }   // 2.505.0 겉으로(이사장님 「맞아」 12-18)
                 t.danchu("즐겨찾기 — 자주 가는 곳") { t.yeolgi(JeulgyeoHwamyeon()) }
                 t.danchu("요즘 찾으신 곳 — 다시 한 번에 가기") { t.yeolgi(ChajeunHwamyeon()) }   // 2.63.0
                 t.danchu("차 부르기 — 복지콜, 교통약자 콜, 정기 호출") { t.yeolgi(ChaBureugiHwamyeon()) }   // 2.29.0 이사장님 승인
@@ -239,10 +240,8 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                     if (chatgiDanchu.text.toString() != n) chatgiDanchu.text = n
                 }
             }
-            t.danchu("가까운 점지도 — 골라서 따라 걷기") { t.yeolgi(JeomMokrokHwamyeon()) }
             t.danchu("되짚어 나가기 — 들어온 길로 혼자 나오기") { t.yeolgi(DoeHwamyeon()) }
             t.danchu("QR 찾기 — 카메라로 둘레의 QR 저절로 찾기") { t.yeolgi(QrChatgiHwamyeon()) }
-            t.danchu("말로 그린 실내 길 — 몸으로 익힌 실내 길을 손대지 않고 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
             t.danchu("음성유도기와 승강기 — 가까운 역의 음성유도기, 엘리베이터") { t.yeolgi(YudoHwamyeon()) }
             // 2.7.0 b3 문 찾기 — 안드로이드는 관리자 시험 중(나스 음악 열쇠가 있는 폰에서만)
             if (KameraGwanli.boim(t)) t.danchu("문 찾기 — 관리자 시험 중, 문 둘레 글자로 문 찾기") { t.yeolgi(MunChatgiHwamyeon()) }

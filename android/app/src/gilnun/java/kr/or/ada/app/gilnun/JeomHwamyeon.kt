@@ -18,7 +18,7 @@ import android.view.View
 import androidx.core.widget.doAfterTextChanged
 
 /** 가까운 점지도 — 다섯씩 */
-class JeomMokrokHwamyeon : Hwamyeon("가까운 점지도") {
+class JeomMokrokHwamyeon : Hwamyeon("점지도") {
     private var mok: List<JeomMok>? = null
     private var mot = false
     private var batneun = false
@@ -36,6 +36,12 @@ class JeomMokrokHwamyeon : Hwamyeon("가까운 점지도") {
     override fun chaeugi(t: GilnunActivity) {
         t0 = t
         cheotGyeolgwa = null
+        // 2.505.0 (이사장님 「맞아」 12-18) 점지도 화면 하나에 — 나만의 길과 둘레의 점지도를 함께
+        NaeGil.sijak(t)
+        val naeSu = NaeGil.mokrok.size
+        t.danchu("나만의 길 — " + if (naeSu == 0) "걸어서 그려 두기" else "그려 두신 길 ${naeSu}개") { t.yeolgi(NaeGilHwamyeon()) }
+        t.danchu("말로 적은 나만의 길 — 몸으로 익힌 실내 길 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
+        t.jemok("둘레의 점지도")
         val m = mok
         if (m == null && !mot && !batneun) batgi()
         if (m != null) {
@@ -303,7 +309,7 @@ object JeomPan {
             cheot = t.danchu("되짚어 나가기 — ${DoeEngine.jul}") { t.yeolgi(DoeHwamyeon()) }
         }
         if (MalgilEngine.geotneun) {
-            val b = t.danchu("말로 그린 실내 길 — ${MalgilEngine.jul}") { t.yeolgi(MalgilHwamyeon()) }
+            val b = t.danchu("말로 적은 나만의 길 — ${MalgilEngine.jul}") { t.yeolgi(MalgilHwamyeon()) }
             if (cheot == null) cheot = b
         }
         return cheot
@@ -312,7 +318,7 @@ object JeomPan {
     /** 길 찾기 탭 "그 밖에 펼치기" 안 — 되짚어 나가기, 말로 그린 길, 음성유도기와 승강기 */
     fun geuBakke(t: GilnunActivity) {
         t.danchu("되짚어 나가기 — 들어온 길로 혼자 나오기") { t.yeolgi(DoeHwamyeon()) }
-        t.danchu("말로 그린 실내 길 — 실내 길 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
+        t.danchu("말로 적은 나만의 길 — 실내 길 따라 걷기") { t.yeolgi(MalgilHwamyeon()) }
         t.danchu("음성유도기와 승강기 — 가까운 지하철역") { t.yeolgi(YudoHwamyeon()) }
     }
 

@@ -77,7 +77,6 @@ class JeomSeoljeongHwamyeon : Hwamyeon("점지도와 걸음") {
         t.danchu(if (Seoljeong.bopokJaem) "보폭 재기 — 지금 ${Seoljeong.bopokModeIreum()} ${(Seoljeong.bopok * 100).toInt()}센티미터" else "보폭 재기 — 아직 재지 않음, 한 번 재 두면 걸음 수가 정확해집니다") {
             t.yeolgi(BopokHwamyeon())
         }
-        t.danchu("길손이 그린 길 — 늘 다니는 길을 걸어서 그려 두기") { t.yeolgi(NaeGilHwamyeon()) }
         t.danchu("걸음 오차 재기 — 걸음으로 잰 거리와 실제 거리 견주기") { t.yeolgi(JaegiHwamyeon()) }
         t.danchu("내 문 — 지금 선 자리를 내 문으로 담아 두기") { t.yeolgi(NaeMunHwamyeon()) }
         t.danchu(if (pyeol) "점지도 안내 설정 접기" else "점지도 안내 설정 펼치기") { pyeol = !pyeol; t.dasiGeurigi() }
@@ -119,9 +118,8 @@ class JeomSeoljeongHwamyeon : Hwamyeon("점지도와 걸음") {
 
 // MARK: 나만의 점지도
 
-class NaeGilHwamyeon : JeomAllimHwamyeon("길손이 그린 길") {
+class NaeGilHwamyeon : JeomAllimHwamyeon("나만의 길") {
     private var ireum = ""
-    private var hosuHwagin = false   // 2.503.0 이름에 호수가 있을 때 한 번 여쭘
     private var hanmadi = ""
     private var jamgeum = ""
     private var sijak = 0
@@ -135,11 +133,15 @@ class NaeGilHwamyeon : JeomAllimHwamyeon("길손이 그린 길") {
         allimJul(t)
         val gr = NaeGeurigi
         if (gr.geurineun) {
-            val b = t.danchu("걷기 끝 — 그리기 마치기") { gr.kkeut(); chojeomHal = true; t.dasiGeurigi() }
+            val b = t.geul("● 나만의 길을 그리는 중", true)
             if (cheot == null) cheot = b
-            t.danchu("지금 상태 알려 주기") { gr.sangtae() }
-            t.geul("그 자리에 닿았을 때 누르십시오.")
-            for ((nm, geul) in PYO) t.danchu(geul) { gr.pyo(nm) }
+            // 방금 남긴 것과 빼기를 남기는 단추 바로 위에
+            gr.majimakPyo?.let { m ->
+                t.geul("방금 남긴 것 — $m", true)
+                t.danchu("빼기 — $m") { gr.pyoBbaegi(); t.dasiGeurigi() }
+            }
+            t.jemok("그 자리에 닿았을 때 누르시거나 말씀하십시오")
+            for ((nm, _) in PYO) t.danchu(nm) { gr.pyo(nm); t.dasiGeurigi() }
             val e = t.ipryeok("여기 남길 한마디 — 받아쓰기로 말씀하셔도 됩니다", false)
             e.setText(hanmadi)
             e.doAfterTextChanged { hanmadi = it?.toString() ?: "" }
@@ -150,52 +152,33 @@ class NaeGilHwamyeon : JeomAllimHwamyeon("길손이 그린 길") {
                 hanmadi = ""
                 t.dasiGeurigi()
             }
+            t.danchu("지금 상태 알려 주기") { gr.sangtae() }
+            t.danchu("도착 — 나만의 길에 담기") { gr.kkeut(); chojeomHal = true; t.dasiGeurigi() }
         } else if (gr.damgilGeot) {
-            val e = t.ipryeok("이 길 이름 — 예: 우리 집에서 마을버스까지", false)
+            t.geul("나만의 길에 담았습니다. 이름을 붙여 주십시오.", true)
+            val e = t.ipryeok("이 길 이름 — 예: 우리 집에서 약국까지", false)
             e.setText(ireum)
             e.doAfterTextChanged { ireum = it?.toString() ?: "" }
             if (cheot == null) cheot = e
-            // 2.503.0 (261209, 이사장님 승인 「1」 — 「나만의 길로 하지 말고 길손이 그린 길로, 무조건 공개」, 아이폰과 같음) 나만 쓰기를 없애고 늘 점지도에 올림
-            t.danchu("점지도에 올리기 — 모두가 따라 걷고 함께 고쳐 갑니다") {
+            t.danchu("이 이름으로 하기") {
                 val nm = ireum.trim()
                 if (nm.isEmpty()) { alrigi("이 길 이름을 먼저 적어 주십시오."); return@danchu }
-                if (gr.pts.size < 5) { alrigi("점이 적어 올릴 수 없습니다. 몇 걸음 더 걸어 다시 그려 주십시오."); return@danchu }
-                // 길 이름에 집 호수(○○호)가 있으면 한 번 여쭘 — 모든 분께 공개되므로
-                if (!hosuHwagin && Regex("[0-9]+ ?호").containsMatchIn(nm)) {
-                    hosuHwagin = true
-                    alrigi("이름에 호수가 들어 있습니다. 그리신 길은 모든 분께 공개되니, 호수 대신 아파트 정문처럼 적어 주시겠습니까? 그대로 올리시려면 한 번 더 누르십시오.")
-                    return@danchu
-                }
-                hosuHwagin = false
-                val g = gr.gilMandeulgi(nm)
-                alrigi("협회 점지도에 보내는 중입니다.")
-                Jeomjido.olligi(g) { ok, m ->
-                    if (ok) {
-                        NaeGil.damgi(g.copy(ollim = true))
-                        gr.biugi()
-                        ireum = ""
-                        alrigi("올렸습니다. ${nm}에서 ${m}까지 ${g.dist.toInt()}미터입니다. 이제 모든 분의 따라 걷기에서 길손이 그린 길로 나오고, 되돌아가기도 함께 나옵니다. 따라 걷는 분들이 고칠 곳을 알려 주시면 함께 고쳐 갑니다.")
-                    } else {
-                        alrigi(m)
-                    }
-                }
+                ireum = ""
+                alrigi(gr.ireumButigi(nm))
             }
-            t.danchu("담지 않고 버리기") { gr.biugi(); alrigi("그린 길을 버렸습니다.") }
+            t.danchu("방금 그린 길 버리기") { gr.biugi(); alrigi("방금 그린 길을 버렸습니다.") }
         } else {
-            val b = t.danchu("걷기 시작 — 그리기 시작") {
-                Sori.mal("그리신 길은 모든 분께 공개됩니다. 집 호수 대신 아파트 정문처럼 이름을 붙여 주십시오.")
-                gr.sijak(); chojeomHal = true; t.dasiGeurigi()
-            }
+            val b = t.danchu("나만의 길 시작 — 걸어서 그리기") { gr.sijak(t); chojeomHal = true; t.dasiGeurigi() }
             if (cheot == null) cheot = b
-            t.geul("늘 다니는 길을 걸어서 그려 모두와 나누는 자리입니다. 다 걸으신 뒤 이름을 적고 점지도에 올리시면, 다른 시각장애인도 따라 걸을 수 있고 따라 걷는 분들이 고칠 곳을 알려 주어 길이 함께 다듬어집니다. 그리신 길은 모든 분께 공개되니, 집 호수 대신 아파트 정문처럼 이름을 붙여 주십시오. 길과 표시와 길 이름만 올라가고 전화번호 같은 것은 가지 않습니다.")
+            t.geul("늘 다니시는 길을 혼자 걸어서 그려 두는 자리입니다. 그린 길은 이 폰에만 담기고 본인만 보십니다. 걸으시면서 여기 계단, 여기 오름턱처럼 말씀하시면 그 자리에 표시가 남고, 다 오시면 도착이라고 말씀하시면 됩니다. 다른 분과 나누고 싶으실 때만 길을 골라 나누기를 누르십시오.")
         }
         val mok = NaeGil.mokrok
-        t.jemok("내가 그린 길 — ${mok.size}개")
+        t.jemok("그려 두신 나만의 길 — ${mok.size}개")
         if (mok.isEmpty()) {
             t.geul("아직 그려 두신 길이 없습니다.")
         } else {
             val c = jeomMok5(t, mok, sijak, { g ->
-                "${g.title} · ${g.dist.toInt()}미터 · 표시 ${g.marks.size}개 · ${g.made}" + (if (g.matgim) " · 맡겨 둠" else " · 이 기기에만") + (if (g.ollim) " · 모두와 나눔" else "")
+                "${g.title} · ${Annae.geotgiMal(g.dist)} · 표시 ${g.marks.size}개" + (if (g.ollim) " · 나눔" else " · 나만 봄")
             }, { g -> t.yeolgi(NaeGilSangseHwamyeon(g.id, g.title)) }) { s -> sijak = s; mokChojeom = true; chojeomHal = true; t.dasiGeurigi() }
             if (mokChojeom && c != null) cheot = c
             mokChojeom = false
@@ -227,7 +210,12 @@ class NaeGilHwamyeon : JeomAllimHwamyeon("길손이 그린 길") {
     }
 }
 
-class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("내가 그린 길 — $ireum") {
+class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("나만의 길 — $ireum") {
+    // 2.505.0 (261218, 이사장님 결정 12-18) 나누기 — 원본은 본인만, 나눌 때만 개인 정보를 뺀 공개본을 먼저 들려 드리고 「예」 뒤에 올림. 나눈 공개본은 거두지 않음
+    private var nanPyeol = false
+    private var nanIreum = ""
+    private var nanBon: JeomGil? = null
+    private var nanMal = ""
     override fun chaeugi(t: GilnunActivity) {
         val g = NaeGil.chatgi(id)
         if (g == null) { t.geul("길을 찾지 못했습니다.", true); return }
@@ -240,26 +228,14 @@ class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("�
             t.cheotHwamyeonEuro(null)
         }
         if (g.ollim) {
-            t.geul("이미 모두와 나눈 길입니다.", true)
+            t.geul("개인 정보를 뺀 공개본을 나누셨습니다. 이 폰의 원본은 본인만 보십니다.", true)
         } else {
-            t.danchu("모두가 쓰도록 점지도에 올리기") {
-                if (g.pts.size < 5) { Sori.mal("이 길은 자리가 적어 올릴 수 없습니다."); return@danchu }
-                Sori.mal("올리는 중입니다.")
-                Jeomjido.olligi(g) { ok, m ->
-                    if (ok) {
-                        NaeGil.damgi(g.copy(ollim = true))
-                        Sori.mal("${g.title}${MalHagi.eul(g.title)} 모두가 쓰도록 올렸습니다. 이제 다른 분들도 이 길을 따라 걸을 수 있습니다.")
-                        if (t.wiHwamyeon === this) t.dasiGeurigi()
-                    } else {
-                        Sori.mal(m)
-                    }
-                }
-            }
+            nanugiKan(t, g)
         }
         // 2.503.0 (261209) 길손이 그린 길은 늘 공개 — 잠금말로 맡기기는 새로 쓰지 않음(이미 맡긴 길 찾아오기는 그대로)
         if (false) t.danchu(if (g.matgim) "다시 맡기기 — 잠금말을 걸어 서버에" else "맡기기 — 잠금말을 걸어 서버에") {
             val lock = NaeGil.jamgeum
-            if (lock.isEmpty()) { Sori.mal("잠금말이 없어 맡기지 못했습니다. 길손이 그린 길 화면의 맡겨 둔 길 찾아오기 펼치기에서 잠금말을 먼저 정해 주십시오."); return@danchu }
+            if (lock.isEmpty()) { Sori.mal("잠금말이 없어 맡기지 못했습니다. 나만의 길 화면의 맡겨 둔 길 찾아오기 펼치기에서 잠금말을 먼저 정해 주십시오."); return@danchu }
             Sori.mal("맡기는 중입니다.")
             NaeGil.matgigi(g, lock) { ok ->
                 Sori.mal(if (ok) "${g.title} 맡겼습니다." else "맡기지 못했습니다. 통신을 확인해 주십시오.")
@@ -274,6 +250,39 @@ class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("�
                 a.dwiro()   // 내가 그린 길 화면 닫기 — 나만의 점지도로
             })
         }
+    }
+
+    private fun nanAlrigi(t: GilnunActivity, m: String) { nanMal = m; Sori.mal(m); if (t.wiHwamyeon === this) t.dasiGeurigi() }
+    private fun nanugiKan(t: GilnunActivity, g: JeomGil) {
+        if (!nanPyeol) { t.danchu("나누기 — 개인 정보를 뺀 공개본을 모두와") { nanPyeol = true; t.dasiGeurigi() }; return }
+        if (nanMal.isNotEmpty()) t.geul(nanMal, true)
+        val b = nanBon
+        if (b != null) {
+            t.danchu("예 — 이대로 나누기") {
+                nanAlrigi(t, "나누는 중입니다.")
+                Jeomjido.olligi(b) { ok, m ->
+                    if (ok) { NaeGil.damgi(g.copy(ollim = true)); Sori.mal("나누었습니다. 고맙습니다. 이제 다른 분들도 이 길을 따라 걸을 수 있습니다."); if (t.wiHwamyeon === this) t.dasiGeurigi() }
+                    else nanAlrigi(t, m)
+                }
+            }
+            t.danchu("아니오 — 나누지 않기") { nanBon = null; nanPyeol = false; nanMal = ""; Sori.mal("나누지 않았습니다."); t.dasiGeurigi() }
+            return
+        }
+        val e = t.ipryeok("나눌 길이 시작되는 곳의 이름 — 예: 약수역 5번 출구", false)
+        e.setText(nanIreum)
+        e.doAfterTextChanged { nanIreum = it?.toString() ?: "" }
+        t.danchu("나눌 내용 먼저 듣기") {
+            val nm = nanIreum.trim()
+            if (nm.isEmpty()) { nanAlrigi(t, "집 주소나 호수 대신, 누구나 아는 곳의 이름을 적어 주십시오."); return@danchu }
+            if (Regex("[0-9]+ ?호(?!선)").containsMatchIn(nm)) { nanAlrigi(t, "이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return@danchu }
+            val x = NaeGil.gonggaeBon(g, nm)
+            if (x == null) { nanAlrigi(t, "양 끝을 20미터씩 자르면 남는 길이 너무 짧아 나누기 어렵습니다."); return@danchu }
+            nanBon = x
+            val p = x.marks.map { m -> m.ireum + (if (m.mal.isNullOrBlank()) "" else " " + m.mal) }
+            nanAlrigi(t, "나눌 내용입니다. ${nm}에서 시작하는 ${Annae.geotgiMal(x.dist)} 길입니다. " + (if (p.isEmpty()) "표시는 없습니다. " else "표시는 " + p.joinToString(", ") + "입니다. ") +
+                "시작과 끝은 20미터씩 잘랐고, 이름과 그리신 날짜, 보폭은 넣지 않았습니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
+        }
+        t.danchu("그만두기") { nanPyeol = false; nanMal = ""; t.dasiGeurigi() }
     }
 }
 

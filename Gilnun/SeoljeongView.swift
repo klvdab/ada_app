@@ -37,7 +37,10 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { MalHagiSeoljeongView() } label: { Text("말로 하기 설정 — 하이 길눈, 호칭").accessibilityInputLabels(["말로 하기 설정"]) }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { JeomSeoljeongView() } label: { Text("점지도와 걸음 — 보폭 재기, 길손이 그린 길, 걸음 오차 재기, 내 문").accessibilityInputLabels(["점지도와 걸음"]) }
+                // 2.505.0 (이사장님 12-18) 나만의 길 — 기본 단추는 설정 탭에
+                NavigationLink { NaeGilView() } label: { Text("나만의 길 — 혼자 걸어서 그려 두는 길, 본인만 봄").accessibilityInputLabels(["나만의 길"]) }
+                    .buttonStyle(KeunDanchu())
+                NavigationLink { JeomSeoljeongView() } label: { Text("점지도와 걸음 — 보폭 재기, 걸음 오차 재기, 내 문").accessibilityInputLabels(["점지도와 걸음"]) }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 통화 뒤 방송 이어 듣기, 받은 동영상, 워치, 리모컨").accessibilityInputLabels(["기기 설정"]) }
                     .buttonStyle(KeunDanchu())

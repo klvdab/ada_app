@@ -62,7 +62,7 @@ android {
             dimension = "ap"
             applicationId = "kr.or.ada.app"
             resValue("string", "app_name", "길눈")
-            versionName = "2.504.0"   // 261209-A107 자봉 새 표시 읽기(이사장님 12-09 「1」). 이전 261207-A106 걷는 중 시 방향은 걸어가는 방향으로·건널목 지난 것 안 말함
+            versionName = "2.505.0"   // 261218-A124 나만의 길·거리와 방향 원칙(이사장님 12-18). 이전 261209-A107 자봉 새 표시 읽기(이사장님 12-09 「1」). 이전 261207-A106 걷는 중 시 방향은 걸어가는 방향으로·건널목 지난 것 안 말함
             buildConfigField("String", "ADA_HOME", "\"https://lvd.ada.or.kr/jeom/jeom.html\"")   // 260926-3 길눈 첫 화면으로 곧바로
         }
         create("jabong") {
