@@ -69,6 +69,14 @@ for ap in apps:
         gihan = " (기한 지남)" if a.get("expired") else ""
         allim("%s %s판 빌드 %s / 올린 때 %s / %s / 안쪽 시험: %s / 바깥 시험: %s%s"
               % (ireum, pan, a.get("version"), kst(a.get("uploadedDate")), cheori, an, ba, gihan))
+        # 1.3 (261218) 묶어 받은 답에 시험 상태가 비면 그 빌드에 곧바로 다시 물음
+        if an == "-":
+            for gil in ("buildBetaDetail", "betaGroups"):
+                try:
+                    w = bureugi("builds/%s/%s" % (b["id"], gil), {}).get("data")
+                    print("   ", gil, json.dumps([x.get("attributes") for x in (w if isinstance(w, list) else [w] if w else [])], ensure_ascii=False)[:700])
+                except Exception as e:
+                    print("   ", gil, "묻지 못함", e)
 
 # 1.2 (261025, 이사장님 물으심 「아이폰은 왜 앱스토어에 못 올라가니」) 앱스토어 정식 판 상태도 함께 — 읽기만 함
 JEONGSIK = {"PREPARE_FOR_SUBMISSION": "심사 내기 전(준비 중)", "WAITING_FOR_REVIEW": "심사 기다림", "IN_REVIEW": "심사 중",
