@@ -24,9 +24,7 @@ object MiriGeotgi {
         }
 
     fun georiMal(m: Double): String {
-        val b = bopok
-        val mt = maxOf(1, Math.round(m).toInt())
-        return if (b != null) "${maxOf(1, Math.round(m / b).toInt())}걸음, 약 ${mt}미터" else "약 ${mt}미터"
+        return Annae.geotgiMal(m, bopok)   // 2.505.0 아흔아홉 걸음까지 걸음, 넘으면 미터·킬로미터
     }
 
     fun jjok(nm: String): String {

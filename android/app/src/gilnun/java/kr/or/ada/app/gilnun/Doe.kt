@@ -102,7 +102,7 @@ object DoeEngine {
         if (JeomSeol.geul("doeGieokJung") != "1") return
         majimakGeoreum = Wichi.georeumSu
         sangtae = Sangtae.GIEOK
-        jul = "길을 기억하는 중입니다. 지금까지 ${chongGeoreum}걸음."
+        jul = "길을 기억하는 중입니다. 지금까지 ${Annae.georeumGeori(chongGeoreum)}."
         sigyeKyeogi()
     }
 
@@ -110,7 +110,7 @@ object DoeEngine {
         if (sangtae != Sangtae.GIEOK) return
         gieokMaechim()
         sangtae = Sangtae.SWIM
-        mal(if (gieokItda) "길 기억을 멈췄습니다. 모두 ${chongGeoreum}걸음, ${kkeokSu}번 꺾으셨습니다. 나오실 때 되짚어 나가기를 누르십시오." else "길 기억을 멈췄습니다. 기억한 걸음이 없습니다.")
+        mal(if (gieokItda) "길 기억을 멈췄습니다. 모두 ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾으셨습니다. 나오실 때 되짚어 나가기를 누르십시오." else "길 기억을 멈췄습니다. 기억한 걸음이 없습니다.")
         byeonhwa?.invoke()
     }
 
@@ -147,7 +147,7 @@ object DoeEngine {
         tomak.removeAll { it.georeum <= 0 }
         JeomSeol.geulSseugi("doeGieokJung", null)
         jeojang()
-        jul = if (gieokItda) "기억한 길 — ${chongGeoreum}걸음, ${kkeokSu}번 꺾음." else ""
+        jul = if (gieokItda) "기억한 길 — ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾음." else ""
     }
 
     private fun sigyeKyeogi() {
@@ -205,7 +205,7 @@ object DoeEngine {
             }
         }
         if (sae > 20) tomak[tomak.size - 1].georeum += sae - 20
-        jul = "길을 기억하는 중입니다. 지금까지 ${chongGeoreum}걸음, ${kkeokSu}번 꺾음."
+        jul = "길을 기억하는 중입니다. 지금까지 ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾음."
         if (n % 20 == 0) jeojang()
     }
 
@@ -230,14 +230,14 @@ object DoeEngine {
         sangtae = Sangtae.ANNAE
         Girok.namgi("doe_annae", mapOf("georeum" to chongGeoreum, "kkeok" to kkeokSu))
         val cheot = gil[0]
-        var m = "왔던 길을 되짚어 나갑니다. 모두 ${chongGeoreum}걸음, ${kkeokSu}번 꺾습니다. "
+        var m = "왔던 길을 되짚어 나갑니다. 모두 ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾습니다. "
         val h = nachimban
         m += if (h >= 0) {
             val s = Jeomjido.sigyeBanghyang(h, cheot.bang)
             if (s == 12) "앞으로 " else if (s == 6) "뒤로 돌아서신 뒤 " else "${s}시 방향으로 돌아 서신 뒤 "
         } else "들어오신 쪽으로 돌아 서신 뒤 "
-        m += "${cheot.georeum}걸음 걸으십시오."
-        jul = "되짚어 나가는 중입니다. 첫 토막 ${cheot.georeum}걸음."
+        m += "${Annae.georeumGeori(cheot.georeum)} 걸으십시오."
+        jul = "되짚어 나가는 중입니다. 첫 토막 ${Annae.georeumGeori(cheot.georeum)}."
         mal(m)
         sigyeKyeogi()
         byeonhwa?.invoke()
@@ -247,7 +247,7 @@ object DoeEngine {
         if (sangtae != Sangtae.ANNAE) return
         sigyeKkeugi()
         sangtae = Sangtae.SWIM
-        jul = if (gieokItda) "기억한 길 — ${chongGeoreum}걸음, ${kkeokSu}번 꺾음." else ""
+        jul = if (gieokItda) "기억한 길 — ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾음." else ""
         mal("되짚어 나가기를 멈췄습니다. 기억한 길은 그대로 있습니다.")
         byeonhwa?.invoke()
     }
@@ -255,12 +255,12 @@ object DoeEngine {
     /** 지금 무엇을 할지 다시 듣기 */
     fun jigeumMal() {
         when (sangtae) {
-            Sangtae.SWIM -> mal(if (gieokItda) "기억해 둔 길이 있습니다. ${chongGeoreum}걸음, ${kkeokSu}번 꺾습니다." else "기억해 둔 길이 없습니다.")
-            Sangtae.GIEOK -> mal("길을 기억하는 중입니다. 지금까지 ${chongGeoreum}걸음, ${kkeokSu}번 꺾으셨습니다.")
+            Sangtae.SWIM -> mal(if (gieokItda) "기억해 둔 길이 있습니다. ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾습니다." else "기억해 둔 길이 없습니다.")
+            Sangtae.GIEOK -> mal("길을 기억하는 중입니다. 지금까지 ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾으셨습니다.")
             Sangtae.ANNAE -> {
                 if (gi >= gil.size) return
                 val nam = max(0, gil[gi].georeum - (Wichi.georeumSu - gugangSijak))
-                var m = "이 토막에서 ${nam}걸음 더 걸으십시오."
+                var m = "이 토막에서 ${Annae.georeumGeori(nam)} 더 걸으십시오."
                 m += if (gi + 1 < gil.size) " 그다음 ${kkeokMal(gi)}." else " 그러면 들어오신 곳입니다."
                 mal(m)
             }
@@ -279,33 +279,33 @@ object DoeEngine {
         // 꺾는 곳 다섯 걸음 앞에서 미리
         if (nam in 2..5 && !yegoHaet && gil[gi].georeum > 8) {
             yegoHaet = true
-            mal(if (gi + 1 < gil.size) "${nam}걸음 뒤 ${kkeokMal(gi)}." else "${nam}걸음 더 가시면 들어오신 곳입니다.")
+            mal(if (gi + 1 < gil.size) "${Annae.georeumGeori(nam)} 뒤 ${kkeokMal(gi)}." else "${Annae.georeumGeori(nam)} 더 가시면 들어오신 곳입니다.")
         }
         if (nam <= 0) {
             if (gi + 1 >= gil.size) {
                 sigyeKkeugi()
                 sangtae = Sangtae.SWIM
-                jul = "기억한 길 — ${chongGeoreum}걸음, ${kkeokSu}번 꺾음."
+                jul = "기억한 길 — ${Annae.georeumGeori(chongGeoreum)}, ${kkeokSu}번 꺾음."
                 Girok.namgi("doe_kkeut")
                 mal("들어오신 곳에 닿았습니다. 되짚어 나가기를 마칩니다. 기억한 길은 지우실 때까지 남습니다.")
                 byeonhwa?.invoke()
                 return
             }
-            val m = "지금 ${kkeokMal(gi)}. 그다음 ${gil[gi + 1].georeum}걸음."
+            val m = "지금 ${kkeokMal(gi)}. 그다음 ${Annae.georeumGeori(gil[gi + 1].georeum)}."
             gi += 1
             gugangSijak = Wichi.georeumSu
             yegoHaet = false
             majimakNamEum = gil[gi].georeum
             majimakBangMal = System.currentTimeMillis()
-            jul = "되짚어 나가는 중입니다. ${gi + 1}번째 토막, ${gil[gi].georeum}걸음."
+            jul = "되짚어 나가는 중입니다. ${gi + 1}번째 토막, ${Annae.georeumGeori(gil[gi].georeum)}."
             mal(m)
             return
         }
         // 열 걸음마다 남은 걸음, 방향이 크게 어긋나면 6초에 한 번
         if (majimakNamEum - nam >= 10) {
             majimakNamEum = nam
-            jul = "되짚어 나가는 중입니다. 이 토막 ${nam}걸음 남음."
-            mal("${nam}걸음 남았습니다.", MalGeup.JEONGBO)
+            jul = "되짚어 나가는 중입니다. 이 토막 ${Annae.georeumGeori(nam)} 남음."
+            mal("${Annae.georeumGeori(nam)} 남았습니다.", MalGeup.JEONGBO)
         }
         val h = nachimban
         if (h >= 0 && geoleun >= 2 && abs(chai(h, gil[gi].bang)) > 50 && System.currentTimeMillis() - majimakBangMal > 6000) {
@@ -368,7 +368,7 @@ class DoeHwamyeon : Hwamyeon("되짚어 나가기") {
             }
             // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 기억한 길이 있으면 나가기를 첫 줄에 — 첫 줄 들어갑니다를 잘못 눌러 기억한 길이 지워지던 일을 막음(아이폰과 같은 단추)
             DoeEngine.Sangtae.SWIM -> if (d.gieokItda) {
-                val b = t.danchu("되짚어 나가기 — 기억한 ${d.chongGeoreum}걸음, ${d.kkeokSu}번 꺾은 길로 나가기") { d.doejipgi(t) }
+                val b = t.danchu("되짚어 나가기 — 기억한 ${Annae.georeumGeori(d.chongGeoreum)}, ${d.kkeokSu}번 꺾은 길로 나가기") { d.doejipgi(t) }
                 t.danchu("새로 들어갑니다 — 다시 기억하기") { d.saeroDeureogagi(t) }
                 t.danchu("기억한 길 지우기") { d.jiugi() }
                 b

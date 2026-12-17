@@ -99,7 +99,7 @@ final class MunIkkeulgi {
         if d <= 5 {
             Girok.shared.namgi("mun_ikkeul_dochak", ["cho": Int(now.timeIntervalSince(sijakT))])
             meomchugi()
-            SoriEngine.shared.mal("문 앞 가까이에 닿았습니다. \(m.ireum)입니다." + (m.saengMal.isEmpty ? "" : " \(m.saengMal)"))
+            SoriEngine.shared.mal("문 앞 \(Annae.geotgiMal(max(1, d))) 안입니다. \(m.ireum)입니다." + (m.saengMal.isEmpty ? "" : " \(m.saengMal)"))
             if kamera { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MunChatgi.shared.kyeogi("munkkaji") } }
             return
         }

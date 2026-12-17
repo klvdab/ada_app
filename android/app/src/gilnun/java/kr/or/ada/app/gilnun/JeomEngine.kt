@@ -950,7 +950,7 @@ object JeomEngine {
                 }
                 if (dm < max(5.0, min(acc, 10.0)) && georeoBoatda) {
                     // 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음) 문이 3미터 넘게 남았으면 「문 가까이 왔습니다」
-                    var t = (if (dm >= 3.0) "문 가까이 왔습니다. " else "문 앞입니다. ") + munMal(MU)
+                    var t = (if (dm >= 3.0) "문까지 ${georeum(dm)} 남았습니다. " else "문 앞입니다. ") + munMal(MU)
                     if (MU.saengMal.isNotEmpty()) t += " 문은 ${MU.saengMal}입니다."
                     dochak(t)
                     return
@@ -1351,12 +1351,12 @@ object JeomEngine {
             yeogiMut = emptyList()
             val g = if (im.gal.isEmpty()) null else p.filter { YeogiYa.gallae(it.ireum) == im.gal }.minByOrNull { abs(it.s - jin) }
             if (g != null) return Pair("맞추지 않았습니다. 가장 가까운 ${g.ireum} 표시가 ${yeogiApdwi(g.s)}에 있어 너무 멉니다. 멈추고 주변을 확인하십시오.", false)
-            return Pair("가까이에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
+            return Pair("둘레에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
         }
         if (l.size == 1) return yeogiOlmgim(l[0].i)
         val l3 = l.take(3)
         yeogiMutT = System.currentTimeMillis(); yeogiMut = l3.map { it.i }
-        return Pair("가까이에 표시가 ${l.size}개 있습니다. " + l3.mapIndexed { i, q -> "${i + 1}번 ${q.ireum}, ${yeogiApdwi(q.s)}." }.joinToString(" ") + " 몇 번입니까?", true)
+        return Pair("둘레에 표시가 ${l.size}개 있습니다. " + l3.mapIndexed { i, q -> "${i + 1}번 ${q.ireum}, ${yeogiApdwi(q.s)}." }.joinToString(" ") + " 몇 번입니까?", true)
     }
 
     private fun yeogiOlmgim(n: Int): Pair<String, Boolean> {
@@ -1998,7 +1998,7 @@ object JeomEngine {
 
     private fun gyedanKan(p: Pyo): String {
         val c = p.p.cnt ?: 0
-        if (c > 0 && p.p.ireum.contains("굽은 길 시작")) return " 약 ${c}걸음 이어집니다."   // 2.76.0
+        if (c > 0 && p.p.ireum.contains("굽은 길 시작")) return " ${georeum(c * (gil?.stride ?: bocok))} 이어집니다."   // 2.505.0 그린 이 걸음이 아니라 걷는 분 걸음으로
         return if (c > 0 && p.p.ireum.contains("계단")) " ${c}칸입니다." else ""
     }
 
@@ -2120,7 +2120,7 @@ object JeomEngine {
         // 2.76.0 굽은 길 — 꺾지 않고 길을 따라 조금씩 돎
         if (nm.contains("굽은 길 시작")) {
             val c = p.p.cnt ?: 0
-            return "여기서부터 ${gubeunSi(nm)}천천히 굽습니다." + (if (c > 0) " 약 ${c}걸음입니다." else "") + " 길을 따라 조금씩 도십시오."
+            return "여기서부터 ${gubeunSi(nm)}천천히 굽습니다." + (if (c > 0) " ${georeum(c * (gil?.stride ?: bocok))}입니다." else "") + " 길을 따라 조금씩 도십시오."
         }
         if (nm == "굽은 길 끝") return "굽은 길이 끝납니다. " + daeumMalGil()
         if (nm.contains("건너기 끝") || nm.contains("횡단보도 끝") || nm.contains("건널목 끝")) {
@@ -2143,7 +2143,7 @@ object JeomEngine {
         }
         if (nm == "점자블록 갈림") {
             val ga = p.p.garae
-            val gm = if (ga.isNullOrEmpty()) "점자블록 갈림길입니다." else "갈림길입니다. " + ga.joinToString(", ") { "${it.si}시 쪽 ${it.gal}" } + "."
+            val gm = if (ga.isNullOrEmpty()) "점자블록 갈림길입니다." else "갈림길입니다. " + garaeMal(ga, p.i) + "."
             return gm + " " + daeumMalGil()
         }
         if (nm.startsWith("승강장 문 ")) {
@@ -2285,7 +2285,7 @@ object JeomEngine {
         val tg = if (q0.wonLat != 0.0 && t.lat != 0.0) Wichi.geori(q0.wonLat, q0.wonLon, t.lat, t.lon) else ap(t.i0, t.i1)
         val naerim = if (t.naerimMal.isEmpty()) "여기서 약 ${tagiGeori(tg)} 떨어진 ${t.kind} 내림 자리" else t.naerimMal
         sangMal = "${t.kind} 타고 가는 중."
-        mal("${t.kind} 타는 곳입니다. 타신 뒤 내리실 곳은 ${naerim}입니다. 타고 가시는 동안은 걸음 안내를 쉽니다. 내리실 곳 가까이 오시면 다시 안내합니다.")
+        mal("${t.kind} 타는 곳입니다. 타신 뒤 내리실 곳은 ${naerim}입니다. 타고 가시는 동안은 걸음 안내를 쉽니다. 내리실 곳에 다가가시면 다시 안내합니다.")
         Girok.namgi("jeom_tagi_sijak", mapOf("kind" to t.kind, "m" to ap(t.i0, t.i1).toInt()))
         byeonhwa?.invoke()
     }
@@ -2601,7 +2601,7 @@ object JeomEngine {
         if (oreun.isNotEmpty()) jul.add("3시 방향에 " + juwiMukkgi(oreun) + "입니다.")
         if (oen.isNotEmpty()) jul.add("9시 방향에 " + juwiMukkgi(oen) + "입니다.")
         if (ap.isNotEmpty()) jul.add("앞에 " + juwiMukkgi(ap) + "입니다.")
-        if (gakkai.isNotEmpty()) jul.add("가까이 " + juwiMukkgi(gakkai) + "입니다.")
+        if (gakkai.isNotEmpty()) jul.add("${georeum(25.0)} 안에 " + juwiMukkgi(gakkai) + "입니다. 방향은 확실하지 않습니다.")
         if (jul.isEmpty()) return
         juwiEonje = now
         juwiJari = Pair(la, lo)
@@ -2840,7 +2840,7 @@ object JeomEngine {
         val n = bocokSu(m)
         val g = goyu(n)
         if (g != null) return "$g 걸음"
-        return "약 ${Jeomjido.bannol(m).toInt()}미터"
+        return if (m >= 995) "약 " + Annae.geoMal(m) else "약 ${Jeomjido.bannol(m).toInt()}미터"   // 2.505.0 1킬로미터부터 킬로미터
     }
 
     fun goyu(n0: Int): String? {
@@ -2858,7 +2858,7 @@ object JeomEngine {
 
     private fun georiMal(m: Double): String {
         if (m < 3) return "바로 앞"
-        return "${Jeomjido.bannol(m).toInt()}미터, 약 ${bocokSu(m)}걸음"
+        return georeum(m)   // 2.505.0 미터와 걸음을 함께 말하지 않음(이사장님 원칙 12-18)
     }
 
     /** 2.7.0 돌 쪽 각도를 시계 숫자로(진동 무늬 고르기, 아이폰 2.38.0 sigyeSu) */
@@ -2869,6 +2869,27 @@ object JeomEngine {
         if (abs(d) > 150) h = 6
         return h
     }
+
+    /** 2.505.0 (이사장님 근본 원칙 2026-12-18) 갈림길 — 길의 실제 방향은 그대로 두고, 부르는 시계 방향만 지금 몸이 향한 쪽에 맞춰 바꿈.
+     *  갈래의 시(si)는 그린 이가 걷던 쪽(길의 방향)이 12시. 지금 향한 쪽을 모르면 걷던 쪽 기준 그대로(아이폰 garaeMal 과 같음) */
+    private fun garaeMal(ga: List<JeomGarae>, i: Int): String {
+        var gil0: Double? = null
+        if (i > 0 && i < pts.size) {   // 갈림길에 닿을 때까지의 길 방향(4미터쯤 앞에서)
+            var k = i - 1
+            while (k > 0 && Wichi.geori(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) < 4) k -= 1
+            if (Wichi.geori(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) >= 1) gil0 = Jeomjido.bangwi(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon)
+        }
+        val h = jigeumHead
+        val cha = if (gil0 != null && h != null) chai(gil0, h) else 0.0
+        return garaeDolligi(ga.map { it.si to it.gal }, cha).joinToString(", ") { garaeJjok(it.first) + " " + it.second }
+    }
+    /** 갈래의 시를 cha 도(길 방향 − 지금 향한 쪽) 만큼 돌려 시계 차례로 — 두 앱 공통 시험 문제(sihum/banghyang.json)로 검사 */
+    fun garaeDolligi(ga: List<Pair<Int, String>>, cha: Double): List<Pair<Int, String>> = ga.map { x ->
+        val d = ((x.first % 12) * 30 + cha + 720) % 360
+        val h = Jeomjido.bannol(d / 30).toInt() % 12
+        (if (h == 0) 12 else h) to x.second
+    }.sortedBy { it.first % 12 }
+    fun garaeJjok(si: Int): String = if (si == 6) "뒤쪽" else "${si}시 방향"
 
     /** 꺾는 각도(오른쪽이 +) → "3시 방향" */
     private fun sigyeGak(d: Double): String {

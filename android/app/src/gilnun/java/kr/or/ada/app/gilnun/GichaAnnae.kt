@@ -167,7 +167,7 @@ object GichaAnnae {
                 // 2.66.0 시간표로 서지 않는 역 — 가까이에서 멈춰도 도착이 아님
                 if (said["멈춤:" + n.first.ireum] == null) {
                     said["멈춤:" + n.first.ireum] = now
-                    mal("${n.first.ireum} 가까이에서 잠시 멈췄습니다. 타신 열차는 이 역에 서지 않으니 그대로 계십시오.")
+                    mal("${n.first.ireum} 둘레에서 잠시 멈췄습니다. 타신 열차는 이 역에 서지 않으니 그대로 계십시오.")
                 }
                 return
             }

@@ -884,7 +884,7 @@ final class JeomEngine: ObservableObject {
                 }
                 if dm < max(5, min(acc, 10)) && georeoBoatda {
                     // 2.103.0 (261021-I57, 이사장님 승인 2026-10-21 「그래」) 위성 오차 안이어도 문이 3미터 넘게 남았으면 「문 앞」이라 하지 않고 「문 가까이」로
-                    var t = (dm >= 3 ? "문 가까이 왔습니다. " : "문 앞입니다. ") + munMal(MU)
+                    var t = (dm >= 3 ? "문까지 \(georeum(dm)) 남았습니다. " : "문 앞입니다. ") + munMal(MU)
                     if !MU.saengMal.isEmpty { t += " 문은 \(MU.saengMal)입니다." }
                     dochak(munAp: t)
                     return
@@ -1291,12 +1291,12 @@ final class JeomEngine: ObservableObject {
             if !im.gal.isEmpty, let g = p.filter({ YeogiYa.gallae($0.ireum) == im.gal }).min(by: { abs($0.s - jin) < abs($1.s - jin) }) {
                 return ("맞추지 않았습니다. 가장 가까운 \(g.ireum) 표시가 \(yeogiApdwi(g.s))에 있어 너무 멉니다. 멈추고 주변을 확인하십시오.", false)
             }
-            return ("가까이에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
+            return ("둘레에 맞출 표시가 없습니다. 자리는 그대로 두었습니다.", false)
         }
         if l.count == 1 { return yeogiOlmgim(l[0].i) }
         let l3 = Array(l.prefix(3))
         yeogiMut = (Date(), l3.map { $0.i })
-        return ("가까이에 표시가 \(l.count)개 있습니다. " + l3.enumerated().map { "\($0.offset + 1)번 \($0.element.ireum), \(yeogiApdwi($0.element.s))." }.joined(separator: " ") + " 몇 번입니까?", true)
+        return ("둘레에 표시가 \(l.count)개 있습니다. " + l3.enumerated().map { "\($0.offset + 1)번 \($0.element.ireum), \(yeogiApdwi($0.element.s))." }.joined(separator: " ") + " 몇 번입니까?", true)
     }
 
     private func yeogiOlmgim(_ n: Int) -> (String, Bool) {
@@ -1847,7 +1847,7 @@ final class JeomEngine: ObservableObject {
         if let wl = q0.wonLat, let wo = q0.wonLon, t.lat != 0 { tg = WichiEngine.geori(wl, wo, t.lat, t.lon) }
         let naerim = t.naerimMal.isEmpty ? "여기서 약 \(tagiGeori(tg)) 떨어진 \(t.kind) 내림 자리" : t.naerimMal
         sangMal = "\(t.kind) 타고 가는 중."
-        mal("\(t.kind) 타는 곳입니다. 타신 뒤 내리실 곳은 \(naerim)입니다. 타고 가시는 동안은 걸음 안내를 쉽니다. 내리실 곳 가까이 오시면 다시 안내합니다.")
+        mal("\(t.kind) 타는 곳입니다. 타신 뒤 내리실 곳은 \(naerim)입니다. 타고 가시는 동안은 걸음 안내를 쉽니다. 내리실 곳에 다가가시면 다시 안내합니다.")
         Girok.shared.namgi("jeom_tagi_sijak", ["kind": t.kind, "m": Int(ap(t.i0, t.i1))])
     }
 
@@ -2042,7 +2042,7 @@ final class JeomEngine: ObservableObject {
         let m = ilMal(nm)
         if m.isEmpty { return "" }
         let cnt = (p.p.cnt ?? 0) > 0 && nm.contains("계단") ? " \(p.p.cnt!)칸입니다."
-            : ((p.p.cnt ?? 0) > 0 && nm.contains("굽은 길 시작") ? " 약 \(p.p.cnt!)걸음 이어집니다." : "")   // 2.109.0
+            : ((p.p.cnt ?? 0) > 0 && nm.contains("굽은 길 시작") ? " \(georeum(Double(p.p.cnt!) * (gil?.stride ?? bocok))) 이어집니다." : "")   // 2.109.0
         // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 계단은 오르내림·칸 수·묶음까지(바로 앞일 때만 길게, 서른 걸음 앞은 짧게)
         var t = gyedanIn(nm) ? apm + (seoreun ? cheotMal(gyedanSeol(p)) + "." : gyedanSeol(p)) : apm + m + "." + cnt
         if let h = p.p.mal, !h.isEmpty, !seoreun, mokSoriBangsik(p) != 2 { t += " " + h }   // 다음 판(261201) 그린 분 목소리만 고르셨으면 글 말은 뺌
@@ -2059,7 +2059,7 @@ final class JeomEngine: ObservableObject {
         }
         // 2.109.0 굽은 길 — 꺾지 않고 길을 따라 조금씩 돎
         if nm.contains("굽은 길 시작") {
-            return "여기서부터 \(gubeunSi(nm))천천히 굽습니다." + ((p.p.cnt ?? 0) > 0 ? " 약 \(p.p.cnt!)걸음입니다." : "") + " 길을 따라 조금씩 도십시오."
+            return "여기서부터 \(gubeunSi(nm))천천히 굽습니다." + ((p.p.cnt ?? 0) > 0 ? " \(georeum(Double(p.p.cnt!) * (gil?.stride ?? bocok)))입니다." : "") + " 길을 따라 조금씩 도십시오."
         }
         if nm == "굽은 길 끝" { return "굽은 길이 끝납니다. " + daeumMalGil() }
         if nm.contains("건너기 끝") || nm.contains("횡단보도 끝") || nm.contains("건널목 끝") {
@@ -2082,7 +2082,7 @@ final class JeomEngine: ObservableObject {
         }
         if nm == "점자블록 갈림" {
             let gm: String
-            if let ga = p.p.garae, !ga.isEmpty { gm = "갈림길입니다. " + ga.map { "\($0.si)시 쪽 \($0.gal)" }.joined(separator: ", ") + "." }
+            if let ga = p.p.garae, !ga.isEmpty { gm = "갈림길입니다. " + garaeMal(ga, p.i) + "." }
             else { gm = "점자블록 갈림길입니다." }
             return gm + " " + daeumMalGil()
         }
@@ -2424,7 +2424,7 @@ final class JeomEngine: ObservableObject {
         if !oreun.isEmpty { jul.append("3시 방향에 " + JeomEngine.juwiMukkgi(oreun) + "입니다.") }
         if !oen.isEmpty { jul.append("9시 방향에 " + JeomEngine.juwiMukkgi(oen) + "입니다.") }
         if !ap.isEmpty { jul.append("앞에 " + JeomEngine.juwiMukkgi(ap) + "입니다.") }
-        if !gakkai.isEmpty { jul.append("가까이 " + JeomEngine.juwiMukkgi(gakkai) + "입니다.") }
+        if !gakkai.isEmpty { jul.append("\(georeum(25)) 안에 " + JeomEngine.juwiMukkgi(gakkai) + "입니다. 방향은 확실하지 않습니다.") }
         guard !jul.isEmpty else { return }
         juwiEonje = now
         juwiJari = (la, lo)
@@ -2660,7 +2660,7 @@ final class JeomEngine: ObservableObject {
         if !Seoljeong.shared.bopokJaem { return "약 \(max(1, Int(m.rounded())))미터" }
         let n = bocokSu(m)
         if let g = JeomEngine.goyu(n) { return g + " 걸음" }
-        return "약 \(Int(m.rounded()))미터"
+        return m >= 995 ? "약 " + Annae.geoMal(m) : "약 \(Int(m.rounded()))미터"   // 2.505.0 1킬로미터부터 킬로미터
     }
 
     static func goyu(_ n0: Int) -> String? {
@@ -2679,7 +2679,7 @@ final class JeomEngine: ObservableObject {
 
     private func georiMal(_ m: Double) -> String {
         if m < 3 { return "바로 앞" }
-        return "\(Int(m.rounded()))미터, 약 \(bocokSu(m))걸음"
+        return georeum(m)   // 2.505.0 미터와 걸음을 함께 말하지 않음(이사장님 원칙 12-18)
     }
 
     /// 꺾는 각도(오른쪽이 +) → "3시 방향"
@@ -2691,6 +2691,28 @@ final class JeomEngine: ObservableObject {
         if abs(d) > 150 { h = 6 }
         return h
     }
+
+    /// 2.505.0 (이사장님 근본 원칙 2026-12-18) 갈림길 — 길의 실제 방향은 그대로 두고, 부르는 시계 방향만 지금 몸이 향한 쪽에 맞춰 바꿈.
+    ///   갈래의 시(si)는 그린 이가 걷던 쪽(길의 방향)이 12시. 지금 향한 쪽을 모르면 걷던 쪽 기준 그대로
+    private func garaeMal(_ ga: [JeomGarae], _ i: Int) -> String {
+        var gil0: Double? = nil
+        if i > 0, i < pts.count {   // 갈림길에 닿을 때까지의 길 방향(4미터쯤 앞에서)
+            var k = i - 1
+            while k > 0 && WichiEngine.geori(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) < 4 { k -= 1 }
+            if WichiEngine.geori(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) >= 1 { gil0 = WichiEngine.bangwi(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) }
+        }
+        let cha = (gil0 != nil && jigeumHead != nil) ? chai(gil0!, jigeumHead!) : 0
+        return JeomEngine.garaeDolligi(ga.map { ($0.si, $0.gal) }, cha).map { JeomEngine.garaeJjok($0.0) + " " + $0.1 }.joined(separator: ", ")
+    }
+    /// 갈래의 시를 cha 도(길 방향 − 지금 향한 쪽) 만큼 돌려 시계 차례로 — 두 앱 공통 시험 문제(sihum/banghyang.json)로 검사
+    static func garaeDolligi(_ ga: [(Int, String)], _ cha: Double) -> [(Int, String)] {
+        ga.map { x -> (Int, String) in
+            let d = (Double(x.0 % 12) * 30 + cha + 720).truncatingRemainder(dividingBy: 360)
+            let h = Int((d / 30).rounded()) % 12
+            return (h == 0 ? 12 : h, x.1)
+        }.sorted { ($0.0 % 12) < ($1.0 % 12) }
+    }
+    static func garaeJjok(_ si: Int) -> String { si == 6 ? "뒤쪽" : "\(si)시 방향" }
 
     private func sigyeGak(_ d: Double) -> String {
         var h = Int((d / 30).rounded())

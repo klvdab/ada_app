@@ -99,7 +99,7 @@ object MunIkkeulgi {
         if (d <= 5) {
             Girok.namgi("mun_ikkeul_dochak", mapOf("cho" to ((now - sijakT) / 1000).toInt()))
             meomchugi()
-            Sori.mal("문 앞 가까이에 닿았습니다. ${m.ireum}입니다." + (if (m.saengMal.isEmpty()) "" else " ${m.saengMal}"))
+            Sori.mal("문 앞 ${Annae.geotgiMal(maxOf(1.0, d))} 안입니다. ${m.ireum}입니다." + (if (m.saengMal.isEmpty()) "" else " ${m.saengMal}"))
             val k = kamera
             if (k != null) main.postDelayed({ k("munkkaji") }, 3000)
             return

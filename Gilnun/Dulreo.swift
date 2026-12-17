@@ -212,7 +212,7 @@ enum Dulreo {
         if let g = o["geot"] as? [String: Any], let m = Chatgi.su(g["m"]), m <= 3000 {
             var s = "걸어가시면 약 \(Annae.geoMal(m)), \((g["sigan"] as? String) ?? "") 걸립니다."
             let georeum = Int(m / max(0.3, Seoljeong.shared.bopok))
-            s += " 걸음으로는 \(georeum)걸음쯤입니다."
+            if georeum <= 99 { s += " 걸음으로는 \(georeum)걸음쯤입니다." }   // 2.505.0
             t.append(s)
         }
         return t.joined(separator: " ")

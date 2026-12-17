@@ -142,7 +142,7 @@ final class JidoGeot {
                 if abs(rel) > (j.t == "geonneol" ? 50 : 110) { continue }   // 뒤에 있는 것은 말하지 않음
                 si = Self.sigyeSi(rel)
             }
-            let ap = si > 0 ? "\(si)시 방향 \(geoMal(d))에 " : "가까이 "
+            let ap = si > 0 ? "\(si)시 방향 \(geoMal(d))에 " : (d < 3 ? "바로 앞에 " : "\(geoMal(d)) 안에 ")
             if let t = Self.jeomMal(j.t, j.n, j.o, jasehi: jasehi) { hubo.append((d, key, ap + t)) }
         }
         guard let g = hubo.min(by: { $0.d < $1.d }) else { return }

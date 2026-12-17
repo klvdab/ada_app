@@ -1,0 +1,18 @@
+# 길눈·점지도 앱 공통 시험 문제(방향·거리) — 소스를 올릴 때마다 두 앱이 같은 답을 내는지 봄(이사장님 원칙 2026-12-18)
+name: gongtong-sihum
+on:
+  push:
+    paths: ["sihum/**", "Gilnun/JeomEngine.swift", "Jabong/JabongGeurigi.swift", "android/app/src/gilnun/java/kr/or/ada/app/gilnun/JeomEngine.kt", "android/app/src/jabong/java/kr/or/ada/app/jabong/Geurigi.kt"]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sihum/banghyang.py kt
+  iphone:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sihum/banghyang.py swift

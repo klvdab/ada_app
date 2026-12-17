@@ -138,7 +138,7 @@ object JidoGeot {
                 if (Math.abs(rel) > (if (j.t == "geonneol") 50.0 else 110.0)) continue   // 뒤에 있는 것은 말하지 않음
                 si = sigyeSi(rel)
             }
-            val ap = if (si > 0) "${si}시 방향 ${geoMal(d)}에 " else "가까이 "
+            val ap = if (si > 0) "${si}시 방향 ${geoMal(d)}에 " else if (d < 3) "바로 앞에 " else "${geoMal(d)} 안에 "
             val t = jeomMal(j.t, j.n, j.o, jasehi) ?: continue
             hubo.add(Hubo(d, key, ap + t))
         }

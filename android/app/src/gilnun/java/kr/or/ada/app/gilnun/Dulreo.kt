@@ -372,7 +372,7 @@ object Dulreo {
                 if (g != null && gm != null && gm <= 3000) {
                     var s = "걸어가시면 약 ${Annae.geoMal(gm)}, ${Jeomjido.gul(g, "sigan")} 걸립니다."
                     val georeum = (gm / max(0.3, Seoljeong.bopok)).toInt()
-                    s += " 걸음으로는 ${georeum}걸음쯤입니다."
+                    if (georeum <= 99) s += " 걸음으로는 ${georeum}걸음쯤입니다."   // 2.505.0
                     t.add(s)
                 }
                 kkeut(t.joinToString(" "))

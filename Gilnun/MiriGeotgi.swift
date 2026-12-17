@@ -24,8 +24,7 @@ enum MiriGeotgi {
     }
 
     static func georiMal(_ m: Double) -> String {
-        if let b = bopok { return "\(max(1, Int((m / b).rounded())))걸음, 약 \(max(1, Int(m.rounded())))미터" }
-        return "약 \(max(1, Int(m.rounded())))미터"
+        Annae.geotgiMal(m, bopok: bopok)   // 2.505.0 아흔아홉 걸음까지 걸음, 넘으면 미터·킬로미터
     }
 
     /// 꺾임 이름 → 시계 방향(「3시 방향으로 꺾임」과 옛 이름 모두)

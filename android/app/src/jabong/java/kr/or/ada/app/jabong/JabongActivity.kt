@@ -980,6 +980,10 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
             t.geul("보완 길: ${w.second} → ${w.third}. 걷기 시작을 누르시면 이 이름이 들어갑니다. 같은 출발지와 도착지로 올려 협회 점검을 통과하면 보완 완료가 됩니다.", true)
             t.danchu("보완 그만두기 — 그냥 그리기") { Geurigi.bowanGeumanduggi(); t.dasiGeurigi() }
         }
+        if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2 && JbBopok.isanghanga(Seoljeong.bopok)) {   // 2.505.0 이상한 보폭으로 그리지 않게 바로 위에서 알림
+            t.geul("지금 보폭이 ${JbBopok.cm(Seoljeong.bopok)}센티미터로 보통 어른 걸음과 많이 다릅니다. 이대로 그리시면 점지도의 거리가 틀어질 수 있습니다.", true)
+            t.danchu("보폭 다시 재기 — 먼저 하시기를 권합니다") { t.yeolgi(BopokHwamyeon()) }
+        }
         if (Seoljeong.bopokJaem && Seoljeong.bopok > 0.2) t.danchu("걷기 시작 — 출발 자리 주소는 저절로 적습니다") {
             // 2.10.0 표시마다 짧게 말 남기기가 켜져 있으면 마이크 허락을 먼저 여쭘(허락이 없어도 그리기는 됨)
             val cb = chulbal; chulbal = ""
@@ -1326,8 +1330,17 @@ class BopokHwamyeon : JbHwamyeon("내 보폭 재기") {
     private val han = ArrayList<JSONObject>()
     private var gap = ""
     private var ki = ""
+    private var mutgi: JSONObject? = null      // 2.505.0 보통 걸음 보폭이 이상해 거리를 여쭙는 중
     private fun georiGap(): Double = geori.trim().toDoubleOrNull() ?: 0.0
     override fun chaeugi(t: JabongActivity) {
+        mutgi?.let { q ->   // 2.505.0 여쭙는 동안은 이것만 보임
+            val m = q.optDouble("geori")
+            val v = t.geul("${m.roundToInt()}미터를 ${q.optInt("n")}걸음에 걸으셨습니다. 보폭이 ${JbBopok.cm(q.optDouble("bopok"))}센티미터로 나와, 보통 어른 걸음과 많이 다릅니다. 실제로 걸으신 거리가 ${m.roundToInt()}미터가 맞습니까? 거리가 틀리면 점지도의 모든 거리가 틀어집니다.", true)
+            t.chojeom(v)
+            t.danchu("거리가 틀렸습니다 — 거리를 고치고 다시 재기") { mutgi = null; t.dasiGeurigi() }
+            t.danchu("거리가 맞습니다 — 이대로 담기") { mutgi = null; batda(t, q) }
+            return
+        }
         t.geul(JbBopok.jigeumMal(t))
         if (sijakSu < 0) {
             // 2.43.0 (자봉 3단계) 미리 재 둔 곳이 없어도 카메라로 걸은 거리를 잼 — 구글 AR 이 되는 폰에서만 보임
@@ -1337,6 +1350,8 @@ class BopokHwamyeon : JbHwamyeon("내 보폭 재기") {
                 t.dasiGeurigi()
             }
             if (!kamera) t.ipryeok("잴 거리를 미터로 — 줄자나 바닥 표시로 미리 재 둔 거리, 처음값 10", geori, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { geori = it }
+            // 2.505.0 줄자 없이 — 지하철 승강장 두 칸(40미터)
+            if (!kamera && beon == 0) t.danchu("지하철 승강장에서 재기 — 같은 번호 문에서 두 칸, 40미터") { geori = "40"; Sori.mal(JbBopok.SEUNGGANGJANG); t.dasiGeurigi() }
             t.danchu("${beon + 1}번째 — ${JbBopok.BBAREUGI[beon]} 걸음으로 걷기 시작, 출발점에 서서 누르기") {
                 val m = georiGap()
                 if (!kamera && (m < 5 || m > 100)) { Sori.mal("잴 거리를 5미터에서 100미터 사이로 넣어 주십시오. 10미터가 좋습니다."); return@danchu }
@@ -1372,19 +1387,9 @@ class BopokHwamyeon : JbHwamyeon("내 보폭 재기") {
                 val b = if (n > 0) m / n else 0.0
                 if (n < 5 || b < 0.25 || b > 1.2) { Sori.mal("${n}걸음으로 셌습니다. ${m.roundToInt()}미터 걸음으로 보기 어렵습니다. 출발점으로 돌아가 같은 빠르기로 다시 걸어 주십시오."); t.dasiGeurigi(); return@danchu }
                 JbBopok.bbareugiHwagin(beon, cho, han.firstOrNull()?.optDouble("cho"))?.let { Sori.mal(it); t.dasiGeurigi(); return@danchu }
-                han.add(JSONObject().put("n", n).put("cho", (cho * 10).roundToInt() / 10.0).put("bopok", b).put("geori", (m * 100).roundToInt() / 100.0))
-                Girok.namgi("jb_bopok3", mapOf("beon" to beon, "georeum" to n, "cho" to cho, "bopok" to b, "geori" to m))
-                if (beon < 2) {
-                    beon += 1
-                    Sori.mal("${n}걸음, ${cho.roundToInt()}초였습니다. 보폭 ${JbBopok.cm(b)}센티미터입니다. " + JbBopok.daeumMal(beon))
-                } else {
-                    val s = JbBopok.mukgi(m, han, if (kamera) "kamera" else "jaengot")
-                    JbBopok.damgi(t, han[0].optDouble("bopok"), "jaem3", s)
-                    Girok.namgi("jb_bopok", mapOf("georeum" to han[0].optInt("n"), "bopok" to Seoljeong.bopok, "geunwon" to "jaem3"))
-                    beon = 0; han.clear()
-                    Sori.mal(JbBopok.majimMal(s))
-                }
-                t.dasiGeurigi()
+                val o = JSONObject().put("n", n).put("cho", (cho * 10).roundToInt() / 10.0).put("bopok", b).put("geori", (m * 100).roundToInt() / 100.0)
+                if (beon == 0 && JbBopok.isanghanga(b)) { mutgi = o; Girok.namgi("jb_bopok_mutgi", mapOf("bopok" to b, "geori" to m)); Sori.mal("걸으신 거리를 확인해 주십시오."); t.dasiGeurigi(); return@danchu }
+                batda(t, o)
             }
             t.danchu("그만두기") { sijakSu = -1; JbKameraGeori.kkeutnaegi(); if (Geurigi.sangtae == Geurigi.Sangtae.SWIM) MomSensor.kkeugi(); t.dasiGeurigi() }
         }
@@ -1409,6 +1414,24 @@ class BopokHwamyeon : JbHwamyeon("내 보폭 재기") {
             Sori.mal("보폭을 ${v.roundToInt()}센티미터로 담았습니다.")
             t.dasiGeurigi()
         }
+    }
+
+    /** 잰 것 하나를 받아 다음 차례로 — 셋을 채우면 담음 */
+    private fun batda(t: JabongActivity, o: JSONObject) {
+        val n = o.optInt("n"); val cho = o.optDouble("cho"); val b = o.optDouble("bopok"); val m = o.optDouble("geori")
+        han.add(o)
+        Girok.namgi("jb_bopok3", mapOf("beon" to beon, "georeum" to n, "cho" to cho, "bopok" to b, "geori" to m))
+        if (beon < 2) {
+            beon += 1
+            Sori.mal("${n}걸음, ${cho.roundToInt()}초였습니다. 보폭 ${JbBopok.cm(b)}센티미터입니다. " + JbBopok.daeumMal(beon))
+        } else {
+            val s = JbBopok.mukgi(m, han, if (kamera) "kamera" else "jaengot")
+            JbBopok.damgi(t, han[0].optDouble("bopok"), "jaem3", s)
+            Girok.namgi("jb_bopok", mapOf("georeum" to han[0].optInt("n"), "bopok" to Seoljeong.bopok, "geunwon" to "jaem3"))
+            beon = 0; han.clear()
+            Sori.mal(JbBopok.majimMal(s))
+        }
+        t.dasiGeurigi()
     }
 }
 

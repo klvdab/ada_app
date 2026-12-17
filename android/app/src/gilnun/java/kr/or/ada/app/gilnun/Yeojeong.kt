@@ -328,7 +328,7 @@ object YeojeongEngine {
             else if (now - gakkaiTtae >= 120_000) {
                 dochakMureum = true
                 Girok.namgi("dochak_mureum", mapOf("mok" to y.mokjeok.ireum))
-                Sori.mal("${y.mokjeok.ireum} 가까이에서 2분째 머물고 계십니다. 도착하셨습니까? 맨 위에 도착했습니다 단추가 있습니다.")
+                Sori.mal("${y.mokjeok.ireum} 둘레에서 2분째 머물고 계십니다. 도착하셨습니까? 맨 위에 도착했습니다 단추가 있습니다.")
                 allim()
             }
         } else gakkaiTtae = 0L

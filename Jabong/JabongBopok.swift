@@ -54,6 +54,11 @@ enum JabongBopok {
         geunwon = geun
     }
 
+    /// 2.505.0 (261218-I51, 이사장님 승인 12-18) 줄자 없이 — 지하철 승강장 같은 번호 문에서 두 칸
+    static let SEUNGGANGJANG = "서울 지하철 1호선부터 8호선은 한 칸이 이어지는 자리까지 20미터입니다. 안전문이 있는 승강장에서, 보기를 들어 4 다시 2번 문 앞에 서서 시작하고 6 다시 2번 문 앞에서 마치시면 두 칸, 40미터입니다. 시작과 끝의 뒷번호가 같아야 합니다. 안전문에 바짝 붙지 마시고, 열차가 드나들지 않을 때 걸으십시오."
+    /// 보통 걸음이 이상하게 짧거나 길면 거리를 되물음(12-17 제기동 길이 40센티미터로 잘못 잡힌 일)
+    static func isanghanga(_ b: Double) -> Bool { b < 0.45 || b > 0.95 }
+
     static func cm(_ b: Double) -> Int { Int((b * 100).rounded()) }
 
     /// 화면 맨 위 — 지금 보폭이 무엇으로 정해졌는지
@@ -108,6 +113,7 @@ struct JabongBopokView: View {
     @State private var han: [GrBopokHan] = []
     @State private var gap = ""
     @State private var ki = ""
+    @State private var mutgi: GrBopokHan?      // 2.505.0 보통 걸음 보폭이 이상해 거리를 여쭙는 중
     @State private var kamera = false   // 2.42.0 (자봉 3단계) 거리를 카메라(ARKit)로 잼 — 되는 폰에서만 보임
     @State private var allim = ""
     @State private var wiMal = JabongBopok.jigeumMal()
@@ -117,6 +123,10 @@ struct JabongBopokView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if !allim.isEmpty { Text(allim).font(.title3).accessibilityFocused($allimChojeom) }
+                if let q = mutgi {   // 2.505.0 여쭙는 동안은 이것만 보임
+                    Button("거리가 틀렸습니다 — 거리를 고치고 다시 재기") { mutgi = nil; alrigi("잴 거리를 바르게 넣으신 뒤 다시 걸어 주십시오.") }.buttonStyle(KeunDanchu())
+                    Button("거리가 맞습니다 — 이대로 담기") { mutgi = nil; batda(q) }.buttonStyle(KeunDanchu())
+                } else {
                 Text(wiMal).font(.title3)
                 if sem.doneun {
                     Button("다 걸었습니다 — \(beon + 1)번째, \(JabongBopok.BBAREUGI[beon]) 걸음") { majim() }.buttonStyle(KeunDanchu())
@@ -132,6 +142,9 @@ struct JabongBopokView: View {
                     if !kamera {
                         TextField("잴 거리 (미터) — 줄자나 바닥 표시로 미리 재 둔 거리, 처음값 10", text: $geori)
                             .keyboardType(.decimalPad).textFieldStyle(.roundedBorder).font(.title3)
+                        if beon == 0 {   // 2.505.0 줄자 없이 — 지하철 승강장 두 칸(40미터)
+                            Button("지하철 승강장에서 재기 — 같은 번호 문에서 두 칸, 40미터") { geori = "40"; alrigi(JabongBopok.SEUNGGANGJANG) }.buttonStyle(KeunDanchu())
+                        }
                     }
                     Button("\(beon + 1)번째 — \(JabongBopok.BBAREUGI[beon]) 걸음으로 걷기 시작, 출발점에 서서 누르기") { sijakHagi() }
                     .buttonStyle(KeunDanchu())
@@ -161,6 +174,7 @@ struct JabongBopokView: View {
                     alrigi("보폭을 \(Int(v.rounded()))센티미터로 담았습니다.")
                 }
                 .buttonStyle(KeunDanchu())
+                }
             }
             .padding()
         }
@@ -211,7 +225,6 @@ struct JabongBopokView: View {
             if kg.0 < 5 { sem.kkeut { _ in }; alrigi("걸은 거리가 \(String(format: "%.1f", kg.0))미터로 짧습니다. 10미터 넘게 곧게 걸어 주십시오."); return }
             m = kg.0
         }
-        let geoBeop = kamera ? "kamera" : "jaengot"
         sem.kkeut { n0 in
             guard let n = n0 else { alrigi("이 폰에서 걸음을 셀 수 없습니다. 설정 앱의 개인정보 보호에서 동작 및 피트니스를 허용해 주십시오."); return }
             let b = n > 0 ? m / Double(n) : 0
@@ -219,21 +232,34 @@ struct JabongBopokView: View {
                 alrigi("\(n)걸음으로 셌습니다. \(Int(m.rounded()))미터 걸음으로 보기 어렵습니다. 출발점으로 돌아가 같은 빠르기로 다시 걸어 주십시오."); return
             }
             if let t = JabongBopok.bbareugiHwagin(beon, cho, han.first?.cho) { alrigi(t); return }
-            han.append(GrBopokHan(n: n, cho: (cho * 10).rounded() / 10, bopok: b, geori: (m * 100).rounded() / 100))
-            Girok.shared.namgi("jb_bopok3", ["beon": beon, "georeum": n, "cho": cho, "bopok": b, "geori": m])
-            if beon < 2 {
-                beon += 1
-                alrigi("\(n)걸음, \(Int(cho.rounded()))초였습니다. 보폭 \(JabongBopok.cm(b))센티미터입니다. " + JabongBopok.daeumMal(beon))
+            let o = GrBopokHan(n: n, cho: (cho * 10).rounded() / 10, bopok: b, geori: (m * 100).rounded() / 100)
+            if beon == 0, JabongBopok.isanghanga(b) {
+                mutgi = o
+                Girok.shared.namgi("jb_bopok_mutgi", ["bopok": b, "geori": m])
+                alrigi("\(Int(m.rounded()))미터를 \(n)걸음에 걸으셨습니다. 보폭이 \(JabongBopok.cm(b))센티미터로 나와, 보통 어른 걸음과 많이 다릅니다. 실제로 걸으신 거리가 \(Int(m.rounded()))미터가 맞습니까? 거리가 틀리면 점지도의 모든 거리가 틀어집니다.")
                 return
             }
-            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "ko_KR")
-            let b3 = GrBopok3(geori: m, botong: han[0], ppareun: han[1], cheoncheon: han[2], nal: f.string(from: Date()), beop: geoBeop)
-            JabongBopok.sebeon = b3
-            JabongBopok.damgi(han[0].bopok, "jaem3")
-            Jeomjido.bopokNamgigi(m, han[0].n, han[0].bopok, s.bopokMode)
-            beon = 0; han = []
-            alrigi(JabongBopok.majimMal(b3))
+            batda(o)
         }
+    }
+
+    /// 잰 것 하나를 받아 다음 차례로 — 셋을 채우면 담음
+    private func batda(_ o: GrBopokHan) {
+        let n = o.n, cho = o.cho, b = o.bopok, m = o.geori ?? 0, geoBeop = kamera ? "kamera" : "jaengot"
+        han.append(o)
+        Girok.shared.namgi("jb_bopok3", ["beon": beon, "georeum": n, "cho": cho, "bopok": b, "geori": m])
+        if beon < 2 {
+            beon += 1
+            alrigi("\(n)걸음, \(Int(cho.rounded()))초였습니다. 보폭 \(JabongBopok.cm(b))센티미터입니다. " + JabongBopok.daeumMal(beon))
+            return
+        }
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "ko_KR")
+        let b3 = GrBopok3(geori: m, botong: han[0], ppareun: han[1], cheoncheon: han[2], nal: f.string(from: Date()), beop: geoBeop)
+        JabongBopok.sebeon = b3
+        JabongBopok.damgi(han[0].bopok, "jaem3")
+        Jeomjido.bopokNamgigi(m, han[0].n, han[0].bopok, s.bopokMode)
+        beon = 0; han = []
+        alrigi(JabongBopok.majimMal(b3))
     }
 
     private func alrigi(_ t: String) {

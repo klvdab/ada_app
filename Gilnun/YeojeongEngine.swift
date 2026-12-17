@@ -264,7 +264,7 @@ final class YeojeongEngine: ObservableObject {
             else if let g = gakkaiTtae, Date().timeIntervalSince(g) >= 120 {
                 dochakMureum = true
                 Girok.shared.namgi("dochak_mureum", ["mok": y.mokjeok.ireum])
-                SoriEngine.shared.mal("\(y.mokjeok.ireum) 가까이에서 2분째 머물고 계십니다. 도착하셨습니까? 맨 위에 도착했습니다 단추가 있습니다.")
+                SoriEngine.shared.mal("\(y.mokjeok.ireum) 둘레에서 2분째 머물고 계십니다. 도착하셨습니까? 맨 위에 도착했습니다 단추가 있습니다.")
             }
         } else { gakkaiTtae = nil }
     }

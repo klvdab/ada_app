@@ -58,7 +58,9 @@ final class JabongYeongsang {
             while k < modu {
                 try? h.seek(toOffset: UInt64(k * JOGAK))
                 let buf = h.readData(ofLength: min(JOGAK, kugi - k * JOGAK))
-                if !(await jogak((o["id"] as? String) ?? "", f.lastPathComponent, k, modu, buf)) { ok = false; break }
+                let d0 = await jogak((o["id"] as? String) ?? "", f.lastPathComponent, k, modu, buf)
+                if d0 == 2, k > 0 { k = 0; o["jogak"] = 0; var m = mok; if !m.isEmpty { m[0] = o }; mok = m; Girok.shared.namgi("jb_yeongsang_cheoeum", [:]); continue }   // 2.505.0 협회가 앞 조각을 갖고 있지 않으면 처음부터
+                if d0 != 1 { ok = false; break }
                 k += 1
                 o["jogak"] = k; var m = mok; if !m.isEmpty { m[0] = o }; mok = m
             }
@@ -70,13 +72,14 @@ final class JabongYeongsang {
         }
     }
 
-    private func jogak(_ id: String, _ ireum: String, _ k: Int, _ modu: Int, _ buf: Data) async -> Bool {
+    private func jogak(_ id: String, _ ireum: String, _ k: Int, _ modu: Int, _ buf: Data) async -> Int {   // 1 됨, 2 처음부터 다시, 0 안 됨
         var c = URLComponents(string: JURI)
         c?.queryItems = [URLQueryItem(name: "id", value: id), URLQueryItem(name: "pail", value: ireum), URLQueryItem(name: "k", value: String(k)), URLQueryItem(name: "modu", value: String(modu))]
-        guard let u = c?.url else { return false }
+        guard let u = c?.url else { return 0 }
         var r = URLRequest(url: u); r.httpMethod = "POST"; r.timeoutInterval = 120
         r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        guard let (dt, rs) = try? await URLSession.shared.upload(for: r, from: buf), (rs as? HTTPURLResponse)?.statusCode == 200 else { return false }
-        return String(data: dt, encoding: .utf8)?.contains("\"ok\":true") == true
+        guard let (dt, rs) = try? await URLSession.shared.upload(for: r, from: buf), (rs as? HTTPURLResponse)?.statusCode == 200 else { return 0 }
+        let t = String(data: dt, encoding: .utf8) ?? ""
+        return t.contains("\"ok\":true") ? 1 : (t.contains("\"cheoeum\":true") ? 2 : 0)
     }
 }

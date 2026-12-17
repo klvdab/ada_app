@@ -272,7 +272,7 @@ object TalgeotJikimi {
                 val sg = jogak.firstOrNull { it.endsWith("시") || it.endsWith("군") }
                 if (sg != null) mal = "지금 $sg 앞바다입니다. "
                 else if (jogak.isNotEmpty() && jogak[0].isNotEmpty()) mal = "지금 ${jogak[0]} 앞바다입니다. "
-            } else if (juso.isNotEmpty()) mal = "지금 $juso 가까이입니다. "
+            } else if (juso.isNotEmpty()) mal = "지금 $juso 둘레입니다. "
         }
         val h = tteonanHang
         val t = tteonanJari

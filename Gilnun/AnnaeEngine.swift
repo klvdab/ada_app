@@ -19,6 +19,19 @@ enum Annae {
         return "\(max(1, Int((d / 5).rounded()) * 5))미터"
     }
 
+    /// 2.505.0 (이사장님 원칙 2026-12-18 「꼭 지키라」) 걷는 거리 말 하나로 — 아흔아홉 걸음까지는 걸음, 그보다 멀면 미터, 1킬로미터부터 킬로미터.
+    ///   둘을 함께 말하지 않음. 보폭을 재지 않으셨으면 미터
+    static func geotgiMal(_ d: Double, bopok: Double? = nil) -> String {
+        let b = bopok ?? (Seoljeong.shared.bopokJaem ? Seoljeong.shared.bopok : 0)
+        if b > 0.3 { let n = max(1, Int((d / b).rounded())); if n <= 99 { return "약 \(n)걸음" } }
+        return "약 " + geoMal(d)
+    }
+    /// 걸음 수로 아는 거리(되짚어 나가기 등) — 아흔아홉이 넘으면 내 보폭으로 미터
+    static func georeumGeori(_ n: Int) -> String {
+        guard n > 99, Seoljeong.shared.bopokJaem, Seoljeong.shared.bopok > 0.3 else { return "\(n)걸음" }
+        return "약 " + geoMal(Double(n) * Seoljeong.shared.bopok)
+    }
+
     static func sigyeMal(_ s: Int) -> String { s == 0 ? "" : ", \(s)시 방향" }
 
     static func sigyeCha(_ a: Int, _ b: Int) -> Int {
@@ -915,9 +928,9 @@ final class AnnaeEngine: ObservableObject {
         if let g = gakka { return "다음 갈림길. \(gm(g.0)) 앞, \(g.1.mal)입니다." }
         if let y = yj.jigeum {
             let d = WichiEngine.geori(w.lat, w.lon, y.mokjeok.lat, y.mokjeok.lon)
-            return "앞쪽 가까이에는 갈림길 자료가 없습니다. \(y.mokjeok.ireum)까지 \(gm(d))\(Annae.sigyeMal(sigye(w, y)))."
+            return "앞쪽에는 갈림길 자료가 없습니다. \(y.mokjeok.ireum)까지 \(gm(d))\(Annae.sigyeMal(sigye(w, y)))."
         }
-        return "앞쪽 가까이에는 갈림길 자료가 없습니다."
+        return "앞쪽에는 갈림길 자료가 없습니다."
     }
 
     // MARK: 속
@@ -1278,14 +1291,13 @@ final class AnnaeEngine: ObservableObject {
     }
 
     // MARK: 2.52.0 걷는 중 거리는 걸음 수로, 건널목·계단 미리 알림, 걷는 자리 기록(이사장님 승인 2026-10-06 부산 하이가쯔 길 뒤)
-    /// 걷는 중 거리 말 — 보폭을 재 두셨으면 걸음 수로(300미터 넘으면 미터도 함께), 차·버스 안이면 미터
+    /// 걷는 중 거리 말 — 보폭을 재 두셨으면 아흔아홉 걸음까지 걸음 수로(넘으면 미터·킬로미터), 차·버스 안이면 미터
     func gm(_ d: Double) -> String {
         let s = Seoljeong.shared
         let georeum = (yj.jigeum?.talgeot ?? .georeum) == .georeum
         let bp = s.bopokMode == "dongban" ? s.bopokDongban : s.bopokHonja
         guard georeum, s.bopokJaem, bp > 0.3 else { return Annae.geoMal(d) }
-        let n = max(1, Int((d / bp).rounded()))
-        return d >= 300 ? "약 \(n)걸음, \(Int((d / 10).rounded()) * 10)미터쯤" : "약 \(n)걸음"
+        return Annae.geotgiMal(d, bopok: bp)   // 2.505.0
     }
 
     private struct TtGugan { let jong: String; let lat: Double; let lon: Double; let geori: Double; var sijak: Int = -1; var kkeut: Int = -1; var deo: String = "" }
@@ -1435,7 +1447,7 @@ final class AnnaeEngine: ObservableObject {
         case 7: return "갈림길에서 3시 방향 길로 " + g
         case -98, 98: return "뒤로 돌아 " + g
         case 6, -6: return "둥근 길을 따라 " + g
-        case 4: return jigeum ? "목적지 가까이입니다" : "목적지에 닿습니다"
+        case 4: return jigeum ? "목적지입니다" : "목적지에 닿습니다"
         default: return "곧장 " + g
         }
     }
@@ -1801,7 +1813,7 @@ final class AnnaeEngine: ObservableObject {
             malHagi("도착했습니다. \(b.ireum) 앞입니다." + (b.mal.isEmpty ? "" : " \(b.mal)"))
         } else {
             // 2.504.0 (261210-I107, 이사장님 승인 「1」) 찾을 때 받아 둔 근처 랜드마크로 끝맺음(도착 때 새로 묻지 않음)
-            malHagi("도착했습니다. \(y.mokjeok.ireum)입니다\(s == 0 ? "" : ". \(s)시 방향 가까이에 있습니다")." + ChatgeunMal.dochakMal(y.mokjeok.lat, y.mokjeok.lon))
+            malHagi("도착했습니다. \(y.mokjeok.ireum)입니다\(s == 0 ? "" : ". \(s)시 방향에 있습니다")." + ChatgeunMal.dochakMal(y.mokjeok.lat, y.mokjeok.lon))
         }
         // 2.15.0 걸어서 닿으면 카메라로 문 찾기(2.16.0 모든 폰)
         // 2.66.0 (261013-I20, 이사장님 승인 2026-10-13) 담아 둔 문 자리가 있으면 시계 방향·걸음 수로 먼저 이끌고, 문 앞에서 카메라가 거듦

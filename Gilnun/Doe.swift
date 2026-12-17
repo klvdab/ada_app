@@ -65,7 +65,7 @@ final class DoeEngine: ObservableObject {
         guard UserDefaults.standard.bool(forKey: kiGieok) else { return }
         majimakGeoreum = WichiEngine.shared.georeumSu
         sangtae = .gieok
-        jul = "길을 기억하는 중입니다. 지금까지 \(chongGeoreum)걸음."
+        jul = "길을 기억하는 중입니다. 지금까지 \(Annae.georeumGeori(chongGeoreum))."
         sigyeKyeogi()
     }
 
@@ -73,7 +73,7 @@ final class DoeEngine: ObservableObject {
         guard sangtae == .gieok else { return }
         gieokMaechim()
         sangtae = .swim
-        mal(gieokItda ? "길 기억을 멈췄습니다. 모두 \(chongGeoreum)걸음, \(kkeokSu)번 꺾으셨습니다. 나오실 때 되짚어 나가기를 누르십시오." : "길 기억을 멈췄습니다. 기억한 걸음이 없습니다.")
+        mal(gieokItda ? "길 기억을 멈췄습니다. 모두 \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾으셨습니다. 나오실 때 되짚어 나가기를 누르십시오." : "길 기억을 멈췄습니다. 기억한 걸음이 없습니다.")
     }
 
     /// 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 「새로 들어갑니다 — 다시 기억하기」 — 기억한 길이 있으면 한 번 여쭙고, 10초 안에 한 번 더 누르셔야 새로 기억함(그 전에는 아무것도 지우지 않음)
@@ -107,7 +107,7 @@ final class DoeEngine: ObservableObject {
         tomak = tomak.filter { $0.georeum > 0 }
         UserDefaults.standard.set(false, forKey: kiGieok)
         jeojang()
-        jul = gieokItda ? "기억한 길 — \(chongGeoreum)걸음, \(kkeokSu)번 꺾음." : ""
+        jul = gieokItda ? "기억한 길 — \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾음." : ""
     }
 
     private func sigyeKyeogi() {
@@ -159,7 +159,7 @@ final class DoeEngine: ObservableObject {
             }
         }
         if sae > 20 { tomak[tomak.count - 1].georeum += sae - 20 }
-        jul = "길을 기억하는 중입니다. 지금까지 \(chongGeoreum)걸음, \(kkeokSu)번 꺾음."
+        jul = "길을 기억하는 중입니다. 지금까지 \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾음."
         if n % 20 == 0 { jeojang() }
     }
 
@@ -180,7 +180,7 @@ final class DoeEngine: ObservableObject {
         sangtae = .annae
         Girok.shared.namgi("doe_annae", ["georeum": chongGeoreum, "kkeok": kkeokSu])
         let cheot = gil[0]
-        var m = "왔던 길을 되짚어 나갑니다. 모두 \(chongGeoreum)걸음, \(kkeokSu)번 꺾습니다. "
+        var m = "왔던 길을 되짚어 나갑니다. 모두 \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾습니다. "
         let h = WichiEngine.shared.nachimban
         if h >= 0 {
             let s = WichiEngine.sigyeBanghyang(jeongmyeon: h, mokpyo: cheot.bang)
@@ -188,8 +188,8 @@ final class DoeEngine: ObservableObject {
         } else {
             m += "들어오신 쪽으로 돌아 서신 뒤 "
         }
-        m += "\(cheot.georeum)걸음 걸으십시오."
-        jul = "되짚어 나가는 중입니다. 첫 토막 \(cheot.georeum)걸음."
+        m += "\(Annae.georeumGeori(cheot.georeum)) 걸으십시오."
+        jul = "되짚어 나가는 중입니다. 첫 토막 \(Annae.georeumGeori(cheot.georeum))."
         mal(m)
         sigyeKyeogi()
     }
@@ -198,18 +198,18 @@ final class DoeEngine: ObservableObject {
         guard sangtae == .annae else { return }
         sigye?.invalidate(); sigye = nil
         sangtae = .swim
-        jul = gieokItda ? "기억한 길 — \(chongGeoreum)걸음, \(kkeokSu)번 꺾음." : ""
+        jul = gieokItda ? "기억한 길 — \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾음." : ""
         mal("되짚어 나가기를 멈췄습니다. 기억한 길은 그대로 있습니다.")
     }
 
     /// 지금 무엇을 할지 다시 듣기
     func jigeumMal() {
         switch sangtae {
-        case .swim: mal(gieokItda ? "기억해 둔 길이 있습니다. \(chongGeoreum)걸음, \(kkeokSu)번 꺾습니다." : "기억해 둔 길이 없습니다.")
-        case .gieok: mal("길을 기억하는 중입니다. 지금까지 \(chongGeoreum)걸음, \(kkeokSu)번 꺾으셨습니다.")
+        case .swim: mal(gieokItda ? "기억해 둔 길이 있습니다. \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾습니다." : "기억해 둔 길이 없습니다.")
+        case .gieok: mal("길을 기억하는 중입니다. 지금까지 \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾으셨습니다.")
         case .annae:
             let nam = max(0, gil[gi].georeum - (WichiEngine.shared.georeumSu - gugangSijak))
-            var m = "이 토막에서 \(nam)걸음 더 걸으십시오."
+            var m = "이 토막에서 \(Annae.georeumGeori(nam)) 더 걸으십시오."
             if gi + 1 < gil.count { m += " 그다음 \(kkeokMal(gi))." } else { m += " 그러면 들어오신 곳입니다." }
             mal(m)
         }
@@ -228,35 +228,35 @@ final class DoeEngine: ObservableObject {
         if nam <= 5 && nam > 1 && !yegoHaet && gil[gi].georeum > 8 {
             yegoHaet = true
             if gi + 1 < gil.count {
-                mal("\(nam)걸음 뒤 \(kkeokMal(gi)).")
+                mal("\(Annae.georeumGeori(nam)) 뒤 \(kkeokMal(gi)).")
             } else {
-                mal("\(nam)걸음 더 가시면 들어오신 곳입니다.")
+                mal("\(Annae.georeumGeori(nam)) 더 가시면 들어오신 곳입니다.")
             }
         }
         if nam <= 0 {
             if gi + 1 >= gil.count {
                 sigye?.invalidate(); sigye = nil
                 sangtae = .swim
-                jul = "기억한 길 — \(chongGeoreum)걸음, \(kkeokSu)번 꺾음."
+                jul = "기억한 길 — \(Annae.georeumGeori(chongGeoreum)), \(kkeokSu)번 꺾음."
                 Girok.shared.namgi("doe_kkeut", [:])
                 mal("들어오신 곳에 닿았습니다. 되짚어 나가기를 마칩니다. 기억한 길은 지우실 때까지 남습니다.")
                 return
             }
-            let m = "지금 \(kkeokMal(gi)). 그다음 \(gil[gi + 1].georeum)걸음."
+            let m = "지금 \(kkeokMal(gi)). 그다음 \(Annae.georeumGeori(gil[gi + 1].georeum))."
             gi += 1
             gugangSijak = WichiEngine.shared.georeumSu
             yegoHaet = false
             majimakNamEum = gil[gi].georeum
             majimakBangMal = Date()
-            jul = "되짚어 나가는 중입니다. \(gi + 1)번째 토막, \(gil[gi].georeum)걸음."
+            jul = "되짚어 나가는 중입니다. \(gi + 1)번째 토막, \(Annae.georeumGeori(gil[gi].georeum))."
             mal(m)
             return
         }
         // 열 걸음마다 남은 걸음, 방향이 크게 어긋나면 6초에 한 번
         if majimakNamEum - nam >= 10 {
             majimakNamEum = nam
-            jul = "되짚어 나가는 중입니다. 이 토막 \(nam)걸음 남음."
-            mal("\(nam)걸음 남았습니다.", .jeongbo)
+            jul = "되짚어 나가는 중입니다. 이 토막 \(Annae.georeumGeori(nam)) 남음."
+            mal("\(Annae.georeumGeori(nam)) 남았습니다.", .jeongbo)
         }
         let h = WichiEngine.shared.nachimban
         if h >= 0, geoleun >= 2, abs(DoeEngine.chai(h, gil[gi].bang)) > 50, Date().timeIntervalSince(majimakBangMal) > 6 {

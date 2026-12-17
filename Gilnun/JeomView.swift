@@ -661,6 +661,8 @@ struct BopokView: View {
                     TextField("잴 거리 (미터) — 스무 걸음 넘게 걸을 만한 거리", text: $geori)
                         .keyboardType(.decimalPad)
                         .textFieldStyle(.roundedBorder).font(.title3)
+                    Button("지하철 승강장에서 재기 — 같은 번호 문에서 두 칸, 40미터") { geori = "40"; alrigi("서울 지하철 1호선부터 8호선은 한 칸이 이어지는 자리까지 20미터입니다. 안전문이 있는 승강장에서, 보기를 들어 4 다시 2번 문 앞에 서서 시작하고 6 다시 2번 문 앞에서 마치시면 두 칸, 40미터입니다. 시작과 끝의 뒷번호가 같아야 합니다. 안전문에 바짝 붙지 마시고, 열차가 드나들지 않을 때 걸으십시오.") }   // 2.505.0 줄자 없이
+                        .buttonStyle(KeunDanchu())
                     Button("보폭 재기 시작") {
                         guard let m = Double(geori.trimmingCharacters(in: .whitespaces)), m > 2 else {
                             alrigi("잴 거리를 미터로 적어 주십시오. 스무 걸음 넘게 걸을 만한 거리가 좋습니다."); return
@@ -689,7 +691,7 @@ struct BopokView: View {
             s.bopok = b
             Jeomjido.bopokNamgigi(m, n, b, s.bopokMode)
             var deo = ""
-            if b < 0.35 { deo = " 다만 보폭이 짧게 나왔습니다. 걸으신 거리가 적어 두신 것보다 짧았거나, 걸음이 두 번씩 세어졌을 수 있습니다. 한 번 더 해 보시면 좋겠습니다." }
+            if b < 0.45 { deo = " 다만 보폭이 짧게 나왔습니다. 걸으신 거리가 적어 두신 것보다 짧았거나, 걸음이 두 번씩 세어졌을 수 있습니다. 한 번 더 해 보시면 좋겠습니다." }
             else if b > 0.95 { deo = " 다만 보폭이 길게 나왔습니다. 걸으신 거리가 적어 두신 것보다 길었을 수 있습니다." }
             alrigi("\(Int(m))미터를 \(n)걸음에 걸으셨습니다. 보폭은 " + String(format: "%.2f", b) + "미터입니다. 이 기기가 기억합니다." + deo)
         }

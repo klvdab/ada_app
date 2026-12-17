@@ -292,7 +292,7 @@ final class TalgeotJikimi: ObservableObject {
                         if let sg = jogak.first(where: { $0.hasSuffix("시") || $0.hasSuffix("군") }) { mal = "지금 \(sg) 앞바다입니다. " }
                         else if let p = jogak.first, !p.isEmpty { mal = "지금 \(p) 앞바다입니다. " }
                     } else if !juso.isEmpty {
-                        mal = "지금 \(juso) 가까이입니다. "
+                        mal = "지금 \(juso) 둘레입니다. "
                     }
                 }
                 if let h = self.tteonanHang, let t = self.tteonanJari {

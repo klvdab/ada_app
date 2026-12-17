@@ -3984,7 +3984,7 @@ final class MalHagi: ObservableObject {
         if let w = WichiEngine.shared.jigeum {
             let d = WichiEngine.geori(w.lat, w.lon, h.lat, h.lon)
             if d < 30 {
-                m += MalHagi.eun(h.ireum) + " 지금 계신 곳 바로 가까이에 있습니다." + jy
+                m += MalHagi.eun(h.ireum) + " 지금 계신 곳에서 " + Annae.geotgiMal(d) + " 안에 있습니다. 방향은 확실하지 않습니다." + jy
             } else {
                 let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, h.lat, h.lon) - w.banghyang))시 방향 " : ""
                 m += MalHagi.eun(h.ireum) + jy + " \(bang)약 \(Annae.geoMal(d))에 있습니다."

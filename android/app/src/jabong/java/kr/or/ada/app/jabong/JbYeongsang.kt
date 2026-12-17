@@ -65,7 +65,9 @@ object JbYeongsang {
                         while (k < modu) {
                             val buf = ByteArray(minOf(JOGAK.toLong(), f.length() - k.toLong() * JOGAK).toInt())
                             r.seek(k.toLong() * JOGAK); r.readFully(buf)
-                            if (!jogakBonaegi(o.optString("id"), f.name, k, modu, buf)) { ok = false; break }
+                            val d0 = jogakBonaegi(o.optString("id"), f.name, k, modu, buf)
+                            if (d0 == 2 && k > 0) { k = 0; o.put("jogak", 0); a.put(0, o); mokJeojang(ac, a); Girok.namgi("jb_yeongsang_cheoeum"); continue }   // 2.505.0 협회가 앞 조각을 갖고 있지 않으면 처음부터
+                            if (d0 != 1) { ok = false; break }
                             k++
                             o.put("jogak", k); a.put(0, o); mokJeojang(ac, a)
                         }
@@ -80,7 +82,7 @@ object JbYeongsang {
         }
     }
 
-    private fun jogakBonaegi(id: String, ireum: String, k: Int, modu: Int, buf: ByteArray): Boolean = try {
+    private fun jogakBonaegi(id: String, ireum: String, k: Int, modu: Int, buf: ByteArray): Int = try {   // 1 됨, 2 처음부터 다시, 0 안 됨
         val q = "id=" + URLEncoder.encode(id, "UTF-8") + "&pail=" + URLEncoder.encode(ireum, "UTF-8") + "&k=$k&modu=$modu"
         val c = URL("$JURI?$q").openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.useCaches = false
@@ -88,8 +90,9 @@ object JbYeongsang {
         c.setRequestProperty("Content-Type", "application/octet-stream")
         c.setFixedLengthStreamingMode(buf.size)
         c.outputStream.use { it.write(buf) }
-        val ok = c.responseCode == 200 && c.inputStream.bufferedReader().use { it.readText() }.contains("\"ok\":true")
+        val dt = if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else ""
+        val ok = if (dt.contains("\"ok\":true")) 1 else if (dt.contains("\"cheoeum\":true")) 2 else 0
         c.disconnect()
         ok
-    } catch (e: Exception) { false }
+    } catch (e: Exception) { 0 }
 }

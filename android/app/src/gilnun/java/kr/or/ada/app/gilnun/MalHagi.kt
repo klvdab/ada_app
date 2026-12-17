@@ -3798,7 +3798,7 @@ object MalHagi {
         val w = Wichi.jigeum
         if (w == null) { kkeut("$ne${j.ireum}.$jy "); return }
         val d = Wichi.geori(w.lat, w.lon, j.lat, j.lon)
-        if (d < 30) { kkeut("$ne${j.ireum}${eun(j.ireum)} 지금 계신 곳 바로 가까이에 있습니다.$jy "); return }
+        if (d < 30) { kkeut("$ne${j.ireum}${eun(j.ireum)} 지금 계신 곳에서 ${Annae.geotgiMal(d.toDouble())} 안에 있습니다. 방향은 확실하지 않습니다.$jy "); return }
         val bang = bangMal(w, j.lat, j.lon).removeSuffix(", ")
         val m0 = "$ne${j.ireum}${eun(j.ireum)}$jy ${if (bang.isEmpty()) "" else "$bang "}약 ${Jeomjido.geoMal(d)}에 있습니다."
         chatgeunSedae += 1
@@ -3862,7 +3862,7 @@ object MalHagi {
     private fun jariMalMandeulgi(j: Jangso): String {
         val w = Wichi.jigeum ?: return "네, ${j.ireum}. "
         val d = Wichi.geori(w.lat, w.lon, j.lat, j.lon)
-        return if (d < 30) "네, ${j.ireum}${eun(j.ireum)} 지금 계신 곳 바로 가까이에 있습니다. "
+        return if (d < 30) "네, ${j.ireum}${eun(j.ireum)} 지금 계신 곳에서 ${Annae.geotgiMal(d.toDouble())} 안에 있습니다. 방향은 확실하지 않습니다. "
             else "네, ${j.ireum}${eun(j.ireum)} ${bangMal(w, j.lat, j.lon)}${Jeomjido.geoMal(d)}에 있습니다. "
     }
 

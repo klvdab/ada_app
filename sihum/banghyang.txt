@@ -1,0 +1,41 @@
+# 길눈·점지도 앱 공통 시험 문제 — 방향과 거리(이사장님 원칙 2026-12-18). 두 앱 모두 이 답이 나와야 합니다.
+# 갈래  길방향-향한쪽(도)  갈래의시  바른답        — 길의 실제 방향은 그대로, 부르는 시만 향한 쪽에 따라 바뀜
+garae 0 3 3
+garae 0 12 12
+garae 0 6 6
+garae -90 2 11
+garae -90 3 12
+garae -90 12 9
+garae 90 12 3
+garae 90 9 12
+garae 180 12 6
+garae 180 3 9
+garae -180 3 9
+garae -30 1 12
+garae 30 11 12
+garae 10 3 3
+garae -14 12 12
+garae -16 12 11
+garae 16 12 1
+garae 179 1 7
+garae 270 12 9
+# 꺾임: 몸이 돈 각도(오른쪽 +) → 몇 시 (점지도 앱이 남기는 값 = 길눈이 부르는 값)
+kkeok 90 3
+kkeok -90 9
+kkeok 60 2
+kkeok -60 10
+kkeok 30 1
+kkeok -30 11
+kkeok 120 4
+kkeok -120 8
+kkeok 44 1
+kkeok 46 2
+kkeok -46 10
+kkeok 134 4
+kkeok -134 8
+# 아흔아홉 걸음까지 걸음, 그다음은 걸음으로 말하지 않음
+goyu 1 한
+goyu 20 스무
+goyu 21 스물한
+goyu 99 아흔아홉
+goyu 100 -
