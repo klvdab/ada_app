@@ -420,6 +420,7 @@ final class NaeGeurigi: ObservableObject {
         let t = t0.trimmingCharacters(in: .whitespacesAndNewlines), z = MalSajeon.ttuk(t)
         if damgilGeot, Date().timeIntervalSince(ireumTtae) < 60, !z.isEmpty {
             if ["나중에", "그만", "취소", "됐어", "몰라"].contains(where: { z.hasPrefix($0) }) { ireumTtae = .distantPast; return ("알겠습니다. 날짜 이름으로 담아 두었습니다. 이름은 나만의 길 화면에서 붙이실 수 있습니다.", false) }
+            if ["가자", "가줘", "어디야", "몇시야", "어때", "알려줘", "찾아줘", "울려줘", "불러줘", "시작", "도와줘"].contains(where: { z.hasSuffix($0) }) { ireumTtae = .distantPast; return z.contains("나만의길") || z.contains("나의길") ? malDap(t) : nil }   // 이름이 아니라 시키는 말
             var nm = t.replacingOccurrences(of: "(이라고|라고|으로|로)?\\s*(해 ?줘|해 ?주세요|담아 ?줘|저장해 ?줘)$", with: "", options: .regularExpression)
             nm = nm.replacingOccurrences(of: "\\s*(입니다|이에요|예요|이야)$", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
             return (ireumButigi(String((nm.isEmpty ? t : nm).prefix(40))), false)
@@ -607,6 +608,7 @@ struct NanugiKan: View {
     let g: JeomGil
     @State private var pyeol = false
     @State private var ireum = ""
+    @State private var kkeutGot = ""
     @State private var bon: JeomGil?
     @State private var mal = ""
     @AccessibilityFocusState private var chojeom: Bool
@@ -631,15 +633,16 @@ struct NanugiKan: View {
                     Button("아니오 — 나누지 않기") { bon = nil; pyeol = false; mal = ""; SoriEngine.shared.mal("나누지 않았습니다.") }.buttonStyle(KeunDanchu())
                 } else {
                     TextField("나눌 길이 시작되는 곳의 이름 — 예: 약수역 5번 출구", text: $ireum).textFieldStyle(.roundedBorder).font(.title3)
+                    TextField("나눌 길이 끝나는 곳의 이름 — 예: 남산타운 정문", text: $kkeutGot).textFieldStyle(.roundedBorder).font(.title3)
                     Button("나눌 내용 먼저 듣기") {
-                        let nm = ireum.trimmingCharacters(in: .whitespaces)
-                        guard !nm.isEmpty else { alrigi("집 주소나 호수 대신, 누구나 아는 곳의 이름을 적어 주십시오."); return }
-                        if nm.range(of: "[0-9]+ ?호(?!선)", options: .regularExpression) != nil { alrigi("이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return }
-                        guard let b = NaeGil.gonggaeBon(g, nm) else { alrigi("양 끝을 20미터씩 자르면 남는 길이 너무 짧아 나누기 어렵습니다."); return }
+                        let nm = ireum.trimmingCharacters(in: .whitespaces), kk = kkeutGot.trimmingCharacters(in: .whitespaces)
+                        guard !nm.isEmpty, !kk.isEmpty else { alrigi("시작하는 곳과 끝나는 곳의 이름을 모두 적어 주십시오. 집 주소나 호수 대신, 누구나 아는 곳의 이름으로 부탁드립니다."); return }
+                        if (nm + " " + kk).range(of: "[0-9]+ ?호(?!선)", options: .regularExpression) != nil { alrigi("이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return }
+                        guard let b = NaeGil.gonggaeBon(g, nm, kk) else { alrigi("양 끝을 20미터씩 자르면 남는 길이 너무 짧아 나누기 어렵습니다."); return }
                         bon = b
                         let p = b.marks.map { m in m.ireum + ((m.mal ?? "").isEmpty ? "" : " " + m.mal!) }
-                        alrigi("나눌 내용입니다. \(nm)에서 시작하는 \(Annae.geotgiMal(b.dist)) 길입니다. " + (p.isEmpty ? "표시는 없습니다. " : "표시는 " + p.joined(separator: ", ") + "입니다. ")
-                            + "시작과 끝은 20미터씩 잘랐고, 이름과 그리신 날짜, 보폭은 넣지 않았습니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
+                        alrigi("나눌 내용입니다. \(nm)에서 \(kk)까지 \(Annae.geotgiMal(b.dist)) 길입니다. " + (p.isEmpty ? "표시는 없습니다. " : "표시는 " + p.joined(separator: ", ") + "입니다. ")
+                            + "시작과 끝은 20미터씩 잘랐고, 길손님 이름과 그리신 날짜, 보폭, 목소리는 넣지 않았습니다. 남은 길이 있는 자리는 다른 분이 찾으실 수 있게 들어갑니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
                     }.buttonStyle(KeunDanchu())
                     Button("그만두기") { pyeol = false; mal = "" }.buttonStyle(KeunDanchu())
                 }

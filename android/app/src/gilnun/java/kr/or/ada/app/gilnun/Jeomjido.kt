@@ -768,7 +768,7 @@ object Jeomjido {
         if (g.pts.size < 5 || e == null) { kkeut(false, "자리가 적어 올릴 수 없습니다."); return }
         // 다음 판(261201) 끝 이름표(지명)는 위성 자리가 있는 마지막 점으로 — 없으면 이름 없이(걷는 안내에는 위성을 쓰지 않음)
         val ew = g.pts.lastOrNull { it.lat != 0.0 && it.lon != 0.0 }
-        val jm: ((String) -> Unit) -> Unit = { f -> if (ew != null) jimyeong(ew.lat, ew.lon, f) else f("") }
+        val jm: ((String) -> Unit) -> Unit = { f -> if (!g.nae && g.to.isNotEmpty()) f(g.to) else if (ew != null) jimyeong(ew.lat, ew.lon, f) else f("") }
         jm { k0 ->
             val nm = if (g.title.isEmpty()) "내 길" else g.title
             val kk = if (k0.isEmpty()) "$nm 끝" else k0

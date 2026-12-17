@@ -156,7 +156,7 @@ object NaeGil {
     }
 
     /** 2.505.0 공개본 — 양 끝 20미터 자르기, 이름·날짜·목소리 빼기, 보폭은 60센티미터 걸음으로 바꿔 적어 본인 보폭을 남기지 않음. 너무 짧으면 null(아이폰 gonggaeBon 과 같음) */
-    fun gonggaeBon(g: JeomGil, nm: String): JeomGil? {
+    fun gonggaeBon(g: JeomGil, nm: String, kk: String): JeomGil? {
         val sb = g.stride?.takeIf { it > 0.3 } ?: 0.7
         val a = g.pts.firstOrNull()?.st ?: return null
         val b = g.pts.lastOrNull()?.st ?: return null
@@ -171,7 +171,7 @@ object NaeGil {
             q.copy(st = Math.round(((q.st ?: 0) - sA) * bae).toInt(), t = (q.t ?: tt0) - tt0, sori = null,
                 mal = q.mal?.replace(Regex("[0-9]{2,4}[- ]?[0-9]{3,4}[- ]?[0-9]{4}|[0-9]+ ?호(?!선)"), ""))
         }
-        return g.copy(title = nm, from = nm, to = "", who = "길손", made = "", dist = Math.round((sB - sA) * sb).toDouble(), pts = p, marks = m, nae = false, stride = 0.6)
+        return g.copy(title = nm, from = nm, to = kk, who = "길손", made = "", dist = Math.round((sB - sA) * sb).toDouble(), pts = p, marks = m, nae = false, stride = 0.6)
     }
 
     // 잠금말 — 폰의 열쇠 칸에만. 서버에는 잠금말의 지문(되돌릴 수 없는 값)만 갑니다.
@@ -419,6 +419,7 @@ object NaeGeurigi {
         val t = t00.trim(); val z = MalSajeon.ttuk(t)
         if (damgilGeot && System.currentTimeMillis() - ireumTtae < 60000 && z.isNotEmpty()) {
             if (listOf("나중에", "그만", "취소", "됐어", "몰라").any { z.startsWith(it) }) { ireumTtae = 0L; return "알겠습니다. 날짜 이름으로 담아 두었습니다. 이름은 나만의 길 화면에서 붙이실 수 있습니다." to false }
+            if (listOf("가자", "가줘", "어디야", "몇시야", "어때", "알려줘", "찾아줘", "울려줘", "불러줘", "시작", "도와줘").any { z.endsWith(it) }) { ireumTtae = 0L; return if (z.contains("나만의길") || z.contains("나의길")) malDap(t00, a, c) else null }   // 이름이 아니라 시키는 말
             val nm = t.replace(Regex("(이라고|라고|으로|로)?\\s*(해 ?줘|해 ?주세요|담아 ?줘|저장해 ?줘)$"), "").replace(Regex("\\s*(입니다|이에요|예요|이야)$"), "").trim()
             return ireumButigi(nm.ifEmpty { t }.take(40)) to false
         }

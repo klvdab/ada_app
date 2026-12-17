@@ -623,7 +623,8 @@ enum Jeomjido {
         guard g.pts.count >= 5 else { return (false, "자리가 적어 올릴 수 없습니다.") }
         // 다음 판(261201) 끝 이름표(지명)는 위성 자리가 있는 마지막 점으로 — 없으면 이름 없이(걷는 안내에는 위성을 쓰지 않음)
         var kkeut = ""
-        if let e = g.pts.last(where: { $0.lat != 0 && $0.lon != 0 }) { kkeut = await jimyeong(e.lat, e.lon) }
+        if !g.nae, !g.to.isEmpty { kkeut = g.to }   // 2.505.0 공개본은 본인이 적고 먼저 들으신 이름 그대로(주소를 덧붙이지 않음)
+        else if let e = g.pts.last(where: { $0.lat != 0 && $0.lon != 0 }) { kkeut = await jimyeong(e.lat, e.lon) }
         let nm = g.title.isEmpty ? "내 길" : g.title
         if kkeut.isEmpty { kkeut = nm + " 끝" }
         let pts: [[String: Any]] = g.pts.map { p in
@@ -745,7 +746,7 @@ final class NaeGil: ObservableObject {
     }
 
     /// 2.505.0 공개본 — 양 끝 20미터 자르기, 이름·날짜·목소리 빼기, 보폭은 60센티미터 걸음으로 바꿔 적어 본인 보폭을 남기지 않음. 너무 짧으면 nil
-    static func gonggaeBon(_ g: JeomGil, _ nm: String) -> JeomGil? {
+    static func gonggaeBon(_ g: JeomGil, _ nm: String, _ kk: String) -> JeomGil? {
         let sb = (g.stride ?? 0) > 0.3 ? g.stride! : 0.7
         guard let a = g.pts.first?.st, let b = g.pts.last?.st, (b - a) * sb >= 70 else { return nil }
         let jal = 20 / sb, sA = a + jal, sB = b - jal, bae = sb / 0.6
@@ -758,7 +759,7 @@ final class NaeGil: ObservableObject {
             if let ml = m.mal { q.mal = ml.replacingOccurrences(of: "[0-9]{2,4}[- ]?[0-9]{3,4}[- ]?[0-9]{4}|[0-9]+ ?호(?!선)", with: "", options: .regularExpression) }
             return q
         }
-        x.title = nm; x.from = nm; x.to = ""; x.who = "길손"; x.made = ""; x.stride = 0.6
+        x.title = nm; x.from = nm; x.to = kk; x.wonSijak = nil; x.wonKkeut = nil; x.bopokJeom = nil; x.who = "길손"; x.made = ""; x.stride = 0.6
         x.dist = ((sB - sA) * sb).rounded(); x.nae = false
         return x
     }

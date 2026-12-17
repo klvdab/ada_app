@@ -214,6 +214,7 @@ class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("�
     // 2.505.0 (261218, 이사장님 결정 12-18) 나누기 — 원본은 본인만, 나눌 때만 개인 정보를 뺀 공개본을 먼저 들려 드리고 「예」 뒤에 올림. 나눈 공개본은 거두지 않음
     private var nanPyeol = false
     private var nanIreum = ""
+    private var nanKkeut = ""
     private var nanBon: JeomGil? = null
     private var nanMal = ""
     override fun chaeugi(t: GilnunActivity) {
@@ -271,16 +272,19 @@ class NaeGilSangseHwamyeon(private val id: String, ireum: String) : Hwamyeon("�
         val e = t.ipryeok("나눌 길이 시작되는 곳의 이름 — 예: 약수역 5번 출구", false)
         e.setText(nanIreum)
         e.doAfterTextChanged { nanIreum = it?.toString() ?: "" }
+        val e2 = t.ipryeok("나눌 길이 끝나는 곳의 이름 — 예: 남산타운 정문", false)
+        e2.setText(nanKkeut)
+        e2.doAfterTextChanged { nanKkeut = it?.toString() ?: "" }
         t.danchu("나눌 내용 먼저 듣기") {
-            val nm = nanIreum.trim()
-            if (nm.isEmpty()) { nanAlrigi(t, "집 주소나 호수 대신, 누구나 아는 곳의 이름을 적어 주십시오."); return@danchu }
-            if (Regex("[0-9]+ ?호(?!선)").containsMatchIn(nm)) { nanAlrigi(t, "이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return@danchu }
-            val x = NaeGil.gonggaeBon(g, nm)
+            val nm = nanIreum.trim(); val kk = nanKkeut.trim()
+            if (nm.isEmpty() || kk.isEmpty()) { nanAlrigi(t, "시작하는 곳과 끝나는 곳의 이름을 모두 적어 주십시오. 집 주소나 호수 대신, 누구나 아는 곳의 이름으로 부탁드립니다."); return@danchu }
+            if (Regex("[0-9]+ ?호(?!선)").containsMatchIn("$nm $kk")) { nanAlrigi(t, "이름에 호수가 들어 있습니다. 누구나 아는 곳의 이름으로 바꾸어 주십시오."); return@danchu }
+            val x = NaeGil.gonggaeBon(g, nm, kk)
             if (x == null) { nanAlrigi(t, "양 끝을 20미터씩 자르면 남는 길이 너무 짧아 나누기 어렵습니다."); return@danchu }
             nanBon = x
             val p = x.marks.map { m -> m.ireum + (if (m.mal.isNullOrBlank()) "" else " " + m.mal) }
-            nanAlrigi(t, "나눌 내용입니다. ${nm}에서 시작하는 ${Annae.geotgiMal(x.dist)} 길입니다. " + (if (p.isEmpty()) "표시는 없습니다. " else "표시는 " + p.joinToString(", ") + "입니다. ") +
-                "시작과 끝은 20미터씩 잘랐고, 이름과 그리신 날짜, 보폭은 넣지 않았습니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
+            nanAlrigi(t, "나눌 내용입니다. ${nm}에서 ${kk}까지 ${Annae.geotgiMal(x.dist)} 길입니다. " + (if (p.isEmpty()) "표시는 없습니다. " else "표시는 " + p.joinToString(", ") + "입니다. ") +
+                "시작과 끝은 20미터씩 잘랐고, 길손님 이름과 그리신 날짜, 보폭, 목소리는 넣지 않았습니다. 남은 길이 있는 자리는 다른 분이 찾으실 수 있게 들어갑니다. 한번 나누시면 거둘 수 없고, 잘못된 곳을 고치는 것만 됩니다. 이대로 나눌까요?")
         }
         t.danchu("그만두기") { nanPyeol = false; nanMal = ""; t.dasiGeurigi() }
     }
