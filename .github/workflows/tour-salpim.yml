@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/gallae.py 261217-181649-c486 261218-085435-719c
+      - run: python3 tools/jeom_gallae_ilkkun.py --web 37.5825,127.0382
   salpim:
     if: inputs.bundle != 'turn' && inputs.bundle != 'changgu' && inputs.bundle != 'gallae'
     runs-on: ubuntu-latest
