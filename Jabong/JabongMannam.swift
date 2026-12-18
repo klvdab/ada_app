@@ -18,6 +18,7 @@ struct MjGot: Decodable, Identifiable, Hashable {
     var lon: Double
     var m: Double?
     var su: Int             // 이미 확인한 사람 수
+    var nae: Int?           // 그 가운데 내가 걸은 번 수(세 번까지 셈)
     func geolMal(_ g: Double) -> String { let b = Seoljeong.shared.bopok > 0.2 ? Seoljeong.shared.bopok : 0.67; let n = Int((g / b).rounded()); return n <= 99 ? "약 \(n)걸음" : "약 \(Int(g.rounded()))미터" }
     var annae: String { "\(gilA) 길에서 확인합니다. \(sijakMal)에 서서 시작해, \(geolMal(geori)) 가면 \(si)시 방향으로 \(gilB) 길이 갈라집니다. 갈라진 길로 \(geolMal(geori2)) 더 걸어 \(kkeutMal)까지 가시면 됩니다." }
 }
@@ -130,7 +131,7 @@ struct JbMannamView: View {
                     if l.isEmpty { Text("지금은 확인할 만남점이 없습니다. 길이 더 그려지면 여기에 나옵니다.").font(.title3.bold()) }
                     Mokrok5(l) { g in
                         NavigationLink { JbMannamGilView(got: g) } label: {
-                            Text("\(g.gilA) 길에서 \(g.si)시 방향 \(g.gilB) 길" + (g.m.map { ", 여기서 " + g.geolMal($0) } ?? "") + (g.su > 0 ? ", 한 분이 확인함" : ""))
+                            Text("\(g.gilA) 길에서 \(g.si)시 방향 \(g.gilB) 길" + (g.m.map { ", 여기서 " + g.geolMal($0) } ?? "") + ((g.nae ?? 0) > 0 ? ", 내가 \(g.nae!)번 확인함" : g.su > 0 ? ", 한 분이 확인함" : ""))
                         }.buttonStyle(KeunDanchu())
                     }
                 } else { Text("확인할 만남점을 찾는 중입니다.").font(.title3) }

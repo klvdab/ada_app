@@ -137,7 +137,7 @@ class MannamHwamyeon : JbHwamyeon("만남점 확인하기") {
         else {
             if (jjok * 5 >= l.size) jjok = 0
             for (g in l.drop(jjok * 5).take(5)) t.danchu("${g.optString("gilA")} 길에서 ${g.optInt("si")}시 방향 ${g.optString("gilB")} 길" +
-                (if (!g.isNull("m") && g.has("m")) ", 여기서 " + JbMannam.geolMal(g.optDouble("m")) else "") + if (g.optInt("su") > 0) ", 한 분이 확인함" else "") { t.yeolgi(MannamGilHwamyeon(g)) }
+                (if (!g.isNull("m") && g.has("m")) ", 여기서 " + JbMannam.geolMal(g.optDouble("m")) else "") + if (g.optInt("nae") > 0) ", 내가 ${g.optInt("nae")}번 확인함" else if (g.optInt("su") > 0) ", 한 분이 확인함" else "") { t.yeolgi(MannamGilHwamyeon(g)) }
             if (jjok * 5 + 5 < l.size) t.danchu("더 보기") { jjok += 1; t.dasiGeurigi() }
             if (jjok > 0) t.danchu("이전 보기") { jjok -= 1; t.dasiGeurigi() }
         }
