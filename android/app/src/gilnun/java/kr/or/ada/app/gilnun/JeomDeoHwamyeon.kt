@@ -79,6 +79,12 @@ class JeomSeoljeongHwamyeon : Hwamyeon("점지도와 걸음") {
         }
         t.danchu("걸음 오차 재기 — 걸음으로 잰 거리와 실제 거리 견주기") { t.yeolgi(JaegiHwamyeon()) }
         t.danchu("내 문 — 지금 선 자리를 내 문으로 담아 두기") { t.yeolgi(NaeMunHwamyeon()) }
+        // 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 갈림길 설명 방법 — 말로도 바꿈(「랜드마크로 설명해 줘」, 아이폰과 같음)
+        t.danchu("갈림길 설명 방법 — 지금 ${JeomSeol.GAL_IREUM[JeomSeol.galSeolmyeong]} (누르면 바뀝니다)") {
+            JeomSeol.galSeolmyeong = (JeomSeol.galSeolmyeong + 1) % 3
+            Sori.mal(JeomSeol.GAL_MAL[JeomSeol.galSeolmyeong])
+            t.dasiGeurigi()
+        }
         t.danchu(if (pyeol) "점지도 안내 설정 접기" else "점지도 안내 설정 펼치기") { pyeol = !pyeol; t.dasiGeurigi() }
         if (pyeol) {
             t.danchu("걸을 때 확신음 — " + (if (JeomSeol.hwaksinEum) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)")) {

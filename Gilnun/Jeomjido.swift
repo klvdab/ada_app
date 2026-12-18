@@ -59,6 +59,23 @@ struct JeomGarae: Codable {
     var si: Int
     var gal: String
     var mal: String? = nil
+    // 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 협회가 지도에서 찾아 붙인 길 이름과 랜드마크
+    var gil: String? = nil
+    var raen: String? = nil
+    /// 갈림길 설명 방법 — 0 랜드마크로(처음값), 1 길 이름으로, 2 둘 다. 랜드마크가 없는 쪽은 길 이름으로
+    static var bangsik: Int {
+        get { let v = UserDefaults.standard.integer(forKey: "gn.galSeolmyeong"); return (0...2).contains(v) ? v : 0 }
+        set { UserDefaults.standard.set((0...2).contains(newValue) ? newValue : 0, forKey: "gn.galSeolmyeong") }
+    }
+    static let BANGSIK_IREUM = ["랜드마크로", "길 이름으로", "길 이름과 랜드마크 둘 다"]
+    static let BANGSIK_MAL = ["갈림길을 랜드마크로 설명합니다. 12시 방향 경동시장 쪽처럼 말씀드리고, 알려진 곳이 없는 쪽은 길 이름으로 말씀드립니다.",
+                              "갈림길을 길 이름으로 설명합니다. 12시 방향 고산자로처럼 말씀드립니다.",
+                              "갈림길을 길 이름과 랜드마크 둘 다로 설명합니다. 12시 방향 고산자로, 경동시장 쪽처럼 말씀드립니다."]
+    func malGal(_ b: Int) -> String {
+        guard let g = gil else { return gal }   // 그린 분이 직접 남긴 갈래는 그대로
+        guard let r = raen else { return g }
+        return b == 1 ? g : (b == 2 ? "\(g), \(r) 쪽" : "\(r) 쪽")
+    }
 }
 
 /// 다음 판(261201) 지하철역 안 길(자봉 6단계) — 역 이름·호선(출발·도착 이름은 길의 from·to)
@@ -189,7 +206,8 @@ struct JeomGil: Codable, Identifiable {
                 let gal = ((x["gal"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
                 guard (1...12).contains(si), !gal.isEmpty else { return nil }
                 let ml = ((x["mal"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
-                return JeomGarae(si: si, gal: gal, mal: ml.isEmpty ? nil : ml)
+                let gi = ((x["gil"] as? String) ?? "").trimmingCharacters(in: .whitespaces), ra = ((x["raen"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+                return JeomGarae(si: si, gal: gal, mal: ml.isEmpty ? nil : ml, gil: gi.isEmpty ? nil : gi, raen: ra.isEmpty ? nil : ra)
             }
             if !ga.isEmpty { jp.garae = ga }
             let mk = ((m["mukeum"] as? [Any]) ?? []).compactMap { Chatgi.su($0).map { Int($0) } }.filter { (1...200).contains($0) }
@@ -201,7 +219,7 @@ struct JeomGil: Codable, Identifiable {
             if let g = m["garae"] as? [[String: Any]], jp.garae == nil {   // 폰 안에 담은 길(Codable)은 garae 로 담김
                 let gb = g.compactMap { x -> JeomGarae? in
                     guard let si = Chatgi.su(x["si"]).map({ Int($0) }), (1...12).contains(si), let gal = x["gal"] as? String, !gal.isEmpty else { return nil }
-                    return JeomGarae(si: si, gal: gal, mal: x["mal"] as? String)
+                    return JeomGarae(si: si, gal: gal, mal: x["mal"] as? String, gil: x["gil"] as? String, raen: x["raen"] as? String)
                 }
                 if !gb.isEmpty { jp.garae = gb }
             }

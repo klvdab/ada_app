@@ -2510,6 +2510,7 @@ object JeomEngine {
     // MARK: 2.7.0 이 길목은 어떻게 생겼습니까, 가까운 버스 정류장, 지나는 곳
 
     fun gilmok() {
+        gallimMal()?.let { mal(it); return }   // 2.508.0 점지도에 갈래가 있는 길목이면 그것으로
         val jj = jigeumJari() ?: run { mal("지금 자리를 잡는 중입니다. 잠시만 기다려 주십시오."); return }
         mal("길목을 살펴보는 중입니다.", MalGeup.JEONGBO)
         val h = Jeomjido.bannol((if (gil?.georeumJwa == true) Wichi.nachimban.takeIf { it >= 0 } else jigeumHead) ?: 0.0).toInt()   // 다음 판(261201) 걸음 좌표 방향은 땅 위 방위가 아님
@@ -2872,7 +2873,19 @@ object JeomEngine {
 
     /** 2.505.0 (이사장님 근본 원칙 2026-12-18) 갈림길 — 길의 실제 방향은 그대로 두고, 부르는 시계 방향만 지금 몸이 향한 쪽에 맞춰 바꿈.
      *  갈래의 시(si)는 그린 이가 걷던 쪽(길의 방향)이 12시. 지금 향한 쪽을 모르면 걷던 쪽 기준 그대로(아이폰 garaeMal 과 같음) */
-    private fun garaeMal(ga: List<JeomGarae>, i: Int): String {
+    private fun garaeMal(ga: List<JeomGarae>, i: Int): String = garaeJigeum(ga, i).joinToString(", ") { garaeJjok(it.first) + " " + it.second }
+    /** 2.508.0 (이사장님 승인 2026-12-18) 길목에 서서 물으실 때 — 지금 향한 쪽에 맞춰 그 길목의 갈래를 다시 말함. si 를 주면 그쪽만. 스무 미터 안에 길목이 없으면 null */
+    fun gallimMal(si: Int? = null): String? {
+        if (gil == null || me == null) return null
+        val x = pyo.filter { !it.p.garae.isNullOrEmpty() }.map { ap(minOf(idx, it.i), maxOf(idx, it.i)) to it }.filter { it.first <= 20 }.minByOrNull { it.first } ?: return null
+        val l = garaeJigeum(x.second.p.garae ?: return null, x.second.i)
+        val modu = "지금 향하신 쪽에서 " + l.joinToString(", ") { garaeJjok(it.first) + " " + it.second } + "입니다."
+        val s = si ?: return modu
+        val h = l.firstOrNull { it.first % 12 == s % 12 } ?: l.firstOrNull { val c = Math.abs(it.first % 12 - s % 12); minOf(c, 12 - c) == 1 }
+        return if (h != null) garaeJjok(h.first) + "은 ${h.second}입니다." else "${s}시 방향에는 이 길목에서 이어지는 길이 없습니다. $modu"
+    }
+    private fun garaeJigeum(ga: List<JeomGarae>, i: Int): List<Pair<Int, String>> {
+        val bs = JeomSeol.galSeolmyeong
         var gil0: Double? = null
         if (i > 0 && i < pts.size) {   // 갈림길에 닿을 때까지의 길 방향(4미터쯤 앞에서)
             var k = i - 1
@@ -2881,7 +2894,7 @@ object JeomEngine {
         }
         val h = jigeumHead
         val cha = if (gil0 != null && h != null) chai(gil0, h) else 0.0
-        return garaeDolligi(ga.map { it.si to it.gal }, cha).joinToString(", ") { garaeJjok(it.first) + " " + it.second }
+        return garaeDolligi(ga.map { it.si to it.malGal(bs) }, cha)
     }
     /** 갈래의 시를 cha 도(길 방향 − 지금 향한 쪽) 만큼 돌려 시계 차례로 — 두 앱 공통 시험 문제(sihum/banghyang.json)로 검사 */
     fun garaeDolligi(ga: List<Pair<Int, String>>, cha: Double): List<Pair<Int, String>> = ga.map { x ->

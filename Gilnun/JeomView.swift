@@ -281,6 +281,7 @@ struct MunjeView: View {
 struct JeomSeoljeongView: View {
     @ObservedObject private var s = Seoljeong.shared
     @AppStorage("gn.tomakDeutgi") private var tomakDeutgi = true   // 2.78.0 말하기 설정의 자봉 목소리 토막 듣기와 같은 칸
+    @AppStorage("gn.galSeolmyeong") private var galSeolmyeong = 0   // 2.508.0 갈림길 설명 방법(0 랜드마크·1 길 이름·2 둘 다)
     @AppStorage("gn.mokSoriBangsik") private var mokSoriBangsik = 0   // 다음 판(261201) 그린 분이 남긴 말 듣는 법(0 둘 다·1 길눈 목소리만·2 그린 분 목소리만)
 
     var body: some View {
@@ -295,6 +296,12 @@ struct JeomSeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { NaeMunView() } label: { Text("내 문 — 지금 선 자리를 내 문으로 담아 두기").accessibilityInputLabels(["내 문"]) }
                     .buttonStyle(KeunDanchu())
+                // 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 갈림길 설명 방법 — 말로도 바꿈(「랜드마크로 설명해 줘」)
+                Button("갈림길 설명 방법 — 지금 \(JeomGarae.BANGSIK_IREUM[min(max(galSeolmyeong, 0), 2)]) (누르면 바뀝니다)") {
+                    galSeolmyeong = (min(max(galSeolmyeong, 0), 2) + 1) % 3
+                    SoriEngine.shared.mal(JeomGarae.BANGSIK_MAL[galSeolmyeong])
+                }
+                .buttonStyle(KeunDanchu()).accessibilityInputLabels(["갈림길 설명 방법"])
                 // 2.78.0 (261015-I32, 이사장님 승인 2026-10-15) 점지도 안내 설정을 한자리에 — 안드로이드와 같게(값은 말하기 설정과 같은 칸)
                 DisclosureGroup("점지도 안내 설정 펼치기") {
                     VStack(alignment: .leading, spacing: 10) {

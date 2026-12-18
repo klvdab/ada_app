@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.508.0"
         private set
-    const val bild = "261218-A127"
+    const val bild = "261218-A128"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,7 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
-        Gochim("2.508.0", "261218-A127", "2026-12-18", listOf(
+        Gochim("2.508.0", "261218-A128", "2026-12-18", listOf(
+            "★갈림길 설명 방법 — 랜드마크로(처음값)·길 이름으로·둘 다를 설정과 말로 고름(이사장님 12-18 16시 27분 발안, 승인 16시 34분). 길 이름과 랜드마크는 그린 분이 아니라 협회 서버가 지도에서 찾아 붙임",
+            "갈림길에 서서 「3시 방향은 어디야」「갈림길 다시 설명해 줘」 — 지금 향한 쪽에 맞춰 대답. 「이 길목은 어떻게 생겼습니까」도 점지도에 갈래가 있으면 그것으로",
+            "도움말 「갈림길 설명 방법」 새로 넣음",
             "★영상통화를 받는 규칙을 처음 정하신 대로(이사장님 12-18 14시 41분, 승인 14시 44분) — 가족·지인은 언제든, 자원봉사자와 현장영상해설사는 받는 분이 스스로 정한 요일과 시간에만",
             "요청하시기 전에 지금 받을 수 있는 자원봉사자와 해설사가 몇 분인지 단추가 알려 드림",
             "도움말 「영상통화」 고침"

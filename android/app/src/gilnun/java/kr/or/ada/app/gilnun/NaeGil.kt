@@ -55,6 +55,14 @@ object JeomSeol {
     var mokSoriBangsik: Int
         get() { val v = d?.getInt("mokSoriBangsik", 0) ?: 0; return if (v in 0..2) v else 0 }
         set(v) { d?.edit()?.putInt("mokSoriBangsik", if (v in 0..2) v else 0)?.apply() }
+    /** 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 갈림길 설명 방법 — 0 랜드마크로(처음값), 1 길 이름으로, 2 둘 다 */
+    var galSeolmyeong: Int
+        get() { val v = d?.getInt("galSeolmyeong", 0) ?: 0; return if (v in 0..2) v else 0 }
+        set(v) { d?.edit()?.putInt("galSeolmyeong", if (v in 0..2) v else 0)?.apply() }
+    val GAL_IREUM = listOf("랜드마크로", "길 이름으로", "길 이름과 랜드마크 둘 다")
+    val GAL_MAL = listOf("갈림길을 랜드마크로 설명합니다. 12시 방향 경동시장 쪽처럼 말씀드리고, 알려진 곳이 없는 쪽은 길 이름으로 말씀드립니다.",
+        "갈림길을 길 이름으로 설명합니다. 12시 방향 고산자로처럼 말씀드립니다.",
+        "갈림길을 길 이름과 랜드마크 둘 다로 설명합니다. 12시 방향 고산자로, 경동시장 쪽처럼 말씀드립니다.")
     val MOKSORI_IREUM = listOf("길눈 목소리와 그린 분 목소리 둘 다", "길눈 목소리만", "그린 분 목소리만")
     /** "제대로 가고 있습니다" 간격(5·10·20미터, 처음 10) */
     var hwaksinGan: Int

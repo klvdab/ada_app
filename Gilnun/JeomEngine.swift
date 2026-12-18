@@ -2339,6 +2339,7 @@ final class JeomEngine: ObservableObject {
     // MARK: 2.11.1 이 길목은 어떻게 생겼습니까, 가까운 버스 정류장, 지나는 곳
 
     func gilmok() {
+        if let m = gallimMal() { mal(m); return }   // 2.508.0 점지도에 갈래가 있는 길목이면 그것으로
         guard let jj = jigeumJari() else { mal("지금 자리를 잡는 중입니다. 잠시만 기다려 주십시오."); return }
         let la = jj.0, lo = jj.1
         mal("길목을 살펴보는 중입니다.", .jeongbo)
@@ -2695,6 +2696,24 @@ final class JeomEngine: ObservableObject {
     /// 2.505.0 (이사장님 근본 원칙 2026-12-18) 갈림길 — 길의 실제 방향은 그대로 두고, 부르는 시계 방향만 지금 몸이 향한 쪽에 맞춰 바꿈.
     ///   갈래의 시(si)는 그린 이가 걷던 쪽(길의 방향)이 12시. 지금 향한 쪽을 모르면 걷던 쪽 기준 그대로
     private func garaeMal(_ ga: [JeomGarae], _ i: Int) -> String {
+        garaeJigeum(ga, i).map { JeomEngine.garaeJjok($0.0) + " " + $0.1 }.joined(separator: ", ")
+    }
+    /// 2.508.0 (이사장님 승인 2026-12-18) 길목에 서서 물으실 때 — 지금 향한 쪽에 맞춰 그 길목의 갈래를 다시 말함. si 를 주면 그쪽만. 스무 미터 안에 길목이 없으면 nil
+    func gallimMal(_ si: Int? = nil) -> String? {
+        guard gil != nil, me != nil else { return nil }
+        var g: (Double, Pyo)?
+        for p in pyo { if let ga = p.p.garae, !ga.isEmpty { let d = ap(min(idx, p.i), max(idx, p.i)); if d <= 20, g == nil || d < g!.0 { g = (d, p) } } }
+        guard let x = g, let ga = x.1.p.garae else { return nil }
+        let l = garaeJigeum(ga, x.1.i)
+        let modu = "지금 향하신 쪽에서 " + l.map { JeomEngine.garaeJjok($0.0) + " " + $0.1 }.joined(separator: ", ") + "입니다."
+        guard let s = si else { return modu }
+        if let h = l.first(where: { $0.0 % 12 == s % 12 }) ?? l.first(where: { let c = abs($0.0 % 12 - s % 12); return min(c, 12 - c) == 1 }) {
+            return JeomEngine.garaeJjok(h.0) + "은 \(h.1)입니다."
+        }
+        return "\(s)시 방향에는 이 길목에서 이어지는 길이 없습니다. " + modu
+    }
+    private func garaeJigeum(_ ga: [JeomGarae], _ i: Int) -> [(Int, String)] {
+        let bs = JeomGarae.bangsik
         var gil0: Double? = nil
         if i > 0, i < pts.count {   // 갈림길에 닿을 때까지의 길 방향(4미터쯤 앞에서)
             var k = i - 1
@@ -2702,7 +2721,7 @@ final class JeomEngine: ObservableObject {
             if WichiEngine.geori(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) >= 1 { gil0 = WichiEngine.bangwi(pts[k].lat, pts[k].lon, pts[i].lat, pts[i].lon) }
         }
         let cha = (gil0 != nil && jigeumHead != nil) ? chai(gil0!, jigeumHead!) : 0
-        return JeomEngine.garaeDolligi(ga.map { ($0.si, $0.gal) }, cha).map { JeomEngine.garaeJjok($0.0) + " " + $0.1 }.joined(separator: ", ")
+        return JeomEngine.garaeDolligi(ga.map { ($0.si, $0.malGal(bs)) }, cha)
     }
     /// 갈래의 시를 cha 도(길 방향 − 지금 향한 쪽) 만큼 돌려 시계 차례로 — 두 앱 공통 시험 문제(sihum/banghyang.json)로 검사
     static func garaeDolligi(_ ga: [(Int, String)], _ cha: Double) -> [(Int, String)] {

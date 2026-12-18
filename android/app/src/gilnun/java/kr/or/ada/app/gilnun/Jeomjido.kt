@@ -68,7 +68,16 @@ data class JeomPyo(
 }
 
 /** 다음 판(261201) 점자블록 갈림의 갈래 하나 — si 는 그린 분이 그 자리에서 바라본 시계 방향 */
-data class JeomGarae(val si: Int, val gal: String, val mal: String? = null)
+data class JeomGarae(val si: Int, val gal: String, val mal: String? = null,
+    /** 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 협회가 지도에서 찾아 붙인 길 이름과 랜드마크 */
+    val gil: String? = null, val raen: String? = null) {
+    /** b — 0 랜드마크로, 1 길 이름으로, 2 둘 다. 랜드마크가 없는 쪽은 길 이름으로, 그린 분이 직접 남긴 갈래는 그대로 */
+    fun malGal(b: Int): String {
+        val g = gil ?: return gal
+        val r = raen ?: return g
+        return when (b) { 1 -> g; 2 -> "$g, $r 쪽"; else -> "$r 쪽" }
+    }
+}
 
 /** 다음 판(261201) 지하철역 안 길(자봉 6단계) — 역 이름·호선·도착 문 */
 data class JeomYeok(val ireum: String, val hoseon: String, val chulbal: String, val dochak: String)
@@ -181,7 +190,7 @@ data class JeomGil(
             // 2.30.0 (점검) 걸음 자리와 목소리 토막도 담음 — 예전엔 빠져 나만의 점지도·맡긴 길에서 목소리 토막이 사라졌음(아이폰은 담고 있었음)
             m.st?.let { d.put("st", it) }; m.sori?.let { d.put("sori", it) }
             // 다음 판(261201) 자봉 새 값 — 폰 안에 담은 길에서도 사라지지 않게
-            m.garae?.let { ga -> d.put("garaeMok", JSONArray().apply { ga.forEach { x -> put(JSONObject().put("si", x.si).put("gal", x.gal).apply { x.mal?.let { put("mal", it) } }) } }) }
+            m.garae?.let { ga -> d.put("garaeMok", JSONArray().apply { ga.forEach { x -> put(JSONObject().put("si", x.si).put("gal", x.gal).apply { x.mal?.let { put("mal", it) }; x.gil?.let { put("gil", it) }; x.raen?.let { put("raen", it) } }) } }) }
             m.mukeum?.let { mk -> d.put("mukeum", JSONArray().apply { mk.forEach { put(it) } }) }
             m.up?.let { d.put("up", it) }
             if (m.jjalbeun) d.put("jjalbeun", true)
@@ -396,7 +405,7 @@ data class JeomGil(
                 marks.last().apply {
                     garae = m.optJSONArray("garaeMok")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
                         .mapNotNull { x -> val si = x.optInt("si", 0); val gal = x.optString("gal", "").trim()
-                            if (si in 1..12 && gal.isNotEmpty()) JeomGarae(si, gal, x.optString("mal", "").trim().ifEmpty { null }) else null }
+                            if (si in 1..12 && gal.isNotEmpty()) JeomGarae(si, gal, x.optString("mal", "").trim().ifEmpty { null }, x.optString("gil", "").trim().ifEmpty { null }, x.optString("raen", "").trim().ifEmpty { null }) else null }
                         .takeIf { it.isNotEmpty() } }
                     mukeum = m.optJSONArray("mukeum")?.let { a -> (0 until a.length()).map { a.optInt(it, 0) }.filter { it in 1..200 }.takeIf { it.size >= 2 } }
                     up = Jeomjido.geulOrNull(m, "up")?.takeIf { it == "오르막" || it == "내리막" }

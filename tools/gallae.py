@@ -17,8 +17,8 @@ def mut(p,**q):
 def geori(a,b,c,d): return math.hypot((a-c)*110950,(b-d)*111320*math.cos(math.radians((a+c)/2)))
 def bang(a,b,c,d): return math.degrees(math.atan2((d-b)*math.cos(math.radians((a+c)/2)),c-a))%360
 def cha(a,b): return (b-a+540)%360-180
-MUGE={'지하철역':9,'시장':8,'학교':6,'공공기관':6,'문화시설':5,'관광명소':5,'병원':4}
-BBAEM=re.compile('우편취급국|문고|연구원|소극장|의원|치과|한의원|주차장|협회|조합|사무소$|산부인과')
+MUGE={'지하철역':9,'시장':8,'네거리':7.5,'학교':6,'공공기관':6,'문화시설':5,'관광명소':5,'병원':4}
+BBAEM=re.compile('우편취급국|문고|연구원|소극장|의원|치과|한의원|주차장|협회|조합|사무소$|산부인과|치안센터')
 DEOHAL=[('경동시장','시장',37.579031,127.0391)]   # 지도 자료에 자리가 어긋난 이름난 곳 — 주소(고산자로36길 3)로 바로잡음
 def raendeu(la,lo):   # 길목 둘레에서 떠올릴 수 있는 곳
     c={}
@@ -30,6 +30,9 @@ def raendeu(la,lo):   # 길목 둘레에서 떠올릴 수 있는 곳
             c[n.replace(' ','')]=(n,g,float(r['lat']),float(r['lon']))
     for r in mut('yeok.php',a='gakkaun',lat=round(la,5),lon=round(lo,5)).get('rows') or []:
         if float(r.get('m') or 9e9)<=1200: c[r['ireum']]=(r['ireum'],'지하철역',float(r['lat']),float(r['lon']))
+    for r in mut('jeom.php',a='jangso',q='사거리',lat=round(la,5),lon=round(lo,5)).get('rows') or []:
+        n=r['ireum'].replace(' ','')
+        if re.fullmatch(r'[가-힣]{2,10}사거리',n): c[n]=(n,'네거리',float(r['lat']),float(r['lon']))
     for n,g,a,o in DEOHAL: c[n]=(n,g,a,o)
     l=[(n,g,a,o,geori(la,lo,a,o)) for n,g,a,o in c.values()]
     # 같은 이름이 겹치면(박물관 둘) 하나로 — 한 이름이 다른 이름을 품으면 긴 쪽만
@@ -84,9 +87,9 @@ def butyeo(g,mal=lambda *a:None):
         cd=sorted(raendeu(a,o),key=lambda x:(-MUGE[x[1]],x[4]))[:14]; best={}
         for n,gg,la,lo,jik in cd:
             b=gil_bang(a,o,la,lo)
-            if not b or b[1]>max(jik*1.45,jik+60) or b[2]>70: continue
+            if not b or b[1]>max(jik*1.45,jik+100) or b[2]>70: continue
             k=min(range(len(ga)),key=lambda q:abs(cha((h+ga[q]['si']*30)%360,b[0]))); e=abs(cha((h+ga[k]['si']*30)%360,b[0]))
-            if e>40 or abs(cha((h+ga[k]['si']*30)%360,bang(a,o,la,lo)))>55: continue   # 그 길 쪽에 정말 있는 것만
+            if e>40 or abs(cha((h+ga[k]['si']*30)%360,bang(a,o,la,lo)))>40: continue   # 그 길 쪽에 정말 있는 것만
             if re.search(r'\d+(번|가)?길$',ga[k]['gil']) and b[1]>(400 if gg=='지하철역' else 550): continue   # 좁은 골목에 먼 곳을 붙이지 않음
             if any(n[:3] in (g.get(w) or '') and geori(a,o,P[z]['lat'],P[z]['lon'])<45 for w,z in (('from',0),('to',-1))): continue   # 이미 와 있는 곳
             jum=MUGE[gg]-b[1]/150
