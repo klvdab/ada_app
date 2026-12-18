@@ -142,8 +142,9 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
         jindoMutneun = true
         let r = room
         let naK = JabongDaegi.shared.k
+        let ieo = iEojim   // 2.508.0 (이사장님 12-18 14시 50분) 연결된 때부터 실적 장부에 셈
         Task {
-            let d = try? await Tongsin.shared.getSae(self.REL, ["a": "jindo", "room": r, "k": naK])
+            let d = try? await Tongsin.shared.getSae(self.REL, ["a": "jindo", "room": r, "k": naK, "ieo": ieo ? "1" : "0"])
             await MainActor.run {
                 self.jindoMutneun = false
                 guard r == self.room, self.tonghwaJung, let d = d,

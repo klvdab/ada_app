@@ -248,6 +248,12 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         d.set(kyeojim, forKey: "jb.daegiOn")
     }
 
+    /// 2.508.0 (이사장님 12-18 14시 50분) 내 봉사 실적 — 서버 실적 장부에서
+    func naeSiljeok() async -> String {
+        guard let dt = try? await Tongsin.shared.getSae(REL, ["a": "naesiljeok", "k": k]), let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else { return "통신이 닿지 않아 실적을 읽지 못했습니다. 잠시 뒤 다시 눌러 주십시오." }
+        return (j["mal"] as? String) ?? (j["msg"] as? String) ?? "실적을 읽지 못했습니다."
+    }
+
     /// 정한 시간이 아니어도 2시간 동안 받기
     func jigeumBatgi() async { await ttaeNoki(jigeum: Date().timeIntervalSince1970 + 7200, swim: 0) }
     /// 자원봉사·해설 요청만 오늘 자정까지 쉬기 — 가족·지인은 그대로 울림
@@ -634,6 +640,12 @@ struct JbHamkkeView: View {
                             Button("오늘은 쉬기 — 자원봉사와 해설 요청만 쉬고 가족·지인은 울립니다") { il("오늘 자정까지 쉽니다. 가족·지인의 요청은 그대로 울립니다.") { await g.oneulSwigi() } }.buttonStyle(KeunDanchu()).disabled(hal).accessibilityInputLabels(["오늘은 쉬기"])
                         }
                     }
+                }
+                if !cheoeum && (g.yHaebong || g.yHaeseolsa) {
+                    Button("내 영상통화 봉사 실적 듣기") {
+                        hal = true
+                        Task { let m = await g.naeSiljeok(); await MainActor.run { hal = false; allyeo(m) } }
+                    }.buttonStyle(KeunDanchu()).disabled(hal)
                 }
                 Text("받으실 역할").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 chek("전체 허락 — 아래 세 가지 모두", Binding(get: { gajok && haebong && haeseolsa }, set: { gajok = $0; haebong = $0; haeseolsa = $0 }))

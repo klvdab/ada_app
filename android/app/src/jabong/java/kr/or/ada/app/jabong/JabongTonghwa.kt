@@ -179,8 +179,9 @@ object JabongTonghwa {
         jindoMutneun = true
         val r = room
         val naK = JabongDaegi.k
+        val ieo = if (iEojim) "1" else "0"   // 2.508.0 (이사장님 12-18 14시 50분) 연결된 때부터 실적 장부에 셈
         il.execute {
-            val t = JbTongsin.getText(REL, mapOf("a" to "jindo", "room" to r, "k" to naK), 8000)
+            val t = JbTongsin.getText(REL, mapOf("a" to "jindo", "room" to r, "k" to naK, "ieo" to ieo), 8000)
             val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
                 jindoMutneun = false

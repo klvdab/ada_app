@@ -265,6 +265,16 @@ object JabongDaegi {
             ?.putString("jb.daegiKind", if (hs) "haeseolsa" else if (hb) "haebong" else "")?.putBoolean("jb.daegiOn", g || hb || hs)?.apply()
     }
 
+    /** 2.508.0 (이사장님 12-18 14시 50분) 내 봉사 실적 — 서버 실적 장부에서 */
+    fun naeSiljeok(kkeut: (String) -> Unit) {
+        val kk = k
+        il.execute {
+            val t = JbTongsin.getText(REL, mapOf("a" to "naesiljeok", "k" to kk))
+            val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
+            main.post { kkeut(if (j == null) "통신이 닿지 않아 실적을 읽지 못했습니다. 잠시 뒤 다시 눌러 주십시오." else j.optString("mal", "").ifEmpty { j.optString("msg", "실적을 읽지 못했습니다.") }) }
+        }
+    }
+
     /** 정한 시간이 아니어도 2시간 동안 받기 */
     fun jigeumBatgi(kkeut: () -> Unit) = ttaeNoki(System.currentTimeMillis() / 1000 + 7200, 0L, kkeut)
     /** 자원봉사·해설 요청만 오늘 자정까지 쉬기 — 가족·지인은 그대로 울림 */
