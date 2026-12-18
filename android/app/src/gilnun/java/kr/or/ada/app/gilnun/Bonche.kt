@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.505.0"
+    var pan = "2.506.0"
         private set
-    const val bild = "261218-A124"
+    const val bild = "261218-A125"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,12 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.506.0", "261218-A125", "2026-12-18", listOf(
+            "★가족·지인 등록을 전화번호 뒷자리 4개로(이사장님 12-18 「번호를 또 주고 받고 하는게 시각장애인 분들은 다 어려워」, 승인 11시 37분) — 길눈에 이름과 전화번호를 적고, 받는 분이 길눈 점지도에서 본인 뒷자리 4개를 넣으면, 길눈이 맞는 분인지 한 번 여쭈어 「예」로 연결. 세 자리 연결 번호는 거둠",
+            "뒷자리 4개만 협회 서버에 사흘까지 두고 연결되면 지움. 폰을 바꾸신 분은 이름을 눌러 다시 연결하기",
+            "★선희 목소리를 길눈을 쓰시는 모든 분께(이사장님 승인 12-18) — 마이크로소프트 정식 열쇠, 무료 한도 안에서. 한도를 넘거나 늦으면 같은 말을 폰 목소리로",
+            "도움말 「가족·지인 명단 — 전화번호로 등록」·「길눈 목소리 — 마이크로소프트 선희」·「설정 탭 차례」 고침"
+        )),
         Gochim("2.505.0", "261218-A124", "2026-12-18", listOf(
             "★나만의 길(이사장님 결정 12-18) — 길손이 그린 길·나만의 점지도·말로 그린 실내 길을 한 이름으로. 설정 탭 단추나 「나만의 길 시작」으로 그리고, 「여기 계단」으로 표시, 「도착」이면 이름을 여쭙고 이 폰에 담음. 「나만의 길에서 약국 가자」로 따라 걷기",
             "원본은 본인만 — 나누기를 고르실 때만 양 끝 20미터와 이름·날짜·보폭을 뺀 공개본을 만들어 먼저 읽어 드리고 「예」 뒤에 올림(12-09 「늘 공개」를 바꿈). 나눈 것은 거두지 않음",

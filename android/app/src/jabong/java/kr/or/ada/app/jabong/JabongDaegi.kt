@@ -65,7 +65,7 @@ object JabongDaegi {
     /** 긴급통화 받지 않기를 고르심 */
     val geobu: Boolean get() = d?.getBoolean("jb.geobu", false) ?: false
     /** 나스 대기에 올릴 갈래와 이름 — 봉사 역할이 없으면 가족·지인(jiin)으로 */
-    private val daegiKind: String get() = if (kind.isEmpty()) (if (gajok.isEmpty()) "" else "jiin") else kind
+    private val daegiKind: String get() = if (kind.isEmpty()) (if (gajok.isEmpty() && !gajokGidarim) "" else "jiin") else kind
     private val daegiWho: String get() = byeol.ifEmpty { gajokIreum }
     /** 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 받기·거절 때 나스에 알릴 내 이름 — 아이폰과 같게, 비었으면 "자봉" */
     private val batneunIreum: String get() = daegiWho.ifEmpty { "자봉" }
@@ -76,17 +76,19 @@ object JabongDaegi {
     fun gajokDeungrok(beonho: String, ireum: String, kkeut: (String?) -> Unit) {
         val b = beonho.filter { it.isDigit() }
         val nm = ireum.trim()
-        if (b.length != 3 && b.length != 6) { kkeut("연결 번호 세 자리를 넣어 주십시오."); return }
+        if (b.length != 4 && b.length != 3) { kkeut("내 전화번호 뒷자리 4개를 넣어 주십시오."); return }   // 세 자리는 옛 판 길눈이 준 번호
+        val dwi = b.length == 4
         if (nm.isEmpty()) { kkeut("길손님이 부르실 내 이름을 적어 주십시오."); return }
         val kk = k
         il.execute {
-            val t = JbTongsin.getText("/eyec/jiin.php", mapOf("a" to "ieum", "beonho" to b, "name" to nm, "k" to kk))
+            val t = JbTongsin.getText("/eyec/jiin.php", if (dwi) mapOf("a" to "ieum4", "dwi" to b, "name" to nm, "k" to kk) else mapOf("a" to "ieum", "beonho" to b, "name" to nm, "k" to kk))
             val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
                 if (j == null) { kkeut("통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."); return@post }
                 if (!j.optBoolean("ok", false)) { kkeut(j.optString("error", "").ifEmpty { "등록을 마치지 못했습니다." }); return@post }
                 val who = j.optString("who", "").ifEmpty { "길손님" }
-                val l = gajok.toMutableList(); if (who !in l) l.add(who)
+                val l = gajok.toMutableList(); if (!dwi && who !in l) l.add(who)
+                if (dwi) gajokGidarimNoki(true)
                 d?.edit()?.putString("jb.gajok", JSONArray(l).toString())?.putString("jb.gajokIreum", nm)
                     ?.putBoolean("jb.daegiOn", true)?.putBoolean("jb.geobu", false)?.apply()
                 daegiAllim(true) {
@@ -95,6 +97,49 @@ object JabongDaegi {
                     byeonhwa?.invoke()
                     kkeut(null)
                 }
+            }
+        }
+    }
+
+    // MARK: 2.506.0 (261218, 이사장님 승인 12-18 11시 37분, 아이폰과 같음) 길손님의 「예」 기다리기 — 10초마다, 사흘까지
+    /** 전화번호 뒷자리로 청해 두고 길손님의 「예」를 기다리는 중 */
+    val gajokGidarim: Boolean get() = (d?.getLong("jb.gajokGidarim", 0L) ?: 0L) > 0L
+    /** 길손님이 「예」 하셨을 때 화면에 띄울 글 */
+    var gajokDoem = ""
+        private set
+    private var gajokMajimak = 0L
+
+    private fun gajokGidarimNoki(on: Boolean) {
+        d?.edit()?.putLong("jb.gajokGidarim", if (on) System.currentTimeMillis() else 0L)?.apply()
+        if (on) { gajokDoem = ""; gajokSalpigi() }
+    }
+
+    /** 알림 칸의 자봉이 부름을 살필 때 함께 부름 */
+    fun gajokSalpigi() {
+        if (!gajokGidarim || System.currentTimeMillis() - gajokMajimak < 10_000) return
+        gajokMajimak = System.currentTimeMillis()
+        val kk = k
+        il.execute {
+            val t = JbTongsin.getText("/eyec/jiin.php", mapOf("a" to "ieum4_bogi", "k" to kk), 8000)
+            val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
+            if (j == null || !j.optBoolean("ok", false)) return@execute
+            val a = j.optJSONArray("who") ?: JSONArray()
+            val who = (0 until a.length()).map { a.optString(it) }
+            main.post {
+                if (!gajokGidarim) return@post
+                var sae = who.filter { it !in gajok }
+                if (sae.isEmpty() && who.size > (d?.getInt("jb.gajokSu", 0) ?: 0)) sae = listOf(who.last())   // 이름이 같은 두 분
+                val e = d?.edit()?.putInt("jb.gajokSu", who.size)
+                if (who.isNotEmpty()) e?.putString("jb.gajok", JSONArray(who.distinct()).toString())
+                if (j.optInt("gidarim", 0) == 0 || System.currentTimeMillis() - (d?.getLong("jb.gajokGidarim", 0L) ?: 0L) > 259_200_000L) e?.putLong("jb.gajokGidarim", 0L)
+                e?.apply()
+                if (sae.isNotEmpty()) {
+                    gajokDoem = sae.distinct().joinToString(", ") { "$it 님" } + "과 연결되었습니다. 영상통화를 요청하시면 이 폰이 전화처럼 울립니다."
+                    Sori.mal(gajokDoem)
+                    Girok.namgi("jabong_gajok_doem", mapOf("android" to true))
+                    daegiAllim(kyeojim)
+                }
+                byeonhwa?.invoke()
             }
         }
     }
@@ -227,6 +272,7 @@ object JabongDaegi {
     @Volatile private var salpineun = false
 
     fun bureumSalpigi() {
+        gajokSalpigi()
         if (!kyeojim || salpineun) return
         // 10분마다 대기를 새로 알림 — 나스가 나를 잊지 않게
         if (System.currentTimeMillis() - majimakDaegi > 10 * 60 * 1000L) daegiAllim(true)

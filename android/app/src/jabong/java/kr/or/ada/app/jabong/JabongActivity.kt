@@ -785,6 +785,8 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
         }
         boinBeon = allimBeon
         val g = JabongDaegi
+        if (g.gajokDoem.isNotEmpty()) t.geul(g.gajokDoem, true)
+        else if (g.gajokGidarim) t.geul("길손님의 확인을 기다리고 있습니다. 길손님이 길눈에서 예를 누르시면 연결됩니다.", true)
         if (g.geobu && !gochim) {
             t.geul("영상통화를 받지 않기로 하셨습니다. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.", true)
             t.danchu("마음이 바뀌면 — 영상통화 받기 시작") { geobuPulgi(t) }
@@ -795,7 +797,7 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
             t.pyeolchigi("더 보기", deo) { deo = !deo }
             if (deo) {
                 if (g.kind.isNotEmpty()) t.danchu(if (g.yagan) "밤에도 받기 — 켜져 있음, 누르면 끔" else "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi(t) }
-                t.danchu("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
+                t.danchu("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
                 t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
                 t.danchu("영상통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
                 t.danchu("배터리 아끼기에서 자봉 빼기 — 화면이 꺼져도 늦지 않게 울리도록") { t.baeteoriYeojjum() }
@@ -803,16 +805,16 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
         } else if ((g.kind.isNotEmpty() || g.gajok.isNotEmpty()) && !g.kyeojim && !gochim) {
             t.geul("지금은 쉬는 중입니다. 영상통화가 울리지 않습니다.", true)
             t.danchu("다시 함께하기 — 영상통화 받기") { swigi(t, false) }
-            t.danchu("가족·지인으로 받기 — 연결 번호 넣기") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
+            t.danchu("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
             t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
             t.danchu("영상통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
         } else {
             t.geul("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.")
             t.danchu((if (kind == "haebong") "고름 — " else "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = ""; t.dasiGeurigi() }
             t.danchu((if (kind == "haeseolsa") "고름 — " else "") + "현장영상해설사로 받기 — 협회 해설사") { kind = "haeseolsa"; hwagin = ""; t.dasiGeurigi() }
-            t.danchu((if (kind == "gajok") "고름 — " else "") + "가족·지인으로 받기 — 길손님께 연결 번호를 받으신 분") { kind = "gajok"; t.dasiGeurigi() }
+            t.danchu((if (kind == "gajok") "고름 — " else "") + "가족·지인으로 받기 — 길눈을 쓰시는 분의 가족이나 지인") { kind = "gajok"; t.dasiGeurigi() }
             if (kind == "gajok") {
-                t.ipryeok("연결 번호 세 자리 — 길손님께 받으신 번호", beonho, InputType.TYPE_CLASS_NUMBER) { beonho = it }
+                t.ipryeok("내 휴대전화 번호 뒷자리 4개", beonho, InputType.TYPE_CLASS_NUMBER) { beonho = it }
                 t.ipryeok("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", gajokIreum, InputType.TYPE_CLASS_TEXT) { gajokIreum = it }
                 t.danchu("가족·지인으로 등록하기") { gajokDeungrok(t) }
             } else {
@@ -858,7 +860,8 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
                     allyeo(t, why)
                 } else {
                     gochim = false
-                    allyeo(t, "등록되었습니다. ${JabongDaegi.gajok.lastOrNull() ?: "길눈"} 님이 화상통화를 요청하시면 이 폰이 전화처럼 울립니다.")
+                    if (beonho.filter { it.isDigit() }.length == 4) allyeo(t, "길손님께 청했습니다. 길손님이 길눈에서 예를 누르시면 연결되고, 알려 드리겠습니다.")
+                    else allyeo(t, "등록되었습니다. ${JabongDaegi.gajok.lastOrNull() ?: "길눈"} 님이 화상통화를 요청하시면 이 폰이 전화처럼 울립니다.")
                     t.baeteoriYeojjum()
                 }
             }
@@ -1739,7 +1742,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "영상통화 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 지도로 열기를 누르시면 카카오맵에 길손이로 표시됩니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             // 261019 이사장님 승인 「1」 — 실제 시간(100초·30초·45초)에 맞춤, 겹친 100초 말을 하나로
             "영상통화 — 거절과 끊김" to "울리는 영상통화를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 연결되지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 영상통화 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
-            "가족·지인으로 받기 — 연결 번호" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에서 연결 번호 받기를 누르면 세 자리 숫자가 나옵니다. 이 번호를 전화로 불러 받으십시오. 번호는 30분 동안만 쓰입니다. 자봉 앱 그리기 탭, 영상통화 받기에서 가족·지인으로 받기를 고르고, 연결 번호와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르시면 끝입니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
+            "가족·지인으로 받기 — 내 전화번호 뒷자리로 등록" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에 내 이름과 휴대전화 번호를 적어 두셔야 합니다. 그다음 길눈 점지도 앱 그리기 탭, 영상통화 받기에서 가족·지인으로 받기를 고르고, 내 휴대전화 번호 뒷자리 4개와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르십시오. 길손님이 길눈에서 예를 누르시면 연결되고, 이 앱이 연결되었다고 알려 드립니다. 번호를 불러 드리거나 받으실 일은 없습니다. 길손님이 적어 두신 때부터 사흘 안에 넣으시면 됩니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
             "영상통화 받지 않기" to "점지도만 그려 주시고 통화는 원치 않으시면, 영상통화 받기 화면의 영상통화 받지 않기(처음이면 영상통화는 받지 않겠습니다)를 누르십시오. 어떤 요청도 울리지 않고, 알림 칸의 자봉도 살피기를 멈춥니다. 점지도 그리기는 그대로 쓰십니다. 마음이 바뀌시면 같은 화면의 영상통화 받기 시작을 누르시면 됩니다.",
             "영상통화 받기 — 알림 칸의 자봉" to "안드로이드에서는 영상통화를 받는 동안 알림 칸에 자봉 — 영상통화를 받고 있습니다가 떠 있습니다. 이것이 5초마다 나스에 길손님의 부름이 왔는지 살핍니다. 알림 칸의 자봉을 지우거나 배터리 아끼기가 자봉을 재우면 늦게 울리거나 울리지 않을 수 있으니, 함께하겠습니다 때 여쭙는 배터리 창에서 허용을 눌러 주십시오. 다시 여시려면 영상통화 받기 화면의 더 보기 안에 배터리 아끼기에서 자봉 빼기가 있습니다. 폰을 껐다 켜셔도 저절로 다시 기다립니다. 2.32.0부터는 15분마다 자봉이 스스로 기다림을 살펴 꺼져 있으면 다시 켜고, 최근 앱 목록에서 자봉을 밀어 닫으셔도 기다림은 이어 갑니다. 받기를 켜 두셨는데 배터리 사용 제한에 걸려 있으면 앱을 열 때 하루 한 번 허용 창을 띄워 드립니다. 갤럭시에서는 설정, 애플리케이션, 자봉, 배터리에서 「제한 없음」을 고르셔도 됩니다.",
             "통화 화면" to "받으시면 탭 위에 통화 화면이 덮입니다. 맨 위에 지금 형편, 그 아래 길손님의 목적지, 길손님 카메라 화면, 맨 아래에 통화 마치기 단추가 있습니다. 연결되면 톡백으로 한 번 알려 드리고, 통화 중에는 자봉 말소리를 내지 않습니다. 이어폰이 없으면 스피커로 들립니다. 폰의 뒤로 동작을 하셔도 통화를 마칩니다. 15초 넘게 도와주시면 마칠 때 고맙다는 말씀을 드립니다.",

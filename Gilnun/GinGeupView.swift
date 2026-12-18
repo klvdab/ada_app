@@ -117,48 +117,36 @@ struct JiinGoreugiView: View {
     }
 }
 
-/// 가족·지인 명단 — 2.42.0 이음 번호로 등록(자봉 앱), 빼기. 예전 초대 주소 방식은 감춤(yetBangsik)
+/// 가족·지인 명단 — 2.506.0 전화번호 뒷자리 4개로 등록하고 길손님이 「예」로 마침(이사장님 승인 12-18), 빼기. 세 자리 연결 번호와 초대 주소는 거둠
 struct JiinMyeongdanView: View {
     @ObservedObject private var jiin = Jiin.shared
     @ObservedObject private var gg = GinGeup.shared   // 2.70.0 내 이름 칸
     @State private var ireum = ""
     @State private var tel = ""
     @State private var allim = ""
-    @State private var saero: JiinSaram?
-    @State private var saeroTel = ""
-    // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 이음 번호와 등록 살피기는 Jiin 이 쥠(화면을 떠나도 30분)
     @AccessibilityFocusState private var beonhoChojeom: Bool
-    /// 예전 방식(초대 주소를 문자·카톡으로 보내기) — 지우지 않고 감춤(이사장님 2026-10-04 "주소를 보내 연결하는 건 어려운 일")
-    private static let yetBangsik = false
-
-    private var beonhoMal: String {
-        let ttuim = jiin.beonho.map { String($0) }.joined(separator: " ")
-        return "연결 번호 \(ttuim). 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 영상통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
-    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if jiin.beonhoSalda {
-                    Button(beonhoMal + " — 다시 듣기") { SoriEngine.shared.mal(beonhoMal + ".") }
-                        .buttonStyle(KeunDanchu())
-                        .accessibilityFocused($beonhoChojeom)
-                    Button("새 연결 번호 받기") { beonhoBatgi() }
-                        .buttonStyle(KeunDanchu())
-                } else {
-                    Button("연결 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi() }
-                        .buttonStyle(KeunDanchu())
+                // 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 번호를 주고받지 않고 전화번호 뒷자리 4개로 — 청하신 분이 있으면 맨 위에서 여쭘
+                ForEach(jiin.mokrok.filter { !$0.cheong.isEmpty }) { s in
+                    ForEach(s.cheong, id: \.r) { c in
+                        Button("예 — \(c.name)라고 적으신 분이 \(s.name) 님이 맞습니다. 연결합니다") { heorak(s, c, true) }
+                            .buttonStyle(KeunDanchu()).accessibilityFocused($beonhoChojeom)
+                        Button("아니요 — \(c.name)라고 적으신 분은 모르는 분입니다") { heorak(s, c, false) }
+                            .buttonStyle(KeunDanchu())
+                    }
                 }
                 if !allim.isEmpty { Text(allim).font(.title3) }
-                if !jiin.deungrokAllim.isEmpty { Text(jiin.deungrokAllim).font(.title3) }
+                TextField("더하실 분 이름 — 보기: 큰딸", text: $ireum).textFieldStyle(.roundedBorder).font(.title3).submitLabel(.done)
+                TextField("그분 휴대전화 번호 — 뒷자리 4개만 확인에 쓰고 나머지는 이 폰에만 담깁니다", text: $tel).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.phonePad)
+                Button("가족·지인 더하기") { mandeulgi() }.buttonStyle(KeunDanchu())
                 // 2.70.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14)
                 TextField("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", text: $gg.naIrum)
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)
                     .submitLabel(.done)
-                if JiinMyeongdanView.yetBangsik {
-                    yetHwamyeon
-                }
                 // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 몇 분인지와 열 분 한도
                 if jiin.bulreoom {
                     Text("등록된 분 \(jiin.mokrok.count)분, 열 분까지").font(.title3)
@@ -186,38 +174,20 @@ struct JiinMyeongdanView: View {
             .padding()
         }
         .sokHwamyeon("가족·지인 명단")
-        .task { await jiin.bureogi() }
+        .task {
+            await jiin.bureogi()
+            // 아직 연결되지 않은 분은 이 화면을 여실 때마다 사흘을 새로 엶
+            for s in jiin.mokrok where !s.badeum && !Jiin.dwiNet(jiin.tel(s.id)).isEmpty { await jiin.dwiYeolgi(s); jiin.gidarimKyeogi() }
+            if jiin.mokrok.contains(where: { !$0.cheong.isEmpty }) { beonhoChojeom = true }
+        }
     }
 
-    /// 예전 초대 주소 방식 화면 — 감춰 둠
-    @ViewBuilder private var yetHwamyeon: some View {
-        if let s = saero {
-            Text("\(s.name) 님을 만들었습니다. 아래 초대 주소를 그 분께 보내십시오.").font(.title3)
-            ShareLink(item: Jiin.chodaeJuso(s.k)) { Text("다른 앱으로 초대 주소 보내기") }.buttonStyle(KeunDanchu())
-        }
-        TextField("이름", text: $ireum).textFieldStyle(.roundedBorder).font(.title3)
-        TextField("전화번호 — 폰 안에만 담깁니다", text: $tel).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.phonePad)
-        Button("이 사람 만들기") { mandeulgi() }.buttonStyle(KeunDanchu())
-    }
-
-    /// 이음 번호 받기 — 받은 뒤 30분 동안 Jiin 이 5초마다 명단을 살펴 새로 등록하신 분을 알려 드림
-    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 열 분이 차 있으면 번호를 청하지 않고 알려 드림
-    private func beonhoBatgi() {
-        if jiin.bulreoom && jiin.mokrok.count >= Jiin.HANDO_SU {
-            allim = Jiin.gadeukMal
-            SoriEngine.shared.mal(Jiin.gadeukMal)
-            return
-        }
-        allim = "연결 번호를 받고 있습니다."
+    private func heorak(_ s: JiinSaram, _ c: JiinCheong, _ ye: Bool) {
         Task {
-            let (b, e) = await jiin.ieumBeonho()
+            let t = await jiin.heorak(s, c, ye)
             await MainActor.run {
-                guard let b = b else { allim = e; SoriEngine.shared.mal(e); return }
-                jiin.beonhoNoki(b)
-                allim = ""
-                SoriEngine.shared.mal(beonhoMal + ".")
-                beonhoChojeom = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { beonhoChojeom = true }
+                allim = t ?? (ye ? "\(s.name) 님과 연결되었습니다. 이제 영상통화에서 \(s.name) 님을 고르시면 그분 폰이 울립니다." : "연결하지 않았습니다.")
+                SoriEngine.shared.mal(allim)
             }
         }
     }
@@ -225,31 +195,26 @@ struct JiinMyeongdanView: View {
     private func mandeulgi() {
         let nm = ireum.trimmingCharacters(in: .whitespaces)
         guard !nm.isEmpty else { allim = "이름을 적어 주십시오."; SoriEngine.shared.mal(allim); return }
-        allim = "만들고 있습니다."
         let t = tel
+        let d = Jiin.dwiNet(t)
+        guard !d.isEmpty else { allim = "그분 휴대전화 번호를 모두 적어 주십시오."; SoriEngine.shared.mal(allim); return }
+        guard jiin.mokrok.count < Jiin.HANDO_SU else { allim = Jiin.gadeukMal; SoriEngine.shared.mal(allim); return }
+        allim = "더하고 있습니다."
         Task {
             let (s, k) = await jiin.mandeulgi(nm, t)
             await MainActor.run {
                 if let s = s {
-                    saero = s
-                    saeroTel = t.filter { "0123456789+".contains($0) }
                     ireum = ""
                     tel = ""
-                    allim = ""
-                    SoriEngine.shared.mal("\(s.name) 님을 만들었습니다. 초대 주소를 보내십시오.")
+                    jiin.gidarimKyeogi()
+                    allim = "\(s.name) 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 영상통화 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 \(Jiin.ttuim(d))를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
+                    SoriEngine.shared.mal(allim)
                 } else {
                     allim = k
                     SoriEngine.shared.mal(k)
                 }
             }
         }
-    }
-
-    /// 문자 앱 열기 — 아이폰은 물음표가 아니라 앰퍼샌드(2026-08-27 여주에서 겪음)
-    private func munja(_ s: JiinSaram, _ t: String) {
-        let geul = "\(s.name)님, 제가 앞이 보이지 않을 때 도움을 청하면 이 주소로 알려 드립니다. 한 번만 열어서 받겠습니다를 눌러 주십시오. " + Jiin.chodaeJuso(s.k).absoluteString
-        let body = geul.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let u = URL(string: "sms:\(t)&body=\(body)") { UIApplication.shared.open(u) }
     }
 }
 
@@ -268,6 +233,17 @@ struct JiinSaramView: View {
                 Text(s.badeum ? "받겠다고 하셨습니다." : "아직 받겠다고 하지 않으셨습니다.")
                     .font(.title3)
                     .accessibilityFocused($chojeom)
+                if !s.badeum, !Jiin.dwiNet(jiin.tel(s.id)).isEmpty {
+                    Text("\(s.name) 님이 길눈 점지도 앱에서 본인 전화번호 뒷자리 \(Jiin.ttuim(Jiin.dwiNet(jiin.tel(s.id))))를 넣으시면, 길눈이 맞는 분인지 여쭙습니다.").font(.title3)
+                } else if s.badeum, !Jiin.dwiNet(jiin.tel(s.id)).isEmpty {
+                    Button("그분이 폰을 바꾸셨으면 — 전화번호 뒷자리로 다시 연결하기") {
+                        Task {
+                            let ok = await jiin.dwiYeolgi(s); if ok { jiin.gidarimKyeogi() }
+                            await MainActor.run { SoriEngine.shared.mal(ok ? "다시 열었습니다. 새 폰의 길눈 점지도 앱에서 전화번호 뒷자리를 넣으시면 여쭙겠습니다. 그때까지는 예전 폰이 울립니다." : "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오.") }
+                        }
+                    }
+                    .buttonStyle(KeunDanchu())
+                }
                 TextField("부르는 이름 — 별명, 쉼표로 나누어 여럿", text: $byeolGeul)
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)

@@ -78,8 +78,11 @@ object NasMoksori {
         main.postDelayed({ kkaeugi() }, 2000)
     }
 
-    /** 애저 정식 열쇠를 넣기 전에는 나스 음악 열쇠가 있는 폰에서만 */
-    fun yeollim(c: Context? = ctx): Boolean {
+    /** 2.506.0 (261218, 이사장님 승인 12-18 11시 37분, 아이폰과 같음) 마이크로소프트 정식 열쇠(12-18)로 길눈을 쓰시는 모든 분께 엶 */
+    fun yeollim(c: Context? = ctx): Boolean = (c ?: ctx) != null
+
+    /** 자주 한 말을 켤 때 미리 받아 두는 일은 협회 폰(나스 음악 열쇠)에서만 — 모든 폰이 하면 무료 한도를 금세 다 씀 */
+    private fun miriBatgi(c: Context? = ctx): Boolean {
         val cc = c ?: return false
         return Yeolsoe.eumakTk(cc).isNotEmpty()   // 2.7.0 통합 — 나스 음악 열쇠는 한 도우미로(옛 gilnun_bangsong 도 읽음)
     }
@@ -262,7 +265,7 @@ object NasMoksori {
             }
         }
         // 2.38.0 늘 하는 말·자주 하는 말을 하나씩 차례로 받아 담음(나스가 몰리지 않게)
-        val ls = (neulMal + jajuMal()).distinct().filter { it !in daehwaMalMok }
+        val ls = (neulMal + (if (miriBatgi()) jajuMal() else emptyList())).distinct().filter { it !in daehwaMalMok }
         dwi.execute {
             var n = 0
             for (t in ls) {

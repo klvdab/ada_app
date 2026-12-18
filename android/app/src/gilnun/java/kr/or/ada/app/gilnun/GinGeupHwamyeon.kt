@@ -132,46 +132,47 @@ class JiinGoreugiHwamyeon : Hwamyeon("가족·지인 고르기") {
     }
 }
 
-/** 가족·지인 명단 — 2.11.0 이음 번호로 등록(자봉 앱). 등록된 분을 누르시면 빼기. 예전 초대 주소 방식은 감춤(yetBangsik) */
+/** 가족·지인 명단 — 2.506.0 (261218, 이사장님 승인 12-18 11시 37분, 아이폰과 같음) 전화번호 뒷자리 4개로 등록하고 길손님이 「예」로 마침. 세 자리 연결 번호와 초대 주소는 거둠 */
 class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
     private var ireum = ""
     private var tel = ""
     private var allim = ""
-    private var saero: JiinSaram? = null
-    private var saeroTel = ""
     private var bureum = false
     private var mandeuneun = false
     private var sijak = 0
     private var chojeomHal = false
     private var chojeomJul: View? = null
-    private var beonho = ""
-    private var beonhoTtae = 0L
-    private var bonIds = setOf<String>()
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private var salpimR: Runnable? = null
-
-    private fun beonhoMal(): String =
-        "연결 번호 ${beonho.toList().joinToString(" ")}. 30분 안에 가족이나 지인에게 불러 주십시오. 그분이 자봉 앱의 그리기 탭, 영상통화 받기, 가족·지인으로 받기에서 이 번호와 부르실 이름을 넣으시면 등록됩니다"
 
     override fun chaeugi(t: GilnunActivity) {
         chojeomJul = null
         if (!bureum) {
             bureum = true
-            Jiin.bureogi { bonIds = Jiin.mokrok.map { it.id }.toSet(); if (t.wiHwamyeon === this) t.dasiGeurigi() }
+            Jiin.bureogi {
+                // 아직 연결되지 않은 분은 이 화면을 여실 때마다 사흘을 새로 엶
+                for (s in Jiin.mokrok) if (!s.badeum && Jiin.dwiNet(Jiin.tel(s.id)).isNotEmpty()) Jiin.dwiYeolgi(s)
+                if (Jiin.mokrok.any { it.cheong.isNotEmpty() }) chojeomHal = true
+                if (t.wiHwamyeon === this && ireum.isEmpty() && tel.isEmpty()) t.dasiGeurigi()
+            }
         }
-        if (beonho.isNotEmpty() && System.currentTimeMillis() - beonhoTtae < 1800_000L) {
-            val b = t.danchu(beonhoMal() + " — 다시 듣기") { Sori.mal(beonhoMal() + ".") }
-            if (chojeomHal) chojeomJul = b
-            t.danchu("새 연결 번호 받기") { beonhoBatgi(t) }
-        } else {
-            t.danchu("연결 번호 받기 — 가족·지인이 자봉 앱에 넣을 세 자리") { beonhoBatgi(t) }
+        // 청하신 분이 있으면 맨 위에서 여쭘
+        for (s in Jiin.mokrok) for (c in s.cheong) {
+            val b = t.danchu("예 — ${c.name}라고 적으신 분이 ${s.name} 님이 맞습니다. 연결합니다") { heorak(t, s, c, true) }
+            if (chojeomHal && chojeomJul == null) chojeomJul = b
+            t.danchu("아니요 — ${c.name}라고 적으신 분은 모르는 분입니다") { heorak(t, s, c, false) }
         }
         if (allim.isNotEmpty()) t.geul(allim, true)
+        val ei = t.ipryeok("더하실 분 이름 — 보기: 큰딸", false)
+        ei.setText(ireum)
+        ei.doAfterTextChanged { ireum = it?.toString() ?: "" }
+        val et = t.ipryeok("그분 휴대전화 번호 — 뒷자리 4개만 확인에 쓰고 나머지는 이 폰에만 담깁니다", false)
+        et.inputType = InputType.TYPE_CLASS_PHONE
+        et.setText(tel)
+        et.doAfterTextChanged { tel = it?.toString() ?: "" }
+        t.danchu(if (mandeuneun) "더하고 있습니다" else "가족·지인 더하기") { mandeulgi(t) }
         // 2.42.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14, 아이폰과 같은 자리)
         val ne = t.ipryeok("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", false)
         ne.setText(GinGeup.naIrum)
         ne.doAfterTextChanged { GinGeup.naIrum = it?.toString() ?: "" }
-        if (yetBangsik) yetHwamyeon(t)
         val l = Jiin.mokrok
         // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 몇 분인지와 열 분 한도
         if (Jiin.bulreoom) t.geul("등록된 분 ${l.size}분, 열 분까지", true)
@@ -189,62 +190,11 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
         }
     }
 
-    /** 예전 초대 주소 방식 — 지우지 않고 감춤(이사장님 2026-10-04 "주소를 보내 연결하는 건 어려운 일") */
-    private fun yetHwamyeon(t: GilnunActivity) {
-        val s0 = saero
-        if (s0 != null) {
-            t.geul("${s0.name} 님을 만들었습니다. 아래 초대 주소를 그 분께 보내십시오.", true)
-            if (saeroTel.isNotEmpty()) t.danchu("문자로 초대 주소 보내기 — ${s0.name} 님께") { munja(t, s0, saeroTel) }
-            t.danchu("다른 앱으로 초대 주소 보내기 — 카카오톡 등") { nanugi(t, s0) }
-        }
-        val ei = t.ipryeok("이름", false)
-        ei.setText(ireum)
-        ei.doAfterTextChanged { ireum = it?.toString() ?: "" }
-        val et = t.ipryeok("전화번호 — 폰 안에만 담깁니다", false)
-        et.inputType = InputType.TYPE_CLASS_PHONE
-        et.setText(tel)
-        et.doAfterTextChanged { tel = it?.toString() ?: "" }
-        t.danchu(if (mandeuneun) "만들고 있습니다" else "이 사람 만들기") { mandeulgi(t) }
-    }
-
-    /** 이음 번호 받기 — 받은 뒤 30분 동안 5초마다 명단을 살펴 새로 등록하신 분을 알려 드림 */
-    private fun beonhoBatgi(t: GilnunActivity) {
-        // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 열 분이 차 있으면 번호를 청하지 않고 알려 드림
-        if (Jiin.bulreoom && Jiin.mokrok.size >= Jiin.HANDO_SU) {
-            allim = Jiin.gadeukMal
-            Sori.mal(Jiin.gadeukMal)
-            t.dasiGeurigi()
-            return
-        }
-        allim = "연결 번호를 받고 있습니다."
-        t.dasiGeurigi()
-        Jiin.ieumBeonho { b, e ->
-            if (b == null) { allim = e; Sori.mal(e); if (t.wiHwamyeon === this) t.dasiGeurigi(); return@ieumBeonho }
-            beonho = b; beonhoTtae = System.currentTimeMillis(); allim = ""
-            bonIds = Jiin.mokrok.map { it.id }.toSet()
-            Sori.mal(beonhoMal() + ".")
-            chojeomHal = true
+    private fun heorak(t: GilnunActivity, s: JiinSaram, c: JiinCheong, ye: Boolean) {
+        Jiin.heorak(s, c, ye) { why ->
+            allim = why ?: if (ye) "${s.name} 님과 연결되었습니다. 이제 영상통화에서 ${s.name} 님을 고르시면 그분 폰이 울립니다." else "연결하지 않았습니다."
+            Sori.mal(allim)
             if (t.wiHwamyeon === this) t.dasiGeurigi()
-            salpimR?.let { main.removeCallbacks(it) }
-            val r = object : Runnable {
-                override fun run() {
-                    if (System.currentTimeMillis() - beonhoTtae > 1800_000L) return
-                    Jiin.bureogi { ok ->
-                        if (!ok) { main.postDelayed(this, 5000); return@bureogi }
-                        val sae = Jiin.mokrok.filter { it.id !in bonIds }
-                        bonIds = Jiin.mokrok.map { it.id }.toSet()
-                        if (sae.isNotEmpty()) {
-                            for (p in sae) { Sori.mal("${p.name} 님이 가족·지인으로 등록하셨습니다."); Girok.namgi("jiin_ieum_deungrok") }
-                            beonho = ""
-                            allim = sae.joinToString(" ") { "${it.name} 님이 등록하셨습니다." }
-                            val a = GinGeup.hwalseong?.get()
-                            if (a != null && a.wiHwamyeon === this@JiinMyeongdanHwamyeon) a.dasiGeurigi()
-                        } else main.postDelayed(this, 5000)
-                    }
-                }
-            }
-            salpimR = r
-            main.postDelayed(r, 5000)
         }
     }
 
@@ -257,68 +207,46 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
     private fun mandeulgi(t: GilnunActivity) {
         if (mandeuneun) return
         val nm = ireum.trim()
-        if (nm.isEmpty()) { allim = "이름을 적어 주십시오."; Sori.mal(allim); t.dasiGeurigi(); return }
+        val tl = tel
+        val dw = Jiin.dwiNet(tl)
+        val why = when {
+            nm.isEmpty() -> "이름을 적어 주십시오."
+            dw.isEmpty() -> "그분 휴대전화 번호를 모두 적어 주십시오."
+            Jiin.mokrok.size >= Jiin.HANDO_SU -> Jiin.gadeukMal
+            else -> ""
+        }
+        if (why.isNotEmpty()) { allim = why; Sori.mal(why); t.dasiGeurigi(); return }
         allim = ""
         mandeuneun = true
-        val tl = tel
         t.dasiGeurigi()
-        Sori.mal("만들고 있습니다.")
         Jiin.mandeulgi(nm, tl) { s, k ->
             mandeuneun = false
             if (s != null) {
-                saero = s
-                saeroTel = tl.filter { "0123456789+".indexOf(it) >= 0 }
                 ireum = ""
                 tel = ""
-                allim = ""
-                Sori.mal("${s.name} 님을 만들었습니다. 초대 주소를 보내십시오.")
-            } else {
-                allim = k
-                Sori.mal(k)
-            }
-            if (t.wiHwamyeon === this) {
-                t.dasiGeurigi()
-                if (saero != null) chojeomJul?.let { t.chojeomOmgigi(it) }
-            }
-        }
-    }
-
-    companion object {
-        /** 예전 초대 주소 방식을 보일지 — 감춤 */
-        const val yetBangsik = false
-
-        /** 문자 앱 열기 — 번호와 초대 글을 넣은 채로 */
-        fun munja(t: GilnunActivity, s: JiinSaram, beon: String) {
-            try {
-                val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$beon"))
-                i.putExtra("sms_body", Jiin.chodaeGeul(s))
-                t.startActivity(i)
-            } catch (e: Exception) {
-                nanugi(t, s)
-            }
-        }
-
-        /** 다른 앱으로 보내기 — 카카오톡 등 */
-        fun nanugi(t: GilnunActivity, s: JiinSaram) {
-            try {
-                val i = Intent(Intent.ACTION_SEND)
-                i.type = "text/plain"
-                i.putExtra(Intent.EXTRA_TEXT, Jiin.chodaeGeul(s))
-                t.startActivity(Intent.createChooser(i, "초대 주소 보내기"))
-            } catch (e: Exception) {
-                Sori.mal("보낼 앱을 열지 못했습니다.")
-            }
+                Jiin.gidarimKyeogi()
+                allim = "${s.name} 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 영상통화 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
+            } else allim = k
+            Sori.mal(allim)
+            if (t.wiHwamyeon === this) t.dasiGeurigi()
         }
     }
 }
 
-/** 등록된 한 분 — 초대 주소 다시 보내기, 명단에서 빼기.
+/** 등록된 한 분 — 폰을 바꾸셨을 때 다시 연결하기, 명단에서 빼기.
  *  2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 부르는 이름(별명) 적기 — 폰 안에만 담고 나스에는 보내지 않음. 말로 하기에서 별명으로 부르셔도 됨 */
 class JiinSaramHwamyeon(private val s: JiinSaram) : Hwamyeon(s.name) {
     private var byeolGeul: String? = null
 
     override fun chaeugi(t: GilnunActivity) {
         t.geul(if (s.badeum) "받겠다고 하셨습니다." else "아직 받겠다고 하지 않으셨습니다.")
+        val dw = Jiin.dwiNet(Jiin.tel(s.id))
+        if (dw.isNotEmpty() && !s.badeum) t.geul("${s.name} 님이 길눈 점지도 앱에서 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 여쭙습니다.")
+        if (dw.isNotEmpty() && s.badeum) t.danchu("그분이 폰을 바꾸셨으면 — 전화번호 뒷자리로 다시 연결하기") {
+            Jiin.dwiYeolgi(s) { ok ->
+                Sori.mal(if (ok) "다시 열었습니다. 새 폰의 길눈 점지도 앱에서 전화번호 뒷자리를 넣으시면 여쭙겠습니다. 그때까지는 예전 폰이 울립니다." else "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오.")
+            }
+        }
         val bg = byeolGeul ?: Jiin.byeol(s.id).joinToString(", ")
         byeolGeul = bg
         val be = t.ipryeok("부르는 이름 — 별명, 쉼표로 나누어 여럿", false)
@@ -334,10 +262,6 @@ class JiinSaramHwamyeon(private val s: JiinSaram) : Hwamyeon(s.name) {
                 val mal = l.joinToString(", ")
                 Sori.mal("별명을 저장했습니다. $mal${MalHagi.roTo(l.last())} 부르셔도 됩니다.")
             }
-        }
-        if (JiinMyeongdanHwamyeon.yetBangsik) t.danchu("초대 주소 다시 보내기") {
-            val beon = Jiin.tel(s.id)
-            if (beon.isNotEmpty()) JiinMyeongdanHwamyeon.munja(t, s, beon) else JiinMyeongdanHwamyeon.nanugi(t, s)
         }
         t.danchu("명단에서 빼기 — ${s.name} 님") {
             Jiin.jiugi(s) {

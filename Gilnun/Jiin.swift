@@ -2,11 +2,16 @@
 // 주인 열쇠는 키체인(Yeolsoe.juin)에 있어 앱을 지웠다 다시 깔아도 명단이 이어집니다.
 import Foundation
 
+/// 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 받는 분이 전화번호 뒷자리 4개로 청한 것 — 길손님이 「예」 하셔야 연결됨
+struct JiinCheong: Hashable { let r: String; let name: String }
+
 struct JiinSaram: Identifiable, Hashable {
     let id: String
     let name: String
     let k: String
     let state: String
+    var cheong: [JiinCheong] = []
+    var yeollim = false      // 뒷자리 4개로 등록을 기다리는 중
     var badeum: Bool { state == "받음" }
 }
 
@@ -30,7 +35,9 @@ final class Jiin: ObservableObject {
         }
         let l: [JiinSaram] = ((o["jiin"] as? [[String: Any]]) ?? []).map {
             JiinSaram(id: ($0["id"] as? String) ?? "", name: ($0["name"] as? String) ?? "",
-                      k: ($0["k"] as? String) ?? "", state: ($0["state"] as? String) ?? "기다리는 중")
+                      k: ($0["k"] as? String) ?? "", state: ($0["state"] as? String) ?? "기다리는 중",
+                      cheong: (($0["cheong"] as? [[String: Any]]) ?? []).map { JiinCheong(r: ($0["r"] as? String) ?? "", name: ($0["name"] as? String) ?? "") },
+                      yeollim: ($0["yeollim"] as? Bool) ?? false)
         }
         await MainActor.run {
             self.mokrok = l
@@ -41,7 +48,7 @@ final class Jiin: ObservableObject {
 
     /// 새 사람 만들기 — (사람, 못 한 까닭)
     func mandeulgi(_ name: String, _ tel: String) async -> (JiinSaram?, String) {
-        guard let d = try? await Tongsin.shared.getSae(PHP, ["a": "man", "owner": owner, "name": name]),
+        guard let d = try? await Tongsin.shared.getSae(PHP, ["a": "man", "owner": owner, "name": name, "dwi": Jiin.dwiNet(tel), "who": naMal]),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
             return (nil, "만들지 못했습니다. 통신이 끊겼을 수 있습니다.")
         }
@@ -53,6 +60,63 @@ final class Jiin: ObservableObject {
         await bureogi()
         return (JiinSaram(id: id, name: name, k: k, state: "기다리는 중"), "")
     }
+
+    // MARK: 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 전화번호 뒷자리 4개로 등록 — 길손님이 이름과 전화번호를 적고, 받는 분이 자기 뒷자리를 넣으면, 길손님이 「예」로 마침
+
+    /// 전화번호의 뒷자리 4개(전화번호 나머지는 폰 밖으로 나가지 않음)
+    static func dwiNet(_ tel: String) -> String {
+        let n = tel.filter { "0123456789".contains($0) }
+        return n.count >= 8 ? String(n.suffix(4)) : ""
+    }
+    static func ttuim(_ d: String) -> String { d.map { String($0) }.joined(separator: " ") }
+    private var naMal: String { let n = GinGeup.shared.naIrum; return n.isEmpty ? "길눈 이용자" : n }
+
+    /// 등록 기다림을 사흘 더 열어 둠 — 폰을 바꾸신 분도 이것으로 다시
+    @discardableResult
+    func dwiYeolgi(_ s: JiinSaram) async -> Bool {
+        let d = Jiin.dwiNet(tel(s.id))
+        guard !d.isEmpty, let dt = try? await Tongsin.shared.getSae(PHP, ["a": "dwi", "owner": owner, "id": s.id, "dwi": d, "who": naMal]),
+              let o = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else { return false }
+        return (o["ok"] as? Bool) == true
+    }
+
+    /// 길손님의 「예」·「아니요」 — 못 했으면 까닭
+    func heorak(_ s: JiinSaram, _ c: JiinCheong, _ ye: Bool) async -> String? {
+        guard let dt = try? await Tongsin.shared.getSae(PHP, ["a": "heorak", "owner": owner, "id": s.id, "r": c.r, "ye": ye ? "1" : "0"]),
+              let o = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else { return "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오." }
+        await bureogi()
+        guard (o["ok"] as? Bool) == true else { return (o["error"] as? String) ?? "마치지 못했습니다. 다시 눌러 주십시오." }
+        Girok.shared.namgi("jiin_heorak", ["ye": ye ? 1 : 0])
+        return nil
+    }
+
+    private var cheongTimer: Timer?
+    private var allinCheong: Set<String> = []
+
+    /// 앱을 켤 때 — 기다리는 분이 있으면 30초마다 살펴, 청이 오면 한 번만 말로 알림
+    func cheongSalpigi() {
+        guard cheongTimer == nil else { return }
+        cheongTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.cheongHanbeon() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.cheongHanbeon() }
+    }
+
+    private func cheongHanbeon() {
+        let gidarim = !UserDefaults.standard.bool(forKey: "gn.jiinGidarimEopseum")
+        guard gidarim, Tongsin.shared.yeongyeol, GinGeup.shared.sangtae == .eopseum else { return }
+        Task {
+            guard await self.bureogi() else { return }
+            await MainActor.run {
+                // 전화번호로 등록을 기다리는 분이 없으면 더 묻지 않음(더하실 때 다시 켬)
+                UserDefaults.standard.set(!self.mokrok.contains { $0.yeollim }, forKey: "gn.jiinGidarimEopseum")
+                for s in self.mokrok { for c in s.cheong where !self.allinCheong.contains(c.r) {
+                    self.allinCheong.insert(c.r)
+                    SoriEngine.shared.mal("\(s.name) 님 전화번호로, \(c.name)라고 적으신 분이 영상통화 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
+                } }
+            }
+        }
+    }
+
+    func gidarimKyeogi() { UserDefaults.standard.set(false, forKey: "gn.jiinGidarimEopseum") }
 
     // MARK: 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 열 분까지·이음 번호 등록 살피기·별명
 

@@ -44,7 +44,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { GigiSeoljeongView() } label: { Text("기기 설정 — 음향신호기, 이어폰 단추, 통화 뒤 방송 이어 듣기, 받은 동영상, 워치, 리모컨").accessibilityInputLabels(["기기 설정"]) }
                     .buttonStyle(KeunDanchu())
-                NavigationLink { JiinMyeongdanView() } label: { Text("가족·지인 명단 — 연결 번호로 등록, 받는 분 화면에 뜰 내 이름").accessibilityInputLabels(["가족·지인 명단"]) }
+                NavigationLink { JiinMyeongdanView() } label: { Text("가족·지인 명단 — 전화번호로 등록, 받는 분 화면에 뜰 내 이름").accessibilityInputLabels(["가족·지인 명단"]) }
                     .buttonStyle(KeunDanchu())
                 NavigationLink { SeoryuhamView() } label: { Text("내 서류 보관함 — 복지카드와 신분증 담아 두기, 복지콜 등록").accessibilityInputLabels(["내 서류 보관함"]) }
                     .buttonStyle(KeunDanchu())
@@ -119,7 +119,7 @@ struct MalSeoljeongView: View {
                 Toggle(isOn: $s.kameraMal) { Text("카메라 눈 말소리").font(.title3.weight(.semibold)) }
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
-                if SoriEngine.msYeollim {   // 2.28.0 길눈 목소리(선희) — 애저 정식 열쇠 전에는 나스 음악 열쇠가 있는 폰에서만
+                if SoriEngine.msYeollim {   // 2.28.0 길눈 목소리(선희). 2.506.0 정식 열쇠로 모든 분께
                     Toggle(isOn: $s.msMoksori) { Text("길눈 목소리 — 마이크로소프트 선희").font(.title3.weight(.semibold)) }
                         .padding(.horizontal, 4)
                         .frame(minHeight: 60)

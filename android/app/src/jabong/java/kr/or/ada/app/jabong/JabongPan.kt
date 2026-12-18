@@ -3,12 +3,16 @@
 package kr.or.ada.app.jabong
 
 object JabongPan {
-    const val pan = "2.505.0"
-    const val bild = "261218-A51"
+    const val pan = "2.506.0"
+    const val bild = "261218-A52"
 
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.506.0", "261218-A52", "2026-12-18", listOf(
+            "★가족·지인으로 받기를 내 전화번호 뒷자리 4개로(이사장님 승인 12-18 11시 37분) — 번호를 받아 적을 일이 없음. 넣으면 길손님께 청이 가고, 길손님이 길눈에서 「예」 하시면 연결되었다고 알림. 옛 판 길눈이 준 세 자리도 받음",
+            "도움말 「가족·지인으로 받기 — 내 전화번호 뒷자리로 등록」 고침"
+        )),
         Gochim("2.505.0", "261218-A51", "2026-12-18", listOf(
             "★걸으며 하는 말 모두 녹음(이사장님 지시 12-17) — 걷기 시작부터 다 걸었습니다까지 말소리를 모두 담아 말을 시작한 걸음 자리에 묶음. 말하며 걷기가 켜져 있으면 목소리가 하나도 남지 않던 잘못을 바로잡음",
             "그리는 동안 폰은 딩동 소리·안내 말을 내지 않음(화면 글과 진동만), 화면 맨 위에 「녹음 중」 한 줄. 마이크가 막혀 있으면 그 자리에서 설정 열기",

@@ -312,7 +312,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     // MARK: 2.28.0 길눈 목소리(마이크로소프트 선희) — 대표님 승인 1
 
-    /// 선희 목소리를 쓸 수 있나 — 켜 두셨고, 애저 정식 열쇠 전에는 나스 음악 열쇠가 있는 폰에서만(약관 때문), 짧은 말만
+    /// 선희 목소리를 쓸 수 있나 — 켜 두셨고, 짧은 말만
     private func msSseum(_ t: String) -> Bool {
         guard Seoljeong.shared.msMoksori, SoriEngine.msYeollim, t.count <= 190, Tongsin.shared.yeongyeol else { return false }
         if msSilpae >= 3 {
@@ -322,8 +322,10 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         return true
     }
 
-    /// 애저 정식 열쇠를 넣기 전에는 대표님 폰(나스 음악 열쇠)에서만
-    static var msYeollim: Bool { !(Yeolsoe.ilgi("eumakTk") ?? "").isEmpty }
+    /// 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 마이크로소프트 정식 열쇠(12-18)로 길눈을 쓰시는 모든 분께 엶
+    static var msYeollim: Bool { true }
+    /// 자주 한 말을 켤 때 미리 받아 두는 일은 협회 폰(나스 음악 열쇠)에서만 — 모든 폰이 하면 무료 한도를 금세 다 씀
+    private static var msMiriBatgi: Bool { !(Yeolsoe.ilgi("eumakTk") ?? "").isEmpty }
 
     private static let msGotgan: URL = {
         let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("gilnun_mal", isDirectory: true)
@@ -569,7 +571,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     private func daehwaMalBatadugi() {
         guard Seoljeong.shared.msMoksori, SoriEngine.msYeollim, Tongsin.shared.yeongyeol else { return }
         var cha: [String] = []
-        for t in SoriEngine.neulMal + SoriEngine.jajuMal where !cha.contains(t) && !SoriEngine.daehwaMalMok.contains(t) { cha.append(t) }
+        for t in SoriEngine.neulMal + (SoriEngine.msMiriBatgi ? SoriEngine.jajuMal : []) where !cha.contains(t) && !SoriEngine.daehwaMalMok.contains(t) { cha.append(t) }
         SoriEngine.chaRyeroBatgi(cha, 0, 0)
         for t in SoriEngine.daehwaMalMok {
             let (url, pail) = SoriEngine.msJuso(t)

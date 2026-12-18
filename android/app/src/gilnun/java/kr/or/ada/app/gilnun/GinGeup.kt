@@ -1131,7 +1131,10 @@ object GinGeup {
 }
 
 /** 가족·지인 한 분 */
-data class JiinSaram(val id: String, val name: String, val k: String, val state: String) {
+/** 2.506.0 (261218, 이사장님 승인 12-18 11시 37분, 아이폰과 같음) 받는 분이 전화번호 뒷자리 4개로 청한 것 — 길손님이 「예」 하셔야 연결됨 */
+data class JiinCheong(val r: String, val name: String)
+
+data class JiinSaram(val id: String, val name: String, val k: String, val state: String, val cheong: List<JiinCheong> = emptyList(), val yeollim: Boolean = false) {
     val badeum: Boolean get() = state == "받음"
 }
 
@@ -1205,7 +1208,9 @@ object Jiin {
                 val a = o.optJSONArray("jiin") ?: JSONArray()
                 l = (0 until a.length()).mapNotNull { i ->
                     val x = a.optJSONObject(i) ?: return@mapNotNull null
-                    JiinSaram(x.optString("id", ""), x.optString("name", ""), x.optString("k", ""), x.optString("state", "기다리는 중"))
+                    JiinSaram(x.optString("id", ""), x.optString("name", ""), x.optString("k", ""), x.optString("state", "기다리는 중"),
+                        x.optJSONArray("cheong")?.let { c -> (0 until c.length()).mapNotNull { n -> c.optJSONObject(n)?.let { JiinCheong(it.optString("r", ""), it.optString("name", "")) } } } ?: emptyList(),
+                        x.optBoolean("yeollim", false))
                 }
             }
             main.post {
@@ -1215,11 +1220,79 @@ object Jiin {
         }
     }
 
+    // MARK: 2.506.0 (261218, 이사장님 승인 12-18 11시 37분, 아이폰과 같음) 전화번호 뒷자리 4개로 등록 — 길손님이 이름과 전화번호를 적고, 받는 분이 자기 뒷자리를 넣으면, 길손님이 「예」로 마침
+
+    /** 전화번호의 뒷자리 4개(전화번호 나머지는 폰 밖으로 나가지 않음) */
+    fun dwiNet(tel: String): String {
+        val n = tel.filter { it in '0'..'9' }
+        return if (n.length >= 8) n.takeLast(4) else ""
+    }
+    fun ttuim(s: String): String = s.toList().joinToString(" ")
+    private val naMal: String get() = GinGeup.naIrum.ifEmpty { "길눈 이용자" }
+
+    /** 등록 기다림을 사흘 더 열어 둠 — 폰을 바꾸신 분도 이것으로 다시 */
+    fun dwiYeolgi(s: JiinSaram, kkeut: ((Boolean) -> Unit)? = null) {
+        val dw = dwiNet(tel(s.id))
+        if (dw.isEmpty()) { kkeut?.let { main.post { it(false) } }; return }
+        val ow = owner
+        val nm = naMal
+        il.execute {
+            val t = GinGeup.getText(PHP, mapOf("a" to "dwi", "owner" to ow, "id" to s.id, "dwi" to dw, "who" to nm))
+            val ok = try { t != null && JSONObject(t).optBoolean("ok", false) } catch (e: Exception) { false }
+            main.post { if (ok) gidarimKyeogi(); kkeut?.invoke(ok) }
+        }
+    }
+
+    /** 길손님의 「예」·「아니요」 — 못 했으면 까닭 */
+    fun heorak(s: JiinSaram, c: JiinCheong, ye: Boolean, kkeut: (String?) -> Unit) {
+        val ow = owner
+        il.execute {
+            val t = GinGeup.getText(PHP, mapOf("a" to "heorak", "owner" to ow, "id" to s.id, "r" to c.r, "ye" to (if (ye) "1" else "0")))
+            val o = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
+            main.post {
+                bureogi {
+                    if (o == null) kkeut("통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오.")
+                    else if (!o.optBoolean("ok", false)) kkeut(o.optString("error", "").ifEmpty { "마치지 못했습니다. 다시 눌러 주십시오." })
+                    else { Girok.namgi("jiin_heorak", mapOf("ye" to (if (ye) 1 else 0))); kkeut(null) }
+                }
+            }
+        }
+    }
+
+    private var salpineun = false
+    private val allinCheong = HashSet<String>()
+
+    /** 앱을 켤 때 — 기다리는 분이 있으면 30초마다 살펴, 청이 오면 한 번만 말로 알림 */
+    fun cheongSalpigi() {
+        if (salpineun) return
+        salpineun = true
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                main.postDelayed(this, 30_000)
+                if (d?.getBoolean("gidarimEopseum", false) != false || !Tongsin.yeongyeol || GinGeup.sangtae != GinGeupSangtae.EOPSEUM) return
+                bureogi { ok ->
+                    if (!ok) return@bureogi
+                    // 전화번호로 등록을 기다리는 분이 없으면 더 묻지 않음(더하실 때 다시 켬)
+                    d?.edit()?.putBoolean("gidarimEopseum", mokrok.none { it.yeollim })?.apply()
+                    var sae = false
+                    for (s in mokrok) for (c in s.cheong) if (allinCheong.add(c.r)) {
+                        sae = true
+                        Sori.mal("${s.name} 님 전화번호로, ${c.name}라고 적으신 분이 영상통화 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
+                    }
+                    val a = GinGeup.hwalseong?.get()
+                    if (sae && a != null && a.wiHwamyeon is JiinMyeongdanHwamyeon) a.dasiGeurigi()
+                }
+            }
+        }, 6000)
+    }
+
+    fun gidarimKyeogi() { d?.edit()?.putBoolean("gidarimEopseum", false)?.apply() }
+
     /** 새 사람 만들기 — (사람, 못 한 까닭) */
     fun mandeulgi(name: String, tel: String, kkeut: (JiinSaram?, String) -> Unit) {
         val ow = owner
         il.execute {
-            val t = GinGeup.getText(PHP, mapOf("a" to "man", "owner" to ow, "name" to name))
+            val t = GinGeup.getText(PHP, mapOf("a" to "man", "owner" to ow, "name" to name, "dwi" to dwiNet(tel), "who" to naMal))
             val o = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
                 if (o == null) { kkeut(null, "만들지 못했습니다. 통신이 끊겼을 수 있습니다."); return@post }

@@ -15,6 +15,7 @@ final class Bonche {
         Girok.shared.sijak()
         Seongneung.shared.sijak()   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         Tongsin.shared.sijak()
+        Jiin.shared.cheongSalpigi()  // 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 영상통화 등록 청을 알림
         YeojeongEngine.shared.bureogi()
         WichiEngine.shared.sijak()
         TalgeotGamji.shared.sijak()  // 2.40.0 탈것 저절로 알아채기(움직임 감지기·기압계, 땅속에서도)
