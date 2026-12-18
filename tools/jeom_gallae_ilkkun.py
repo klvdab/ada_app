@@ -7,6 +7,7 @@ import gallae
 gallae.B=os.environ.get('JEOM_B',gallae.B); MIRUM=[]   # 다음에 다시 볼 길
 from gallae import geori as gr,bang,cha
 from mannam import mannam
+import hwagin
 PAN='gallae-1.1'; GEOMSA=os.environ.get('JEOM_GEOMSA','http://127.0.0.1:9490/geomsa')
 def seo(m): return str(m.get('seobeo','')).startswith('gallae')
 def jimun(g): return hashlib.sha256(json.dumps([PAN,[(p['st'],p.get('lat'),p.get('lon')) for p in g['pts']],g.get('stride'),g.get('from'),g.get('to'),[m for m in g['marks'] if not seo(m)]],sort_keys=True).encode()).hexdigest()
@@ -102,7 +103,7 @@ def main():
         if time.time()-os.stat(f).st_mtime<60: return   # 막 올라오는 중
         g=json.load(open(f))
         if isinstance(g.get('pts'),list) and isinstance(g.get('marks'),list) and gallae.mut('jeom.php',a='get',id=i).get('pts'): GS[i]=g   # 공개된 것만(가린 것은 건드리지 않음)
-    print(time.strftime('%F %T'),'점지도',len(GS)); W=R+'/jeom_wonbon/gochim'
+    print(time.strftime('%F %T'),'점지도',len(GS)); hwagin.jeokgi(S,{i:g for i,g in GS.items() if not mijeum(g)}); W=R+'/jeom_wonbon/gochim'
     for i,ms in mandeulgi(GS,s['jeo']).items():
         g=GS[i]; bon=[m for m in g['marks'] if not seo(m)]; old=[m for m in g['marks'] if seo(m)]
         if sorted(old,key=lambda m:m['st'])==ms: continue

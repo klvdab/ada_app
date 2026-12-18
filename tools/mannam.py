@@ -58,5 +58,5 @@ def mannam(ga,gb):   # A 의 걸음 자리마다 B 로 갈 수 있는 쪽
             f=jul(B,min(max(b+n,0),len(B)-1),n)
             if h is None or f is None: continue
             d=cha(h,f); si=round(d/30)%12 or 12
-            out.append({'i':A[a][2],'si':si,'do':f,'hyang':h,'id':gb['id'],'goro':goro,'a':a,'kkeut':a<4 or a>len(A)-5})
+            out.append({'i':A[a][2],'j':B[b][2],'n':n,'si':si,'do':f,'hyang':h,'id':gb['id'],'goro':goro,'a':a,'kkeut':a<4 or a>len(A)-5})
     return out
