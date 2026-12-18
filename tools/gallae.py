@@ -86,7 +86,9 @@ def butyeo(g,mal=lambda *a:None):
             b=gil_bang(a,o,la,lo)
             if not b or b[1]>max(jik*1.45,jik+60) or b[2]>70: continue
             k=min(range(len(ga)),key=lambda q:abs(cha((h+ga[q]['si']*30)%360,b[0]))); e=abs(cha((h+ga[k]['si']*30)%360,b[0]))
-            if e>40: continue
+            if e>40 or abs(cha((h+ga[k]['si']*30)%360,bang(a,o,la,lo)))>55: continue   # 그 길 쪽에 정말 있는 것만
+            if re.search(r'\d+(번|가)?길$',ga[k]['gil']) and b[1]>(400 if gg=='지하철역' else 550): continue   # 좁은 골목에 먼 곳을 붙이지 않음
+            if any(n[:3] in (g.get(w) or '') and geori(a,o,P[z]['lat'],P[z]['lon'])<45 for w,z in (('from',0),('to',-1))): continue   # 이미 와 있는 곳
             jum=MUGE[gg]-b[1]/150
             if k not in best or jum>best[k][0]: best[k]=(jum,n,round(b[1]),gg)
         for k,b in best.items(): ga[k]['raen']=b[1]; ga[k]['m']=b[2]
