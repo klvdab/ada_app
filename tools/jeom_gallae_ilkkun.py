@@ -4,6 +4,7 @@
 #   쓰는 법: ilkkun.py <자료 뿌리> [--hae]   --hae 가 없으면 무엇을 붙일지 말만 함. --web 은 바깥 공개 자료로 말만 함
 import sys,os,json,glob,hashlib,fcntl,time,shutil,urllib.request
 import gallae
+gallae.B=os.environ.get('JEOM_B',gallae.B); MIRUM=[]   # 다음에 다시 볼 길
 from gallae import geori as gr,bang,cha
 from mannam import mannam
 PAN='gallae-1.1'; GEOMSA=os.environ.get('JEOM_GEOMSA','http://127.0.0.1:9490/geomsa')
@@ -66,7 +67,7 @@ def mandeulgi(GS,jeojang):   # GS: 번호→점지도. jeojang: 번호→{jimun,
         ok[i]=g; j=jimun(g); c=jeojang.get(i)
         if not c or c['jimun']!=j:
             gallae.CACHE.clear(); b=gallae.butyeo({**g,'marks':[m for m in g['marks'] if not seo(m)]})
-            if any(not v for v in gallae.CACHE.values()) and not b: print('지도 창구가 답하지 않아 다음에',i); continue
+            if any(not v for v in gallae.CACHE.values()) and not b: print('지도 창구가 답하지 않아 다음에',i); MIRUM.append(i); continue
             for m in b: m['seobeo']=PAN
             jeojang[i]={'jimun':j,'gm':b}
     for i,g in ok.items():
@@ -100,7 +101,7 @@ def main():
     for i,f in F.items():
         if time.time()-os.stat(f).st_mtime<60: return   # 막 올라오는 중
         g=json.load(open(f))
-        if isinstance(g.get('pts'),list) and isinstance(g.get('marks'),list) and not any(g.get(k) for k in('garim','gaerim','sumgim')): GS[i]=g
+        if isinstance(g.get('pts'),list) and isinstance(g.get('marks'),list) and gallae.mut('jeom.php',a='get',id=i).get('pts'): GS[i]=g   # 공개된 것만(가린 것은 건드리지 않음)
     print(time.strftime('%F %T'),'점지도',len(GS)); W=R+'/jeom_wonbon/gochim'
     for i,ms in mandeulgi(GS,s['jeo']).items():
         g=GS[i]; bon=[m for m in g['marks'] if not seo(m)]; old=[m for m in g['marks'] if seo(m)]
@@ -111,7 +112,7 @@ def main():
         a,b=geomsa({**g,'marks':bon}),geomsa(n)
         if a is False or b is False or b>a: print('  점검에서 걸려 그만둠',a,b); continue
         f=F[i]
-        if json.load(open(f))!=g: print('  그 사이 바뀌어 다음에'); continue
+        if json.load(open(f))!=g: print('  그 사이 바뀌어 다음에'); MIRUM.append(i); continue
         os.makedirs(W,exist_ok=True); shutil.copy2(f,f'{W}/{i}.{time.strftime("%y%m%d_%H%M%S")}.json')
         t=f+'.sae'; st=os.stat(f); json.dump(n,open(t,'w'),ensure_ascii=False,separators=(',',':')); os.chmod(t,st.st_mode&0o777)
         try: os.chown(t,st.st_uid,st.st_gid)
@@ -119,5 +120,5 @@ def main():
         os.replace(t,f)
     if hae:
         s['jeo']={i:c for i,c in s['jeo'].items() if i in GS}
-        s['ttae']=json.dumps(sorted((i,os.stat(f).st_mtime_ns) for i,f in F.items() if os.path.exists(f)))+PAN; json.dump(s,open(sf+'.sae','w'),ensure_ascii=False); os.replace(sf+'.sae',sf)
+        s['ttae']='' if MIRUM else json.dumps(sorted((i,os.stat(f).st_mtime_ns) for i,f in F.items() if os.path.exists(f)))+PAN; json.dump(s,open(sf+'.sae','w'),ensure_ascii=False); os.replace(sf+'.sae',sf)
 if __name__=='__main__': main()
