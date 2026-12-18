@@ -1534,7 +1534,7 @@ class IljeongHwamyeon : Hwamyeon("일정") {
             t.chojeomJul(t.geul("일정은 폰 달력에 담깁니다. 길눈이 폰 달력을 읽고 쓰려면 허락이 필요합니다. 아래 단추를 누르고 허용을 눌러 주십시오. 일정 내용은 폰 밖으로 보내지 않습니다.", true))
             t.danchu("달력 허락하기 — 누르면 허락 창이 뜹니다") { y.heorakCheong(t) }
             t.danchu("허락 창이 뜨지 않으면 — 폰 설정의 길눈 화면 열기. 권한, 캘린더에서 허용해 주십시오") {
-                try { t.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + t.packageName))) } catch (_: Exception) {}
+                SeoljeongDanyeo.yeolgi(t, SeoljeongDanyeo.Jong.DALLYEOK, "허락 창이 뜨지 않으면")
             }
             doumal(t)
             return
@@ -1590,10 +1590,7 @@ class IljeongHwamyeon : Hwamyeon("일정") {
         }
         if (!JeonggiHochul.jeonghwakHeorak(t) && (y.achimKyeojim || y.ddeonaKyeojim)) {
             t.danchu("정확한 시각에 알리게 허락하기 — 허락 전에는 몇 분 늦을 수 있습니다") {
-                try {
-                    if (Build.VERSION.SDK_INT >= 31) t.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + t.packageName)))
-                    Sori.mal("알람 및 리마인더 허용을 켜신 뒤 뒤로 돌아오십시오.")
-                } catch (e: Exception) { Sori.mal("설정 화면을 열지 못했습니다.") }
+                SeoljeongDanyeo.yeolgi(t, SeoljeongDanyeo.Jong.ALRAM, "정확한 시각에")
             }
         }
         doumal(t)

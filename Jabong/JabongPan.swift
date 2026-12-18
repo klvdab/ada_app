@@ -2,12 +2,16 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.506.0"
-    static let bild = "261218-I53"
+    static let pan = "2.507.0"
+    static let bild = "261218-I54"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.507.0", bild: "261218-I54", nal: "2026-12-18", naeyong: [
+            "★설정에 다녀오시면 하시던 자리로(이사장님 지시·승인 12-18, 길눈과 같음) — 마이크 켜기, 승강장 문 번호와 보폭 재기의 카메라 켜기",
+            "도움말 「마이크·카메라 켜기 — 설정에 다녀오기」 더함",
+        ]),
         Gochim(pan: "2.506.0", bild: "261218-I53", nal: "2026-12-18", naeyong: [
             "★가족·지인으로 받기를 내 전화번호 뒷자리 4개로(이사장님 승인 12-18 11시 37분) — 번호를 받아 적을 일이 없음. 넣으면 길손님께 청이 가고, 길손님이 길눈에서 「예」 하시면 연결되었다고 알림. 옛 판 길눈이 준 세 자리도 받음",
             "도움말 「가족·지인으로 받기 — 내 전화번호 뒷자리로 등록」 고침",

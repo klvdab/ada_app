@@ -43,6 +43,7 @@ final class JabongBonche {
         Girok.shared.sijak()
         Seongneung.shared.sijak()   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         Tongsin.shared.sijak()
+        SeoljeongDanyeo.shared.sijak()   // 2.507.0 (이사장님 12-18) 아이폰 설정에 다녀오기
         WichiEngine.shared.sijak()
         JeonhwaGamsi.shared.sijak()  // 2.15.0 전화가 오거나 걸면 자봉 안내 말도 멈춤(길눈과 같음, 이사장님 지시)
         SinhogiEngine.shared.sijak() // 2.40.0 (261126 이사장님 지시) 음향신호기 자동 울리기 — 처음부터 켜짐(길눈과 같음)

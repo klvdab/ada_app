@@ -12,13 +12,19 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.506.0" }
-    static let bild = "261218-I124"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.507.0" }
+    static let bild = "261218-I125"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.507.0", bild: "261218-I125", nal: "2026-12-18", naeyong: [
+            "★아이폰 설정에 다녀오시면 하시던 길눈 설정 자리로(이사장님 지시 12-18 13시 25분, 승인 13시 29분) — 나가기 전에 할 일과 돌아오는 법을 짧게 말하고, 아이폰 설정에 계신 동안 돌아가기 알림, 돌아오시면 결과를 한 번 말하고 하시던 단추에 커서",
+            "아이폰이 길눈을 껐다 켠 때(카메라·마이크를 바꾸면 꺼 버림)에도 하시던 화면을 다시 엶",
+            "위치·마이크·카메라·캘린더·알림·알람 모두 같게. 카메라 눈들은 「허락이 꺼져 있습니다」 말만 하던 것에 설정 열기 단추를 더함",
+            "도움말 「위치·마이크 허락 켜기」 고침",
+        ]),
         Gochim(pan: "2.506.0", bild: "261218-I124", nal: "2026-12-18", naeyong: [
             "★가족·지인 등록을 전화번호 뒷자리 4개로(이사장님 12-18 「번호를 또 주고 받고 하는게 시각장애인 분들은 다 어려워」, 승인 11시 37분) — 길눈에 이름과 전화번호를 적고, 받는 분이 길눈 점지도에서 본인 뒷자리 4개를 넣으면, 길눈이 맞는 분인지 한 번 여쭈어 「예」로 연결. 세 자리 연결 번호는 거둠",
             "뒷자리 4개만 협회 서버에 사흘까지 두고 연결되면 지움. 폰을 바꾸신 분은 이름을 눌러 다시 연결하기",

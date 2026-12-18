@@ -606,7 +606,7 @@ object MalHagi {
             }
             a.maikHeorak { ok ->
                 if (ok) yeolgi(sori)
-                else malHam("말로 하기에는 마이크 허락이 필요합니다. 폰 설정의 앱, 길눈, 권한에서 마이크를 허용해 주십시오.")
+                else SeoljeongDanyeo.mureum(a, SeoljeongDanyeo.Jong.MAIK, "말로 하기에는 마이크 허락이 필요합니다.")   // 2.507.0
             }
             return
         }

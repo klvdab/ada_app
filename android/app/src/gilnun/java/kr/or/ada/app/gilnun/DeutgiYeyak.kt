@@ -473,10 +473,7 @@ class DeutgiYeyakHwamyeon : Hwamyeon("듣기 예약") {
         } else {
             t.geul("알람 및 리마인더 허락이 꺼져 있어, 길눈이 꺼져 있으면 몇 분 늦게 틀 수 있습니다. 아래 단추로 허락을 켜 주십시오.")
             t.danchu("정확한 시각에 틀게 허락하기 — 설정 열기") {
-                try {
-                    if (Build.VERSION.SDK_INT >= 31) t.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + t.packageName)))
-                    Sori.mal("알람 및 리마인더 허용을 켜신 뒤 뒤로 돌아오십시오.")
-                } catch (e: Exception) { Sori.mal("설정 화면을 열지 못했습니다.") }
+                SeoljeongDanyeo.yeolgi(t, SeoljeongDanyeo.Jong.ALRAM, "정확한 시각에")
             }
         }
         if (y.kkeulTtae != 0L) {

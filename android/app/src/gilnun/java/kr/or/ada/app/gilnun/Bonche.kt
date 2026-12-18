@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.506.0"
+    var pan = "2.507.0"
         private set
-    const val bild = "261218-A125"
+    const val bild = "261218-A126"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.507.0", "261218-A126", "2026-12-18", listOf(
+            "★폰 설정에 다녀오시면 하시던 길눈 설정 자리로(이사장님 지시 12-18 13시 25분, 승인 13시 29분) — 켜시면 길눈이 저절로 앞으로, 폰이 막으면 돌아가기 알림, 뒤로 가기로도 돌아옴. 결과를 한 번 말하고 하시던 단추에 커서",
+            "위치·마이크·카메라·캘린더·알림·알람 모두 같게. 허락 창을 띄울 수 있으면 나가지 않고 길눈 안에서",
+            "도움말 「위치·마이크 허락 켜기」 고침"
+        )),
         Gochim("2.506.0", "261218-A125", "2026-12-18", listOf(
             "★가족·지인 등록을 전화번호 뒷자리 4개로(이사장님 12-18 「번호를 또 주고 받고 하는게 시각장애인 분들은 다 어려워」, 승인 11시 37분) — 길눈에 이름과 전화번호를 적고, 받는 분이 길눈 점지도에서 본인 뒷자리 4개를 넣으면, 길눈이 맞는 분인지 한 번 여쭈어 「예」로 연결. 세 자리 연결 번호는 거둠",
             "뒷자리 4개만 협회 서버에 사흘까지 두고 연결되면 지움. 폰을 바꾸신 분은 이름을 눌러 다시 연결하기",

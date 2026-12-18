@@ -23,9 +23,9 @@ struct GinGeupView: View {
 
     private var kameraSeoljeong: some View {
         Button("아이폰 설정에서 길눈 카메라 켜기") {
-            if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+            SeoljeongDanyeo.shared.yeolgi(.kamera, "gil.gingeup")
         }
-        .buttonStyle(KeunDanchu())
+        .buttonStyle(KeunDanchu()).danyeoJari("gil.gingeup")
     }
 
     var body: some View {

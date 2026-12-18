@@ -8,6 +8,7 @@ struct SeoljeongView: View {
     @ObservedObject private var heorak = HeorakAllim.shared   // 2.110.0
     @ObservedObject private var wichi = WichiEngine.shared    // 2.110.0 허락이 바뀌면 단추 이름도
     @State private var saerogochimMal = ""
+    @ObservedObject private var danyeo = SeoljeongDanyeo.shared   // 2.507.0
     @AccessibilityFocusState private var malChojeom: Bool
     @AccessibilityFocusState private var cheotJul: Bool   // 2.12.1 설정 탭을 고르면 첫 줄로
 
@@ -24,11 +25,11 @@ struct SeoljeongView: View {
                        : "위치 허락 — \(heorak.wichiMal). 누르면 아이폰 위치 서비스를 켜는 차례를 알려 드립니다") {
                     heorak.wichiSeoljeongYeolgi()
                 }
-                .buttonStyle(KeunDanchu())
+                .buttonStyle(KeunDanchu()).danyeoJari("seol.wichi")
                 Button("마이크 허락 — \(heorak.maikMal). 누르면 아이폰 설정의 길눈 화면을 엽니다") {
                     heorak.maikSeoljeongYeolgi()
                 }
-                .buttonStyle(KeunDanchu())
+                .buttonStyle(KeunDanchu()).danyeoJari("seol.maik")
                 // 2.116.0 (261027-I70, 이사장님 승인 2026-10-27 「위치를 음악방송이 아니라 설정탭에」, 안드로이드 2.81.0과 같음) 일정 — 폰 캘린더를 말로 듣고 넣고 고치기
                 NavigationLink { IljeongView() } label: { Text("일정 — 일정 듣기와 넣기, 아침 브리핑, 떠날 시각 알림").accessibilityInputLabels(["일정"]) }
                     .buttonStyle(KeunDanchu())
@@ -94,6 +95,9 @@ struct SeoljeongView: View {
             .padding()
         }
         .navigationTitle("설정")
+        // 2.507.0 아이폰이 앱을 껐다 켠 때 — 하시던 설정 속 화면을 다시 엶
+        .navigationDestination(isPresented: $danyeo.yeolIljeong) { IljeongView() }
+        .navigationDestination(isPresented: $danyeo.yeolGongji) { GongjiView() }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { cheotJul = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { cheotJul = true } }
         .tabChojeom { cheotJul = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { cheotJul = true } }   // 2.108.0 탭을 고르면 첫 줄로

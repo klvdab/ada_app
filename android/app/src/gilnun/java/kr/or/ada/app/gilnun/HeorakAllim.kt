@@ -2,13 +2,11 @@ package kr.or.ada.app.gilnun
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.net.Uri
-import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import java.lang.ref.WeakReference
@@ -79,7 +77,7 @@ object HeorakAllim {
             AlertDialog.Builder(a)
                 .setTitle("위치 허락")
                 .setMessage(geul)
-                .setPositiveButton("설정 열기") { _, _ -> wichiSeoljeongYeolgi(a) }
+                .setPositiveButton("설정 열기") { _, _ -> wichiSeoljeongYeolgi(a, "") }
                 .setNegativeButton("나중에", null)
                 .show()
         } catch (e: Exception) {
@@ -99,33 +97,27 @@ object HeorakAllim {
     }
 
     /** 위치 설정 열기 — 아직 한 번도 여쭙지 않았으면 허락 창을 먼저, 폰 위치가 꺼졌으면 위치 설정 화면, 그 밖에는 앱 설정 화면 */
-    fun wichiSeoljeongYeolgi(a: GilnunActivity) {
+    fun wichiSeoljeongYeolgi(a: GilnunActivity, jari: String = "위치 허락 —") {
         val m = wichiMal(a)
         Girok.namgi("heorak_seoljeong", mapOf("jong" to "wichi", "jigeum" to m))
         val sp = a.getSharedPreferences("gilnun", Context.MODE_PRIVATE)
-        if (m == "아직 묻지 않음") {
+        if (m == "아직 묻지 않음" || (m == "거절됨" && ActivityCompat.shouldShowRequestPermissionRationale(a, Manifest.permission.ACCESS_FINE_LOCATION))) {   // 2.507.0 허락 창을 띄울 수 있으면 나가지 않고 여기서
             sp.edit().putBoolean(CHEONG_KI, true).apply()
             a.wichiHeorakCheong()
             return
         }
-        try {
-            if (m == "폰 위치 꺼짐") a.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            else appSeoljeongYeolgi(a)
-        } catch (e: Exception) {
-            appSeoljeongYeolgi(a)
-        }
+        SeoljeongDanyeo.yeolgi(a, if (m == "폰 위치 꺼짐") SeoljeongDanyeo.Jong.PONWICHI else SeoljeongDanyeo.Jong.WICHI, jari)   // 2.507.0 마치면 하시던 자리로
     }
 
     fun maikSeoljeongYeolgi(a: GilnunActivity) {
         Girok.namgi("heorak_seoljeong", mapOf("jong" to "maik", "jigeum" to maikMal(a)))
-        appSeoljeongYeolgi(a)
-    }
-
-    fun appSeoljeongYeolgi(a: Context) {
-        try {
-            a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            Girok.namgi("heorak_seoljeong_oryu", mapOf("e" to (e.message ?: "")))
+        if (ContextCompat.checkSelfPermission(a, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED &&
+            (ActivityCompat.shouldShowRequestPermissionRationale(a, Manifest.permission.RECORD_AUDIO) || !a.getSharedPreferences("gilnun", Context.MODE_PRIVATE).getBoolean("maikMureum", false))) {
+            // 폰이 허락 창을 띄울 수 있으면 나가지 않고 여기서
+            a.getSharedPreferences("gilnun", Context.MODE_PRIVATE).edit().putBoolean("maikMureum", true).apply()
+            a.maikHeorak { ok -> if (ok) { Sori.mal("마이크를 허락하셨습니다."); a.dasiGeurigi() } else SeoljeongDanyeo.yeolgi(a, SeoljeongDanyeo.Jong.MAIK, "마이크 허락 —") }
+            return
         }
+        SeoljeongDanyeo.yeolgi(a, SeoljeongDanyeo.Jong.MAIK, "마이크 허락 —")
     }
 }

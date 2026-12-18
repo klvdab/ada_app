@@ -228,7 +228,12 @@ class JabongActivity : AppCompatActivity() {
     }
 
     override fun onResume() {
-        super.onResume(); kr.or.ada.app.gilnun.Seongneung.apE = true; Wichi.wiseongDolligi(); deopgaeMatchugi(); Ollim.dorawatda(this)
+        super.onResume()
+        kr.or.ada.app.gilnun.SeoljeongDanyeo.dorawatda(this, { dasiGeurigi() }) { v ->   // 2.507.0 (이사장님 12-18) 폰 설정에 다녀오시면 하시던 자리로
+            jaChojeomTtae = System.currentTimeMillis()
+            v.requestFocus(); v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
+        kr.or.ada.app.gilnun.Seongneung.apE = true; Wichi.wiseongDolligi(); deopgaeMatchugi(); Ollim.dorawatda(this)
         JbYeongsang.olligi(this)   // 다음 판 — 못 올린 동영상(와이파이에서만)
         window.decorView.postDelayed({ if (!isFinishing) Geurigi.motOllinOlligi() }, 4000)
         window.decorView.postDelayed({ if (!isFinishing) Geurigi.dasiOlligiSalpigi() }, 10000)   // 2.504.0 (261217-A49) 새 협회 서버에 없는 길 다시 올리기   // 다음 판 — 못 올린 길 저절로
@@ -244,8 +249,7 @@ class JabongActivity : AppCompatActivity() {
         if (!sonEuro && !JbMunBeonho.sseunda(this)) return
         kameraHeorak("승강장 문 번호를 저절로 읽으려면") { ok ->
             if (!ok) {
-                Sori.mal("카메라 허락이 없어 문 번호를 읽지 못합니다. 설정에서 카메라를 허용해 주십시오. 설정을 엽니다.")
-                try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+                kr.or.ada.app.gilnun.SeoljeongDanyeo.mureum(this, kr.or.ada.app.gilnun.SeoljeongDanyeo.Jong.KAMERA, "카메라 허락이 없어 문 번호를 읽지 못합니다.")   // 2.507.0
                 return@kameraHeorak
             }
             // 다음 판 — 역 안은 걷기 시작부터 켜 둠(장면 띄우기·문 번호 읽기·동영상). 말하며 걷기로 마이크를 쓰면 동영상은 소리 없이
@@ -1104,7 +1108,7 @@ class GeurigiHwamyeon : JbHwamyeon("점지도 그리기") {
                 t.geul("녹음되지 않고 있습니다. 마이크 허락이 꺼져 있습니다.", true)
                 t.danchu("마이크 켜기 — 설정 열기") {
                     if (androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(t, android.Manifest.permission.RECORD_AUDIO)) t.maikHeorak("걸으며 하시는 말을 녹음하려면") { ok -> if (ok) Geurigi.maikSaero() }
-                    else try { t.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${t.packageName}"))) } catch (e: Exception) {}
+                    else kr.or.ada.app.gilnun.SeoljeongDanyeo.yeolgi(t, kr.or.ada.app.gilnun.SeoljeongDanyeo.Jong.MAIK, "마이크 켜기")   // 2.507.0
                 }
             } else {
                 t.geul("녹음되지 않고 있습니다. 다른 앱이 마이크를 쓰고 있을 수 있습니다.", true)
@@ -1742,6 +1746,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "영상통화 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 지도로 열기를 누르시면 카카오맵에 길손이로 표시됩니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             // 261019 이사장님 승인 「1」 — 실제 시간(100초·30초·45초)에 맞춤, 겹친 100초 말을 하나로
             "영상통화 — 거절과 끊김" to "울리는 영상통화를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 연결되지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 영상통화 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
+            "마이크·카메라 켜기 — 설정에 다녀오기" to "점지도를 그리며 하시는 말을 녹음하려면 마이크가, 승강장 문 번호를 읽거나 카메라로 보폭을 재려면 카메라가 켜져 있어야 합니다. 꺼져 있으면 앱이 알려 드리고 켜는 곳을 바로 엽니다. 켜시면 앱이 저절로 앞으로 나옵니다. 폰에 따라 저절로 나오지 못하면 돌아가기 알림을 누르시거나 뒤로 가기를 하십시오. 돌아오시면 무엇이 바뀌었는지 한 번 말씀드립니다.",
             "가족·지인으로 받기 — 내 전화번호 뒷자리로 등록" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에 내 이름과 휴대전화 번호를 적어 두셔야 합니다. 그다음 길눈 점지도 앱 그리기 탭, 영상통화 받기에서 가족·지인으로 받기를 고르고, 내 휴대전화 번호 뒷자리 4개와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르십시오. 길손님이 길눈에서 예를 누르시면 연결되고, 이 앱이 연결되었다고 알려 드립니다. 번호를 불러 드리거나 받으실 일은 없습니다. 길손님이 적어 두신 때부터 사흘 안에 넣으시면 됩니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
             "영상통화 받지 않기" to "점지도만 그려 주시고 통화는 원치 않으시면, 영상통화 받기 화면의 영상통화 받지 않기(처음이면 영상통화는 받지 않겠습니다)를 누르십시오. 어떤 요청도 울리지 않고, 알림 칸의 자봉도 살피기를 멈춥니다. 점지도 그리기는 그대로 쓰십니다. 마음이 바뀌시면 같은 화면의 영상통화 받기 시작을 누르시면 됩니다.",
             "영상통화 받기 — 알림 칸의 자봉" to "안드로이드에서는 영상통화를 받는 동안 알림 칸에 자봉 — 영상통화를 받고 있습니다가 떠 있습니다. 이것이 5초마다 나스에 길손님의 부름이 왔는지 살핍니다. 알림 칸의 자봉을 지우거나 배터리 아끼기가 자봉을 재우면 늦게 울리거나 울리지 않을 수 있으니, 함께하겠습니다 때 여쭙는 배터리 창에서 허용을 눌러 주십시오. 다시 여시려면 영상통화 받기 화면의 더 보기 안에 배터리 아끼기에서 자봉 빼기가 있습니다. 폰을 껐다 켜셔도 저절로 다시 기다립니다. 2.32.0부터는 15분마다 자봉이 스스로 기다림을 살펴 꺼져 있으면 다시 켜고, 최근 앱 목록에서 자봉을 밀어 닫으셔도 기다림은 이어 갑니다. 받기를 켜 두셨는데 배터리 사용 제한에 걸려 있으면 앱을 열 때 하루 한 번 허용 창을 띄워 드립니다. 갤럭시에서는 설정, 애플리케이션, 자봉, 배터리에서 「제한 없음」을 고르셔도 됩니다.",

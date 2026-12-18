@@ -12,6 +12,7 @@ import UserNotifications
 struct GongjiView: View {
     @ObservedObject private var e = GongjiEngine.shared
     @State private var heorakMal = ""
+    @State private var heorakEop = false   // 2.507.0
     @AccessibilityFocusState private var chojeom: Bool
 
     var body: some View {
@@ -34,12 +35,17 @@ struct GongjiView: View {
                 Button("긴급 공지를 폰 알림으로 받기 — 길눈이 켜져 있는 동안") {
                     GongjiEngine.heorakMutgi { ok in
                         heorakMal = ok ? "폰 알림을 켰습니다. 길눈이 켜져 있는 동안 긴급 공지가 오면 폰 알림으로 알려 드립니다."
-                                       : "폰 알림이 꺼져 있습니다. 아이폰 설정의 길눈, 알림에서 켜 주십시오."
+                                       : "폰 알림이 꺼져 있습니다. 아래 알림 허락 켜러 설정 열기를 누르십시오."
+                        heorakEop = !ok
                         SoriEngine.shared.mal(heorakMal)
                     }
                 }
                 .buttonStyle(KeunDanchu())
                 if !heorakMal.isEmpty { Text(heorakMal).font(.body) }
+                if heorakEop {
+                    Button("알림 허락 켜러 설정 열기") { SeoljeongDanyeo.shared.yeolgi(.allim, "seol.allim") }
+                        .buttonStyle(KeunDanchu()).danyeoJari("seol.allim")
+                }
             }
             .padding()
         }

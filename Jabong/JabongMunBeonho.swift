@@ -64,8 +64,8 @@ final class JabongMunBeonho: NSObject, ObservableObject, AVCaptureVideoDataOutpu
         if badeum == nil { badeum = { JeomGeurigi.shared.munBeonhoBadeum($0, sajin: $1, bang: $2) } }
         sijak(gilId: gilId, soriDo: soriDo) { e in
             if e == "heorak" {
-                JabongMunBeonho.mal("카메라 허락이 없어 문 번호를 읽지 못합니다. 설정에서 카메라를 허용해 주십시오. 설정을 엽니다.")
-                if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                JabongMunBeonho.mal("카메라 허락이 없어 문 번호를 읽지 못합니다. 곧 설정을 엽니다.")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { SeoljeongDanyeo.shared.yeolgi(.kamera) }
             } else if let e = e { JabongMunBeonho.mal(e) }
             else {
                 UIApplication.shared.isIdleTimerDisabled = true

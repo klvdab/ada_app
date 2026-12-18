@@ -96,7 +96,7 @@ final class MunChatgi: NSObject, ObservableObject, ARSessionDelegate {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             DispatchQueue.main.async {
                 guard ok else {
-                    self.mal("카메라 허락이 꺼져 있어 문을 찾을 수 없습니다. 아이폰 설정의 길눈에서 카메라를 켜 주십시오.")
+                    SeoljeongDanyeo.shared.kameraMakhim("gil.munChatgi")   // 2.507.0 바로 켜러 가고, 마치면 이 자리로
                     return
                 }
                 self.sijak(eodiseo)

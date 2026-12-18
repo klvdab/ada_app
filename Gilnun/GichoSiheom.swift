@@ -136,9 +136,9 @@ struct GichoSiheomView: View {
                 // 긴급한 것부터 — 위치 허락이 모자라면 그것을 맨 위에
                 if w.geojeoldoem {
                     Button("위치가 꺼져 있습니다 — 아이폰 설정 열기. 길눈, 위치, 항상을 골라 주십시오") {
-                        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                        SeoljeongDanyeo.shared.yeolgi(.wichi, "gil.gicho")
                     }
-                    .buttonStyle(KeunDanchu())
+                    .buttonStyle(KeunDanchu()).danyeoJari("gil.gicho")
                 } else if !w.hangsang {
                     Button("위치를 항상 허락하기 — 폰이 잠겨도 안내가 이어지게 합니다") {
                         w.hangsangHeorakCheong()

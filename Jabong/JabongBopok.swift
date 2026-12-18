@@ -207,9 +207,9 @@ struct JabongBopokView: View {
         default:
             // 카메라가 꺼져 있으면 알리고 바로 고치러 갈 수 있게 설정을 엶
             kamera = false
-            alrigi("카메라가 꺼져 있어 미리 재 둔 곳으로 잽니다. 카메라로 재시려면 곧 열리는 설정에서 카메라를 켜 주십시오.")
+            alrigi("카메라가 꺼져 있어 미리 재 둔 곳으로 잽니다. 카메라로 재시려면 카메라를 켜셔야 해서 곧 설정을 엽니다.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                SeoljeongDanyeo.shared.yeolgi(.kamera)
             }
         }
     }

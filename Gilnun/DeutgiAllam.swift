@@ -171,7 +171,7 @@ enum DeutgiAllam {
     static let kkeojimMal = "아이폰 설정에서 길눈 알람 허락이 꺼져 있어, 길눈이 꺼져 있을 때는 알림만 울립니다. 알람을 켜시면 길눈이 꺼져 있어도 시계 알람처럼 울리고, 라디오 틀기를 누르시면 바로 틉니다. 아래 설정 열기를 누르시면 길눈 설정으로 갑니다."
 
     static func seoljeongYeolgi() {
-        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        SeoljeongDanyeo.shared.yeolgi(.allam, "bang.yeyak")
     }
 }
 

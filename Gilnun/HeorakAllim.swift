@@ -140,7 +140,7 @@ final class HeorakAllim: ObservableObject {
     // MARK: 설정 열기
 
     /// 아이폰 설정의 길눈 화면을 엶. 쓰는 동안만 허락이면 아이폰이 「항상 허용」 창을 한 번은 띄워 줄 수 있어 먼저 그것을 청함
-    func wichiSeoljeongYeolgi() {
+    func wichiSeoljeongYeolgi(_ jari: String = "seol.wichi") {
         // 2.111.0 누른 때의 위치 서비스를 새로 살핀 뒤 정함(설정에서 막 켜고 오신 때도 맞게)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let on = CLLocationManager.locationServicesEnabled()
@@ -148,18 +148,19 @@ final class HeorakAllim: ObservableObject {
                 guard let self = self else { return }
                 self.wichiSeobiseu = on
                 self.gaengsin += 1
-                self.wichiSeoljeongJeonghagi()
+                self.wichiSeoljeongJeonghagi(jari)
             }
         }
     }
 
-    private func wichiSeoljeongJeonghagi() {
+    private func wichiSeoljeongJeonghagi(_ jari: String) {
         Girok.shared.namgi("heorak_seoljeong", ["jong": "wichi", "jigeum": wichiMal])
         // 2.111.0 위치 서비스가 꺼져 있으면 길눈 화면을 열어도 위치 줄이 없음 — 켜는 차례를 알려 드림
         if !wichiSeobiseu {
             let m = "아이폰의 위치 서비스가 꺼져 있습니다. " + Self.seobiseuCharye
             allimSeobiseu = true
             allimGeul = m
+            SeoljeongDanyeo.shared.jeokgi(.wichi, jari)   // 2.507.0 손수 다녀오셔도 이 자리로
             if !UIAccessibility.isVoiceOverRunning { SoriEngine.shared.mal(m) }
             return
         }
@@ -171,7 +172,7 @@ final class HeorakAllim: ObservableObject {
             WichiEngine.shared.hangsangHeorakCheong()
             return
         }
-        appSeoljeongYeolgi()
+        SeoljeongDanyeo.shared.yeolgi(.wichi, jari)
     }
 
     func maikSeoljeongYeolgi() {
@@ -180,14 +181,10 @@ final class HeorakAllim: ObservableObject {
         let s = SFSpeechRecognizer.authorizationStatus()
         if m == .undetermined || s == .notDetermined {
             MalDeutgi.heorak { ok in
-                if ok { SoriEngine.shared.mal("마이크와 음성 인식을 허락하셨습니다.") } else { HeorakAllim.shared.appSeoljeongYeolgi() }
+                if ok { SoriEngine.shared.mal("마이크와 음성 인식을 허락하셨습니다.") } else { SeoljeongDanyeo.shared.yeolgi(.maik, "seol.maik") }
             }
             return
         }
-        appSeoljeongYeolgi()
-    }
-
-    func appSeoljeongYeolgi() {
-        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        SeoljeongDanyeo.shared.yeolgi(.maik, "seol.maik")
     }
 }

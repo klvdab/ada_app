@@ -3,12 +3,16 @@
 package kr.or.ada.app.jabong
 
 object JabongPan {
-    const val pan = "2.506.0"
-    const val bild = "261218-A52"
+    const val pan = "2.507.0"
+    const val bild = "261218-A53"
 
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.507.0", "261218-A53", "2026-12-18", listOf(
+            "★설정에 다녀오시면 하시던 자리로(이사장님 지시·승인 12-18, 길눈과 같음) — 마이크 켜기, 승강장 문 번호와 보폭 재기의 카메라 켜기",
+            "도움말 「마이크·카메라 켜기 — 설정에 다녀오기」 더함"
+        )),
         Gochim("2.506.0", "261218-A52", "2026-12-18", listOf(
             "★가족·지인으로 받기를 내 전화번호 뒷자리 4개로(이사장님 승인 12-18 11시 37분) — 번호를 받아 적을 일이 없음. 넣으면 길손님께 청이 가고, 길손님이 길눈에서 「예」 하시면 연결되었다고 알림. 옛 판 길눈이 준 세 자리도 받음",
             "도움말 「가족·지인으로 받기 — 내 전화번호 뒷자리로 등록」 고침"

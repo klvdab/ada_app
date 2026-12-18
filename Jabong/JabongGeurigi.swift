@@ -2421,8 +2421,8 @@ struct GeurigiView: View {
         } else if TomakNokeum.kyeojim {
             if !JabongNokeum.heorakItda {
                 Text("녹음되지 않고 있습니다. 마이크 허락이 꺼져 있습니다.").font(.title3)
-                Button("마이크 켜기 — 설정 열기") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
-                    .buttonStyle(KeunDanchu()).accessibilityInputLabels(["마이크 켜기"])
+                Button("마이크 켜기 — 설정 열기") { SeoljeongDanyeo.shared.yeolgi(.maik, "jb.maik") }
+                    .buttonStyle(KeunDanchu()).danyeoJari("jb.maik").accessibilityInputLabels(["마이크 켜기"])
             } else {
                 Text("녹음되지 않고 있습니다.").font(.title3)
                 Button("녹음 다시 시작") { g.maikSaero() }.buttonStyle(KeunDanchu())

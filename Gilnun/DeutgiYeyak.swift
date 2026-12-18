@@ -510,7 +510,7 @@ struct DeutgiYeyakView: View {
                 Text(y.daeumMal).font(.title3)
                 Text(y.ullimMal).font(.body).fixedSize(horizontal: false, vertical: true)
                 if DeutgiAllam.heorak == false {
-                    Button("알람 허락 켜러 설정 열기") { DeutgiAllam.seoljeongYeolgi() }.buttonStyle(KeunDanchu())
+                    Button("알람 허락 켜러 설정 열기") { DeutgiAllam.seoljeongYeolgi() }.buttonStyle(KeunDanchu()).danyeoJari("bang.yeyak")
                 }
                 if y.kkeulTtae != nil {
                     Text(y.kkeugiMal).font(.title3)

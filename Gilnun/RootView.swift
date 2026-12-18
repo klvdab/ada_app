@@ -37,6 +37,7 @@ struct RootView: View {
         .accessibilityAction(.magicTap) { MalHagi.shared.dudeurim() }
         // 2.34.0 다른 앱에서 "공유 → 길눈"으로 넘긴 동영상 — 워치가 있으면 워치로, 없으면 여기서 온 화면으로 틂
         .onOpenURL { u in Dongyeong.shared.batda(u) }
+        .danyeoMureum()   // 2.507.0 (이사장님 12-18) 카메라 허락이 꺼져 있으면 바로 켜러 가는 단추
         .fullScreenCover(item: $dongyeong.ponJaesaeng) { g in DongyeongJaesaengView(url: g.url) }
         // 2.502.0 (261205, 이사장님 발안·승인 「1」) 「음향신호기 사용법 알려 줘」처럼 말로 청하신 사용법 동영상
         .fullScreenCover(item: $gangjwa.malTeul) { p in GangjwaJaesaengView(cheot: p) }
@@ -46,7 +47,7 @@ struct RootView: View {
             if heorak.allimSeobiseu {
                 Button("알겠습니다", role: .cancel) { heorak.allimGeul = nil }
             } else {
-                Button("설정 열기") { heorak.allimGeul = nil; HeorakAllim.shared.wichiSeoljeongYeolgi() }
+                Button("설정 열기") { heorak.allimGeul = nil; HeorakAllim.shared.wichiSeoljeongYeolgi("") }
                 Button("나중에", role: .cancel) { heorak.allimGeul = nil }
             }
         } message: {

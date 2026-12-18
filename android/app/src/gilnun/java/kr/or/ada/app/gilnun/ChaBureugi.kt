@@ -1261,10 +1261,7 @@ class JeonggiHochulHwamyeon : Hwamyeon("정기 호출") {
         t.danchu("정하기 — 저장하고 알림 걸기") { jeonghagi(t, v) }
         if (v.kyeojim && !JeonggiHochul.jeonghwakHeorak(t)) {
             t.danchu("정확한 시각에 알리게 허락하기 — 허락 전에는 몇 분 늦을 수 있습니다") {
-                try {
-                    if (Build.VERSION.SDK_INT >= 31) t.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + t.packageName)))
-                    Sori.mal("알람 및 리마인더 허용을 켜신 뒤 뒤로 돌아오십시오.")
-                } catch (e: Exception) { Sori.mal("설정 화면을 열지 못했습니다.") }
+                SeoljeongDanyeo.yeolgi(t, SeoljeongDanyeo.Jong.ALRAM, "정확한 시각에")
             }
         }
         if (ContextCompat.checkSelfPermission(t, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {

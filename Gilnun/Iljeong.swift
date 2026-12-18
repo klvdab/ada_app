@@ -711,7 +711,7 @@ final class Iljeong: ObservableObject {
     }
 
     func seoljeongYeolgi() {
-        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        SeoljeongDanyeo.shared.yeolgi(.kaelrindeo, "seol.iljeong")
     }
 
     // MARK: 읽기
@@ -1979,7 +1979,7 @@ struct IljeongView: View {
                         .font(.title3)
                     if y.seoljeongPiryo {
                         Button("캘린더 허락 — 누르면 아이폰 설정의 길눈 화면을 엽니다. 캘린더에서 전체 접근을 골라 주십시오") { y.seoljeongYeolgi() }
-                            .buttonStyle(KeunDanchu())
+                            .buttonStyle(KeunDanchu()).danyeoJari("seol.iljeong")
                     } else {
                         Button("캘린더 허락하기 — 누르면 허락 창이 뜹니다") {
                             y.heorakCheong { ok in

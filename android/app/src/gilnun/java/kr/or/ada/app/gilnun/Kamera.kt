@@ -256,7 +256,7 @@ object Kamera {
         val p = a.getSharedPreferences("gilnun", Context.MODE_PRIVATE)
         val mureotda = p.getBoolean("kameraMureum", false)
         if (mureotda && !ActivityCompat.shouldShowRequestPermissionRationale(a, Manifest.permission.CAMERA)) {
-            Sori.mal("카메라 허락이 꺼져 있습니다. 폰 설정의 앱, 길눈, 권한에서 카메라를 허용해 주십시오.")
+            SeoljeongDanyeo.mureum(a, SeoljeongDanyeo.Jong.KAMERA, "카메라 허락이 꺼져 있습니다.")   // 2.507.0
             return
         }
         p.edit().putBoolean("kameraMureum", true).apply()

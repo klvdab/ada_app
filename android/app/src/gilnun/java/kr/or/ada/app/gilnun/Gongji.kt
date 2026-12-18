@@ -279,18 +279,7 @@ object GongjiEngine {
         if (!ok) seoljeongYeolgi(a)
     }
 
-    private fun seoljeongYeolgi(a: Activity) {
-        try {
-            val i = if (Build.VERSION.SDK_INT >= 26) {
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName))
-            }
-            a.startActivity(i)
-        } catch (e: Exception) {
-            Girok.namgi("gongji_seoljeong_oryu")
-        }
-    }
+    private fun seoljeongYeolgi(a: Activity) = SeoljeongDanyeo.yeolgi(a, SeoljeongDanyeo.Jong.ALLIM)   // 2.507.0 마치면 하시던 자리로
 }
 
 /** 뒤 일꾼 — 길눈이 닫혀 있어도 안드로이드가 깨우면 공지를 받아, 새 긴급 공지면 폰 알림 */
