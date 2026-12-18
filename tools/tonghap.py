@@ -48,6 +48,9 @@ def tonghap(L):   # L: (번호, 점지도) 들 → (통합본, 설명)
             if t: t[0].append(e); t[2].add(b)
             else: deo.append([[e],nm,{b},m])
     for p in g['pts']: p['st']=st(f((p['st']-s)*ga))
+    for o in g.get('sori') or []:
+        if isinstance(o.get('st'),(int,float)): o['st']=st(f((o['st']-s)*ga))   # 목소리 토막 자리도 함께
+    if g.get('gochil_st'): g['gochil_st']=[st(f((x-s)*ga)) for x in g['gochil_st']]
     def jari(x): p=min(g['pts'],key=lambda p:abs(p['st']-x)); return {q:p[q] for q in('t','lat','lon','acc') if q in p}
     for e,nm,bb,m in deo: x=copy.deepcopy(m); x.update(jari(st(median(e)))); M.append([median(e),len(bb),x])
     O=[];ppae=[]

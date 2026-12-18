@@ -49,6 +49,8 @@ def bojeong(GS):
     g=copy.deepcopy(GS[k]); s=g['pts'][0]['st']; b=float(g['stride']); f=lambda st:s+round(ol((st-s)*b)/b)
     for p in g['pts']: p['st']=f(p['st'])
     for m in g['marks']: m['st']=f(m['st'])
+    for o in g.get('sori') or []:
+        if isinstance(o.get('st'),(int,float)): o['st']=f(o['st'])
     g['marks']=[m for m in g['marks'] if not seo(m)]; g['steps']=g['pts'][-1]['st']; g['dist']=round((g['pts'][-1]['st']-s)*b,1)
     return k,[round(p[1],1) for p in P],round(z,1),an,mal,g
 if __name__=='__main__':
