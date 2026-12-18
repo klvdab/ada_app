@@ -2330,6 +2330,7 @@ struct GeurigiView: View {
                 Text("보완 길: \(w.from) → \(w.to). 걷기 시작을 누르시면 이 이름이 들어갑니다. 같은 출발지와 도착지로 올려 협회 점검을 통과하면 보완 완료가 됩니다.").font(.title3.bold())
                 Button("보완 그만두기 — 그냥 그리기") { g.bowanGeumanduggi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["보완 그만두기"])
             }
+            if g.butak == nil && g.bowan == nil { JbGadeukKan() }   // 2.509.0 열 번 넘게 그린 길이면 다른 길을 부탁드림
             if JabongBopok.isanghanga(s.bopok) {   // 2.505.0 이상한 보폭으로 그리지 않게 바로 위에서 알림
                 Text("지금 보폭이 \(JabongBopok.cm(s.bopok))센티미터로 보통 어른 걸음과 많이 다릅니다. 이대로 그리시면 점지도의 거리가 틀어질 수 있습니다.").font(.title3.bold())
                 NavigationLink { JabongBopokView() } label: { Text("보폭 다시 재기 — 먼저 하시기를 권합니다").accessibilityInputLabels(["보폭 다시 재기"]) }.buttonStyle(KeunDanchu())

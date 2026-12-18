@@ -176,3 +176,19 @@ class MannamGilHwamyeon(private val g: JSONObject) : JbHwamyeon("만남점 확�
         }
     }
 }
+
+/** 2.509.0 (이사장님 12-18 21시) 여기서 출발하는 길을 열 번 넘게 그려 통합 점지도가 있으면 다른 길을 부탁드림 — 막지 않고 권하기만 */
+object JbGadeuk {
+    private var mal = ""
+    private var ttae = 0L
+    fun kan(t: JabongActivity) {
+        if (mal.isNotEmpty()) t.geul(mal, true)
+        val w = Wichi.jigeum ?: return
+        if (System.currentTimeMillis() - ttae < 60_000) return
+        ttae = System.currentTimeMillis()
+        JbTongsin.getJson("jeom.php", mapOf("a" to "gadeuk", "lat" to w.lat.toString(), "lon" to w.lon.toString())) { j ->
+            val m = j?.optString("mal") ?: ""
+            if (m != mal) { mal = m; if (Geurigi.sangtae == Geurigi.Sangtae.SWIM) { t.dasiGeurigi(); if (m.isNotEmpty()) Sori.mal(m) } }
+        }
+    }
+}

@@ -219,6 +219,7 @@ struct JeomGilGoreugiView: View {
                     Text("미리 걸어 보기 — 나서기 전에 한 마디씩 듣기")
                 }
                 .buttonStyle(KeunDanchu())
+                GeurinBunDanchu(id: j.id)   // 2.509.0
             }
             .padding()
         }

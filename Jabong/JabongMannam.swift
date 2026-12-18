@@ -177,3 +177,18 @@ struct JbMannamGilView: View {
         .onDisappear { m.geuman(false) }
     }
 }
+
+/// 2.509.0 (이사장님 12-18 21시) 여기서 출발하는 길을 열 번 넘게 그려 통합 점지도가 있으면 다른 길을 부탁드림 — 막지 않고 권하기만
+struct JbGadeukKan: View {
+    @State private var mal = ""
+    private struct Dap: Decodable { var mal: String? }
+    var body: some View {
+        Group { if !mal.isEmpty { Text(mal).font(.title3.bold()).fixedSize(horizontal: false, vertical: true) } else { Color.clear.frame(height: 1).accessibilityHidden(true) } }
+            .task {
+                guard mal.isEmpty, let w = WichiEngine.shared.jigeum, let u = URL(string: "https://lvd.ada.or.kr/jeom/jeom.php?a=gadeuk&lat=\(w.lat)&lon=\(w.lon)") else { return }
+                guard let d = try? await URLSession.shared.data(from: u), let j = try? JSONDecoder().decode(Dap.self, from: d.0), let m = j.mal, !m.isEmpty else { return }
+                mal = m
+                if JeomGeurigi.shared.sangtae == .swim { SoriEngine.shared.mal(m, .annae) }
+            }
+    }
+}

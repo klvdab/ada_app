@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.508.0"
+    var pan = "2.509.0"
         private set
-    const val bild = "261218-A128"
+    const val bild = "261218-A129"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.509.0", "261218-A129", "2026-12-18", listOf(
+            "통합 점지도(이사장님 12-18 21시) — 같은 길은 종합한 하나만 보이고, 길을 고른 화면에 「그려 주신 분 듣기」 더함",
+            "도움말 「통합 점지도와 그려 주신 분」 새로 넣음"
+        )),
         Gochim("2.508.0", "261218-A128", "2026-12-18", listOf(
             "★갈림길 설명 방법 — 랜드마크로(처음값)·길 이름으로·둘 다를 설정과 말로 고름(이사장님 12-18 16시 27분 발안, 승인 16시 34분). 길 이름과 랜드마크는 그린 분이 아니라 협회 서버가 지도에서 찾아 붙임",
             "갈림길에 서서 「3시 방향은 어디야」「갈림길 다시 설명해 줘」 — 지금 향한 쪽에 맞춰 대답. 「이 길목은 어떻게 생겼습니까」도 점지도에 갈래가 있으면 그것으로",

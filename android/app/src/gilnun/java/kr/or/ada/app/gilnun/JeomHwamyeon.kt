@@ -165,6 +165,17 @@ class JeomGilGoreugi(private val j: JeomMok) : Hwamyeon(j.ireum) {
         t.geul(j.julMal)
         // 2.65.0 (261017-A53, 이사장님 승인 2026-10-17) 나서기 전에 한 마디씩 들어 보기(웹 길눈 mirigeot.html 1.0에서 옮김, 아이폰과 같음)
         t.danchu("미리 걸어 보기 — 나서기 전에 한 마디씩 듣기") { t.yeolgi(MiriGeotgiHwamyeon(j, dwitMeonjeo())) }
+        // 2.509.0 (이사장님 12-18 21시) 통합 점지도는 그려 주신 분 이름을 모두
+        t.danchu("그려 주신 분 듣기") {
+            Thread {
+                val o = try { org.json.JSONObject(java.net.URL("https://lvd.ada.or.kr/jeom/jeom.php?a=get&id=" + java.net.URLEncoder.encode(j.id, "UTF-8")).openConnection().apply { connectTimeout = 10000; readTimeout = 15000 }.getInputStream().bufferedReader().use { it.readText() }) } catch (e: Exception) { null }
+                val l = o?.optJSONArray("geurinBun"); val w = (o?.optString("who") ?: "").trim()
+                val m = if (o == null || !o.optBoolean("ok")) "그려 주신 분을 알아보지 못했습니다. 통신을 확인해 주십시오."
+                    else if (l != null && l.length() > 0) "${o.optJSONObject("tonghap")?.optInt("beon", 1) ?: 1}번 그린 것을 종합한 통합 점지도입니다. 그려 주신 분은 " + (0 until l.length()).joinToString(", ") { l.optString(it) } + "입니다. 고맙습니다."
+                    else if (w.isEmpty()) "이름 없이 그려 주신 길입니다. 고맙습니다." else "그려 주신 분은 ${w}입니다. 고맙습니다."
+                t.runOnUiThread { Sori.mal(m) }
+            }.start()
+        }
         cheot?.let { t.chojeomJul(it) }
     }
 

@@ -12,13 +12,17 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.508.0" }
-    static let bild = "261218-I127"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.509.0" }
+    static let bild = "261218-I128"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.509.0", bild: "261218-I128", nal: "2026-12-18", naeyong: [
+            "통합 점지도(이사장님 12-18 21시) — 같은 길은 종합한 하나만 보이고, 길을 고른 화면에 「그려 주신 분 듣기」 더함",
+            "도움말 「통합 점지도와 그려 주신 분」 새로 넣음",
+        ]),
         Gochim(pan: "2.508.0", bild: "261218-I127", nal: "2026-12-18", naeyong: [
             "★갈림길 설명 방법 — 랜드마크로(처음값)·길 이름으로·둘 다를 설정과 말로 고름(이사장님 12-18 16시 27분 발안, 승인 16시 34분). 길 이름과 랜드마크는 그린 분이 아니라 협회 서버가 지도에서 찾아 붙임",
             "갈림길에 서서 「3시 방향은 어디야」「갈림길 다시 설명해 줘」 — 지금 향한 쪽에 맞춰 대답. 「이 길목은 어떻게 생겼습니까」도 점지도에 갈래가 있으면 그것으로",
