@@ -22,8 +22,18 @@ jobs:
           pip install -q aioice
           H=$(curl -s https://lvd.ada.or.kr/eyec/ice.json | grep -oE 'turn:[0-9.]+' | head -1 | cut -d: -f2)
           echo "쪽지에 적힌 중계 $H"; [ -n "$H" ] && python3 tools/turn_siheom.py "$H" 
+  # 261218 길눈이 부르는 서버 창구가 살아 있는지 바깥에서 두드려 봄(읽기만) — bundle 칸에 changgu
+  changgu:
+    if: inputs.bundle == 'changgu'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep -rhoE '"/?[a-zA-Z_/0-9]+\.(php|json|html)"' --include=*.swift --include=*.kt Gilnun Jabong android/app/src/gilnun android/app/src/jabong | tr -d '"' | sort -u > /tmp/l
+          while read f; do case "$f" in /*) u="https://lvd.ada.or.kr$f";; *) u="https://lvd.ada.or.kr/jeom/$f";; esac
+          echo "CG $(curl -s -m 20 -o /tmp/o -A 'Gilnun/2.505 CFNetwork Darwin' -w '%{http_code} %{time_total}' "$u") $f $(head -c 70 /tmp/o | tr '\n' ' ')"; sleep 0.4; done < /tmp/l
   salpim:
-    if: inputs.bundle != 'turn'
+    if: inputs.bundle != 'turn' && inputs.bundle != 'changgu'
     runs-on: ubuntu-latest
     steps:
       - name: 열쇠 풀어 놓기
