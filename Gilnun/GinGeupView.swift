@@ -44,9 +44,9 @@ struct GinGeupView: View {
                     NavigationLink(value: GilHwamyeon.jiinGoreugi) { Text("가족·지인에게 화상통화 요청 — 한 분을 고르십시오") }
                         .buttonStyle(KeunDanchu())
                         .accessibilityFocused($chojeom)
-                    Button("자원봉사자에게 화상통화 요청") { g.yocheong(.haebong) }
+                    Button("자원봉사자에게 화상통화 요청" + GinGeup.suMal(g.suHaebong)) { g.yocheong(.haebong) }
                         .buttonStyle(KeunDanchu())
-                    Button("전문 현장영상해설사에게 화상통화 요청") { g.yocheong(.haeseolsa) }
+                    Button("전문 현장영상해설사에게 화상통화 요청" + GinGeup.suMal(g.suHaeseolsa)) { g.yocheong(.haeseolsa) }
                         .buttonStyle(KeunDanchu())
                     TextField("한마디 먼저 남기기 — 받는 분 화면에 뜹니다", text: $g.malHan)
                         .textFieldStyle(.roundedBorder)
@@ -74,6 +74,7 @@ struct GinGeupView: View {
             .padding()
         }
         .sokHwamyeon("영상통화서비스")
+        .task { await g.suSalpigi() }   // 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 지금 받을 수 있는 분 수
         .onAppear {   // 2.12.1 매번 첫 줄로 (2.42.0 넘길지 여쭐 때는 그 단추로)
             g.neomgilkkaSalpigi()   // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 2분 지난 물음은 거둠
             chojeom = false; neomChojeom = false

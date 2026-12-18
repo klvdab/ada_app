@@ -24,7 +24,16 @@ class GinGeupHwamyeon : Hwamyeon("영상통화") {
 
     private fun jariGeul(): String = if (GinGeup.jariBonaem) "내 자리 보내는 중 — 그만 보내기" else "내 자리 보내기 — 다시 보내기"
 
+    private var suDanchu: Pair<Button, Button>? = null
+    private var suTtae = 0L
     override fun chaeugi(t: GilnunActivity) {
+        if (System.currentTimeMillis() - suTtae > 20_000 && GinGeup.sangtae == GinGeupSangtae.EOPSEUM) {   // 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음)
+            suTtae = System.currentTimeMillis()
+            GinGeup.suSalpigi(HanPon.gd(t)) { if (t.wiHwamyeon === this && GinGeup.sangtae == GinGeupSangtae.EOPSEUM) suDanchu?.let { (a, b) ->
+                a.text = "자원봉사자에게 화상통화 요청" + GinGeup.suMal(GinGeup.suHaebong)
+                b.text = "전문 현장영상해설사에게 화상통화 요청" + GinGeup.suMal(GinGeup.suHaeseolsa)
+            } }
+        }
         val g = GinGeup
         g.neomgilkkaSalpigi()   // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 2분 지난 물음은 거둠
         gurin = g.sangtae
@@ -37,8 +46,9 @@ class GinGeupHwamyeon : Hwamyeon("영상통화") {
                 if (g.neomgilkka) t.danchu("아니요, 그만둡니다") { g.neomgilkka = false; t.dasiGeurigi() }
                 cheotDanchu = t.danchu("가족·지인에게 화상통화 요청 — 한 분을 고르십시오") { t.yeolgi(JiinGoreugiHwamyeon()) }
                 if (neom != null) cheotDanchu = neom
-                t.danchu("자원봉사자에게 화상통화 요청") { g.yocheong(GinGeupGalrae.HAEBONG) }
-                t.danchu("전문 현장영상해설사에게 화상통화 요청") { g.yocheong(GinGeupGalrae.HAESEOLSA) }
+                val su1 = t.danchu("자원봉사자에게 화상통화 요청" + g.suMal(g.suHaebong)) { g.yocheong(GinGeupGalrae.HAEBONG) }
+                val su2 = t.danchu("전문 현장영상해설사에게 화상통화 요청" + g.suMal(g.suHaeseolsa)) { g.yocheong(GinGeupGalrae.HAESEOLSA) }
+                suDanchu = Pair(su1, su2)
                 val e = t.ipryeok("한마디 먼저 남기기 — 받는 분 화면에 뜹니다", false)
                 e.setText(g.malHan)
                 e.doAfterTextChanged { g.malHan = it?.toString() ?: "" }

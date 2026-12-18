@@ -398,10 +398,19 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         return !Jiin.shared.tel(s.id).isEmpty
     }
 
-    /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 밤 열 시부터 아침 일곱 시까지 — 자원봉사자는 자봉 앱의 「밤에도 받기」를 켜 둔 분께만 울림
-    static var bamMal: String {
-        let h = Calendar.current.component(.hour, from: Date())
-        return (h >= 22 || h < 7) ? " 밤 열 시부터 아침 일곱 시까지는 밤에도 받기를 켜 두신 분께만 울립니다." : ""
+    /// 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 받을 분이 없거나 연결되지 못했을 때 덧붙이는 말
+    static let bamMal = " 자원봉사자와 현장영상해설사는 스스로 정하신 요일과 시간에만 받으십니다."
+
+    /// 지금 받을 수 있는 분 수(-1 은 아직 모름) — 요청하시기 전에 단추 이름에 담음
+    @Published var suHaebong = -1
+    @Published var suHaeseolsa = -1
+    static func suMal(_ n: Int) -> String { n < 0 ? "" : n == 0 ? " — 지금은 받을 수 있는 분이 없습니다" : " — 지금 받을 수 있는 분 \(n)분" }
+    func suSalpigi() async {
+        var q = ["a": "su"]
+        if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }
+        guard let dt = try? await Tongsin.shared.getSae(REL, q), let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any], (j["ok"] as? Bool) == true else { return }
+        let a = (j["haebong"] as? Int) ?? -1, b = (j["haeseolsa"] as? Int) ?? -1
+        await MainActor.run { self.suHaebong = a; self.suHaeseolsa = b }
     }
 
     /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 말로 하기에서 요청할 때 — 길 찾기 탭의 영상통화서비스 화면을 엶(끊기 단추가 바로 보이게, 안드로이드와 같게)

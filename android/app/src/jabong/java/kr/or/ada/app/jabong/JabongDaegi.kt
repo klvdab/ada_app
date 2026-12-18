@@ -60,12 +60,45 @@ object JabongDaegi {
     val gajok: List<String> get() = try { val a = JSONArray(d?.getString("jb.gajok", "[]") ?: "[]"); (0 until a.length()).map { a.optString(it) } } catch (e: Exception) { emptyList() }
     /** 그 길손님들이 부르실 내 이름 */
     val gajokIreum: String get() = d?.getString("jb.gajokIreum", "") ?: ""
-    /** 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」) 밤에도 받기 — 밤 10시부터 아침 7시에도 울리게(처음에는 끔) */
-    val yagan: Boolean get() = d?.getBoolean("jb.yagan", false) ?: false
+    // 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 역할마다 따로 — 가족·지인은 언제든, 자원봉사자·해설사는 본인이 정한 요일과 시간에만
+    val yGajok: Boolean get() = d?.getBoolean("jb.y.gajok", false) ?: false
+    val yHaebong: Boolean get() = d?.getBoolean("jb.y.haebong", false) ?: false
+    val yHaeseolsa: Boolean get() = d?.getBoolean("jb.y.haeseolsa", false) ?: false
+    /** 월요일부터 일요일까지 0·1 일곱 자 */
+    val yoil: String get() = d?.getString("jb.y.yoil", "0000000") ?: "0000000"
+    /** 받기 시작·끝(자정부터 분). 같으면 하루 내내 */
+    val si: Int get() = d?.getInt("jb.y.si", 540) ?: 540
+    val kkeutBun: Int get() = d?.getInt("jb.y.kkeut", 1080) ?: 1080
+    /** 지금부터 받기·오늘은 쉬기가 끝나는 때(1970년부터 초) */
+    val jigeumKkaji: Long get() = d?.getLong("jb.y.jigeum", 0L) ?: 0L
+    val swimKkaji: Long get() = d?.getLong("jb.y.swim", 0L) ?: 0L
+    /** 처음 한 번 뜨는 허락 창을 보셨는가 */
+    var heorakHam: Boolean
+        get() = d?.getBoolean("jb.heorakChang", false) ?: true
+        set(v) { d?.edit()?.putBoolean("jb.heorakChang", v)?.apply() }
+
+    /** 예전에 정하신 것을 그대로 옮김 */
+    private fun yetgeotOmgigi() {
+        val p = d ?: return
+        if (p.contains("jb.y.gajok")) return
+        val kd = kind; val bam = p.getBoolean("jb.yagan", false)
+        p.edit().putBoolean("jb.y.gajok", gajok.isNotEmpty() || gajokGidarim).putBoolean("jb.y.haebong", kd == "haebong").putBoolean("jb.y.haeseolsa", kd == "haeseolsa")
+            .putString("jb.y.yoil", if (kd.isEmpty()) "0000000" else "1111111")
+            .putInt("jb.y.si", if (kd.isEmpty()) 540 else if (bam) 0 else 420).putInt("jb.y.kkeut", if (kd.isEmpty()) 1080 else if (bam) 0 else 1320).apply()
+    }
+
+    val yoilIreum = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
+    fun sigakMal(b: Int): String { val h = b / 60; val m = b % 60; return (if (h < 12) "오전 " else "오후 ") + "${if (h % 12 == 0) 12 else h % 12}시" + if (m > 0) " ${m}분" else "" }
+    /** 받을 요일과 시간을 한마디로 */
+    fun ttaeMal(): String {
+        val l = yoilIreum.filterIndexed { i, _ -> yoil.getOrNull(i) == '1' }
+        if (l.isEmpty()) return "받을 요일을 아직 정하지 않아 울리지 않습니다"
+        return (if (l.size == 7) "매일" else l.joinToString(", ")) + if (si == kkeutBun) " 하루 내내" else " ${sigakMal(si)}부터 ${if (si > kkeutBun) "다음 날 " else ""}${sigakMal(kkeutBun)}까지"
+    }
     /** 긴급통화 받지 않기를 고르심 */
     val geobu: Boolean get() = d?.getBoolean("jb.geobu", false) ?: false
     /** 나스 대기에 올릴 갈래와 이름 — 봉사 역할이 없으면 가족·지인(jiin)으로 */
-    private val daegiKind: String get() = if (kind.isEmpty()) (if (gajok.isEmpty() && !gajokGidarim) "" else "jiin") else kind
+    private val daegiKind: String get() = if (yHaeseolsa) "haeseolsa" else if (yHaebong) "haebong" else if (yGajok) "jiin" else ""
     private val daegiWho: String get() = byeol.ifEmpty { gajokIreum }
     /** 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 받기·거절 때 나스에 알릴 내 이름 — 아이폰과 같게, 비었으면 "자봉" */
     private val batneunIreum: String get() = daegiWho.ifEmpty { "자봉" }
@@ -89,7 +122,7 @@ object JabongDaegi {
                 val who = j.optString("who", "").ifEmpty { "길손님" }
                 val l = gajok.toMutableList(); if (!dwi && who !in l) l.add(who)
                 if (dwi) gajokGidarimNoki(true)
-                d?.edit()?.putString("jb.gajok", JSONArray(l).toString())?.putString("jb.gajokIreum", nm)
+                d?.edit()?.putString("jb.gajok", JSONArray(l).toString())?.putString("jb.gajokIreum", nm)?.putBoolean("jb.y.gajok", true)
                     ?.putBoolean("jb.daegiOn", true)?.putBoolean("jb.geobu", false)?.apply()
                 daegiAllim(true) {
                     ctx?.let { JabongDaegiService.kyeogi(it) }
@@ -156,13 +189,6 @@ object JabongDaegi {
         }
     }
 
-    /** 다시 받기로 마음을 바꾸심 — 받지 않기만 풀고, 역할이 있으면 다시 켬 */
-    fun geobuPulgi(kkeut: () -> Unit) {
-        d?.edit()?.putBoolean("jb.geobu", false)?.apply()
-        if (daegiKind.isEmpty()) { byeonhwa?.invoke(); kkeut(); return }
-        swigi(false, kkeut)
-    }
-
     /** 이 폰의 대기 열쇠(나스 rel.php 의 k) — 처음 한 번 만들어 둠(아이폰과 같은 꼴, jb + 스무 자) */
     val k: String
         get() {
@@ -193,6 +219,7 @@ object JabongDaegi {
         if (ctx != null) return
         ctx = c.applicationContext
         d = c.applicationContext.getSharedPreferences("jabong", Context.MODE_PRIVATE)
+        yetgeotOmgigi()
         kr.or.ada.app.gilnun.IceJuso.sijak(c)
         kr.or.ada.app.gilnun.IceJuso.gaengsin()
         if (kyeojim) {
@@ -203,38 +230,64 @@ object JabongDaegi {
 
     // MARK: 함께하겠습니다 / 잠시 쉬기
 
-    /** 함께하겠습니다 — 성공하면 null, 안 되면 까닭(카메라·마이크·알림 허락은 화면이 먼저 여쭘) */
-    fun hamkke(kind0: String, byeol0: String, hwagin: String, kkeut: (String?) -> Unit) {
+    /** 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 받을 역할과 시간 저장하기 — 못 한 까닭들(없으면 빈 목록). 확인되지 않은 역할만 꺼지고 나머지는 저장됨 */
+    fun jeojang(g: Boolean, hb: Boolean, hs: Boolean, byeol0: String, surye: String, tel: String, y: String, s0: Int, k0: Int, kkeut: (List<String>) -> Unit) {
         val b = byeol0.trim()
-        if (b.isEmpty()) { kkeut("길손님 별명을 적어 주십시오."); return }
-        val q = hashMapOf("a" to "daegi", "k" to k, "on" to "1", "kind" to kind0, "who" to b, "hangsang" to "1")
-        if (kind0 == "haeseolsa") q["tel"] = hwagin else q["surye"] = hwagin
-        q["yagan"] = if (yagan) "1" else "0"   // 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」)
-        val gd0 = naGd; if (gd0.isNotEmpty()) q["gd"] = gd0   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 한 폰 표
+        if (!g && !hb && !hs) { geobuhagi { yeokNoki(false, false, false); kkeut(emptyList()) }; return }
+        val q = batgiQ(true, g, hb, hs, b, y, s0, k0, jigeumKkaji, swimKkaji)
+        q["surye"] = surye; q["tel"] = tel
         il.execute {
             JbTongsin.majimakKod = 0
             val t = JbTongsin.getText(REL, q)
             val swim = t == null && JbTongsin.majimakKod >= 400
             val j = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
             main.post {
-                if (j == null) { kkeut(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 받기를 켜지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." else "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."); return@post }
-                if (!j.optBoolean("ok", false)) { kkeut(j.optString("msg", "").ifEmpty { "함께하기를 마치지 못했습니다." }); return@post }
-                d?.edit()?.putString("jb.daegiKind", kind0)?.putString("jb.daegiByeol", b)?.putBoolean("jb.daegiOn", true)?.putBoolean("jb.geobu", false)?.apply()
+                val ye = j?.optJSONObject("yeok")
+                if (j == null || !j.optBoolean("ok", false) || ye == null) {
+                    kkeut(listOf(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." else "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."))
+                    return@post
+                }
+                d?.edit()?.putString("jb.daegiByeol", b)?.putString("jb.y.yoil", y)?.putInt("jb.y.si", s0)?.putInt("jb.y.kkeut", k0)?.putBoolean("jb.geobu", false)?.apply()
+                seobeoSwim = false
+                yeokNoki(ye.optBoolean("gajok"), ye.optBoolean("haebong"), ye.optBoolean("haeseolsa"))
                 majimakDaegi = System.currentTimeMillis()
-                ctx?.let { JabongDaegiService.kyeogi(it) }
-                Girok.namgi("jabong_hamkke", mapOf("kind" to kind0, "android" to true))
+                ctx?.let { if (kyeojim) JabongDaegiService.kyeogi(it) }
+                Girok.namgi("jabong_batgi", mapOf("gajok" to yGajok, "haebong" to yHaebong, "haeseolsa" to yHaeseolsa, "yoil" to y.count { it == '1' }, "si" to s0, "kkeut" to k0, "android" to true))
                 byeonhwa?.invoke()
-                kkeut(null)
+                val m = j.optJSONArray("motham")
+                kkeut(if (m == null) emptyList() else (0 until m.length()).map { m.optString(it) })
             }
         }
     }
 
-    /** 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」) 밤에도 받기 켜고 끄기 — 나스 대기에 곧바로 알림 */
-    fun yaganBakkugi(kkeut: () -> Unit) {
-        val v = !yagan
-        d?.edit()?.putBoolean("jb.yagan", v)?.apply()
-        Girok.namgi("jabong_yagan", mapOf("on" to (if (v) 1 else 0), "android" to true))
-        if (kyeojim) daegiAllim(true) { kkeut() } else main.post(kkeut)
+    private fun yeokNoki(g: Boolean, hb: Boolean, hs: Boolean) {
+        d?.edit()?.putBoolean("jb.y.gajok", g)?.putBoolean("jb.y.haebong", hb)?.putBoolean("jb.y.haeseolsa", hs)
+            ?.putString("jb.daegiKind", if (hs) "haeseolsa" else if (hb) "haebong" else "")?.putBoolean("jb.daegiOn", g || hb || hs)?.apply()
+    }
+
+    /** 정한 시간이 아니어도 2시간 동안 받기 */
+    fun jigeumBatgi(kkeut: () -> Unit) = ttaeNoki(System.currentTimeMillis() / 1000 + 7200, 0L, kkeut)
+    /** 자원봉사·해설 요청만 오늘 자정까지 쉬기 — 가족·지인은 그대로 울림 */
+    fun oneulSwigi(kkeut: () -> Unit) {
+        val c = java.util.Calendar.getInstance()
+        c.add(java.util.Calendar.DAY_OF_YEAR, 1); c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0)
+        ttaeNoki(0L, c.timeInMillis / 1000, kkeut)
+    }
+    /** 정하신 요일과 시간대로 */
+    fun jeonghanDaero(kkeut: () -> Unit) = ttaeNoki(0L, 0L, kkeut)
+
+    private fun ttaeNoki(ji: Long, sw: Long, kkeut: () -> Unit) {
+        d?.edit()?.putLong("jb.y.jigeum", ji)?.putLong("jb.y.swim", sw)?.apply()
+        Girok.namgi("jabong_ttae", mapOf("jigeum" to (ji > 0), "swim" to (sw > 0), "android" to true))
+        daegiAllim(kyeojim) { kkeut() }
+    }
+
+    private fun batgiQ(on: Boolean, g: Boolean, hb: Boolean, hs: Boolean, b: String, y: String, s0: Int, k0: Int, ji: Long, sw: Long): HashMap<String, String> {
+        fun o(v: Boolean) = if (v) "1" else "0"
+        val q = hashMapOf("a" to "batgi", "k" to k, "on" to o(on), "gajok" to o(g), "haebong" to o(hb), "haeseolsa" to o(hs), "who" to b, "whog" to gajokIreum,
+            "yoil" to y, "si" to "$s0", "kkeut" to "$k0", "jigeum" to "$ji", "swim" to "$sw")
+        val gd0 = naGd; if (gd0.isNotEmpty()) q["gd"] = gd0   // 2.17.0 한 폰 표 — 같은 폰의 내 길눈 요청은 울리지 않게
+        return q
     }
 
     /** 잠시 쉬기(swim=true) / 다시 함께하기(false) */
@@ -250,14 +303,9 @@ object JabongDaegi {
     }
 
     private fun daegiAllim(on: Boolean, kkeut: (() -> Unit)? = null) {
-        val ki = daegiKind
-        val by = daegiWho
-        if (ki.isEmpty() || by.isEmpty()) { kkeut?.let { main.post(it) }; return }
-        val kk = k
+        if (daegiKind.isEmpty()) { kkeut?.let { main.post(it) }; return }
         il.execute {
-            val q = hashMapOf("a" to "daegi", "k" to kk, "on" to (if (on) "1" else "0"), "kind" to ki, "who" to by, "hangsang" to "1")
-            q["yagan"] = if (yagan) "1" else "0"   // 2.24.0 (261016-A20, 이사장님 승인 2026-10-16 「1」)
-            val gd0 = naGd; if (gd0.isNotEmpty()) q["gd"] = gd0   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 한 폰 표
+            val q = batgiQ(on, yGajok, yHaebong, yHaeseolsa, byeol, yoil, si, kkeutBun, jigeumKkaji, swimKkaji)
             JbTongsin.majimakKod = 0
             val t0 = JbTongsin.getText(REL, q)
             val s = t0 == null && JbTongsin.majimakKod >= 400

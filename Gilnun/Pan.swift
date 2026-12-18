@@ -12,13 +12,18 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.507.0" }
-    static let bild = "261218-I125"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.508.0" }
+    static let bild = "261218-I126"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.508.0", bild: "261218-I126", nal: "2026-12-18", naeyong: [
+            "★영상통화를 받는 규칙을 처음 정하신 대로(이사장님 12-18 14시 41분, 승인 14시 44분) — 가족·지인은 언제든, 자원봉사자와 현장영상해설사는 받는 분이 스스로 정한 요일과 시간에만",
+            "요청하시기 전에 지금 받을 수 있는 자원봉사자와 해설사가 몇 분인지 단추가 알려 드림",
+            "도움말 「영상통화」 고침",
+        ]),
         Gochim(pan: "2.507.0", bild: "261218-I125", nal: "2026-12-18", naeyong: [
             "★아이폰 설정에 다녀오시면 하시던 길눈 설정 자리로(이사장님 지시 12-18 13시 25분, 승인 13시 29분) — 나가기 전에 할 일과 돌아오는 법을 짧게 말하고, 아이폰 설정에 계신 동안 돌아가기 알림, 돌아오시면 결과를 한 번 말하고 하시던 단추에 커서",
             "아이폰이 길눈을 껐다 켠 때(카메라·마이크를 바꾸면 꺼 버림)에도 하시던 화면을 다시 엶",

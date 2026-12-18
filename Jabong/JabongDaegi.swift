@@ -37,8 +37,18 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     private var gajokTimer: Timer?
     /// 2.4.0 영상통화 받지 않기를 고르심
     @Published private(set) var geobu: Bool
-    /// 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」) 밤에도 받기 — 밤 10시부터 아침 7시에도 울리게(처음에는 끔)
-    @Published private(set) var yagan: Bool
+    // 2.508.0 (261218-I55, 이사장님 지시 12-18 14시 41분·승인 14시 44분) 역할마다 따로 — 가족·지인은 언제든, 자원봉사자·해설사는 본인이 정한 요일과 시간에만
+    @Published private(set) var yGajok: Bool
+    @Published private(set) var yHaebong: Bool
+    @Published private(set) var yHaeseolsa: Bool
+    /// 월요일부터 일요일까지, 받을 요일
+    @Published private(set) var yoil: [Bool]
+    /// 받기 시작·끝(자정부터 분). 같으면 하루 내내
+    @Published private(set) var si: Int
+    @Published private(set) var kkeut: Int
+    /// 지금부터 받기·오늘은 쉬기가 끝나는 때(1970년부터 초)
+    @Published private(set) var jigeumKkaji: Double
+    @Published private(set) var swimKkaji: Double
 
     /// 이 폰의 대기 열쇠(나스 rel.php 의 k) — 처음 한 번 만들어 둠
     let k: String
@@ -67,7 +77,17 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         gajok = d.stringArray(forKey: "jb.gajok") ?? []
         gajokIreum = d.string(forKey: "jb.gajokIreum") ?? ""
         geobu = d.bool(forKey: "jb.geobu")
-        yagan = d.bool(forKey: "jb.yagan")
+        if d.object(forKey: "jb.y.gajok") == nil {   // 예전에 정하신 것을 그대로 옮김
+            let kd = d.string(forKey: "jb.daegiKind") ?? "", bam = d.bool(forKey: "jb.yagan")
+            d.set(!(d.stringArray(forKey: "jb.gajok") ?? []).isEmpty || d.double(forKey: "jb.gajokGidarim") > 0, forKey: "jb.y.gajok")
+            d.set(kd == "haebong", forKey: "jb.y.haebong"); d.set(kd == "haeseolsa", forKey: "jb.y.haeseolsa")
+            d.set(kd.isEmpty ? "0000000" : "1111111", forKey: "jb.y.yoil")
+            d.set(kd.isEmpty ? 540 : (bam ? 0 : 420), forKey: "jb.y.si"); d.set(kd.isEmpty ? 1080 : (bam ? 0 : 1320), forKey: "jb.y.kkeut")
+        }
+        yGajok = d.bool(forKey: "jb.y.gajok"); yHaebong = d.bool(forKey: "jb.y.haebong"); yHaeseolsa = d.bool(forKey: "jb.y.haeseolsa")
+        yoil = (d.string(forKey: "jb.y.yoil") ?? "0000000").map { $0 == "1" }
+        si = d.integer(forKey: "jb.y.si"); kkeut = d.integer(forKey: "jb.y.kkeut")
+        jigeumKkaji = d.double(forKey: "jb.y.jigeum"); swimKkaji = d.double(forKey: "jb.y.swim")
         if let kk = d.string(forKey: "jb.daegiK"), !kk.isEmpty {
             k = kk
         } else {
@@ -100,7 +120,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
 
     var galraeIreum: String { kind.isEmpty ? "가족·지인" : (kind == "haeseolsa" ? "현장영상해설사" : "자원봉사자") }
     /// 나스 대기에 올릴 갈래와 이름 — 봉사 역할이 없으면 가족·지인(jiin)으로
-    private var daegiKind: String { kind.isEmpty ? (gajok.isEmpty && !gajokGidarim ? "" : "jiin") : kind }
+    private var daegiKind: String { yHaeseolsa ? "haeseolsa" : yHaebong ? "haebong" : yGajok ? "jiin" : "" }
     private var daegiWho: String { byeol.isEmpty ? gajokIreum : byeol }
     /// 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 받기·거절 때 나스에 알릴 내 이름 — 가족·지인만 등록하신 분은 별명이 비어 있어
     /// 길눈이 받았다는 것(taken)을 못 보고 1분 30초를 기다렸음. 안드로이드와 같게 daegiWho, 그것도 없으면 "자봉"
@@ -128,6 +148,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         await MainActor.run {
             if dwi { self.gajokGidarimNoki(true) } else if !self.gajok.contains(who) { self.gajok.append(who) }
             self.gajokIreum = nm
+            self.yGajok = true; self.d.set(true, forKey: "jb.y.gajok")   // 가족·지인으로 등록하시면 가족·지인 받기도 켬
             self.kyeojim = true
             self.geobu = false
             self.d.set(self.gajok, forKey: "jb.gajok"); self.d.set(nm, forKey: "jb.gajokIreum")
@@ -189,48 +210,78 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         Girok.shared.namgi("jabong_geobu", [:])
     }
 
-    /// 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」) 밤에도 받기 켜고 끄기 — 나스 대기에 곧바로 알림
-    func yaganBakkugi() async {
-        let v = !yagan
-        await MainActor.run { self.yagan = v; self.d.set(v, forKey: "jb.yagan") }
-        if kyeojim { await daegiAllim(on: true) }
-        Girok.shared.namgi("jabong_yagan", ["on": v ? 1 : 0])
-    }
+    // MARK: 2.508.0 (261218-I55, 이사장님 지시 12-18 14시 41분·승인 14시 44분) 받을 역할과 시간 저장하기
 
-    /// 다시 받기로 마음을 바꾸심 — 받지 않기만 풀고, 역할이 있으면 다시 켬
-    func geobuPulgi() async {
-        await MainActor.run { self.geobu = false; self.d.set(false, forKey: "jb.geobu") }
-        if !daegiKind.isEmpty { await swigi(false) }
-    }
-
-    // MARK: 함께하겠습니다 / 잠시 쉬기
-
-    /// 함께하겠습니다 — 성공하면 nil, 안 되면 까닭
-    func hamkke(kind: String, byeol: String, hwagin: String) async -> String? {
-        let b = byeol.trimmingCharacters(in: .whitespaces)
-        guard !b.isEmpty else { return "길손님 별명을 적어 주십시오." }
+    /// 못 한 까닭들(없으면 빈 배열). 확인되지 않은 역할만 꺼지고 나머지는 저장됨
+    func jeojang(gajok g: Bool, haebong hb: Bool, haeseolsa hs: Bool, byeol b0: String, surye: String, tel: String, yoil y: [Bool], si s0: Int, kkeut k0: Int) async -> [String] {
+        let b = b0.trimmingCharacters(in: .whitespaces)
+        guard g || hb || hs else { await geobuhagi(); await yeokNoki(false, false, false); return [] }
         // 카메라·마이크 허락을 지금 받아 둠 — 통화 때 허용 창을 찾는 일이 없게
         _ = await AVCaptureDevice.requestAccess(for: .video)
         _ = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             AVAudioSession.sharedInstance().requestRecordPermission { c.resume(returning: $0) }
         }
-        var q = ["a": "daegi", "k": k, "on": "1", "kind": kind, "who": b, "hangsang": "1"]
-        if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }   // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 한 폰 표 — 같은 폰의 내 길눈 요청은 울리지 않게
-        if kind == "haeseolsa" { q["tel"] = hwagin } else { q["surye"] = hwagin }
-        q["yagan"] = yagan ? "1" : "0"   // 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」)
+        var q = batgiQ(on: true, g, hb, hs, b, y, s0, k0, jigeumKkaji, swimKkaji)
+        q["surye"] = surye; q["tel"] = tel
         let dt: Data
         do { dt = try await Tongsin.shared.getSae(REL, q) } catch {
-            return (error as? URLError)?.code == .badServerResponse ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 받기를 켜지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." : "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."
+            return [(error as? URLError)?.code == .badServerResponse ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." : "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."]
         }
-        guard let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any] else { return "통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오." }
-        guard (j["ok"] as? Bool) == true else { return (j["msg"] as? String) ?? "함께하기를 마치지 못했습니다." }
+        guard let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any], (j["ok"] as? Bool) == true, let ye = j["yeok"] as? [String: Bool] else { return ["저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."] }
         await MainActor.run {
-            self.kind = kind; self.byeol = b; self.kyeojim = true; self.geobu = false
-            self.d.set(kind, forKey: "jb.daegiKind"); self.d.set(b, forKey: "jb.daegiByeol"); self.d.set(true, forKey: "jb.daegiOn"); self.d.set(false, forKey: "jb.geobu")
+            self.byeol = b; self.yoil = y; self.si = s0; self.kkeut = k0; self.geobu = false; self.seobeoSwim = false
+            self.d.set(b, forKey: "jb.daegiByeol"); self.d.set(y.map { $0 ? "1" : "0" }.joined(), forKey: "jb.y.yoil")
+            self.d.set(s0, forKey: "jb.y.si"); self.d.set(k0, forKey: "jb.y.kkeut"); self.d.set(false, forKey: "jb.geobu")
         }
+        await yeokNoki(ye["gajok"] ?? false, ye["haebong"] ?? false, ye["haeseolsa"] ?? false)
         tokenMatgigi()
-        Girok.shared.namgi("jabong_hamkke", ["kind": kind])
-        return nil
+        Girok.shared.namgi("jabong_batgi", ["gajok": yGajok, "haebong": yHaebong, "haeseolsa": yHaeseolsa, "yoil": y.filter { $0 }.count, "si": s0, "kkeut": k0])
+        return (j["motham"] as? [String]) ?? []
+    }
+
+    @MainActor private func yeokNoki(_ g: Bool, _ hb: Bool, _ hs: Bool) {
+        yGajok = g; yHaebong = hb; yHaeseolsa = hs
+        d.set(g, forKey: "jb.y.gajok"); d.set(hb, forKey: "jb.y.haebong"); d.set(hs, forKey: "jb.y.haeseolsa")
+        kind = hs ? "haeseolsa" : hb ? "haebong" : ""
+        d.set(kind, forKey: "jb.daegiKind")
+        kyeojim = g || hb || hs
+        d.set(kyeojim, forKey: "jb.daegiOn")
+    }
+
+    /// 정한 시간이 아니어도 2시간 동안 받기
+    func jigeumBatgi() async { await ttaeNoki(jigeum: Date().timeIntervalSince1970 + 7200, swim: 0) }
+    /// 자원봉사·해설 요청만 오늘 자정까지 쉬기 — 가족·지인은 그대로 울림
+    func oneulSwigi() async { await ttaeNoki(jigeum: 0, swim: Calendar.current.startOfDay(for: Date()).addingTimeInterval(86400).timeIntervalSince1970) }
+    /// 정하신 요일과 시간대로
+    func jeonghanDaero() async { await ttaeNoki(jigeum: 0, swim: 0) }
+
+    private func ttaeNoki(jigeum: Double, swim: Double) async {
+        await MainActor.run {
+            self.jigeumKkaji = jigeum; self.swimKkaji = swim
+            self.d.set(jigeum, forKey: "jb.y.jigeum"); self.d.set(swim, forKey: "jb.y.swim")
+        }
+        await daegiAllim(on: kyeojim)
+        Girok.shared.namgi("jabong_ttae", ["jigeum": jigeum > 0, "swim": swim > 0])
+    }
+
+    private func batgiQ(on: Bool, _ g: Bool, _ hb: Bool, _ hs: Bool, _ b: String, _ y: [Bool], _ s0: Int, _ k0: Int, _ ji: Double, _ sw: Double) -> [String: String] {
+        var q = ["a": "batgi", "k": k, "on": on ? "1" : "0", "gajok": g ? "1" : "0", "haebong": hb ? "1" : "0", "haeseolsa": hs ? "1" : "0",
+                 "who": b, "whog": gajokIreum, "yoil": y.map { $0 ? "1" : "0" }.joined(), "si": "\(s0)", "kkeut": "\(k0)", "jigeum": "\(Int(ji))", "swim": "\(Int(sw))"]
+        if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }   // 2.17.0 한 폰 표 — 같은 폰의 내 길눈 요청은 울리지 않게
+        return q
+    }
+
+    static let yoilIreum = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"]
+    static func sigakMal(_ b: Int) -> String {
+        let h = b / 60, m = b % 60
+        return (h < 12 ? "오전 " : "오후 ") + "\(h % 12 == 0 ? 12 : h % 12)시" + (m > 0 ? " \(m)분" : "")
+    }
+    /// 받을 요일과 시간을 한마디로
+    var ttaeMal: String {
+        let l = zip(JabongDaegi.yoilIreum, yoil).filter { $0.1 }.map { $0.0 }
+        if l.isEmpty { return "받을 요일을 아직 정하지 않아 울리지 않습니다" }
+        let y = l.count == 7 ? "매일" : l.joined(separator: ", ")
+        return y + (si == kkeut ? " 하루 내내" : " \(JabongDaegi.sigakMal(si))부터 " + (si > kkeut ? "다음 날 " : "") + "\(JabongDaegi.sigakMal(kkeut))까지")
     }
 
     /// 잠시 쉬기 / 다시 함께하기
@@ -245,11 +296,8 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
     }
 
     private func daegiAllim(on: Bool) async {
-        let kd = daegiKind, w = daegiWho
-        guard !kd.isEmpty, !w.isEmpty else { return }
-        var q = ["a": "daegi", "k": k, "on": on ? "1" : "0", "kind": kd, "who": w, "hangsang": "1"]
-        q["yagan"] = yagan ? "1" : "0"   // 2.23.0 (261016-I17, 이사장님 승인 2026-10-16 「1」)
-        if !HanPon.gd.isEmpty { q["gd"] = HanPon.gd }   // 2.17.0 (261009-I11, 이사장님 승인 2026-10-09) 한 폰 표
+        guard !daegiKind.isEmpty else { return }
+        let q = batgiQ(on: on, yGajok, yHaebong, yHaeseolsa, byeol, yoil, si, kkeut, jigeumKkaji, swimKkaji)
         var swim = false
         do { _ = try await Tongsin.shared.getSae(REL, q) } catch { swim = (error as? URLError)?.code == .badServerResponse }
         let s = swim
@@ -517,25 +565,47 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
 }
 
 // MARK: 화면 — 그리기 탭의 "영상통화 받기"
-// 2.4.0 역할 셋(자원봉사자, 현장영상해설사, 가족·지인)과 "영상통화 받지 않기"
+// 2.508.0 (261218-I55, 이사장님 지시 12-18 14시 41분·승인 14시 44분) 처음 여실 때의 허락 창과 같은 화면. 전체 허락과 역할 셋을 체크로, 자원봉사자·해설사는 요일과 시간도 체크로
 
 struct JbHamkkeView: View {
+    /// 처음 여실 때 한 번 뜨는 허락 창인가
+    var cheoeum = false
+    var machim: () -> Void = {}
     @ObservedObject private var g = JabongDaegi.shared
-    @State private var kind = "haebong"
+    @State private var gajok = false
+    @State private var haebong = false
+    @State private var haeseolsa = false
     @State private var byeol = ""
-    @State private var hwagin = ""
+    @State private var surye = ""
+    @State private var tel = ""
+    @State private var yoil = [Bool](repeating: false, count: 7)
+    @State private var si = 540
+    @State private var kkeut = 1080
     @State private var beonho = ""
     @State private var gajokIreum = ""
     @State private var allim = ""
     @State private var hal = false
-    @State private var gochim = false
+    @State private var bulreotda = false
     @AccessibilityFocusState private var allimChojeom: Bool
 
-    private var badeumMal: String {
-        var m = "영상통화를 받고 있습니다."
-        if !g.kind.isEmpty { m += " \(g.kind == "haeseolsa" ? "현장영상해설사" : "자원봉사자"), 별명 \(g.byeol)." }
-        if !g.gajok.isEmpty { m += " 가족·지인으로 등록된 곳은 " + g.gajok.map { $0 + " 님" }.joined(separator: ", ") + "입니다." }
-        return m
+    private var bongsa: Bool { haebong || haeseolsa }
+    private var bakkwim: Bool {
+        bulreotda && (gajok != g.yGajok || haebong != g.yHaebong || haeseolsa != g.yHaeseolsa
+            || ((g.yHaebong || g.yHaeseolsa || bongsa) && (yoil != g.yoil || si != g.si || kkeut != g.kkeut || byeol != g.byeol)))
+    }
+
+    private var jigeumMal: String {
+        if g.geobu || !(g.yGajok || g.yHaebong || g.yHaeseolsa) { return "지금은 아무 요청도 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." }
+        if !g.kyeojim { return "지금은 모두 쉬는 중입니다. 어떤 요청도 울리지 않습니다." }
+        if g.seobeoSwim { return "받기를 켜 두셨지만 지금은 협회 서버가 쉬어 울리지 않습니다." }
+        var l: [String] = []
+        if g.yGajok { l.append("가족·지인은 언제든 울립니다." + (g.gajok.isEmpty ? " 아직 연결된 길손님이 없습니다. 아래에서 내 전화번호 뒷자리로 등록해 주십시오." : " 연결된 길손님은 " + g.gajok.map { $0 + " 님" }.joined(separator: ", ") + "입니다.")) }
+        if g.yHaebong || g.yHaeseolsa {
+            let ir = [g.yHaebong ? "자원봉사자" : "", g.yHaeseolsa ? "현장영상해설사" : ""].filter { !$0.isEmpty }.joined(separator: "와 ")
+            let now = Date().timeIntervalSince1970
+            l.append("\(ir)로는 " + (now < g.swimKkaji ? "오늘은 쉽니다." : now < g.jigeumKkaji ? "지금부터 받기를 켜 두셨습니다." : g.ttaeMal + (g.yoil.contains(true) ? " 울립니다." : ".")))
+        }
+        return l.joined(separator: " ")
     }
 
     var body: some View {
@@ -544,55 +614,93 @@ struct JbHamkkeView: View {
                 if !allim.isEmpty { Text(allim).font(.title3).accessibilityFocused($allimChojeom) }
                 if !g.gajokDoem.isEmpty { Text(g.gajokDoem).font(.title3) }
                 else if g.gajokGidarim { Text("길손님의 확인을 기다리고 있습니다. 길손님이 길눈에서 예를 누르시면 연결됩니다.").font(.title3) }
-                if g.geobu && !gochim {
-                    Text("영상통화를 받지 않기로 하셨습니다. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.").font(.title3)
-                    Button("마음이 바뀌면 — 영상통화 받기 시작") { geobuPulgi() }.buttonStyle(KeunDanchu()).disabled(hal)
-                } else if g.kyeojim && !gochim {
-                    Text(badeumMal).font(.title3)
-                    Text("요청이 오면 일반 전화처럼 울립니다. 받으시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다.").font(.body)
-                    Button("잠시 쉬기 — 영상통화를 받지 않음") { swigi(true) }.buttonStyle(KeunDanchu()).disabled(hal)
-                    DisclosureGroup("더 보기 펼치기") {
-                        if !g.kind.isEmpty {
-                            Button(g.yagan ? "밤에도 받기 — 켜져 있음, 누르면 끔" : "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi() }.buttonStyle(KeunDanchu()).disabled(hal)
-                        }
-                        Button("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
-                        Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
-                        Button("영상통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
-                    }.font(.title3)
-                } else if (!g.kind.isEmpty || !g.gajok.isEmpty) && !g.kyeojim && !gochim {
-                    Text("지금은 쉬는 중입니다. 영상통화가 울리지 않습니다.").font(.title3)
-                    Button("다시 함께하기 — 영상통화 받기") { swigi(false) }.buttonStyle(KeunDanchu()).disabled(hal)
-                    Button("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["가족·지인으로 받기"])
-                    Button("역할이나 별명 고치기") { kind = g.kind.isEmpty ? "haebong" : g.kind; byeol = g.byeol; gochim = true }.buttonStyle(KeunDanchu())
-                    Button("영상통화 받지 않기 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
+                if cheoeum {
+                    Text("시각장애인 길손님의 영상통화를 받으시겠습니까?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("받으실 것을 체크해 주십시오. 나중에 그리기 탭의 영상통화 받기에서 언제든 바꾸실 수 있습니다.").font(.title3)
                 } else {
-                    Text("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.").font(.body)
-                    Button((kind == "haebong" ? "고름 — " : "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = "" }.buttonStyle(KeunDanchu())
-                    Button((kind == "haeseolsa" ? "고름 — " : "") + "현장영상해설사로 받기 — 협회 해설사") { kind = "haeseolsa"; hwagin = "" }.buttonStyle(KeunDanchu())
-                    Button((kind == "gajok" ? "고름 — " : "") + "가족·지인으로 받기 — 길눈을 쓰시는 분의 가족이나 지인") { kind = "gajok" }.buttonStyle(KeunDanchu())
-                    if kind == "gajok" {
-                        TextField("내 휴대전화 번호 뒷자리 4개", text: $beonho).keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
-                        TextField("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", text: $gajokIreum).textFieldStyle(.roundedBorder).font(.title3)
-                        Button("가족·지인으로 등록하기") { gajokDeungrok() }.buttonStyle(KeunDanchu()).disabled(hal)
-                    } else {
-                        TextField("길손님 별명", text: $byeol).textFieldStyle(.roundedBorder).font(.title3)
-                        if kind == "haeseolsa" {
-                            TextField("협회에 등록하신 전화번호 — 확인에만 씁니다", text: $hwagin).keyboardType(.phonePad).textFieldStyle(.roundedBorder).font(.title3)
-                        } else {
-                            TextField("수료 번호 — 협회에서 받으신 번호", text: $hwagin).textInputAutocapitalization(.characters).autocorrectionDisabled().textFieldStyle(.roundedBorder).font(.title3)
+                    Text(jigeumMal).font(.title3)
+                    if !g.kyeojim && !g.geobu && (g.yGajok || g.yHaebong || g.yHaeseolsa) {
+                        Button("다시 받기 — 쉬기를 마칩니다") { il("다시 받습니다.") { await g.swigi(false) } }.buttonStyle(KeunDanchu()).disabled(hal)
+                    }
+                    if g.kyeojim && (g.yHaebong || g.yHaeseolsa) {
+                        let now = Date().timeIntervalSince1970
+                        if now < g.jigeumKkaji || now < g.swimKkaji {
+                            Button("정한 시간대로 돌아가기") { il("정하신 요일과 시간대로 받습니다.") { await g.jeonghanDaero() } }.buttonStyle(KeunDanchu()).disabled(hal)
                         }
-                        Button("함께하겠습니다") { hamkke() }.buttonStyle(KeunDanchu()).disabled(hal)
+                        if now >= g.jigeumKkaji {
+                            Button("지금부터 받기 — 정한 시간이 아니어도 2시간 동안") { il("지금부터 2시간 동안 받습니다.") { await g.jigeumBatgi() } }.buttonStyle(KeunDanchu()).disabled(hal).accessibilityInputLabels(["지금부터 받기"])
+                        }
+                        if now >= g.swimKkaji {
+                            Button("오늘은 쉬기 — 자원봉사와 해설 요청만 쉬고 가족·지인은 울립니다") { il("오늘 자정까지 쉽니다. 가족·지인의 요청은 그대로 울립니다.") { await g.oneulSwigi() } }.buttonStyle(KeunDanchu()).disabled(hal).accessibilityInputLabels(["오늘은 쉬기"])
+                        }
                     }
-                    if gochim {
-                        Button("그만두기") { gochim = false; allim = "" }.buttonStyle(KeunDanchu())
-                    } else {
-                        Button("영상통화는 받지 않겠습니다 — 점지도만 그립니다") { geobu() }.buttonStyle(KeunDanchu()).disabled(hal)
+                }
+                Text("받으실 역할").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                chek("전체 허락 — 아래 세 가지 모두", Binding(get: { gajok && haebong && haeseolsa }, set: { gajok = $0; haebong = $0; haeseolsa = $0 }))
+                chek("가족·지인 — 언제든 울립니다", $gajok)
+                chek("자원봉사자 — 교육을 마치신 분, 정한 시간에만 울립니다", $haebong)
+                chek("현장영상해설사 — 협회 해설사, 정한 시간에만 울립니다", $haeseolsa)
+                if bongsa {
+                    TextField("길손님이 들으실 별명 — 실명은 나오지 않습니다", text: $byeol).textFieldStyle(.roundedBorder).font(.title3)
+                    if haebong && !g.yHaebong {
+                        TextField("자원봉사자 수료 번호 — 협회에서 받으신 번호", text: $surye).textInputAutocapitalization(.characters).autocorrectionDisabled().textFieldStyle(.roundedBorder).font(.title3)
                     }
+                    if haeseolsa && !g.yHaeseolsa {
+                        TextField("해설사 전화번호 — 협회에 등록하신 번호, 확인에만 씁니다", text: $tel).keyboardType(.phonePad).textFieldStyle(.roundedBorder).font(.title3)
+                    }
+                    Text("받으실 요일").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    chek("매일", Binding(get: { !yoil.contains(false) }, set: { v in yoil = [Bool](repeating: v, count: 7) }))
+                    ForEach(0..<7, id: \.self) { n in
+                        chek(JabongDaegi.yoilIreum[n], Binding(get: { yoil[n] }, set: { yoil[n] = $0 }))
+                    }
+                    Text("받으실 시간").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    chek("하루 내내", Binding(get: { si == kkeut }, set: { v in if v { si = 0; kkeut = 0 } else { si = 540; kkeut = 1080 } }))
+                    if si != kkeut {
+                        DatePicker("시작 시각", selection: sigak($si), displayedComponents: .hourAndMinute).font(.title3).frame(minHeight: 50)
+                        DatePicker("끝 시각", selection: sigak($kkeut), displayedComponents: .hourAndMinute).font(.title3).frame(minHeight: 50)
+                        if si > kkeut { Text("밤을 넘겨 다음 날 \(JabongDaegi.sigakMal(kkeut))까지 받습니다.").font(.body) }
+                    }
+                }
+                Button(cheoeum ? "이대로 허락하기" : "이대로 저장하기") { jeojang() }.buttonStyle(KeunDanchu()).disabled(hal)
+                if cheoeum {
+                    Button("나중에 정하기 — 지금은 바꾸지 않습니다") { machim() }.buttonStyle(KeunDanchu()).disabled(hal)
+                } else if gajok {
+                    Text("가족·지인으로 등록 — 내 전화번호 뒷자리로").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Text("길손님이 길눈의 가족·지인 명단에 내 이름과 전화번호를 먼저 적어 두셔야 합니다.").font(.body)
+                    TextField("내 휴대전화 번호 뒷자리 4개", text: $beonho).keyboardType(.numberPad).textFieldStyle(.roundedBorder).font(.title3)
+                    TextField("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", text: $gajokIreum).textFieldStyle(.roundedBorder).font(.title3)
+                    Button("가족·지인으로 등록하기") { gajokDeungrok() }.buttonStyle(KeunDanchu()).disabled(hal)
                 }
             }
             .padding()
         }
-        .sokHwamyeon("영상통화 받기")
+        .sokHwamyeon(cheoeum ? "영상통화 허락" : "영상통화 받기")
+        .onAppear { if !bulreotda { bulreogi() } }
+        .onDisappear {
+            // 저장하지 않고 나가시면 저절로 저장 — 확인 번호가 새로 필요한 역할은 빼고
+            guard !cheoeum, bakkwim, !hal else { return }
+            let a = (gajok, haebong, haeseolsa, byeol, surye, tel, yoil, si, kkeut)
+            Task {
+                let m = await g.jeojang(gajok: a.0, haebong: a.1, haeseolsa: a.2, byeol: a.3, surye: a.4, tel: a.5, yoil: a.6, si: a.7, kkeut: a.8)
+                await MainActor.run { SoriEngine.shared.mal(m.isEmpty ? "영상통화 받기에서 바꾸신 것을 저장했습니다." : m.joined(separator: " ")) }
+            }
+        }
+    }
+
+    private func chek(_ t: String, _ b: Binding<Bool>) -> some View {
+        Toggle(isOn: b) { Text(t).font(.title3.weight(.semibold)) }.padding(.horizontal, 4).frame(minHeight: 56)
+    }
+
+    private func sigak(_ b: Binding<Int>) -> Binding<Date> {
+        let c = Calendar.current
+        return Binding(get: { c.startOfDay(for: Date()).addingTimeInterval(Double(b.wrappedValue) * 60) },
+                       set: { b.wrappedValue = c.component(.hour, from: $0) * 60 + c.component(.minute, from: $0) })
+    }
+
+    private func bulreogi() {
+        gajok = g.yGajok; haebong = g.yHaebong; haeseolsa = g.yHaeseolsa; byeol = g.byeol; yoil = g.yoil; si = g.si; kkeut = g.kkeut
+        if gajokIreum.isEmpty { gajokIreum = g.gajokIreum }
+        bulreotda = true
     }
 
     private func allyeo(_ t: String) {
@@ -601,14 +709,23 @@ struct JbHamkkeView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { allimChojeom = true }
     }
 
-    private func hamkke() {
+    private func il(_ m: String, _ f: @escaping () async -> Void) {
         hal = true
-        allyeo("잠시만요, 자리를 마련하고 있습니다.")
+        Task { await f(); await MainActor.run { hal = false; allyeo(g.seobeoSwim ? "협회 서버가 쉬고 있어 아직 전하지 못했습니다. 앱을 다시 여시면 새로 전합니다." : m) } }
+    }
+
+    private func jeojang() {
+        if bongsa && !yoil.contains(true) { allyeo("받으실 요일을 하나 이상 체크해 주십시오."); return }
+        hal = true
+        allyeo("잠시만요, 저장하고 있습니다.")
         Task {
-            let t = await g.hamkke(kind: kind, byeol: byeol, hwagin: hwagin)
+            let m = await g.jeojang(gajok: gajok, haebong: haebong, haeseolsa: haeseolsa, byeol: byeol, surye: surye, tel: tel, yoil: yoil, si: si, kkeut: kkeut)
             await MainActor.run {
                 hal = false
-                if let t = t { allyeo(t) } else { gochim = false; allyeo("고맙습니다. 이제 함께하는 눈이 되셨습니다. 길손님이 도움을 청하면 전화처럼 울립니다.") }
+                if m.isEmpty {
+                    bulreogi(); allyeo("저장했습니다. " + jigeumMal)
+                    if cheoeum { SoriEngine.shared.mal("저장했습니다. " + jigeumMal); machim() }
+                } else { allyeo(m.joined(separator: " ") + (g.yGajok && gajok ? " 가족·지인 받기는 저장했습니다." : "")) }
             }
         }
     }
@@ -621,45 +738,10 @@ struct JbHamkkeView: View {
             await MainActor.run {
                 hal = false
                 if let t = t { allyeo(t) } else {
-                    gochim = false
+                    gajok = true
                     if beonho.filter({ $0.isNumber }).count == 4 { allyeo("길손님께 청했습니다. 길손님이 길눈에서 예를 누르시면 연결되고, 알려 드리겠습니다."); return }
                     allyeo("등록되었습니다. " + (g.gajok.last ?? "길눈") + " 님이 화상통화를 요청하시면 이 폰이 전화처럼 울립니다.")
                 }
-            }
-        }
-    }
-
-    private func swigi(_ s: Bool) {
-        hal = true
-        Task {
-            await g.swigi(s)
-            await MainActor.run { hal = false; allyeo(s ? "잠시 쉽니다. 영상통화가 울리지 않습니다." : "다시 함께합니다. 영상통화가 울립니다.") }
-        }
-    }
-
-    private func yaganBakkugi() {
-        hal = true
-        Task {
-            await g.yaganBakkugi()
-            await MainActor.run { hal = false; allyeo(g.yagan ? "밤에도 받습니다. 밤 10시부터 아침 7시까지도 울립니다." : "밤에는 받지 않습니다. 밤 10시부터 아침 7시까지는 울리지 않습니다.") }
-        }
-    }
-
-    private func geobu() {
-        hal = true
-        Task {
-            await g.geobuhagi()
-            await MainActor.run { hal = false; gochim = false; allyeo("영상통화를 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.") }
-        }
-    }
-
-    private func geobuPulgi() {
-        hal = true
-        Task {
-            await g.geobuPulgi()
-            await MainActor.run {
-                hal = false
-                if g.kyeojim { allyeo("다시 영상통화를 받습니다.") } else { gochim = true; allyeo("받으실 역할을 고르십시오.") }
             }
         }
     }

@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.507.0"
+    var pan = "2.508.0"
         private set
-    const val bild = "261218-A126"
+    const val bild = "261218-A127"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.508.0", "261218-A127", "2026-12-18", listOf(
+            "★영상통화를 받는 규칙을 처음 정하신 대로(이사장님 12-18 14시 41분, 승인 14시 44분) — 가족·지인은 언제든, 자원봉사자와 현장영상해설사는 받는 분이 스스로 정한 요일과 시간에만",
+            "요청하시기 전에 지금 받을 수 있는 자원봉사자와 해설사가 몇 분인지 단추가 알려 드림",
+            "도움말 「영상통화」 고침"
+        )),
         Gochim("2.507.0", "261218-A126", "2026-12-18", listOf(
             "★폰 설정에 다녀오시면 하시던 길눈 설정 자리로(이사장님 지시 12-18 13시 25분, 승인 13시 29분) — 켜시면 길눈이 저절로 앞으로, 폰이 막으면 돌아가기 알림, 뒤로 가기로도 돌아옴. 결과를 한 번 말하고 하시던 단추에 커서",
             "위치·마이크·카메라·캘린더·알림·알람 모두 같게. 허락 창을 띄울 수 있으면 나가지 않고 길눈 안에서",

@@ -590,10 +590,22 @@ object GinGeup {
         return galrae == GinGeupGalrae.JIIN && Jiin.tel(s.id).isNotEmpty()
     }
 
-    /** 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 밤 열 시부터 아침 일곱 시까지 — 자원봉사자는 자봉 앱의 「밤에도 받기」를 켜 둔 분께만 울림 */
-    fun bamMal(): String {
-        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        return if (h >= 22 || h < 7) " 밤 열 시부터 아침 일곱 시까지는 밤에도 받기를 켜 두신 분께만 울립니다." else ""
+    /** 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 받을 분이 없거나 연결되지 못했을 때 덧붙이는 말 */
+    fun bamMal(): String = " 자원봉사자와 현장영상해설사는 스스로 정하신 요일과 시간에만 받으십니다."
+
+    /** 지금 받을 수 있는 분 수(-1 은 아직 모름) — 요청하시기 전에 단추 이름에 담음 */
+    var suHaebong = -1
+        private set
+    var suHaeseolsa = -1
+        private set
+    fun suMal(n: Int) = if (n < 0) "" else if (n == 0) " — 지금은 받을 수 있는 분이 없습니다" else " — 지금 받을 수 있는 분 ${n}분"
+    fun suSalpigi(gd: String, kkeut: () -> Unit) {
+        Thread {
+            val t = getText("/eyec/rel.php", if (gd.isEmpty()) mapOf("a" to "su") else mapOf("a" to "su", "gd" to gd))
+            val o = try { if (t == null) null else JSONObject(t) } catch (e: Exception) { null }
+            if (o == null || !o.optBoolean("ok", false)) return@Thread
+            main.post { suHaebong = o.optInt("haebong", -1); suHaeseolsa = o.optInt("haeseolsa", -1); kkeut() }
+        }.start()
     }
 
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) malEopsi 면 말은 하지 않음(말로 하기가 대신 말하고 다 말한 뒤 마이크를 엶) */

@@ -410,6 +410,7 @@ class JabongActivity : AppCompatActivity() {
 
     fun dwiro() {
         if (deungrokJung) { deungrok.dwiro(this); return }
+        if (heorakJung) { JabongDaegi.heorakHam = true; tabGo(0); return }   // 뒤로 가기는 나중에 정하기와 같음
         if (gil[tab].size > 1) { gil[tab].removeAt(gil[tab].size - 1); boyeojugi() }
         else Sori.mal("여기가 첫 화면입니다.", MalGeup.JEONGBO)
     }
@@ -419,7 +420,10 @@ class JabongActivity : AppCompatActivity() {
 
     /** 등록·환영 중인가 — 2.23.0 교육을 안 마쳤다고 막지 않음(교육은 내 기록 탭 교육 마당에서 하고 싶을 때) */
     val deungrokJung: Boolean get() = !JabongNae.deungrokham || deungrok.hwanyeongJung
-    val wiHwamyeon: JbHwamyeon get() = if (deungrokJung) deungrok else gil[tab].last()   // 2.7.0 막 등록을 마치면 환영 화면부터
+    /** 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 처음 한 번 허락 창 — 그리는 중에는 띄우지 않음 */
+    private val heorakChang = HamkkeHwamyeon(true)
+    private val heorakJung: Boolean get() = !deungrokJung && !JabongDaegi.heorakHam && Geurigi.sangtae == Geurigi.Sangtae.SWIM
+    val wiHwamyeon: JbHwamyeon get() = if (deungrokJung) deungrok else if (heorakJung) heorakChang else gil[tab].last()   // 2.7.0 막 등록을 마치면 환영 화면부터
 
     /** 다시 그린 뒤 커서를 이 줄에 */
     fun chojeom(v: View) { chojeomJul = v }
@@ -450,7 +454,7 @@ class JabongActivity : AppCompatActivity() {
         cheotJul = null
         chojeomJul = null
         gibonJul = null
-        val deung = !deungrokJung
+        val deung = !deungrokJung && !heorakJung
         tabJul.visibility = if (deung) View.VISIBLE else View.GONE
         val h = wiHwamyeon
         title = h.jemok
@@ -666,6 +670,20 @@ class JabongActivity : AppCompatActivity() {
     fun geul(t: String, keuge: Boolean = false): TextView { val v = geulView(t, keuge); deohagi(v); return v }
     fun danchu(t: String, f: () -> Unit): Button { val b = danchuView(t, f); deohagi(b); return b }
 
+    /** 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 체크 단추 — 톡백이 체크됨·체크 안 됨을 읽음 */
+    fun chek(t: String, kyeom: Boolean, f: (Boolean) -> Unit) {
+        val c = android.widget.CheckBox(this).apply {
+            text = t; isChecked = kyeom; setTextColor(Color.BLACK); setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f); minHeight = dp(60)
+            setOnClickListener { v -> nureunGeul = t; f((v as android.widget.CheckBox).isChecked) }
+        }
+        deohagi(c)
+    }
+
+    /** 시각 고르기 창 — 자정부터 분 */
+    fun sigakGoreugi(b: Int, f: (Int) -> Unit) {
+        android.app.TimePickerDialog(this, { _, h, m -> f(h * 60 + m) }, b / 60, b % 60, false).show()
+    }
+
     /** 적는 칸 — 이름은 힌트로(톡백이 빈 칸에서 읽음), 적은 글은 바뀔 때마다 dameum 에 */
     fun ipryeok(t: String, gap: String, jong: Int, dameum: (String) -> Unit): EditText {
         val e = EditText(this).apply {
@@ -761,28 +779,49 @@ class BongsaTab : JbHwamyeon("그리기") {
 
 // MARK: 긴급통화 받기 — 아이폰 JbHamkkeView 와 같음 (2.4.0 역할 셋과 긴급통화 받지 않기)
 
-class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
-    private var kind = "haebong"
+/** 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 처음 여실 때의 허락 창(cheoeum)과 같은 화면. 전체 허락과 역할 셋, 요일을 체크로 */
+class HamkkeHwamyeon(private val cheoeum: Boolean = false) : JbHwamyeon(if (cheoeum) "영상통화 허락" else "영상통화 받기") {
+    private var gajok = false
+    private var haebong = false
+    private var haeseolsa = false
     private var byeol = ""
-    private var hwagin = ""
+    private var surye = ""
+    private var tel = ""
+    private var yoil = "0000000"
+    private var si = 540
+    private var kkeut = 1080
     private var beonho = ""
     private var gajokIreum = ""
     private var allim = ""
     private var allimBeon = 0
     private var boinBeon = 0
     private var hal = false
-    private var gochim = false
-    private var deo = false
+    private var bulreotda = false
 
-    private fun badeumMal(): String {
+    private fun bulreogi() {
         val g = JabongDaegi
-        var m = if (JabongDaegi.seobeoSwim) "영상통화 받기를 켜 두셨지만 지금은 협회 서버가 쉬어 울리지 않습니다." else "영상통화를 받고 있습니다."
-        if (g.kind.isNotEmpty()) m += " ${if (g.kind == "haeseolsa") "현장영상해설사" else "자원봉사자"}, 별명 ${g.byeol}."
-        if (g.gajok.isNotEmpty()) m += " 가족·지인으로 등록된 곳은 " + g.gajok.joinToString(", ") { "$it 님" } + "입니다."
-        return m
+        gajok = g.yGajok; haebong = g.yHaebong; haeseolsa = g.yHaeseolsa; byeol = g.byeol; yoil = g.yoil; si = g.si; kkeut = g.kkeutBun
+        if (gajokIreum.isEmpty()) gajokIreum = g.gajokIreum
+        bulreotda = true
+    }
+
+    private fun jigeumMal(): String {
+        val g = JabongDaegi
+        if (g.geobu || !(g.yGajok || g.yHaebong || g.yHaeseolsa)) return "지금은 아무 요청도 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다."
+        if (!g.kyeojim) return "지금은 모두 쉬는 중입니다. 어떤 요청도 울리지 않습니다."
+        if (g.seobeoSwim) return "받기를 켜 두셨지만 지금은 협회 서버가 쉬어 울리지 않습니다."
+        val l = ArrayList<String>()
+        if (g.yGajok) l.add("가족·지인은 언제든 울립니다." + if (g.gajok.isEmpty()) " 아직 연결된 길손님이 없습니다. 아래에서 내 전화번호 뒷자리로 등록해 주십시오." else " 연결된 길손님은 " + g.gajok.joinToString(", ") { "$it 님" } + "입니다.")
+        if (g.yHaebong || g.yHaeseolsa) {
+            val ir = listOfNotNull(if (g.yHaebong) "자원봉사자" else null, if (g.yHaeseolsa) "현장영상해설사" else null).joinToString("와 ")
+            val now = System.currentTimeMillis() / 1000
+            l.add("${ir}로는 " + if (now < g.swimKkaji) "오늘은 쉽니다." else if (now < g.jigeumKkaji) "지금부터 받기를 켜 두셨습니다." else g.ttaeMal() + if ('1' in g.yoil) " 울립니다." else ".")
+        }
+        return l.joinToString(" ")
     }
 
     override fun chaeugi(t: JabongActivity) {
+        if (!bulreotda) bulreogi()
         if (allim.isNotEmpty()) {
             val v = t.geul(allim, true)
             if (allimBeon != boinBeon) t.chojeom(v)   // 새 알림일 때만 커서를 그 줄로
@@ -791,66 +830,80 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
         val g = JabongDaegi
         if (g.gajokDoem.isNotEmpty()) t.geul(g.gajokDoem, true)
         else if (g.gajokGidarim) t.geul("길손님의 확인을 기다리고 있습니다. 길손님이 길눈에서 예를 누르시면 연결됩니다.", true)
-        if (g.geobu && !gochim) {
-            t.geul("영상통화를 받지 않기로 하셨습니다. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.", true)
-            t.danchu("마음이 바뀌면 — 영상통화 받기 시작") { geobuPulgi(t) }
-        } else if (g.kyeojim && !gochim) {
-            t.geul(badeumMal(), true)
-            t.geul("요청이 오면 일반 전화처럼 울립니다. 받으시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다.")
-            t.danchu("잠시 쉬기 — 영상통화를 받지 않음") { swigi(t, true) }
-            t.pyeolchigi("더 보기", deo) { deo = !deo }
-            if (deo) {
-                if (g.kind.isNotEmpty()) t.danchu(if (g.yagan) "밤에도 받기 — 켜져 있음, 누르면 끔" else "밤에도 받기 — 꺼져 있음, 누르면 켬(밤 10시부터 아침 7시까지도 울림)") { yaganBakkugi(t) }
-                t.danchu("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
-                t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
-                t.danchu("영상통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
-                t.danchu("배터리 아끼기에서 자봉 빼기 — 화면이 꺼져도 늦지 않게 울리도록") { t.baeteoriYeojjum() }
-            }
-        } else if ((g.kind.isNotEmpty() || g.gajok.isNotEmpty()) && !g.kyeojim && !gochim) {
-            t.geul("지금은 쉬는 중입니다. 영상통화가 울리지 않습니다.", true)
-            t.danchu("다시 함께하기 — 영상통화 받기") { swigi(t, false) }
-            t.danchu("가족·지인으로 받기 — 내 전화번호 뒷자리로 등록") { kind = "gajok"; beonho = ""; gajokIreum = g.gajokIreum; gochim = true; allim = ""; t.dasiGeurigi() }
-            t.danchu("역할이나 별명 고치기") { kind = g.kind.ifEmpty { "haebong" }; byeol = g.byeol; gochim = true; allim = ""; t.dasiGeurigi() }
-            t.danchu("영상통화 받지 않기 — 점지도만 그립니다") { geobu(t) }
+        if (cheoeum) {
+            t.geul("시각장애인 길손님의 영상통화를 받으시겠습니까? 받으실 것을 체크해 주십시오. 나중에 그리기 탭의 영상통화 받기에서 언제든 바꾸실 수 있습니다.", true)
         } else {
-            t.geul("길손님이 도움을 청할 때 받으실 역할을 고르십시오. 실명과 전화번호는 화면에 나오지 않습니다.")
-            t.danchu((if (kind == "haebong") "고름 — " else "") + "자원봉사자로 받기 — 교육을 마치신 분") { kind = "haebong"; hwagin = ""; t.dasiGeurigi() }
-            t.danchu((if (kind == "haeseolsa") "고름 — " else "") + "현장영상해설사로 받기 — 협회 해설사") { kind = "haeseolsa"; hwagin = ""; t.dasiGeurigi() }
-            t.danchu((if (kind == "gajok") "고름 — " else "") + "가족·지인으로 받기 — 길눈을 쓰시는 분의 가족이나 지인") { kind = "gajok"; t.dasiGeurigi() }
-            if (kind == "gajok") {
+            t.geul(jigeumMal(), true)
+            val bo = g.yHaebong || g.yHaeseolsa
+            if (!g.kyeojim && !g.geobu && (g.yGajok || bo)) t.danchu("다시 받기 — 쉬기를 마칩니다") { il(t, "다시 받습니다.") { f -> g.swigi(false, f) } }
+            if (g.kyeojim && bo) {
+                val now = System.currentTimeMillis() / 1000
+                if (now < g.jigeumKkaji || now < g.swimKkaji) t.danchu("정한 시간대로 돌아가기") { il(t, "정하신 요일과 시간대로 받습니다.") { f -> g.jeonghanDaero(f) } }
+                if (now >= g.jigeumKkaji) t.danchu("지금부터 받기 — 정한 시간이 아니어도 2시간 동안") { il(t, "지금부터 2시간 동안 받습니다.") { f -> g.jigeumBatgi(f) } }
+                if (now >= g.swimKkaji) t.danchu("오늘은 쉬기 — 자원봉사와 해설 요청만 쉬고 가족·지인은 울립니다") { il(t, "오늘 자정까지 쉽니다. 가족·지인의 요청은 그대로 울립니다.") { f -> g.oneulSwigi(f) } }
+            }
+        }
+        t.geul("받으실 역할", true)
+        t.chek("전체 허락 — 아래 세 가지 모두", gajok && haebong && haeseolsa) { gajok = it; haebong = it; haeseolsa = it; t.dasiGeurigi() }
+        t.chek("가족·지인 — 언제든 울립니다", gajok) { gajok = it; t.dasiGeurigi() }
+        t.chek("자원봉사자 — 교육을 마치신 분, 정한 시간에만 울립니다", haebong) { haebong = it; t.dasiGeurigi() }
+        t.chek("현장영상해설사 — 협회 해설사, 정한 시간에만 울립니다", haeseolsa) { haeseolsa = it; t.dasiGeurigi() }
+        if (haebong || haeseolsa) {
+            t.ipryeok("길손님이 들으실 별명 — 실명은 나오지 않습니다", byeol, InputType.TYPE_CLASS_TEXT) { byeol = it }
+            if (haebong && !g.yHaebong) t.ipryeok("자원봉사자 수료 번호 — 협회에서 받으신 번호", surye, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) { surye = it }
+            if (haeseolsa && !g.yHaeseolsa) t.ipryeok("해설사 전화번호 — 협회에 등록하신 번호, 확인에만 씁니다", tel, InputType.TYPE_CLASS_PHONE) { tel = it }
+            t.geul("받으실 요일", true)
+            t.chek("매일", '0' !in yoil) { yoil = (if (it) "1" else "0").repeat(7); t.dasiGeurigi() }
+            for (n in 0..6) t.chek(g.yoilIreum[n], yoil[n] == '1') { v -> yoil = yoil.substring(0, n) + (if (v) "1" else "0") + yoil.substring(n + 1); t.dasiGeurigi() }
+            t.geul("받으실 시간", true)
+            t.chek("하루 내내", si == kkeut) { if (it) { si = 0; kkeut = 0 } else { si = 540; kkeut = 1080 }; t.dasiGeurigi() }
+            if (si != kkeut) {
+                t.danchu("시작 시각 — ${g.sigakMal(si)}. 누르면 바꿉니다") { t.sigakGoreugi(si) { si = it; t.dasiGeurigi() } }
+                t.danchu("끝 시각 — ${g.sigakMal(kkeut)}. 누르면 바꿉니다") { t.sigakGoreugi(kkeut) { kkeut = it; t.dasiGeurigi() } }
+                if (si > kkeut) t.geul("밤을 넘겨 다음 날 ${g.sigakMal(kkeut)}까지 받습니다.")
+            }
+        }
+        t.danchu(if (cheoeum) "이대로 허락하기" else "이대로 저장하기") { jeojang(t) }
+        if (cheoeum) t.danchu("나중에 정하기 — 지금은 바꾸지 않습니다") { machim(t) }
+        else {
+            if (gajok) {
+                t.geul("가족·지인으로 등록 — 내 전화번호 뒷자리로. 길손님이 길눈의 가족·지인 명단에 내 이름과 전화번호를 먼저 적어 두셔야 합니다.", true)
                 t.ipryeok("내 휴대전화 번호 뒷자리 4개", beonho, InputType.TYPE_CLASS_NUMBER) { beonho = it }
                 t.ipryeok("길손님이 부르실 내 이름 — 보기: 큰딸, 김철수", gajokIreum, InputType.TYPE_CLASS_TEXT) { gajokIreum = it }
                 t.danchu("가족·지인으로 등록하기") { gajokDeungrok(t) }
-            } else {
-                t.ipryeok("길손님 별명", byeol, InputType.TYPE_CLASS_TEXT) { byeol = it }
-                if (kind == "haeseolsa") t.ipryeok("협회에 등록하신 전화번호 — 확인에만 씁니다", hwagin, InputType.TYPE_CLASS_PHONE) { hwagin = it }
-                else t.ipryeok("수료 번호 — 협회에서 받으신 번호", hwagin, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) { hwagin = it }
-                t.danchu("함께하겠습니다") { hamkke(t) }
             }
-            if (gochim) t.danchu("그만두기") { gochim = false; allim = ""; t.dasiGeurigi() }
-            else t.danchu("영상통화는 받지 않겠습니다 — 점지도만 그립니다") { geobu(t) }
+            if (g.kyeojim) t.danchu("배터리 아끼기에서 자봉 빼기 — 화면이 꺼져도 늦지 않게 울리도록") { t.baeteoriYeojjum() }
         }
     }
 
-    private fun allyeo(t: JabongActivity, m: String) { allim = m; allimBeon += 1; t.dasiGeurigi() }
+    private fun machim(t: JabongActivity) { JabongDaegi.heorakHam = true; t.tabGo(0) }
 
-    private fun hamkke(t: JabongActivity) {
+    private fun allyeo(t: JabongActivity, m: String) { allim = m; allimBeon += 1; if (t.wiHwamyeon === this) t.dasiGeurigi() }
+
+    private fun il(t: JabongActivity, m: String, f: (() -> Unit) -> Unit) {
         if (hal) return
         hal = true
-        allyeo(t, "잠시만요, 자리를 마련하고 있습니다.")
-        // 카메라·마이크·알림 허락을 지금 받아 둠 — 통화 때 허용 창을 찾는 일이 없게
-        t.tonghwaHeorak {
-            JabongDaegi.hamkke(kind, byeol, hwagin) { why ->
+        f { hal = false; allyeo(t, if (JabongDaegi.seobeoSwim) "협회 서버가 쉬고 있어 아직 전하지 못했습니다. 앱을 다시 여시면 새로 전합니다." else m) }
+    }
+
+    private fun jeojang(t: JabongActivity) {
+        if (hal) return
+        if ((haebong || haeseolsa) && '1' !in yoil) { allyeo(t, "받으실 요일을 하나 이상 체크해 주십시오."); return }
+        hal = true
+        allyeo(t, "잠시만요, 저장하고 있습니다.")
+        val il = {
+            JabongDaegi.jeojang(gajok, haebong, haeseolsa, byeol, surye, tel, yoil, si, kkeut) { m ->
                 hal = false
-                if (why != null) {
-                    allyeo(t, why)
-                } else {
-                    gochim = false
-                    allyeo(t, "고맙습니다. 이제 함께하는 눈이 되셨습니다. 길손님이 도움을 청하면 전화처럼 울립니다.")
-                    t.baeteoriYeojjum()
-                }
+                if (m.isEmpty()) {
+                    bulreogi()
+                    val geul = "저장했습니다. " + jigeumMal()
+                    if (cheoeum) { Sori.mal(geul); machim(t) } else allyeo(t, geul)
+                    if (JabongDaegi.kyeojim) t.baeteoriYeojjum()
+                } else allyeo(t, m.joinToString(" ") + if (JabongDaegi.yGajok && gajok) " 가족·지인 받기는 저장했습니다." else "")
             }
         }
+        // 카메라·마이크·알림 허락을 지금 받아 둠 — 통화 때 허용 창을 찾는 일이 없게
+        if (gajok || haebong || haeseolsa) t.tonghwaHeorak { il() } else il()
     }
 
     private fun gajokDeungrok(t: JabongActivity) {
@@ -860,52 +913,14 @@ class HamkkeHwamyeon : JbHwamyeon("영상통화 받기") {
         t.tonghwaHeorak {
             JabongDaegi.gajokDeungrok(beonho, gajokIreum) { why ->
                 hal = false
-                if (why != null) {
-                    allyeo(t, why)
-                } else {
-                    gochim = false
+                if (why != null) allyeo(t, why)
+                else {
+                    gajok = true
                     if (beonho.filter { it.isDigit() }.length == 4) allyeo(t, "길손님께 청했습니다. 길손님이 길눈에서 예를 누르시면 연결되고, 알려 드리겠습니다.")
                     else allyeo(t, "등록되었습니다. ${JabongDaegi.gajok.lastOrNull() ?: "길눈"} 님이 화상통화를 요청하시면 이 폰이 전화처럼 울립니다.")
                     t.baeteoriYeojjum()
                 }
             }
-        }
-    }
-
-    private fun swigi(t: JabongActivity, s: Boolean) {
-        if (hal) return
-        hal = true
-        JabongDaegi.swigi(s) {
-            hal = false
-            allyeo(t, if (s) "잠시 쉽니다. 영상통화가 울리지 않습니다." else "다시 함께합니다. 영상통화가 울립니다.")
-        }
-    }
-
-    private fun yaganBakkugi(t: JabongActivity) {
-        if (hal) return
-        hal = true
-        JabongDaegi.yaganBakkugi {
-            hal = false
-            allyeo(t, if (JabongDaegi.yagan) "밤에도 받습니다. 밤 10시부터 아침 7시까지도 울립니다." else "밤에는 받지 않습니다. 밤 10시부터 아침 7시까지는 울리지 않습니다.")
-        }
-    }
-
-    private fun geobu(t: JabongActivity) {
-        if (hal) return
-        hal = true
-        JabongDaegi.geobuhagi {
-            hal = false
-            gochim = false
-            allyeo(t, "영상통화를 받지 않습니다. 점지도 그리기는 그대로 쓰실 수 있습니다.")
-        }
-    }
-
-    private fun geobuPulgi(t: JabongActivity) {
-        if (hal) return
-        hal = true
-        JabongDaegi.geobuPulgi {
-            hal = false
-            if (JabongDaegi.kyeojim) allyeo(t, "다시 영상통화를 받습니다.") else { gochim = true; allyeo(t, "받으실 역할을 고르십시오.") }
         }
     }
 }
@@ -1742,13 +1757,13 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "점지도 일곱 가지 약속" to "시작과 끝은 문 앞에서, 걸음을 끊지 않기, 폰은 가슴 앞에 걷는 쪽으로, 꺾이는 그 자리에서 바로 표시, 짝 표시는 시작과 끝을 함께, 보폭은 걷기 전에, 표시마다 짧게 말로 남기기입니다. 서버의 점지도 점검과 같은 잣대라, 약속대로 걸으시면 점검을 통과합니다. 내 기록 탭 교육 마당의 점지도 일곱 가지 약속 보기에서 언제든 보고 들으실 수 있습니다. 약속 한 장을 누르시면 그 약속만 다시 들으실 수 있습니다.",
             "탭 넷" to "화면 아래에 그리기, 나눔, 내 기록, 알림·설정 탭이 있고, 속 화면에서도 늘 보입니다. 속 화면의 뒤로 단추는 위에 하나 있고, 폰의 뒤로 동작을 하셔도 앞 화면으로 갑니다. 첫 화면에서는 앱 밖으로 나가지 않고 여기가 첫 화면이라고 알려 드립니다. 같은 탭을 한 번 더 누르시면 그 탭의 첫 화면으로 갑니다.",
             "프로그램 끝내기" to "알림·설정 탭의 도움말 바로 아래에 프로그램 끝내기 단추가 있습니다. 누르시면 그리던 길을 저장하고 위치, 걸음 세기, 안내 말소리를 모두 멈춘 뒤 자봉 앱을 닫습니다. 영상통화 받기를 켜 두셨으면 계속 켜 둘지 한 번 여쭙니다. 네를 고르시면 앱을 닫아도 알림 칸의 자봉이 남아 길손님이 부르실 때 폰이 울리고, 아니요를 고르시면 받기까지 꺼져 다시 함께하기를 누르실 때까지 울리지 않습니다. 그리던 중이셨으면 잠깐 멈춤으로 저장되어, 다시 여시면 이어 그리실 수 있습니다.",
-            "영상통화 받기" to "그리기 탭 맨 위에 있습니다. 자원봉사자나 현장영상해설사 가운데 받으실 역할을 고르고, 별명과 수료 번호(해설사는 협회에 등록한 전화번호)를 적은 뒤 함께하겠습니다를 한 번 누르시면 됩니다. 이때 카메라와 마이크, 알림 허락도 한 번에 받아 두고, 배터리 아끼기에서 자봉을 빼 달라고 한 번 여쭙니다. 그 뒤로는 길손님이 도움을 청하면 폰이 잠겨 있어도 벨소리와 진동이 울리고 받기와 거절이 뜹니다. 받기를 누르시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다. 다른 길눈님이 먼저 받으시면 벨이 멈추고 다른 분께 연결되었다고 알려 드립니다. 실명과 전화번호는 화면에 나오지 않고 별명만 씁니다. 잠시 쉬기를 누르시면 울리지 않습니다. 영상통화는 이 자봉 앱으로만 받습니다. 자원봉사자와 현장영상해설사는 누구를 고를 수 없게 되어 있고, 받을 수 있는 분 가운데 먼저 받는 분이 연결됩니다. 기회가 고르게 가도록 처음 15초는 최근에 덜 받으신 다섯 분께 먼저 울리고, 그래도 아무도 안 받으면 모든 분께 울립니다. 통화료는 들지 않고 데이터만 씁니다(와이파이에서는 따로 드는 돈이 없음). 곧바로 연결하지 못할 때 거치는 영상 다리 주소는 나스에서 받아 쓰므로, 다리를 옮겨도 앱을 새로 받으실 필요가 없습니다. 밤 10시부터 아침 7시까지는 밤에도 받기를 켜 두신 자원봉사자와 현장영상해설사께만 울립니다. 영상통화 받기 화면의 더 보기 펼치기에서 켜고 끄실 수 있습니다(처음에는 꺼져 있습니다). 가족·지인으로 받으시는 요청은 밤에도 늘 울립니다.",
+            "영상통화 받기" to "그리기 탭 맨 위에 있습니다. 가족·지인, 자원봉사자, 현장영상해설사 가운데 받으실 역할을 체크하시면 됩니다. 여럿을 함께 체크하셔도 되고, 전체 허락을 체크하시면 셋이 한꺼번에 켜집니다. 앱을 처음 여시면 같은 화면이 허락 창으로 한 번 뜨며, 그 뒤로는 여기서 언제든 바꾸실 수 있습니다. 가족·지인은 밤낮없이 언제든 울립니다. 자원봉사자와 현장영상해설사는 받으실 요일을 체크하고 시작 시각과 끝 시각을 정하셔야 하며, 그 시간에만 울립니다. 하루 내내를 체크하실 수도 있고, 끝 시각을 시작보다 이르게 정하시면 밤을 넘겨 다음 날까지 받습니다. 자원봉사자는 수료 번호로, 해설사는 협회에 등록한 전화번호로 처음 한 번 확인합니다. 다 고르신 뒤 이대로 저장하기를 누르십시오. 누르지 않고 화면을 나가시면 저절로 저장됩니다. 정한 시간이 아닌데 받고 싶으시면 지금부터 받기를 누르십시오. 2시간 동안 받습니다. 정한 시간인데 쉬고 싶으시면 오늘은 쉬기를 누르십시오. 자원봉사와 해설 요청만 오늘 자정까지 쉬고, 가족·지인의 요청은 그대로 울립니다. 되돌리시려면 정한 시간대로 돌아가기를 누르십시오. 이때 카메라와 마이크, 알림 허락도 한 번에 받아 두고, 배터리 아끼기에서 자봉을 빼 달라고 한 번 여쭙니다. 그 뒤로는 길손님이 도움을 청하면 폰이 잠겨 있어도 벨소리와 진동이 울리고 받기와 거절이 뜹니다. 받기를 누르시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다. 다른 길눈님이 먼저 받으시면 벨이 멈추고 다른 분께 연결되었다고 알려 드립니다. 실명과 전화번호는 화면에 나오지 않고 별명만 씁니다. 영상통화는 이 자봉 앱으로만 받습니다. 자원봉사자와 현장영상해설사는 누구를 고를 수 없게 되어 있고, 받을 수 있는 분 가운데 먼저 받는 분이 연결됩니다. 기회가 고르게 가도록 처음 15초는 최근에 덜 받으신 다섯 분께 먼저 울리고, 그래도 아무도 안 받으면 모든 분께 울립니다. 통화료는 들지 않고 데이터만 씁니다(와이파이에서는 따로 드는 돈이 없음). 곧바로 연결하지 못할 때 거치는 영상 다리 주소는 협회 서버에서 받아 쓰므로, 다리를 옮겨도 앱을 새로 받으실 필요가 없습니다.",
             "영상통화 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 지도로 열기를 누르시면 카카오맵에 길손이로 표시됩니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             // 261019 이사장님 승인 「1」 — 실제 시간(100초·30초·45초)에 맞춤, 겹친 100초 말을 하나로
             "영상통화 — 거절과 끊김" to "울리는 영상통화를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 연결되지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 영상통화 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
             "마이크·카메라 켜기 — 설정에 다녀오기" to "점지도를 그리며 하시는 말을 녹음하려면 마이크가, 승강장 문 번호를 읽거나 카메라로 보폭을 재려면 카메라가 켜져 있어야 합니다. 꺼져 있으면 앱이 알려 드리고 켜는 곳을 바로 엽니다. 켜시면 앱이 저절로 앞으로 나옵니다. 폰에 따라 저절로 나오지 못하면 돌아가기 알림을 누르시거나 뒤로 가기를 하십시오. 돌아오시면 무엇이 바뀌었는지 한 번 말씀드립니다.",
-            "가족·지인으로 받기 — 내 전화번호 뒷자리로 등록" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에 내 이름과 휴대전화 번호를 적어 두셔야 합니다. 그다음 길눈 점지도 앱 그리기 탭, 영상통화 받기에서 가족·지인으로 받기를 고르고, 내 휴대전화 번호 뒷자리 4개와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르십시오. 길손님이 길눈에서 예를 누르시면 연결되고, 이 앱이 연결되었다고 알려 드립니다. 번호를 불러 드리거나 받으실 일은 없습니다. 길손님이 적어 두신 때부터 사흘 안에 넣으시면 됩니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
-            "영상통화 받지 않기" to "점지도만 그려 주시고 통화는 원치 않으시면, 영상통화 받기 화면의 영상통화 받지 않기(처음이면 영상통화는 받지 않겠습니다)를 누르십시오. 어떤 요청도 울리지 않고, 알림 칸의 자봉도 살피기를 멈춥니다. 점지도 그리기는 그대로 쓰십니다. 마음이 바뀌시면 같은 화면의 영상통화 받기 시작을 누르시면 됩니다.",
+            "가족·지인으로 받기 — 내 전화번호 뒷자리로 등록" to "길눈을 쓰시는 가족이나 지인이 나를 콕 집어 화상통화를 요청하실 수 있게 등록합니다. 먼저 길손님이 길눈 설정 탭의 가족·지인 명단에 내 이름과 휴대전화 번호를 적어 두셔야 합니다. 그다음 길눈 점지도 앱 그리기 탭, 영상통화 받기에서 가족·지인을 체크하고, 아래의 가족·지인으로 등록 칸에 내 휴대전화 번호 뒷자리 4개와 길손님이 부르실 내 이름(보기: 큰딸)을 넣고 가족·지인으로 등록하기를 누르십시오. 길손님이 길눈에서 예를 누르시면 연결되고, 이 앱이 연결되었다고 알려 드립니다. 번호를 불러 드리거나 받으실 일은 없습니다. 길손님이 적어 두신 때부터 사흘 안에 넣으시면 됩니다. 그 뒤로 그 길손님이 나를 고르시면 이 폰만 벨소리와 진동이 울리고 화면에 그분 이름이 뜹니다. 자원봉사자로도 함께하시는 분은 두 가지가 다 됩니다.",
+            "영상통화 받지 않기" to "점지도만 그려 주시고 통화는 원치 않으시면, 영상통화 받기 화면에서 역할의 체크를 모두 풀고 이대로 저장하기를 누르십시오. 어떤 요청도 울리지 않습니다. 점지도 그리기는 그대로 쓰십니다. 마음이 바뀌시면 같은 화면에서 다시 체크하시면 됩니다.",
             "영상통화 받기 — 알림 칸의 자봉" to "안드로이드에서는 영상통화를 받는 동안 알림 칸에 자봉 — 영상통화를 받고 있습니다가 떠 있습니다. 이것이 5초마다 나스에 길손님의 부름이 왔는지 살핍니다. 알림 칸의 자봉을 지우거나 배터리 아끼기가 자봉을 재우면 늦게 울리거나 울리지 않을 수 있으니, 함께하겠습니다 때 여쭙는 배터리 창에서 허용을 눌러 주십시오. 다시 여시려면 영상통화 받기 화면의 더 보기 안에 배터리 아끼기에서 자봉 빼기가 있습니다. 폰을 껐다 켜셔도 저절로 다시 기다립니다. 2.32.0부터는 15분마다 자봉이 스스로 기다림을 살펴 꺼져 있으면 다시 켜고, 최근 앱 목록에서 자봉을 밀어 닫으셔도 기다림은 이어 갑니다. 받기를 켜 두셨는데 배터리 사용 제한에 걸려 있으면 앱을 열 때 하루 한 번 허용 창을 띄워 드립니다. 갤럭시에서는 설정, 애플리케이션, 자봉, 배터리에서 「제한 없음」을 고르셔도 됩니다.",
             "통화 화면" to "받으시면 탭 위에 통화 화면이 덮입니다. 맨 위에 지금 형편, 그 아래 길손님의 목적지, 길손님 카메라 화면, 맨 아래에 통화 마치기 단추가 있습니다. 연결되면 톡백으로 한 번 알려 드리고, 통화 중에는 자봉 말소리를 내지 않습니다. 이어폰이 없으면 스피커로 들립니다. 폰의 뒤로 동작을 하셔도 통화를 마칩니다. 15초 넘게 도와주시면 마칠 때 고맙다는 말씀을 드립니다.",
             "지금 상태 듣기" to "그리기 탭에서 누르시면 자봉 번호, 영상통화를 받는지, 보폭, 위성이 잘 잡혔는지를 말씀드립니다.",
