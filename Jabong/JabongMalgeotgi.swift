@@ -18,6 +18,8 @@ final class JabongMalgeotgi: ObservableObject {
 
     @Published private(set) var kyeojim = false
     @Published private(set) var bul: String?
+    /// 2.509.0 만남점 확인 중 — 들은 말을 그리기 대신 여기로(말, 말한 길이)
+    var gadoero: (([String], Double) -> Void)?
     private var bulTtae = Date.distantPast
     private var deutneun = false
     private var yeollinTtae = Date()
@@ -87,7 +89,7 @@ final class JabongMalgeotgi: ObservableObject {
                 s.semJal += 1
                 // 말한 길이 — 글자 수로 어림(한 글자 0.2초, 1초 멈춤 더함), 그만큼 앞의 걸음 자리
                 let gil = Double((alts.first ?? "").count) * 0.2 + 1.0
-                JeomGeurigi.shared.malgeotgiBadeum(alts, apCho: gil)
+                if let g = s.gadoero { g(alts, gil) } else { JeomGeurigi.shared.malgeotgiBadeum(alts, apCho: gil) }
                 s.silpae = 0
             }
             s.dasi(0.25)

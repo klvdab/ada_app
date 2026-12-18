@@ -2,12 +2,17 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.508.0"
-    static let bild = "261218-I55"
+    static let pan = "2.509.0"
+    static let bild = "261218-I56"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.509.0", bild: "261218-I56", nal: "2026-12-18", naeyong: [
+            "★만남점 확인하기(이사장님 승인 12-18 18시 30분) — 두 점지도가 만나 갈라지는 자리를 봉사자가 걸어서 확인. 한 길의 표시에서 시작해 갈라지는 자리를 누르거나 말로 남기고 다음 표시까지 걸음. 위성 없이 걸음과 몸이 돈 각도로만 자리를 정함",
+            "서로 다른 두 분의 걸음이 맞으면 협회 서버가 확인된 만남점으로 정함. 찻길을 건너는 자리는 건널목 표시가 있어야 인정",
+            "도움말 「만남점 확인하기」 더함",
+        ]),
         Gochim(pan: "2.508.0", bild: "261218-I55", nal: "2026-12-18", naeyong: [
             "★영상통화 허락 창과 체크 단추(이사장님 12-18 14시 41분·44분) — 처음 여실 때 전체 허락, 가족·지인, 자원봉사자, 현장영상해설사를 한 화면에서 체크. 그 뒤로는 영상통화 받기에서 언제든 바꿈",
             "자원봉사자와 해설사는 정한 요일과 시간에만 울림. 지금부터 받기(2시간), 오늘은 쉬기(자정까지), 정한 시간대로 돌아가기. 밤에도 받기는 거둠",

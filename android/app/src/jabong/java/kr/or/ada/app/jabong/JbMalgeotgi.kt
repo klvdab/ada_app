@@ -32,6 +32,9 @@ object JbMalgeotgi {
     var bul: String? = null; private set
     var bulTtae = 0L; private set
     private var malJari: JSONObject? = null
+    /** 2.509.0 만남점 확인 중 — 들은 말을 그리기 대신 여기로(말, 말을 시작한 때) */
+    var gadoero: ((List<String>, Long) -> Unit)? = null
+    private var malTtae = 0L
     private var malJungSori = false
     private var silpae = 0
     private var dasiR: Runnable? = null
@@ -126,7 +129,8 @@ object JbMalgeotgi {
             override fun onReadyForSpeech(params: Bundle?) { silpae = 0 }
             override fun onBeginningOfSpeech() {
                 // 말을 시작한 순간의 걸음 자리 — 표시는 이 자리에 남음
-                malJari = Geurigi.jariJapgi()
+                malTtae = System.currentTimeMillis()
+                malJari = if (gadoero == null) Geurigi.jariJapgi() else null
                 malJungSori = Sori.malhaneunJung
             }
             override fun onRmsChanged(rmsdB: Float) {}
@@ -143,7 +147,7 @@ object JbMalgeotgi {
                 if (beorim && ls.isNotEmpty()) { semBeorim += 1; if (beorimMal.size < 10) beorimMal.add(ls[0].take(30)) }
                 if (!beorim && ls.isNotEmpty()) {
                     semJal += 1
-                    try { Geurigi.malgeotgiBadeum(ls, jari) } catch (e: Exception) { Girok.namgi("jb_malgeotgi_oryu", mapOf("e" to (e.message ?: "").take(80))) }
+                    try { val g = gadoero; if (g != null) g(ls, malTtae) else Geurigi.malgeotgiBadeum(ls, jari) } catch (e: Exception) { Girok.namgi("jb_malgeotgi_oryu", mapOf("e" to (e.message ?: "").take(80))) }
                 }
                 dasiYeolgi(250)
             }
