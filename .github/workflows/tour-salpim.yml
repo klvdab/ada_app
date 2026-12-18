@@ -11,7 +11,18 @@ on:
 permissions:
   contents: read
 jobs:
+  # 261218 영상통화 중계를 사무실 바깥 기계에서 시험 — bundle 칸에 turn 을 넣었을 때만(대클)
+  turn:
+    if: inputs.bundle == 'turn'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q aioice
+          H=$(curl -s https://lvd.ada.or.kr/eyec/ice.json | grep -oE 'turn:[0-9.]+' | head -1 | cut -d: -f2)
+          echo "쪽지에 적힌 중계 $H"; [ -n "$H" ] && python3 tools/turn_siheom.py "$H"
   salpim:
+    if: inputs.bundle != 'turn'
     runs-on: ubuntu-latest
     steps:
       - name: 열쇠 풀어 놓기
