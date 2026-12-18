@@ -22,6 +22,11 @@ for b in bs: print("빌드", b["attributes"]["version"], b["attributes"]["proces
 MAK = {"WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "PROCESSING_FOR_APP_STORE"}
 mak = [v for v in vs if v["attributes"]["appStoreState"] in MAK]
 if mak: print("이미 심사·출시를 기다리는 판이 있음:", mak[0]["attributes"]["versionString"])
+if os.environ.get("BOGI") == "chulsi":   # 이미 심사에 낸 판의 출시 방식만 바꿈(이사장님 12-18 9시 4분 「통과되면 바로 공개」)
+    v = next(x for x in vs if x["attributes"]["versionString"] == PAN)
+    mal("PATCH", "appStoreVersions/" + v["id"], mom={"data": {"type": "appStoreVersions", "id": v["id"], "attributes": {"releaseType": os.environ["CHULSI"]}}})
+    v = mal("GET", "appStoreVersions/" + v["id"])["data"]["attributes"]
+    print("출시 방식 바꿈", PAN, v["appStoreState"], v["releaseType"]); sys.exit(0)
 if BOGI: print("살피기만 하고 마침"); sys.exit(0)
 if mak: sys.exit(1)
 b = [x for x in bs if x["attributes"]["version"] == BILD and x["attributes"]["processingState"] == "VALID"]
@@ -29,7 +34,7 @@ if not b: print("낼 빌드가 없거나 아직 처리 중 — 내지 않음"); 
 if not SAE: print("새로운 기능 글이 없음 — 내지 않음"); sys.exit(1)
 GO = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 v = next((x for x in vs if x["attributes"]["appStoreState"] in GO), None)
-CHULSI = os.environ.get("CHULSI") or "MANUAL"   # MANUAL = 통과해도 저절로 나가지 않음(12-18 점검단 확인 뒤), AFTER_APPROVAL = 통과하면 바로 출시
+CHULSI = os.environ.get("CHULSI") or "AFTER_APPROVAL"   # 통과하면 바로 출시 — 이사장님 결정 12-01, 12-18 다시 정하심
 if CHULSI not in ("MANUAL", "AFTER_APPROVAL"): print("출시 방식이 틀림"); sys.exit(1)
 at = {"versionString": PAN, "releaseType": CHULSI}
 print("출시 방식", CHULSI)

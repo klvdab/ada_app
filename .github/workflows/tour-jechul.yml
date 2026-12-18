@@ -23,7 +23,7 @@ on:
         default: ""
       chulsi:
         description: "(길눈) 출시 방식 — MANUAL(수동) 또는 AFTER_APPROVAL(통과하면 바로)"
-        default: "MANUAL"
+        default: "AFTER_APPROVAL"
 permissions:
   contents: read
 jobs:
