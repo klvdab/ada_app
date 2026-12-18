@@ -32,8 +32,16 @@ jobs:
           grep -rhoE '"/?[a-zA-Z_/0-9]+\.(php|json|html)"' --include=*.swift --include=*.kt Gilnun Jabong android/app/src/gilnun android/app/src/jabong | tr -d '"' | sort -u > /tmp/l
           while read f; do case "$f" in /*) u="https://lvd.ada.or.kr$f";; *) u="https://lvd.ada.or.kr/jeom/$f";; esac
           echo "CG $(curl -s -m 20 -o /tmp/o -A 'Gilnun/2.505 CFNetwork Darwin' -w '%{http_code} %{time_total}' "$u") $f $(head -c 70 /tmp/o | tr '\n' ' ')"; sleep 0.4; done < /tmp/l
+  # 261218 점지도 길목에 길 이름과 랜드마크 붙이기 안 만들기(읽기만) — bundle 칸에 gallae
+  gallae:
+    if: inputs.bundle == 'gallae'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/gallae.py 261217-181649-c486 261218-085435-719c
   salpim:
-    if: inputs.bundle != 'turn' && inputs.bundle != 'changgu'
+    if: inputs.bundle != 'turn' && inputs.bundle != 'changgu' && inputs.bundle != 'gallae'
     runs-on: ubuntu-latest
     steps:
       - name: 열쇠 풀어 놓기
