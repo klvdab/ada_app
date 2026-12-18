@@ -37,7 +37,7 @@ def raendeu(la,lo):   # 길목 둘레에서 떠올릴 수 있는 곳
     l=[(n,g,a,o,geori(la,lo,a,o)) for n,g,a,o in c.values()]
     # 같은 이름이 겹치면(박물관 둘) 하나로 — 한 이름이 다른 이름을 품으면 긴 쪽만
     l=[x for x in l if not any(x is not y and x[0].replace(' ','') in y[0].replace(' ','') and geori(x[2],x[3],y[2],y[3])<80 for y in l)]
-    return [x for x in l if 45<=x[4]<=(1200 if x[1]=='지하철역' else 450)]
+    return [x for x in l if 45<=x[4]<=(1200 if x[1]=='지하철역' else 750 if x[1]=='네거리' else 450)]
 def gil_bang(la,lo,a,o):   # 걷는 길의 첫 방향과 길이 — 길이 이어지는지
     r=mut('gilchatgi.php',slat=round(la,6),slon=round(lo,6),mlat=round(a,6),mlon=round(o,6))
     p=r.get('pts') or []
@@ -72,7 +72,7 @@ def butyeo(g,mal=lambda *a:None):
         return bang(P[k]['lat'],P[k]['lon'],P[i]['lat'],P[i]['lon']) if k>=0 and geori(P[k]['lat'],P[k]['lon'],P[i]['lat'],P[i]['lon'])>=1 else None
     for d,i,a,o,r in N:
         for s in kk:   # 꺾는 자리와 겹치면 그 앞 여덟 걸음에서 — 꺾으라는 말을 막지 않게
-            if abs(P[i]['st']-s)<=6:
+            if abs(P[i]['st']-s)<=12:
                 i=min(range(len(P)),key=lambda k:abs(P[k]['st']-(s-8)))
         c=[]   # 자취가 흔들린 점을 피해 앞뒤 여섯 점 안에서 가장 고른 자리
         for k in range(max(2,i-6),min(len(P)-1,i+7)):
@@ -92,7 +92,7 @@ def butyeo(g,mal=lambda *a:None):
             if e>40 or abs(cha((h+ga[k]['si']*30)%360,bang(a,o,la,lo)))>40: continue   # 그 길 쪽에 정말 있는 것만
             if re.search(r'\d+(번|가)?길$',ga[k]['gil']) and b[1]>(400 if gg=='지하철역' else 550): continue   # 좁은 골목에 먼 곳을 붙이지 않음
             if any(n[:3] in (g.get(w) or '') and geori(a,o,P[z]['lat'],P[z]['lon'])<45 for w,z in (('from',0),('to',-1))): continue   # 이미 와 있는 곳
-            jum=MUGE[gg]-b[1]/150
+            jum=MUGE[gg]-b[1]/(250 if gg=='네거리' else 150)
             if k not in best or jum>best[k][0]: best[k]=(jum,n,round(b[1]),gg)
         for k,b in best.items(): ga[k]['raen']=b[1]; ga[k]['m']=b[2]
         for x in ga:
