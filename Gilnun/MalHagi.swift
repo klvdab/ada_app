@@ -923,7 +923,7 @@ final class MalHagi: ObservableObject {
                 var n: Int? = nil
                 if let r = t.range(of: "^[0-9]{1,2}(번|$)", options: .regularExpression) { n = Int(t[r].replacingOccurrences(of: "번", with: "")) }
                 else if let i = p.gari.firstIndex(where: { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t.contains(w) }) { n = i + 1 }
-                if let n = n, n >= 1, n <= p.gari.count { dap("\(n)번 \(p.gari[n - 1])을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if let n = n, n >= 1, n <= p.gari.count { dap("\(n)번을 골랐습니다.", false); yd.panGol(n - 1); return true }
                 if MalHagi.motDeureumMal(z) { dap("", false); yd.dasiDeutgi(); return true }
                 if z.count <= 12, !z.contains("예매"), !z.contains("시"), !z.contains("가자") { dap("알아듣지 못했습니다. " + YemaeDoumi.panMal(p), true); return true }
             }
@@ -1283,7 +1283,9 @@ final class MalHagi: ObservableObject {
 
     /// 표 예매 물음 — 단계와 물은 말을 남겨 「다시」에 되풀이
     private func pyoMutgi(_ dan: Int, _ m: String, _ dap: @escaping (String, Bool) -> Void) {
-        pyoJul?.dan = dan; pyoJul?.mureum = m; pyoJul?.ttae = Date()
+        // 2.510.0 (261220 말 시험에서 찾음) 「처음 한 번만 말씀드립니다」가 다시 여쭐 때마다 나오던 것
+        var m1 = m; if m.hasPrefix("처음 한 번만"), let r = m.range(of: "입력해 드립니다. ") { m1 = String(m[r.upperBound...]) }
+        pyoJul?.dan = dan; pyoJul?.mureum = m1; pyoJul?.ttae = Date()
         Girok.shared.namgi("pyo_dan", ["dan": dan, "tal": pyoJul?.tal ?? ""])
         dap(m, true)
     }
@@ -1419,7 +1421,13 @@ final class MalHagi: ObservableObject {
 
     /// 2.509.0 (261220, 이사장님 승인 「그래」) 찾은 고속버스·시외버스·배의 떠나는 시각을 고르는 화면
     private func siganPan(_ chul: String, _ dochak: String, _ sigan: [String], _ jong: String) {
-        let l = Array(sigan.prefix(40))
+        // 2.510.0 (261220 말 시험에서 찾음) 오후 4시라고 하셨는데 오전 5시 30분부터 나오던 것 — 말씀하신 시각에서 가까운 것부터
+        var l = sigan
+        if let b = HanggongJosa.siganBun(pyoMajimak?.nal ?? "") {
+            func bun(_ s: String) -> Int { let p = s.split(separator: ":").compactMap { Int($0) }; return p.count == 2 ? p[0] * 60 + p[1] : 0 }
+            l = l.enumerated().sorted { let x = abs(bun($0.element) - b), y = abs(bun($1.element) - b); return x != y ? x < y : $0.offset < $1.offset }.map { $0.element }
+        }
+        l = Array(l.prefix(40))
         YemaeDoumi.shared.panYeolgi(YemaeDoumi.GoreugiPan(jemok: "떠나는 시각", mureum: "\(chul)에서 \(dochak) 가는 \(MalHagi.PYO_IREUM[jong] ?? "차")의 시각을 골라 주십시오.",
             gari: l.map { MalHagi.ojeonOhuMal($0) }, mokrok: false, goreum: { i in
                 GilGil.shared.cheotHwamyeon()

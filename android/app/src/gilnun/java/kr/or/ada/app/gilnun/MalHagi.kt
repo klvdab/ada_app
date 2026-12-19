@@ -890,7 +890,7 @@ object MalHagi {
                 for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t.startsWith(h)) { t = n + t.drop(2); break }
                 var n: Int? = Regex("^([0-9]{1,2})(번|$)").find(t)?.groupValues?.get(1)?.toIntOrNull()
                 if (n == null) { val i = p.gari.indexOfFirst { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t.contains(w) }; if (i >= 0) n = i + 1 }
-                if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번 ${p.gari[n - 1]}을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번을 골랐습니다.", false); yd.panGol(n - 1); return true }
                 if (motDeureumMal(z)) { dap("", false); yd.dasiDeutgi(); return true }
                 if (z.length <= 12 && !z.contains("예매") && !z.contains("시") && !z.contains("가자")) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
             }
@@ -1253,7 +1253,8 @@ object MalHagi {
 
     /** 표 예매 물음 — 단계와 물은 말을 남겨 「다시」에 되풀이 */
     private fun pyoMutgi(dan: Int, m: String, dap: (String, Boolean) -> Unit) {
-        pyoJul?.let { it.dan = dan; it.mureum = m; it.ttae = System.currentTimeMillis() }
+        val m1 = if (m.startsWith("처음 한 번만") && m.contains("입력해 드립니다. ")) m.substringAfter("입력해 드립니다. ") else m   // 2.510.0 (261220 말 시험에서 찾음)
+        pyoJul?.let { it.dan = dan; it.mureum = m1; it.ttae = System.currentTimeMillis() }
         Girok.namgi("pyo_dan", mapOf("dan" to dan, "tal" to (pyoJul?.tal ?: "")))
         dap(m, true)
     }
@@ -1380,7 +1381,10 @@ object MalHagi {
     }
     /** 2.509.0 (261220, 이사장님 승인 「그래」) 찾은 고속버스·시외버스·배의 떠나는 시각을 고르는 화면 */
     private fun siganPan(chul: String, dochak: String, sigan: List<String>, jong: String) {
-        val l = sigan.take(40)
+        // 2.510.0 (261220 말 시험에서 찾음) 말씀하신 시각에서 가까운 것부터
+        val b = HanggongJosa.siganBun(pyoMajimak?.nal ?: "")
+        fun bun(s: String): Int { val p = s.split(":").mapNotNull { it.toIntOrNull() }; return if (p.size == 2) p[0] * 60 + p[1] else 0 }
+        val l = (if (b == null) sigan else sigan.sortedBy { kotlin.math.abs(bun(it) - b) }).take(40)
         YemaeDoumi.panYeolgi(YemaeDoumi.GoreugiPan("떠나는 시각", "${chul}에서 $dochak 가는 ${PYO_IREUM[jong] ?: "차"}의 시각을 골라 주십시오.", l.map { ojeonOhuMal(it) }, false, { i ->
             hwalseong?.get()?.cheotHwamyeonEuro(null)
             val p = l[i].split(":").mapNotNull { it.toIntOrNull() }

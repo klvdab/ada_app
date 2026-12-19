@@ -43,7 +43,7 @@ jobs:
           N=$(tr '|' '\n' < sihum/mal.txt | wc -l); S=$((N * 22 + 90))
           (xcrun simctl launch --console-pty "$U" "$BID" -AppleLanguages "(ko)" -AppleLocale ko_KR > out.log 2>&1 &) ; 
           for i in $(seq 1 $((S / 5))); do sleep 5; grep -q "SIHUM 끝" out.log && break; done
-          xcrun simctl io "$U" screenshot sajin.png || true
+          sleep 6; xcrun simctl io "$U" screenshot sajin.png || true
           echo "===== 시험 결과 ====="; grep -a "SIHUM" out.log | sed 's/^.*SIHUM/SIHUM/' || tail -50 out.log
       - uses: actions/upload-artifact@v4
         if: always()
