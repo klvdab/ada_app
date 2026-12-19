@@ -979,6 +979,9 @@ object MalHagi {
         val ttanJul = listOf("출구", "버스", "호선", "게이트", "번지", "번길", "번째", "번호", "방", "칸", "문")
         val sutja = Regex("[0-9]")
         if (josa) {
+            // 2.509.0 (261219, 아이폰과 같음) 「2번」이 「이번」으로 들려 가게 이름을 찾던 일 — 목록을 읽어 드린 뒤에는 번호로
+            var z = z
+            for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (z == h || z.startsWith(h + "으로") || z.startsWith(h + "예매") || z.startsWith(h + "이요")) { z = n + z.drop(2); break }
             if (hj.boyeojun.isEmpty()) hj.boyeojun = hj.gyeolgwa
             fun yeolgi(n: Int, x: JosaPyeon) {
                 Girok.namgi("josa_goreum", mapOf("n" to n, "hoesa" to x.hoesa, "sigan" to x.sigan))
@@ -1328,6 +1331,7 @@ object MalHagi {
         pyoMajimak = pj
         chulDaean = emptyList()   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         val s2 = "${pj.nal} ${ck}에서 ${pj.dochak} 가는 ${if (pj.tal == "배편") "여객선 표" else pj.tal} 알아봐 줘"
+        YemaeDoumi.saeroDakgi()
         Girok.namgi("pyo_chul", mapOf("chul" to ck, "dochak" to pj.dochak, "tal" to pj.tal))
         val apMal = ap + "${pj.chulIreum}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = System.currentTimeMillis()

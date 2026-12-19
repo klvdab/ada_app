@@ -935,7 +935,12 @@ final class AnnaeEngine: ObservableObject {
 
     // MARK: 속
 
+    /// 2.509.0 (261219, 이사장님 22시 49분 시험) 서 계신 채 표를 예매하시는 동안에는 길 방향 말을 쉼 — 할인을 여쭙는 말이 「길은 9시 방향입니다」에 묻힌 일. 경고는 그대로, 다섯 걸음 넘게 걸으시면 다시 말함
+    private var malGeoreum = 0
     private func malHagi(_ t: String, _ g: MalGeup = .annae) {
+        let su = WichiEngine.shared.georeumSu, an = abs(su - malGeoreum) < 5
+        if g != .gyeonggo, an, YemaeDoumi.shared.chapyeon != nil { Girok.shared.namgi("annae_swim_yemae", [:]); return }
+        malGeoreum = su
         SoriEngine.shared.mal(t, g)
         majimakMal = Date()
         // 2.503.0 (261207) 앱이 실제로 한 말을 남김(관리자 폰만) — 「10시로 돌라」 했는지 나중에 맞대어 볼 수 없던 일

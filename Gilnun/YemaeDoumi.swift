@@ -230,6 +230,15 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         GilGil.shared.cheotHwamyeon()
     }
 
+    /// 2.509.0 (261219, 이사장님 22시 51분 시험) 새 표를 찾기 시작하면 앞서 열어 둔 예매 창을 닫음 — 부산 편을 고르신 「2번」을 열려 있던 제주 예매가 받은 일
+    func saeroDakgi() {
+        guard chapyeon != nil else { return }
+        Girok.shared.namgi("yemae_saero_dakgi", [:])
+        gidarimKkeut()
+        chapyeon = nil; web = nil; gyeoljeJul = []; iljeongMureum = false; doDal = false; gari = []; dongui = false; jariDangye = false; seungaekMureum = false
+        GilGil.shared.cheotHwamyeon()
+    }
+
     /// 탈 곳 이름 — 길 찾기가 알아듣게(공항·터미널·여객선터미널)
     static func talGot(_ c: YemaeChapyeon) -> String {
         let n = c.chul.trimmingCharacters(in: .whitespaces)
@@ -772,7 +781,7 @@ final class HanggongJosa: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         ilgeunSu = ggeut
         var m = meori + (si == 0 ? "자리가 남은 편이 \(boyeojun.count)개입니다. 싼 순서로 " : "") + hang.joined(separator: ". ") + "."
         if ggeut < boyeojun.count { m += " 더 들으시려면 더 알려 줘라고 하십시오." }
-        if si == 0 { m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하실 편은 번호나 항공사와 시각으로 말씀해 주십시오. 1번, 또는 대한항공 10시처럼 말씀하시면 됩니다." }
+        if si == 0 { m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하실 편은 2번으로 예매해 줘, 또는 대한항공 10시 예매해 줘처럼 말씀해 주십시오." }
         return m
     }
 }

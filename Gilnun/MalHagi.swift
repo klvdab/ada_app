@@ -997,6 +997,9 @@ final class MalHagi: ObservableObject {
         let josa = !hj.gyeolgwa.isEmpty && Date().timeIntervalSince(hj.gyeolgwaTtae) < 1800 && hj.gyeolgwaTtae >= YemaeDoumi.shared.majimakTtae
         let ttanJul = ["출구", "버스", "호선", "게이트", "번지", "번길", "번째", "번호", "방", "칸", "문"]
         if josa {
+            // 2.509.0 (261219) 「2번」이 「이번」으로 들려 「이번역은 파스타입니다」라는 가게를 찾던 일 — 목록을 읽어 드린 뒤에는 번호로
+            var z = z
+            for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where z == h || z.hasPrefix(h + "으로") || z.hasPrefix(h + "예매") || z.hasPrefix(h + "이요") { z = n + z.dropFirst(2); break }
             if hj.boyeojun.isEmpty { hj.boyeojun = hj.gyeolgwa }
             func yeolgi(_ n: Int, _ x: JosaPyeon) {
                 Girok.shared.namgi("josa_goreum", ["n": n, "hoesa": x.hoesa, "sigan": x.sigan])
@@ -1353,6 +1356,7 @@ final class MalHagi: ObservableObject {
         pyoMajimak = pj
         chulDaean = []   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         let s2 = "\(pj.nal) \(ck)에서 \(pj.dochak) 가는 \(pj.tal == "배편" ? "여객선 표" : pj.tal) 알아봐 줘"
+        YemaeDoumi.shared.saeroDakgi()
         Girok.shared.namgi("pyo_chul", ["chul": ck, "dochak": pj.dochak, "tal": pj.tal])
         let apMal = ap + "\(pj.chulIreum)에서 \(MalHagi.malEuro(pj.dochakIreum)), \(pj.nalMal)입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = Date()
