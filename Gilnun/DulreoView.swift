@@ -2,6 +2,9 @@
 // 첫 화면은 급한 것부터: 둘레 찾기, 사진 읽어 주기, 안면인식. 나머지는 "가는 김에 펼치기" 안에.
 // 목록은 다섯 개씩, 번호 없이, 나오면 초점을 첫 줄로. 이름을 두드리면 그곳까지 안내, 전화는 같은 줄의 동작(위아래로 쓸기)으로.
 import SwiftUI
+#if ANGYEONG
+import AigrKit   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
+#endif
 import UIKit
 import Vision
 import AVFoundation   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 사진 읽어 주기 카메라 허락 살피기
@@ -20,6 +23,7 @@ enum DulreoHwamyeon: Hashable {
     case masilGo(String)
     case haeseol      // 2.14.0 현장영상해설 받기
     case geulIlgi     // 2.16.0 즉석 글자 읽기(카메라 눈)
+    case angyeong     // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
     case gariki       // 2.17.0 가리키고 말하기(카메라 눈)
     case saram        // 2.18.0 사람 감지(카메라 눈)
     case sangpum      // 2.20.0 상품 바코드 읽기(카메라 눈)
@@ -179,6 +183,12 @@ struct DulreoTab: View {
                     case .masilGo(let id): MasilGoView(id: id)
                     case .haeseol: HaeseolView()
                     case .geulIlgi: GeulIlgiView()
+                    case .angyeong:
+                        #if ANGYEONG
+                        AngyeongHwamyeon().navigationTitle("AI 안경").navigationBarTitleDisplayMode(.inline)
+                        #else
+                        EmptyView()
+                        #endif
                     case .gariki: GarikiIlgiView()
                     case .saram: SaramGamjiView()
                     case .sangpum: SangpumIlgiView()
@@ -200,6 +210,9 @@ struct DulreoCheot: View {
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 NavigationLink(value: DulreoHwamyeon.sajin) { Text("사진 읽어 주기") }
+                #if ANGYEONG
+                NavigationLink(value: DulreoHwamyeon.angyeong) { Text("AI 안경 — 보는 대로 읽기, 카메라가 향한 곳의 글자와 사람을 저절로 알려 드립니다") }   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
+                #endif
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: DulreoHwamyeon.geulIlgi) { Text("즉석 글자 읽기 — 카메라를 대면 글자를 곧바로 읽어 드립니다") }   // 2.16.0
                     .buttonStyle(KeunDanchu())

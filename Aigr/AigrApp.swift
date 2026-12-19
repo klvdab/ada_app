@@ -14,6 +14,7 @@ static let PAN = "0.4.2" // 0.4.2(261214-AG7e) 새방클 모의 안경 연결·�
 static let BILD = "261214-AG7e"
 }
 
+#if !AIGR_KIT
 @main
 struct AigrApp: App {
 var body: some Scene {
@@ -30,6 +31,7 @@ Task { @MainActor in MetaAngyeong.shared.junbi() }   // 0.4.0 메타 안경 도�
 }
 }
 }
+#endif
 
 // MARK: 꾸밈 — 법인 짙은 남색 바탕, 흰 단추에 노란 테, 큰 단추는 노랑(LVD 수업과 같은 색)
 
@@ -116,7 +118,7 @@ var body: some View {
 // 0.4.2 카메라 작은 화면을 내리지 않고도 늘 보이게 맨 위에 붙박음(이사장님 261214 「화면을 끌어 내려야만 보이니 손이 가네」)
 // 해설이 오면 낭독기 초점이 아래 해설 칸으로 가며 목록이 밀려 올라가 화면이 위로 사라지던 것을 막음
 VStack(spacing: 0) {
-if s.bimilOK {
+if s.sseulSu {
 KameraHwamyeon(miri: s.angyeongMiri)
 .frame(height: 200)
 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -125,8 +127,8 @@ KameraHwamyeon(miri: s.angyeongMiri)
 }
 ScrollView {
 VStack(spacing: 14) {
-HyeophoeMeori(ireum: "AI 안경 시험")
-if !s.bimilOK {
+HyeophoeMeori(ireum: Sangtae.KIT ? "AI 안경" : "AI 안경 시험")
+if !s.sseulSu {
 Meori(geul: "시험 비밀번호")
 SecureField("숫자 4자리", text: $bimil)
 .keyboardType(.numberPad)
@@ -142,7 +144,7 @@ Danchu("들어가기", keun: true, norang: true) { s.bimilNeoki(bimil); bimil = 
 } else {
 // 한 묶음에 열 개를 넘지 않게 나눔(SwiftUI 묶음 한도)
 Group {
-Danchu(s.bonaeneunJung ? "보내는 중" : "찍고 해설 받기", keun: true, norang: true) { s.jjikgoBonaegi(jadongRo: false) }
+if s.bimilOK { Danchu(s.bonaeneunJung ? "보내는 중" : "찍고 해설 받기", keun: true, norang: true) { s.jjikgoBonaegi(jadongRo: false) } }
 Danchu(s.bogiKyeojim ? "보는 대로 읽기 끄기" : "보는 대로 읽기", keun: true, norang: true) { s.bogiBakkugi(!s.bogiKyeojim) }
 .accessibilityValue(s.bogiKyeojim ? "켜짐" : "꺼짐")
 .accessibilityHint("카메라가 향한 곳에서 바뀐 것을 저절로 읽어 드립니다")
@@ -150,10 +152,12 @@ if s.bogiKyeojim && !s.bogiGeul.isEmpty {
 Text("방금 읽은 것: " + s.bogiGeul).font(.title3).foregroundStyle(Saek.norang)
 .frame(maxWidth: .infinity, alignment: .leading)
 }
+if s.bimilOK {
 Danchu(s.jadong ? "저절로 찍기 멈추기" : "걸으며 저절로 찍기", keun: true) {
 if s.jadong { s.jadongKkeugi() } else { s.jadongKyeogi() }
 }
 .accessibilityValue(s.jadong ? "켜짐" : "꺼짐")
+}
 Danchu(s.malKyeojim ? "말로 찍기 끄기" : "말로 찍기", keun: true) {
 if s.malKyeojim { s.malKkeugi() } else { s.malKyeogi() }
 }
@@ -180,6 +184,7 @@ ForEach(Kamera.Neolbi.allCases, id: \.self) { n in Text(n.ireum).tag(n) }
 .accessibilityHint("넓게는 초광각으로 더 넓게 보고, 가깝게는 멀리 있는 글자를 크게 봅니다")
 }
 
+#if !AIGR_KIT
 // 0.4.0 메타 안경 — 안경 카메라를 이 앱의 눈으로(진짜 안경, 또는 폰 카메라로 흉내 낸 모의 안경)
 Group {
 Meori(geul: "메타 안경")
@@ -194,6 +199,7 @@ if !s.angyeongGeul.isEmpty {
 Text(s.angyeongGeul).font(.title3).foregroundStyle(.white)
 }
 }
+#endif
 
 // 0.3.0 카메라 눈 — 길눈 카메라 눈 여덟 가지(한 번에 한 가지만)
 Group {
@@ -231,6 +237,7 @@ Toggle("빛 알아보기 높낮이 소리", isOn: $s.bitNopnaji)
 .font(.title3.weight(.bold)).foregroundStyle(.white).tint(Saek.norang)
 }
 
+#if !AIGR_KIT
 Group {
 Meori(geul: "아는 얼굴 (폰 안에만 둠)")
 TextField("등록할 분 이름", text: $s.eolgulIreum)
@@ -253,7 +260,9 @@ Button("지우기") { jiulEolgul = e }
 .padding(.vertical, 4)
 }
 }
+#endif
 
+if s.bimilOK {
 Group {
 Meori(geul: "지금 상황: " + s.sanghwang)
 Toggle("상황 저절로 가리기 (폰 흔들림으로)", isOn: $s.sanghwangJadong)
@@ -313,6 +322,9 @@ Danchu("이 시험 다시 고르기") { s.jinanGoreugi(h) }
 .background(RoundedRectangle(cornerRadius: 12).fill(Saek.nam))
 }
 }
+} else {
+HaeseolBimil()
+}
 }
 
 if s.kameraMakhim || s.maikMakhim {
@@ -323,7 +335,7 @@ Text(s.allimGeul).font(.body).foregroundStyle(Saek.norang)
 .frame(maxWidth: .infinity, alignment: .leading)
 }
 Danchu("도움말") { doumal = true }
-Text("AI 안경 시험 \(Pan.PAN) (\(Pan.BILD))").font(.footnote).foregroundStyle(.white.opacity(0.8))
+Text((Sangtae.KIT ? "AI 안경 " : "AI 안경 시험 ") + "\(Pan.PAN) (\(Pan.BILD))").font(.footnote).foregroundStyle(.white.opacity(0.8))
 }
 .padding(16)
 }
@@ -348,6 +360,23 @@ guard !t.isEmpty else { s.allim("찾을 글자를 먼저 넣어 주십시오.");
 let z = t.replacingOccurrences(of: " ", with: "")
 if let r = NunSem.chatneunMal(z + "찾"), !r.1.isEmpty { s.nunKyeogi(.geulChatgi, chatneun: r) }
 else { s.nunKyeogi(.geulChatgi, chatneun: (t, [t])) }
+}
+}
+
+/// 길눈 안 — 사진을 서버로 보내 받는 해설은 시험 비밀번호를 넣은 분만
+struct HaeseolBimil: View {
+@ObservedObject var s = Sangtae.shared
+@State private var bimil = ""
+var body: some View {
+VStack(spacing: 12) {
+Meori(geul: "현장영상해설 받기 (시험 중)")
+Text("찍은 사진을 서버로 보내 해설을 받는 기능은 아직 시험 중이라 비밀번호가 있는 분만 쓰십니다. 다른 기능은 비밀번호 없이 모두 쓰실 수 있습니다.")
+.font(.body).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+SecureField("시험 비밀번호 숫자 4자리", text: $bimil)
+.keyboardType(.numberPad).font(.title3).padding(12)
+.background(RoundedRectangle(cornerRadius: 12).fill(Color.white)).foregroundStyle(Saek.geom)
+Danchu("해설 시험 들어가기") { s.bimilNeoki(bimil); bimil = "" }
+}
 }
 }
 

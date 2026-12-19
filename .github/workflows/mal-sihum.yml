@@ -2,7 +2,7 @@
 name: mal-sihum
 on:
   push:
-    paths: ["sihum/mal.txt", ".github/workflows/mal-sihum.yml"]
+    paths: ["sihum/mal.txt", "AigrGil/**", ".github/workflows/mal-sihum.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,10 +21,15 @@ jobs:
           python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow && /tmp/py/bin/python tools/make_icon.py
       - name: 시험 기계용으로 짓기
         run: |
+          python3 - <<'P'
+          s=open('seolgye_gilnun.yml',encoding='utf-8').read()
+          a='      - target: AdaWatch\n        embed: true\n'; assert a in s
+          open('seolgye_gilnun.yml','w',encoding='utf-8').write(s.replace(a,'',1))   # 흉내 기계에는 시계 앱을 빼고 지음
+          P
           xcodegen generate --spec seolgye_gilnun.yml
           set -o pipefail
           xcodebuild -project AdaApp.xcodeproj -scheme AdaApp -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee b.log | tail -n 15 || { grep -E "error:" b.log | sort -u | head -30; exit 1; }
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee b.log | tail -n 15 || { grep -E "error:" b.log | sort -u | head -30; exit 1; }
       - name: 말 넣어 보기
         run: |
           APP=$(ls -d dd/Build/Products/Debug-iphonesimulator/*.app | head -n 1)
