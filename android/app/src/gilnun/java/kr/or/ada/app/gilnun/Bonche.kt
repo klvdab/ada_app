@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.509.0"
+    var pan = "2.510.0"
         private set
     const val bild = "261219-A130"
     fun panIlgi(c: android.content.Context) {
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.510.0", "261220-A126", "2026-12-20", listOf(
+            "★비행기 예매를 하나씩 고르는 화면으로 — 비행기, 좌석 종류, 할인, 약관, 광고, 마지막 확인(아이폰과 같음)",
+            "먼 곳은 「대전 현충원 가자」만 하시면 가까운 역과 터미널로 기차·고속버스·시외버스를 여쭘. 제주도는 비행기와 배",
+            "「버스 가는 고속버스는 없습니다」처럼 말이 안 되던 것을 고침. 시각은 오전·오후를 여쭘. 「말을 해」 하시면 다시 들려 드림",
+        )),
         Gochim("2.509.0", "261219-A130", "2026-12-19", listOf(
             "★점지도 따라가기 셈을 새로 만듦 — 위성 없이, 꺾이는 곳을 도시면 그 자리로 저절로 맞추고 보폭도 다시 맞춤. 걸음 셈이 멈추던 것을 고침(12-19 제기동 첫 점검, 이사장님 승인 12-19 21시 23분)",
             "틀린 「벗어났습니다」「확인이 어렵습니다」를 뺌. 자리에 자신이 없을 때는 「이 둘레입니다」",
