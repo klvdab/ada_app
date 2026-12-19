@@ -61,7 +61,11 @@ enum Chatgi {
 
     /// 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시
     static let DAREUN: [(String, [String])] = [("국립묘지", ["현충원", "민주묘지", "호국원"])]
+    /// 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 섬 이름만 말씀하시면 그 섬 — 「제주도」에 제주도 민속자연사박물관을 고른 일
+    static let SEOM_IREUM: [String: Jangso] = ["제주도": Jangso(ireum: "제주도", juso: "제주특별자치도 제주시", lat: 33.4996, lon: 126.5312), "제주": Jangso(ireum: "제주도", juso: "제주특별자치도 제주시", lat: 33.4996, lon: 126.5312),
+                                               "울릉도": Jangso(ireum: "울릉도", juso: "경상북도 울릉군", lat: 37.4845, lon: 130.9057)]
     static func jangso(_ mal: String) async -> [Jangso]? {
+        if let s = SEOM_IREUM[mal.replacingOccurrences(of: " ", with: "")] { return [s] }
         let l = await jangso1(mal)
         if let l = l, !l.isEmpty { return l }
         for (a, bs) in DAREUN where mal.contains(a) { for b in bs { if let m = await jangso1(mal.replacingOccurrences(of: a, with: b)), !m.isEmpty { return m } } }

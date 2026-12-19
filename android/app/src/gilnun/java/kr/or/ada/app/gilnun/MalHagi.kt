@@ -1095,6 +1095,8 @@ object MalHagi {
         val talMal = listOf("비행기", "항공", "기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx", "여객선", "배편", "가는배", "뱃표", "배표", "시외버스", "고속버스", "버스")
         if (talMal.none { z.lowercase().contains(it) }) {
             if (z.contains("공항")) { pyoMureumHagi("$t 비행기표", z + "비행기표", dap); return }
+            val c0 = pyoChajeun
+            if (z.length <= 10 && c0 != null && System.currentTimeMillis() - c0.second < 1800000L && meonGotInga(c0.first)) { talgotBaro(c0.first, "", "${c0.first.ireum} 가는 표입니다. ", dap); return }
             val seom = listOf("제주", "울릉", "백령", "흑산", "홍도", "거문도", "연평", "덕적", "추자", "우도", "독도").any { z.contains(it) }
             talMureum = t to System.currentTimeMillis()
             Girok.namgi("pyo_tal_mureum", mapOf("seom" to seom))
@@ -1137,6 +1139,11 @@ object MalHagi {
         pj.dochak = if (dochak.length >= 2) dochak else ""
         // 2.504.0 (261213-A119, 이사장님 12-13 23시 23분 「1」, 아이폰 I118과 같음) 가실 곳을 말씀하지 않으셨으면 길찾기에서 정해 두신 곳의 도시로
         var mokMal = ""
+        val c1 = pyoChajeun
+        if (pj.dochak.isEmpty() && pj.nal.isEmpty() && c1 != null && System.currentTimeMillis() - c1.second < 1800000L && meonGotInga(c1.first)) {
+            val jeju = GilGyehoek.jejuInga(c1.first.lat, c1.first.lon); val beoseu = jong == "gosok" || jong == "siwoe"
+            if (jeju != beoseu) { talgotBaro(c1.first, jong, "${c1.first.ireum} 가는 표입니다. ", dap); return }
+        }
         val gm = gilMokjeok()
         if (pj.dochak.isEmpty() && gm != null) {
             pj.dochak = gm.second
@@ -1167,6 +1174,8 @@ object MalHagi {
         if (a.isEmpty()) return null
         fun ttem(x: String) = if (x.length > 2 && (x.endsWith("시") || x.endsWith("군"))) x.dropLast(1) else x
         for (suf in listOf("특별시", "광역시", "특별자치시")) if (a.endsWith(suf)) return a.dropLast(suf.length)
+        // 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 서버가 주소 자리에 종류를 주어 그 첫 낱말을 도시로 안 일 — 진짜 시·도·군 이름일 때만
+        if (!(a in listOf("서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주") || a.endsWith("도") || (a.length >= 3 && (a.endsWith("시") || a.endsWith("군"))))) return null
         val doMal = listOf("경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주")
         if ((a.endsWith("도") || a in doMal) && w.size > 1) return ttem(w[1])
         return ttem(a)
@@ -1174,6 +1183,12 @@ object MalHagi {
 
     /** 2.504.0 (261213-A119) 길찾기에서 정해 두신 가실 곳(가는 중인 여정) — 이름과 도시 */
     private fun gilMokjeok(): Pair<String, String>? {
+        pyoChajeun?.let { c0 ->   // 방금 찾으신 곳이 먼저 — 제주 안이면 제주
+            if (System.currentTimeMillis() - c0.second < 1800000L) {
+                if (GilGyehoek.jejuInga(c0.first.lat, c0.first.lon)) return c0.first.ireum to "제주"
+                val d0 = dosiIreum(c0.first.juso); if (d0 != null && d0.length >= 2) return c0.first.ireum to d0
+            }
+        }
         val y = YeojeongEngine.jigeum
         if (y != null && y.danggye != Danggye.DOCHAK) { val d = dosiIreum(y.mokjeok.juso); if (d != null && d.length >= 2) return y.mokjeok.ireum to d }
         // 2.504.0 (261213-A120) 길찾기로 찾아 알려 드린 곳(30분 안)
@@ -2981,7 +2996,8 @@ object MalHagi {
      *  2.27.0 역 출구를 말씀하셨으면(yk) 같은 번호 출구를 앞으로, 없으면 그 역의 가까운 다른 출구를 권함(아이폰 2.26.0) */
     private fun naseuChatgi(t: String, q: String, yk: String?, gagiMal: Boolean, dap: (String, Boolean) -> Unit,
                             w: Jari, r: List<JeomMok>, tg: Talgeot?) {
-        val jq = mapOf("a" to "jangso", "q" to q,
+        Chatgi.SEOM_IREUM[q.replace(" ", "")]?.let { s -> main.post { naseuGyeolgwa(t, q, gagiMal, dap, w, r, tg, listOf(Pair(Triple(s.ireum, s.lat, s.lon), s.juso))) }; return }
+        val jq = mapOf("a" to "jangso", "q" to q.replace("국립묘지", "현충원"),
             "lat" to String.format(Locale.US, "%.6f", w.lat), "lon" to String.format(Locale.US, "%.6f", w.lon))
         Tongsin.json("jeom.php", jq) { o ->
             if (o == null) {
@@ -3048,7 +3064,15 @@ object MalHagi {
         }
         val w2 = Wichi.jigeum ?: w
         val jf = j
-        jariMalBatgi(Jangso(j.first, jusoB, j.second, j.third), q, dap) { jariMal -> naseuGyeolgwaIeoseo(q, gagiMal, dap, r, tg, jf, jusoB, w2, jariMal) }
+        val jb = Jangso(j.first, jusoB, j.second, j.third)
+        chajeunJeokgi(jb)
+        // 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 먼 곳을 「가자」 하시면 무엇으로 가실지 바로 여쭘(아이폰과 같음)
+        if (gagiMal && tg == null && meonGotInga(jb)) {
+            Girok.namgi("meon_gaja", mapOf("mok" to jb.ireum.take(20)))
+            main.post { talgotBaro(jb, "", "네, ${jb.ireum}${eun(jb.ireum)} 여기서 약 ${Jeomjido.geoMal(Wichi.geori(w2.lat, w2.lon, jb.lat, jb.lon))}입니다. ", dap) }
+            return
+        }
+        jariMalBatgi(jb, q, dap) { jariMal -> naseuGyeolgwaIeoseo(q, gagiMal, dap, r, tg, jf, jusoB, w2, jariMal) }
     }
 
     private fun naseuGyeolgwaIeoseo(q: String, gagiMal: Boolean, dap: (String, Boolean) -> Unit, r: List<JeomMok>, tg: Talgeot?,
@@ -3258,38 +3282,74 @@ object MalHagi {
 
     /** 2.509.0 (261220, 이사장님 0시 38분 「대전 국립묘지 가자 이렇게 말해도 그 장소에 맞는 기차로, 고속버스로 … 내가 있는 곳에서 대전 현충원이 가까운 터미널로」) 아이폰과 같음 */
     private class TalgotJul(val jong: String, val chul: String, val chulI: String, val dochak: String, val dochakI: String, val km: Double)
-    private fun talgotMutgi(j: Jangso, l: List<TalgotJul>, apMal: String) {
+    private fun talgotMutgi(j: Jangso, l: List<TalgotJul>, apMal: String, dap: (String, Boolean) -> Unit) {
         val im = mapOf("gicha" to "기차", "gosok" to "고속버스", "siwoe" to "시외버스", "hanggong" to "비행기")
         Girok.namgi("talgot_mutgi", mapOf("mok" to j.ireum, "su" to l.size))
         val p = YemaeDoumi.GoreugiPan("탈것", "${j.ireum}까지 무엇으로 가시겠습니까?",
             l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") },
             false, { i ->
-                val x = l[i]
-                Girok.namgi("talgot_gol", mapOf("jong" to x.jong, "chul" to x.chul, "dochak" to x.dochak))
                 hwalseong?.get()?.cheotHwamyeonEuro(null)
-                val d2: (String, Boolean) -> Unit = { t, m -> nujeunDap(t, m) }
-                if (x.jong == "gicha") gyehoekJean(j, d2, "", false, "gicha")
-                else {
-                    val pj = PyoJul(when (x.jong) { "hanggong" -> "비행기표"; "siwoe" -> "시외버스표"; else -> "고속버스표" }, x.jong)
-                    pj.jjak = listOf(listOf(x.chul, x.chulI, x.dochak, x.dochakI))
-                    hwaginBiugi()
-                    pyoJul = pj
-                    pyoGoreun(0, false, "", d2)
-                }
+                talgotGoreum(j, l[i], { t, m -> nujeunDap(t, m) }, "")
             }, null)
         hwaginBiugi()
-        YemaeDoumi.panYeolgi(p, apMal + YemaeDoumi.panMal(p))
+        YemaeDoumi.panYeolgi(p)
+        dap(apMal + YemaeDoumi.panMal(p), true)
+    }
+    private fun talgotGoreum(j: Jangso, x: TalgotJul, dap: (String, Boolean) -> Unit, ap: String) {
+        Girok.namgi("talgot_gol", mapOf("jong" to x.jong, "chul" to x.chul, "dochak" to x.dochak))
+        if (x.jong == "gicha") { gyehoekJean(j, dap, ap, false, "gicha"); return }
+        val pj = PyoJul(when (x.jong) { "hanggong" -> "비행기표"; "siwoe" -> "시외버스표"; else -> "고속버스표" }, x.jong)
+        pj.jjak = listOf(listOf(x.chul, x.chulI, x.dochak, x.dochakI))
+        hwaginBiugi()
+        pyoJul = pj
+        pyoGoreun(0, false, ap, dap)
+    }
+    /** 45킬로미터 넘게 멀고 지금 타고 가는 중이 아닌가(제주는 바다 건너일 때) */
+    private fun meonGotInga(h: Jangso): Boolean {
+        val w = Wichi.jigeum ?: return false
+        if (YeojeongEngine.sokdoChujeong != Talgeot.GEOREUM) return false
+        if (GilGyehoek.jejuInga(h.lat, h.lon)) return !GilGyehoek.jejuInga(w.lat, w.lon)
+        return Seom.chatgi(h) == null && !GilGyehoek.jejuInga(w.lat, w.lon) && Wichi.geori(w.lat, w.lon, h.lat, h.lon) > 45000
+    }
+    /** 찾은 곳을 적어 둠 — 주소가 없으면 자리로 주소를 받아 채움 */
+    private fun chajeunJeokgi(h: Jangso) {
+        pyoChajeun = h to System.currentTimeMillis()
+        if (dosiIreum(h.juso) != null) return
+        Chatgi.juso(h.lat, h.lon) { a -> if (a != null) main.post { val c = pyoChajeun; if (c != null && c.first.ireum == h.ireum) pyoChajeun = h.copy(juso = a) to c.second } }
+    }
+    /** 그곳에서 가까운 역·터미널로 — jong 이 비면 무엇으로 가실지, 탈것을 말씀하셨으면 그 탈것으로 바로(아이폰과 같음) */
+    private fun talgotBaro(j: Jangso, jong: String, apMal: String, dap: (String, Boolean) -> Unit) {
+        if (GilGyehoek.jejuInga(j.lat, j.lon)) {
+            val l = listOf(Triple("hanggong", "비행기표", "비행기, 제주공항까지"), Triple("bae", "배편", "배, 제주항까지"))
+            fun gara(i: Int, d: (String, Boolean) -> Unit) { hwaginBiugi(); pyoJul = PyoJul(l[i].second, l[i].first); pyoHuboChatgi("제주", false, "", d) }
+            val i0 = l.indexOfFirst { it.first == jong }
+            if (i0 >= 0) { gara(i0, dap); return }
+            val p = YemaeDoumi.GoreugiPan("탈것", "${j.ireum}까지 무엇으로 가시겠습니까?", l.map { it.third }, false, { i ->
+                hwalseong?.get()?.cheotHwamyeonEuro(null)
+                gara(i) { t, m -> nujeunDap(t, m) }
+            }, null)
+            hwaginBiugi()
+            YemaeDoumi.panYeolgi(p)
+            dap(apMal + YemaeDoumi.panMal(p), true)
+            return
+        }
+        val w = Wichi.jigeum ?: return
+        Tongsin.json("talgot_gil.php", mapOf("la" to w.lat.toString(), "lo" to w.lon.toString(), "mla" to j.lat.toString(), "mlo" to j.lon.toString()), 18000) { o ->
+            val l = ArrayList<TalgotJul>(); val a = o?.optJSONArray("rows")
+            if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; l.add(TalgotJul(x.optString("jong"), x.optString("chul"), x.optString("chulI"), x.optString("dochak"), x.optString("dochakI"), x.optDouble("km", 0.0))) }
+            main.post {
+                val x = l.firstOrNull { it.jong == jong }
+                if (l.isEmpty()) { if (!gyehoekJean(j, dap, apMal, false)) dap("${j.ireum} 가는 길을 짜지 못했습니다.", false) }
+                else if (x != null) talgotGoreum(j, x, dap, apMal)
+                else talgotMutgi(j, l, apMal + (if (jong.isEmpty()) "" else "${j.ireum} 가까이 가는 ${PYO_IREUM[jong] ?: "그 차"}는 찾지 못했습니다. "), dap)
+            }
+        }
     }
 
     fun gyehoekJean(j: Jangso, dap: (String, Boolean) -> Unit, apMal: String, talBoda: Boolean = true, tal: String = ""): Boolean {
         val w = Wichi.jigeum ?: return false
         if (talBoda && Wichi.geori(w.lat, w.lon, j.lat, j.lon) > 45000 && Seom.chatgi(j) == null && !GilGyehoek.jejuInga(j.lat, j.lon) && !GilGyehoek.jejuInga(w.lat, w.lon)) {
-            YeojeongEngine.jeonghagi(Mokjeok(j.ireum, j.lat, j.lon, j.juso))
-            Tongsin.json("talgot_gil.php", mapOf("la" to w.lat.toString(), "lo" to w.lon.toString(), "mla" to j.lat.toString(), "mlo" to j.lon.toString()), 15000) { o ->
-                val l = ArrayList<TalgotJul>(); val a = o?.optJSONArray("rows")
-                if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; l.add(TalgotJul(x.optString("jong"), x.optString("chul"), x.optString("chulI"), x.optString("dochak"), x.optString("dochakI"), x.optDouble("km", 0.0))) }
-                main.post { if (l.isEmpty()) { if (!gyehoekJean(j, dap, apMal, false)) dap("${j.ireum} 가는 길을 짜지 못했습니다.", false) } else talgotMutgi(j, l, apMal) }
-            }
+            talgotBaro(j, "", apMal, dap)
             return true
         }
         val l0 = GilGyehoek.jjagi(w.lat, w.lon, j)
@@ -3973,7 +4033,7 @@ object MalHagi {
             if (!hanbeon && sd == chatgeunSedae) {
                 hanbeon = true
                 Girok.namgi("chatgeun_cheot", mapOf("jeom" to (if (jeomMal.contains("점지도로 안내")) "1" else "0"), "mok" to j.ireum.take(20)))
-                pyoChajeun = j to System.currentTimeMillis()   // 2.504.0 (261213-A120)
+                chajeunJeokgi(j)   // 2.504.0 (261213-A120)
                 jd.ttae = System.currentTimeMillis()
                 jasehiDaegi = jd
                 dap(m0 + jeomMal + " 더 자세한 위치를 말씀드릴까요?", true)
@@ -4030,7 +4090,7 @@ object MalHagi {
     private fun mokjeokMutgi(j: Jangso, tg: Talgeot?, apMal: String, dap: (String, Boolean) -> Unit) {
         mokjeokDaegi = Pair(j, tg)
         mokjeokDaegiTtae = System.currentTimeMillis()
-        pyoChajeun = j to System.currentTimeMillis()   // 2.504.0 (261213-A120)
+        chajeunJeokgi(j)   // 2.504.0 (261213-A120)
         val yy = YeojeongEngine.jigeum
         if (yy != null && MalSajeon.ttuk(yy.mokjeok.ireum) != MalSajeon.ttuk(j.ireum)) {
             // 2.94.0 (261120-A82, 이사장님 승인 2026-11-20 「1」) 한 번만 여쭘 — 같은 곳을 5분 안에 또 들으면 여쭙지 않고 지금 길을 그대로(「목적지 바꿔」 뒤에는 여쭘)

@@ -47,7 +47,10 @@ object Chatgi {
 
     /** 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시 */
     private val DAREUN = listOf("국립묘지" to listOf("현충원", "민주묘지", "호국원"))
+    /** 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 섬 이름만 말씀하시면 그 섬 */
+    val SEOM_IREUM = mapOf("제주도" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "제주" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "울릉도" to Jangso("울릉도", "경상북도 울릉군", 37.4845, 130.9057))
     fun jangso(mal: String, kkeut: (List<Jangso>?) -> Unit) {
+        SEOM_IREUM[mal.replace(" ", "")]?.let { kkeut(listOf(it)); return }
         val namu = ArrayList<String>()
         for ((a, bs) in DAREUN) if (mal.contains(a)) for (b in bs) namu.add(mal.replace(a, b))
         fun haebogi(m: String, cheot: List<Jangso>?) {

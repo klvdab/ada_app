@@ -1125,6 +1125,8 @@ final class MalHagi: ObservableObject {
         let talMal = ["비행기", "항공", "기차", "ktx", "srt", "열차", "케이티엑스", "무궁화", "새마을", "itx", "여객선", "배편", "가는배", "뱃표", "배표", "시외버스", "고속버스", "버스"]
         if !talMal.contains(where: { z.lowercased().contains($0) }) {
             if z.contains("공항") { pyoMureumHagi(t + " 비행기표", z + "비행기표", dap); return }
+            // 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 방금 찾으신 먼 곳이 있으면 그곳에서 가까운 역·터미널로
+            if z.count <= 10, let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800, meonGotInga(c.j) { talgotBaro(c.j, "", "\(c.j.ireum) 가는 표입니다. ", dap); return }
             let seom = ["제주", "울릉", "백령", "흑산", "홍도", "거문도", "연평", "덕적", "추자", "우도", "독도"].contains(where: { z.contains($0) })
             talMureum = (t, Date())
             Girok.shared.namgi("pyo_tal_mureum", ["seom": seom])
@@ -1168,6 +1170,10 @@ final class MalHagi: ObservableObject {
         pj.dochak = dochak.count >= 2 ? dochak : ""
         // 2.504.0 (261213-I118, 이사장님 12-13 23시 23분 「1」) 가실 곳을 말씀하지 않으셨으면 길찾기에서 정해 두신 곳의 도시로
         var mokMal = ""
+        if pj.dochak.isEmpty, pj.nal.isEmpty, ["gosok", "siwoe"].contains(pj.jong) || (pj.jong != "gicha" && pyoChajeun.map { GilGyehoek.jejuInga($0.j.lat, $0.j.lon) } == true),
+           let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800, meonGotInga(c.j), !(GilGyehoek.jejuInga(c.j.lat, c.j.lon) && ["gosok", "siwoe"].contains(pj.jong)) {
+            talgotBaro(c.j, pj.jong, "\(c.j.ireum) 가는 표입니다. ", dap); return
+        }
         if pj.dochak.isEmpty, let gm = gilMokjeok() {
             pj.dochak = gm.dosi
             mokMal = "길찾기에서 찾으신 \(gm.ireum) 쪽, \(gm.dosi)의 \(MalHagi.malEuro(pj.jong == "hanggong" ? "공항" : (pj.jong == "bae" ? "항구" : "터미널"))) 찾겠습니다. 다른 곳이면 그 도시 이름을 말씀해 주십시오. "
@@ -1201,6 +1207,8 @@ final class MalHagi: ObservableObject {
         guard let a = w.first, !a.isEmpty else { return nil }
         func ttem(_ x: String) -> String { (x.count > 2 && (x.hasSuffix("시") || x.hasSuffix("군"))) ? String(x.dropLast()) : x }
         for suf in ["특별시", "광역시", "특별자치시"] where a.hasSuffix(suf) { return String(a.dropLast(suf.count)) }
+        // 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 서버가 주소 자리에 「버스 정류장이나 승강장」·「박물관」 같은 종류를 주어 그 첫 낱말을 도시로 안 일 — 진짜 시·도·군 이름일 때만
+        guard ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"].contains(a) || a.hasSuffix("도") || (a.count >= 3 && (a.hasSuffix("시") || a.hasSuffix("군"))) else { return nil }
         let doMal = ["경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"]
         if (a.hasSuffix("도") || doMal.contains(a)), w.count > 1 { return ttem(w[1]) }
         return ttem(a)
@@ -1208,6 +1216,11 @@ final class MalHagi: ObservableObject {
 
     /// 2.504.0 (261213-I118) 길찾기에서 정해 두신 가실 곳 — 가는 중인 여정, 아니면 30분 안에 찾으신 곳
     private func gilMokjeok() -> (ireum: String, dosi: String)? {
+        // 방금 찾으신 곳이 먼저 — 제주 안이면 제주
+        if let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800 {
+            if GilGyehoek.jejuInga(c.j.lat, c.j.lon) { return (c.j.ireum, "제주") }
+            if let d = MalHagi.dosiIreum(c.j.juso), d.count >= 2 { return (c.j.ireum, d) }
+        }
         if let y = YeojeongEngine.shared.jigeum, y.danggye != .dochak, let d = MalHagi.dosiIreum(y.mokjeok.juso), d.count >= 2 { return (y.mokjeok.ireum, d) }
         if let j = mok, Date().timeIntervalSince(mokTtae) < 1800, let d = MalHagi.dosiIreum(j.juso), d.count >= 2 { return (j.ireum, d) }
         if let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800, let d = MalHagi.dosiIreum(c.j.juso), d.count >= 2 { return (c.j.ireum, d) }
@@ -2997,6 +3010,7 @@ final class MalHagi: ObservableObject {
         // 2.60.0 (이사장님 승인 2026-10-09) 목적지가 정해진 뒤에는 어떤 말이 들려도 "목적지를 변경하실 건가요?"라고 먼저 여쭘.
         //   목적지가 없을 때도 "가자"라는 말 없이 이름만 들렸으면(대답으로 말씀하신 이름 포함) 한 번 여쭘
         let hwagin = !(gagiMal || tg != nil) || y != nil
+        meonGaja = gagiMal && tg == nil; meonGajaTtae = Date()
         // 2.141.0 (261126) 가실 곳을 여쭌 뒤라도 묻는 말(뭐야·어떻게 돼·니가·버전 등)이면 말벗에게 — 11-26 새벽 한 번 못 찾은 뒤
         //   「니가 할 수 있는 게 뭐야」 같은 물음이 2분 동안 모두 곳 이름으로 찾아져 「찾지 못했습니다」만 나왔던 일
         let malbeotGa = !(gagiMal || tg != nil) && (!mureunJung || MalHagi.malbeotMal(t))
@@ -4108,11 +4122,72 @@ final class MalHagi: ObservableObject {
 
     // MARK: 가기
 
+    private var meonGaja = false
+    private var meonGajaTtae = Date.distantPast
+    /// 45킬로미터 넘게 멀고 지금 타고 가는 중이 아닌가(제주는 바다 건너일 때)
+    private func meonGotInga(_ h: Jangso) -> Bool {
+        guard let w = WichiEngine.shared.jigeum, YeojeongEngine.shared.sokdoChujeong == .georeum else { return false }
+        if GilGyehoek.jejuInga(h.lat, h.lon) { return !GilGyehoek.jejuInga(w.lat, w.lon) }
+        return Seom.chatgi(h) == nil && !GilGyehoek.jejuInga(w.lat, w.lon) && WichiEngine.geori(w.lat, w.lon, h.lat, h.lon) > 45_000
+    }
+    /// 찾은 곳을 적어 둠 — 주소가 없으면 자리로 주소를 받아 채움(「예매하자」 때 도시를 바르게)
+    private func chajeunJeokgi(_ h: Jangso) {
+        pyoChajeun = (h, Date())
+        guard MalHagi.dosiIreum(h.juso) == nil else { return }
+        Task { @MainActor [weak self] in
+            guard let a = await Chatgi.juso(h.lat, h.lon), let self = self, let c = self.pyoChajeun, c.j.ireum == h.ireum else { return }
+            var h2 = h; h2.juso = a
+            self.pyoChajeun = (h2, c.ttae)
+        }
+    }
+    /// 그곳에서 가까운 역·터미널로 — jong 이 비면 무엇으로 가실지 여쭙고, 탈것을 말씀하셨으면 그 탈것으로 바로 언제 가실지
+    private func talgotBaro(_ j: Jangso, _ jong: String, _ apMal: String, _ dap: @escaping (String, Bool) -> Void) {
+        if GilGyehoek.jejuInga(j.lat, j.lon) {
+            let l = [("hanggong", "비행기표", "비행기, 제주공항까지"), ("bae", "배편", "배, 제주항까지")]
+            let gara: (Int, @escaping (String, Bool) -> Void) -> Void = { i, d in
+                let mh = MalHagi.shared
+                mh.mureum = .eopseum
+                mh.pyoJul = PyoJul(tal: l[i].1, jong: l[i].0)
+                mh.pyoHuboChatgi("제주", false, "", d)
+            }
+            if let i = l.firstIndex(where: { $0.0 == jong }) { gara(i, dap); return }
+            let p = YemaeDoumi.GoreugiPan(jemok: "탈것", mureum: "\(j.ireum)까지 무엇으로 가시겠습니까?", gari: l.map { $0.2 }, mokrok: false, goreum: { i in
+                GilGil.shared.cheotHwamyeon()
+                gara(i) { t, m in MalHagi.shared.nujeunDap(t, m) }
+            }, dwiro: nil)
+            mureum = .eopseum
+            YemaeDoumi.shared.panYeolgi(p)
+            dap(apMal + YemaeDoumi.panMal(p), true)
+            return
+        }
+        Task {
+            let l = await MalHagi.talgotBatgi(j)
+            await MainActor.run {
+                if l.isEmpty { if !self.gyehoekJean(j, dap, apMal: apMal, talBoda: false) { dap("\(j.ireum) 가는 길을 짜지 못했습니다.", false) }; return }
+                if !jong.isEmpty {
+                    if let x = l.first(where: { $0.jong == jong }) { self.talgotGoreum(j, x, dap, apMal); return }
+                    let im = MalHagi.PYO_IREUM[jong] ?? "그 차"
+                    self.talgotMutgi(j, l, dap, apMal + "\(j.ireum) 가까이 가는 \(im)는 찾지 못했습니다. ")
+                    return
+                }
+                self.talgotMutgi(j, l, dap, apMal)
+            }
+        }
+    }
+
     /// 찾은 곳을 알려 드리고 곧바로 안내 — 가자는 말 없이 이름만 들렸으면 한 번 여쭘
     private func huboAnnae(_ dap: @escaping (String, Bool) -> Void, hwagin: Bool) {
         guard huboI < hubo.count else { return }
         let h = hubo[huboI]
-        pyoChajeun = (h, Date())   // 2.504.0 (261213-I119)
+        chajeunJeokgi(h)
+        // 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 먼 곳을 「가자」 하시면 「더 자세한 위치」·「여기로 안내할까요」를 거치지 않고 무엇으로 가실지 바로 여쭘
+        if meonGaja, Date().timeIntervalSince(meonGajaTtae) < 30, huboTalgeot == nil, meonGotInga(h) {
+            meonGaja = false
+            Girok.shared.namgi("meon_gaja", ["mok": String(h.ireum.prefix(20))])
+            let d = WichiEngine.shared.jigeum.map { WichiEngine.geori($0.lat, $0.lon, h.lat, h.lon) } ?? 0
+            talgotBaro(h, "", "네, \(h.ireum)\(MalHagi.eun(h.ireum)) 여기서 약 \(Annae.geoMal(d))입니다. ", dap)
+            return
+        }
         // 2.26.0 (대표님 지시) "네, 약수역 5번 출구는 1시 방향, 120미터에 있습니다."
         // 2.504.0 (261210-I107, 이사장님 승인 「1」) 두 단계 대답 — 음성으로 길게 말하면 듣기 힘듦.
         //   첫 대답: 「네, 서울맹학교는 9시 방향 약 4킬로미터에 있습니다. (점지도가 있습니다.) 더 자세한 위치를 말씀드릴까요?」
@@ -4271,39 +4346,35 @@ final class MalHagi: ObservableObject {
         let p = YemaeDoumi.GoreugiPan(jemok: "탈것", mureum: "\(j.ireum)까지 무엇으로 가시겠습니까?",
             gari: l.map { x in "\(im[x.jong] ?? ""), \(x.chulI)에서 \(x.dochakI)까지. 내리신 뒤 \(x.km < 1 ? "1킬로미터 안" : "약 \(Int(x.km.rounded()))킬로미터")" },
             mokrok: false, goreum: { i in
-                let x = l[i]
-                Girok.shared.namgi("talgot_gol", ["jong": x.jong, "chul": x.chul, "dochak": x.dochak])
                 GilGil.shared.cheotHwamyeon()
-                let mh = MalHagi.shared
-                let d2: (String, Bool) -> Void = { t, m in MalHagi.shared.nujeunDap(t, m) }
-                if x.jong == "gicha" { _ = mh.gyehoekJean(j, d2, apMal: "", talBoda: false, tal: "gicha"); return }
-                let tal = ["hanggong": "비행기표", "siwoe": "시외버스표"][x.jong] ?? "고속버스표"
-                var pj = PyoJul(tal: tal, jong: x.jong)
-                pj.jjak = [(x.chul, x.chulI, x.dochak, x.dochakI)]
-                mh.mureum = .eopseum
-                mh.pyoJul = pj
-                mh.pyoGoreun(0, false, "", d2)
+                MalHagi.shared.talgotGoreum(j, l[i], { t, m in MalHagi.shared.nujeunDap(t, m) }, "")
             }, dwiro: nil)
         mureum = .eopseum
-        YemaeDoumi.shared.panYeolgi(p, mal: apMal + YemaeDoumi.panMal(p))
+        YemaeDoumi.shared.panYeolgi(p)
+        dap(apMal + YemaeDoumi.panMal(p), true)
+    }
+    private func talgotGoreum(_ j: Jangso, _ x: TalgotJul, _ dap: @escaping (String, Bool) -> Void, _ ap: String) {
+        Girok.shared.namgi("talgot_gol", ["jong": x.jong, "chul": x.chul, "dochak": x.dochak])
+        if x.jong == "gicha" { _ = gyehoekJean(j, dap, apMal: ap, talBoda: false, tal: "gicha"); return }
+        var pj = PyoJul(tal: ["hanggong": "비행기표", "siwoe": "시외버스표"][x.jong] ?? "고속버스표", jong: x.jong)
+        pj.jjak = [(x.chul, x.chulI, x.dochak, x.dochakI)]
+        mureum = .eopseum
+        pyoJul = pj
+        pyoGoreun(0, false, ap, dap)
+    }
+    private static func talgotBatgi(_ j: Jangso) async -> [TalgotJul] {
+        guard let w = WichiEngine.shared.jigeum else { return [] }
+        let o = await Chatgi.json("talgot_gil.php", ["la": String(format: "%.4f", w.lat), "lo": String(format: "%.4f", w.lon), "mla": String(format: "%.5f", j.lat), "mlo": String(format: "%.5f", j.lon)])
+        return ((o?["rows"] as? [[String: Any]]) ?? []).compactMap { x in
+            guard let g = x["jong"] as? String, let c = x["chul"] as? String, let d = x["dochak"] as? String, let k = Chatgi.su(x["km"]) else { return nil }
+            return TalgotJul(jong: g, chul: c, chulI: (x["chulI"] as? String) ?? c, dochak: d, dochakI: (x["dochakI"] as? String) ?? d, km: k)
+        }
     }
 
     private func gyehoekJean(_ j: Jangso, _ dap: @escaping (String, Bool) -> Void, apMal: String, talBoda: Bool = true, tal: String = "") -> Bool {
         guard let w = WichiEngine.shared.jigeum else { return false }
         if talBoda, WichiEngine.geori(w.lat, w.lon, j.lat, j.lon) > 45_000, Seom.chatgi(j) == nil, !GilGyehoek.jejuInga(j.lat, j.lon), !GilGyehoek.jejuInga(w.lat, w.lon) {
-            mok = j; mokTtae = Date()
-            YeojeongEngine.shared.jeonghagi(Mokjeok(ireum: j.ireum, lat: j.lat, lon: j.lon, juso: j.juso))
-            Task {
-                let o = await Chatgi.json("talgot_gil.php", ["la": String(format: "%.4f", w.lat), "lo": String(format: "%.4f", w.lon), "mla": String(format: "%.5f", j.lat), "mlo": String(format: "%.5f", j.lon)])
-                let l: [TalgotJul] = ((o?["rows"] as? [[String: Any]]) ?? []).compactMap { x in
-                    guard let g = x["jong"] as? String, let c = x["chul"] as? String, let d = x["dochak"] as? String, let k = Chatgi.su(x["km"]) else { return nil }
-                    return TalgotJul(jong: g, chul: c, chulI: (x["chulI"] as? String) ?? c, dochak: d, dochakI: (x["dochakI"] as? String) ?? d, km: k)
-                }
-                await MainActor.run {
-                    if l.isEmpty { if !self.gyehoekJean(j, dap, apMal: apMal, talBoda: false) { dap("\(j.ireum) 가는 길을 짜지 못했습니다.", false) } }
-                    else { self.talgotMutgi(j, l, dap, apMal) }
-                }
-            }
+            talgotBaro(j, "", apMal, dap)
             return true
         }
         var l = GilGyehoek.jjagi(w.lat, w.lon, j)
