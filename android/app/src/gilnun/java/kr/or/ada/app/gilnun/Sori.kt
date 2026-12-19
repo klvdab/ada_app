@@ -124,7 +124,8 @@ object Sori {
             }
             majimak = t
             if (t.length > 2) WatchLink.malBonae(t)   // 2.5.0 워치에 마지막 안내로
-            if (geup != MalGeup.GYEONGGO && !Seoljeong.malKyeojim) {
+            if (geup == MalGeup.GYEONGGO) GinGeup.jindongGilge(false)   // 2.509.0 경고는 먼저 짧게 진동
+            if (!Seoljeong.malKyeojim) {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 tokbaek?.invoke(t)
                 kkeutnamyeon?.let { main.postDelayed(it, (800 + t.length * 90L).coerceAtMost(8000)) }
                 return@post
@@ -152,7 +153,8 @@ object Sori {
             NasMoksori.moksoriJeogyong(tt)   // 2.7.0 b6 목소리 고르기(설정 — 말하기 설정)
             BangsongDuck.malSijak(geup)      // 2.7.0 b5 방송 소리를 작게(경고는 멈춤, 기사 읽기는 쉼)
             // 2.7.0 b6 길눈 목소리(선희, 나스 sori/mal.php) — 경고가 아니면 NasMoksori 줄로. 선희 소리와(못 받으면) 폰 목소리 대신 말하기가 한 줄로 차례대로
-            if (geup != MalGeup.GYEONGGO && NasMoksori.kyeojim) {
+            if (geup == MalGeup.GYEONGGO) { tt.stop(); NasMoksori.meomchugiBaro() }   // 2.509.0 경고도 설정한 목소리 하나로 — 하던 말만 끊고 앞세움
+            if (NasMoksori.kyeojim) {
                 NasMoksori.julSeugi(t, geup, kkeutnamyeon) { daesinKkeut ->
                     beon += 1
                     val id2 = "m$beon"
@@ -214,7 +216,6 @@ object Sori {
             if (!malhaneunJung) return@post
             // 앱이 새 화면·결과를 보이며 커서를 옮긴 것(말이 막 들어온 1.5초 안)은 만짐으로 치지 않음
             if (System.currentTimeMillis() - malDeureonTtae < 1500) return@post
-            if (System.currentTimeMillis() - gyeonggoTtae < 6000) return@post
             Girok.namgi("teochi_meomchum", mapOf("mal" to majimak.take(20)))
             tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugiBaro(); BangsongDuck.malKkeut()
             malKkeutTtae = System.currentTimeMillis()

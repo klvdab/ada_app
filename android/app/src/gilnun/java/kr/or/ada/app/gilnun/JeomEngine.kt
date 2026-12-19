@@ -1460,7 +1460,7 @@ object JeomEngine {
                 z.an = true; z.yego = true; z.gyeongT = 0L
                 var m = "낙상 주의 구간입니다. $mom 낙상 위험이 있습니다."
                 m += if (!georeumSalanna) " 지금은 한 걸음 안내가 되지 않아 정확히 살필 수 없습니다. 지팡이로 살피며 천천히 걸으십시오."
-                     else if (momJjok == "양쪽") " 좌우로 반 걸음만 비켜나도 알려 드립니다." else " $momJjok 쪽으로 반 걸음만 비켜나도 알려 드립니다."
+                     else (if (momJjok == "양쪽") " 좌우를" else " $momJjok 쪽을") + " 지팡이로 살피며 걸으십시오. 옆으로 벗어나시는 것은 길눈이 알려 드리지 못합니다."
                 mal(m, MalGeup.GYEONGGO)
                 Girok.namgi("jeom_naksang", mapOf("e" to "an", "s0" to z.s0.toInt(), "s1" to z.s1.toInt(), "jjok" to z.jjok, "jin" to j.toInt(), "georeum" to georeumSalanna))
             } else if (!anIn && z.an) {
@@ -2780,7 +2780,21 @@ object JeomEngine {
 
     // MARK: 셈과 말
 
+    /** 2.509.0 (261219 제기동 점검, 이사장님 지시) 옆으로 벗어남은 폰 나침반과 걸음으로 맞힐 수 없어 틀린 말이 폰마다 수백 번 나옴 — 말하지 않고 기록만 남김 */
+    private val geudumal = listOf("점지도 확인이 어렵습니다", "벗어났습니다", "비켜나십니다", "비켜나셨습니다", "점지도 위로 돌아오셨습니다")
+    private val doepuri = listOf("출발 쪽으로 가고 계십니다", "제자리에 계십니다", "안내 중입니다")
+    private val doepuriTtae = HashMap<String, Long>()
+    private fun malgeoreugi(t: String): Boolean {
+        if (geudumal.any { t.contains(it) } && !t.startsWith("낙상 주의 구간")) return true
+        val d = doepuri.firstOrNull { t.startsWith(it) } ?: return false
+        val now = System.currentTimeMillis()
+        if (now - (doepuriTtae[d] ?: 0L) < 60000) return true
+        doepuriTtae[d] = now
+        return false
+    }
+
     private fun mal(t: String, g: MalGeup = MalGeup.ANNAE) {
+        if (malgeoreugi(t)) return
         if (gil != null && !sijakMalHam && g != MalGeup.GYEONGGO) {
             if (System.currentTimeMillis() - sijakT < 6000) { Girok.namgi("jeom_mal_swim", mapOf("m" to t.take(40))); return }
             sijakMalHam = true
@@ -2793,7 +2807,8 @@ object JeomEngine {
     /** 확신음 — 말하는 동안에는 쉬어 말과 겹치지 않게(벗어남 경고음은 늘). 2.7.0 아이폰과 같이 확신음 끄기(JeomSeol.hwaksinEum) */
     private fun eum(j: EumJong) {
         if (!JeomSeol.hwaksinEum) return
-        if (j != EumJong.BEOSEO && Sori.malhaneunJung) return
+        if (j == EumJong.BEOSEO || j == EumJong.BIKYEO || j == EumJong.DORAOM) return   // 2.509.0 옆으로 벗어남은 알리지 않음
+        if (Sori.malhaneunJung) return
         Eum.naegi(j)
     }
 

@@ -150,7 +150,7 @@ object TalgeotGamji : SensorEventListener {
             jihaHwagin()
         } else if (georeum20 <= 3 && (ppareum || heundeulimCha) && seukeolInga(now)) {
             // 2.502.0 (261206, 아이폰과 같음) 에스컬레이터 — 12-06 불광역에서 내려 에스컬레이터로 올라가시는데 지하철을 다시 타신 것으로 보던 일
-            chaSijak = 0L; georeumSijak = 0L
+            georeumSijak = 0L   // 2.509.0 차를 세던 때는 지우지 않음(아이폰과 같음)
         } else if (georeum20 <= 3 && (ppareum || heundeulimCha)) {
             jigeumUmjigim = "탈것"
             majimakTalgeot = now
@@ -190,12 +190,32 @@ object TalgeotGamji : SensorEventListener {
         val pok = c.maxOf { it.second } - c.minOf { it.second }
         val ppareugi = kotlin.math.abs(dh) / dt
         if (pok > kotlin.math.abs(dh) + 1.0 || ppareugi < 0.08 || ppareugi > 0.7) return false
+        // 2.509.0 (261219, 아이폰과 같음) 차로 완만한 내리막을 갈 때 에스컬레이터로 잘못 알던 것 — 90초 안에 걸음이 있고, 빠르지 않고, 멀리 옮겨 오지 않았을 때만
+        if (!seukeolDoel(if (majimakGeoreumTtae > 0) (now - majimakGeoreumTtae) / 1000.0 else null, jariJul.filter { now - it.ttae <= 40000 })) return false
         jigeumUmjigim = "에스컬레이터"
         if (now - seukeolMalTtae > 90000) {
             seukeolMalTtae = now
             Girok.namgi("seukeol", mapOf("dh" to (dh * 10).toInt(), "cm" to (ppareugi * 100).toInt()))
             Sori.mal(if (dh > 0) "에스컬레이터로 올라가고 계십니다." else "에스컬레이터로 내려가고 계십니다.")
         }
+        return true
+    }
+
+    /** 2.509.0 지난 40초 동안의 자리 — 에스컬레이터와 차를 가름(아이폰과 같음) */
+    class JariJeom(val ttae: Long, val lat: Double, val lon: Double, val ochae: Double, val sokdo: Double)
+    private val jariJul = ArrayList<JariJeom>()
+    private fun jariDamgi(now: Long) {
+        val j = Wichi.jigeum
+        if (j != null && !j.georeumChu && !j.sonJari && now - j.ttae < 5000) jariJul.add(JariJeom(now, j.lat, j.lon, j.ochae, j.sokdo))
+        jariJul.removeAll { now - it.ttae > 40000 }
+    }
+
+    /** 2.509.0 에스컬레이터일 수 있는가. 아이폰 seukeolDoel 과 같은 셈 */
+    fun seukeolDoel(georeumJeon: Double?, jari: List<JariJeom>): Boolean {
+        if (georeumJeon == null || georeumJeon > 90.0) return false
+        if (jari.any { it.ochae <= 50 && it.sokdo > 2.5 }) return false
+        val a = jari.firstOrNull(); val b = jari.lastOrNull()
+        if (a != null && b != null && Wichi.geori(a.lat, a.lon, b.lat, b.lon) > 60 + a.ochae + b.ochae) return false
         return true
     }
 
@@ -300,6 +320,7 @@ object TalgeotGamji : SensorEventListener {
         gidoNal.removeAll { now - it.first > 10000 }
         val h = gidoNal.sumOf { it.second } / gidoNal.size   // 높을수록 큰 값(상대 높이), 10초 평균
         gido.add(now to h)
+        jariDamgi(now)
         gido.removeAll { now - it.first > 120000 }
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 높이와 함께 걸음도 남김
         val georeumSu = Wichi.georeumSu

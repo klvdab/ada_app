@@ -109,7 +109,7 @@ final class TalgeotGamji: ObservableObject {
         } else if a.automotive && !a.stationary && seukeolInga(now) {
             // 2.502.0 (261206) 에스컬레이터 — 12-06 12시 5분 불광역에서 내려 에스컬레이터로 올라가시는데 「탈것 20초, 역 근처에서 탐」으로
             //   지하철을 다시 타신 것으로 보던 일(이사장님 「에스컬레이터 탄 거 감지 안 돼」). 걸음 없이 기압이 고르게 오르내리면 에스컬레이터로 보고 탈것으로 세지 않음
-            chaSijak = nil
+            // 2.509.0 차를 세던 때(chaSijak)는 지우지 않음 — 에스컬레이터가 아니었으면 곧바로 차로 알아챔. 정말 에스컬레이터면 내려 걸으실 때 지워짐
             georeumSijak = nil
         } else if a.automotive && !a.stationary {
             jigeumUmjigim = "탈것"
@@ -267,6 +267,9 @@ final class TalgeotGamji: ObservableObject {
         let pok = (c.map { $0.1 }.max() ?? 0) - (c.map { $0.1 }.min() ?? 0)
         let ppareugi = abs(dh) / dt
         guard pok <= abs(dh) + 1.0, ppareugi >= 0.08, ppareugi <= 0.7 else { return false }
+        // 2.509.0 (261219, 이사장님 「차가 갑자기 에스컬레이터를 탔다고」) 차로 완만한 내리막을 갈 때도 높이가 똑같이 바뀌어 에스컬레이터로 잘못 알고 차 알아채기까지 늦어짐 —
+        //   걸어서 올라타신 것이 아니거나(90초 안 걸음 없음) 사람 걸음보다 빠르거나 그사이 멀리 옮겨 왔으면 에스컬레이터가 아님
+        guard TalgeotGamji.seukeolDoel(georeumJeon: majimakGeoreum.map { now.timeIntervalSince($0) }, jari: jariJul.filter { now.timeIntervalSince($0.0) <= 40 }.map { ($0.1, $0.2, $0.3, $0.4) }) else { return false }
         jigeumUmjigim = "에스컬레이터"
         if now.timeIntervalSince(seukeolMalTtae) > 90 {
             seukeolMalTtae = now
@@ -276,11 +279,27 @@ final class TalgeotGamji: ObservableObject {
         return true
     }
 
+    /// 2.509.0 지난 40초 동안의 자리(위도, 경도, 오차, 빠르기) — 에스컬레이터와 차를 가름
+    private var jariJul: [(Date, Double, Double, Double, Double)] = []
+    private func jariDamgi(_ now: Date) {
+        if let j = WichiEngine.shared.jigeum, !j.georeumChu, !j.sonJari, now.timeIntervalSince(j.ttae) < 5 { jariJul.append((now, j.lat, j.lon, j.ochae, j.sokdo)) }
+        jariJul.removeAll { now.timeIntervalSince($0.0) > 40 }
+    }
+
+    /// 2.509.0 에스컬레이터일 수 있는가(자리 차례: 위도, 경도, 오차, 초속 미터). 안드로이드 seukeolDoel 과 같은 셈
+    static func seukeolDoel(georeumJeon: TimeInterval?, jari: [(Double, Double, Double, Double)]) -> Bool {
+        guard let g = georeumJeon, g <= 90 else { return false }
+        if jari.contains(where: { $0.2 <= 50 && $0.3 > 2.5 }) { return false }
+        if let a = jari.first, let b = jari.last, WichiEngine.geori(a.0, a.1, b.0, b.1) > 60 + a.2 + b.2 { return false }
+        return true
+    }
+
     // MARK: 기압 — 땅속으로 내려감·올라옴
 
     private func gidoBatda(_ h: Double) {
         let now = Date()
         gido.append((now, h))
+        jariDamgi(now)
         gido.removeAll { now.timeIntervalSince($0.0) > 120 }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 높이와 함께 만보기 걸음도 남김
         let georeumSu = WichiEngine.shared.oneulGeoreum

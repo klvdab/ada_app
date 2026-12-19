@@ -1396,7 +1396,7 @@ final class JeomEngine: ObservableObject {
                 naksang[k].an = true; naksang[k].yego = true; naksang[k].gyeongT = .distantPast
                 var m = "낙상 주의 구간입니다. \(mom) 낙상 위험이 있습니다."
                 if !georeumSalanna { m += " 지금은 한 걸음 안내가 되지 않아 정확히 살필 수 없습니다. 지팡이로 살피며 천천히 걸으십시오." }
-                else { m += momJjok == "양쪽" ? " 좌우로 반 걸음만 비켜나도 알려 드립니다." : " \(momJjok) 쪽으로 반 걸음만 비켜나도 알려 드립니다." }
+                else { m += (momJjok == "양쪽" ? " 좌우를" : " \(momJjok) 쪽을") + " 지팡이로 살피며 걸으십시오. 옆으로 벗어나시는 것은 길눈이 알려 드리지 못합니다." }
                 mal(m, .gyeonggo)
                 Girok.shared.namgi("jeom_naksang", ["e": "an", "s0": Int(z.s0), "s1": Int(z.s1), "jjok": z.jjok, "jin": Int(j), "georeum": georeumSalanna])
             } else if !anIn && z.an {
@@ -2600,7 +2600,20 @@ final class JeomEngine: ObservableObject {
 
     // MARK: 셈과 말
 
+    /// 2.509.0 (261219 제기동 점검, 이사장님 지시) 옆으로 벗어남은 폰 나침반과 걸음으로 맞힐 수 없어 틀린 말이 폰마다 수백 번 나옴 — 말하지 않음(안드로이드와 같음)
+    private static let geudumal = ["점지도 확인이 어렵습니다", "벗어났습니다", "비켜나십니다", "비켜나셨습니다", "점지도 위로 돌아오셨습니다"]
+    private static let doepuri = ["출발 쪽으로 가고 계십니다", "제자리에 계십니다", "안내 중입니다"]
+    private var doepuriTtae: [String: Date] = [:]
+    private func malgeoreugi(_ t: String) -> Bool {
+        if JeomEngine.geudumal.contains(where: { t.contains($0) }) && !t.hasPrefix("낙상 주의 구간") { return true }
+        guard let d = JeomEngine.doepuri.first(where: { t.hasPrefix($0) }) else { return false }
+        if let j = doepuriTtae[d], Date().timeIntervalSince(j) < 60 { return true }
+        doepuriTtae[d] = Date()
+        return false
+    }
+
     private func mal(_ t: String, _ g: MalGeup = .annae) {
+        if malgeoreugi(t) { return }
         // 2.135.0 시작 안내 전(길게는 6초)에는 걷는 안내를 쉼 — 경고는 늘
         if gil != nil, !sijakMalHam, g != .gyeonggo {
             if Date().timeIntervalSince(sijakT) < 6 { Girok.shared.namgi("jeom_mal_swim", ["m": String(t.prefix(40))]); return }
@@ -2614,7 +2627,8 @@ final class JeomEngine: ObservableObject {
     /// 확신음 — 말하는 동안에는 쉬어 말과 겹치지 않게(벗어남 경고음은 늘)
     private func eum(_ j: SoriJong) {
         guard Seoljeong.shared.hwaksinEum else { return }
-        if j != .beoseo && SoriEngine.shared.bappeum { return }
+        switch j { case .beoseo, .bikyeo, .doraom: return; default: break }   // 2.509.0 옆으로 벗어남은 알리지 않음
+        if SoriEngine.shared.bappeum { return }
         SoriEngine.shared.sori(j)
     }
 

@@ -202,7 +202,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 if geup == .gyeonggo { Jindong.hagi("long") }   // 2.12.0 통화 중 경고는 진동으로
                 return
             }
-            if geup != .gyeonggo && !Seoljeong.shared.malKyeojim {
+            if geup == .gyeonggo { Jindong.hagi("long") }   // 2.509.0 경고는 먼저 진동
+            if !Seoljeong.shared.malKyeojim {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 self.majimak = t
                 return
             }
@@ -261,8 +262,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     func modu_geodugi() {
         DispatchQueue.main.async {
-            self.jul.removeAll { $0.geup != .gyeonggo }
-            if self.jigeumGeup != .gyeonggo { self.jigeumMalKkeunki(.immediate) }
+            self.jul.removeAll()   // 2.509.0 (261219) 멈추면 경고도 멈춤
+            self.jigeumMalKkeunki(.immediate)
         }
     }
 
@@ -303,7 +304,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         if m.t.count > 2 { WatchLink.shared.malBonae(m.t) }
         malHaneunSu += 1
         // 2.28.0 길눈 목소리(선희) — 경고는 기다리지 않고 폰 목소리로 곧바로
-        if m.geup != .gyeonggo, msSseum(m.t) {
+        if msSseum(m.t) {   // 2.509.0 경고도 설정한 목소리 하나로
             msMalhagi(m, u)
             return
         }
