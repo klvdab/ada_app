@@ -120,8 +120,9 @@ object MalHagi {
     private var sedae = 0
     /** 2.504.0 (12-12, 아이폰과 같음) 떠나는 곳을 여쭌 표 찾기 — 가실 곳, 탈것 말, 날짜·시각 말, 여쭌 때 */
     /** 2.504.0 (이사장님 12-12 17시 5분 「길눈 표예매 과정 스토리」, 아이폰과 같음) 표 예매 묻고 답하기 — 언제 → 어디로(고르기) → 어디서(가까운 순 고르기) → 좌석 확인 */
-    private class PyoJul(val tal: String, val jong: String) {
+    private class PyoJul(var tal: String, var jong: String) {
         var nal = ""; var nalMal = ""; var dochak = ""; var dochakIreum = ""; var dan = 0; var chulK = ""
+        var chulDosi = ""; var chulIreum = ""; var jjak: List<List<String>> = emptyList(); var ttan: List<String> = emptyList()   // 2.509.0 노선부터 확인
         var hubo: List<Pair<String, String>> = emptyList(); var mureum = ""; var ttae = System.currentTimeMillis()
     }
     private var pyoJul: PyoJul? = null
@@ -956,6 +957,19 @@ object MalHagi {
                 dap("지금은 ${yd.chapyeon?.ireum ?: ""} 예매 창이 열려 있습니다." + (if (yd.gari.isEmpty()) "" else " 화면 위 고르기는 ${yd.gari.joinToString(", ")} 가운데 말씀해 주십시오.") + " 다른 편을 고르시려면 먼저 예매 끝이라고 말씀하십시오.", true)
                 return true
             }
+            // 2.509.0 (261219, 아이폰과 같음) 고르실 차례에 못 알아들은 말 — 마이크를 닫고 끝내지 않고 보기를 다시 불러 드림(12-17 「그것은 제가 조금」 뒤 그대로 끝난 일)
+            val chaM = yd.gari.isNotEmpty() || yd.dongui || yd.jariDangye
+            if (chaM && z.length <= 14 && listOf("어디", "날씨", "전화", "음악", "라디오", "소리", "빠르", "천천", "크게", "작게", "몇시", "도와", "112", "119").none { z.contains(it) }) {
+                val g = yd.gari.firstOrNull()
+                if (yd.gari.size == 1 && g != null && g != "결제하기" && !z.startsWith("예매") && listOf("네", "예", "응", "그래", "좋아", "해줘").any { z.startsWith(it) }) {
+                    dap("${g}을 고릅니다.", false); yd.gilGoreugi(g); return true
+                }
+                Girok.namgi("yemae_mal_mot", mapOf("mal" to z.take(20)))
+                val bogi = if (yd.gari.isEmpty()) (if (yd.dongui) "동의하시면 동의라고 말씀해 주십시오." else "몇 번 자리에 앉으실지 번호로 말씀해 주십시오.")
+                    else yd.gari.take(5).mapIndexed { n, x -> "${n + 1}번 $x" }.joinToString(", ") + " 가운데 번호로 말씀해 주십시오."
+                dap("알아듣지 못했습니다. $bogi 그만두시려면 예매 끝이라고 하십시오.", true)
+                return true
+            }
             return false
         }
         if (z.contains("에서")) return false
@@ -1109,11 +1123,10 @@ object MalHagi {
         }
         pyoJul = pj
         val cheot = yemaeCheotAllim()
-        when {
-            pj.nal.isEmpty() -> pyoMutgi(1, cheot + "${tal.replace("표", "")} 표 예매를 도와 드리겠습니다. " + mokMal + "언제 이동하실 건가요? 년, 월, 일로 답해 주세요. 예를 들어 27년 4월 13일 오후 3시처럼 말씀해 주십시오.", dap)
-            pj.dochak.isEmpty() -> pyoMutgi(2, cheot + "${pj.nalMal}에 떠나십니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap)
-            else -> pyoHuboChatgi(pj.dochak, false, cheot + mokMal, dap)
-        }
+        // 2.509.0 (261219, 이사장님 22시 6분 「노선이 없는 곳의 대화는 아예 안 되게 하는 게 맞아」, 아이폰과 같음) 날짜보다 노선을 먼저 — 없으면 거기서 끝냄
+        Regex("([가-힣]{2,10})에서").find(t)?.groupValues?.get(1)?.let { if (it !in listOf("여기", "거기", "지금", "집")) pj.chulDosi = it }
+        if (pj.dochak.isEmpty()) pyoMutgi(2, cheot + "${pj.tal.replace("표", "")} 예매입니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap)
+        else pyoHuboChatgi(pj.dochak, false, cheot + mokMal, dap)
     }
 
     /** 「제주국제공항으로」·「센트럴시티로」 — 받침 따라 으로/로(ㄹ 받침은 로), 괄호는 뺌 */
@@ -1250,57 +1263,73 @@ object MalHagi {
         return if (i >= 0) i else null
     }
 
-    /** 나스 yemae.php a=hubo — 가실 곳(chul=false)·떠나는 곳(chul=true)의 공항·터미널·항구를 가까운 순으로 받아 읽음 */
+    private val PYO_IREUM = mapOf("hanggong" to "비행기", "gosok" to "고속버스", "siwoe" to "시외버스", "bae" to "배")
+
+    /** 2.509.0 (261219, 아이폰과 같음) 가실 곳(chul=false)·떠나는 곳(chul=true)의 도시를 받아, 둘 다 알면 노선이 있는지부터 봄(서버 yemae_noseon.php).
+     *  실제로 이어지는 공항·터미널·항구만 여쭘. 옛 방식은 이름이 비슷한 터미널을 모두 불러 드려, 갈 수 없는 광주운암을 고르시게 했음(12-18) */
     private fun pyoHuboChatgi(mal: String, chul: Boolean, dwiMal: String, dap: (String, Boolean) -> Unit) {
         val pj = pyoJul ?: return
-        val gotMal = when (pj.jong) { "hanggong" -> "공항"; "bae" -> "항구"; else -> "터미널" }
-        val eun = if (pj.jong == "bae") "는" else "은"; val eul = if (pj.jong == "bae") "를" else "을"
-        val q = mutableMapOf("a" to "hubo", "jong" to pj.jong, "mal" to mal)
-        if (chul) Wichi.jigeum?.let { q["lat"] = it.lat.toString(); q["lon"] = it.lon.toString() }
-        Tongsin.json("yemae.php", q, 10000) { o ->
-            val hubo = ArrayList<Pair<String, String>>()
-            val a = o?.optJSONArray("hubo")
-            if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; val ir = x.optString("ireum"); val ch = x.optString("chatgi"); if (ir.isNotEmpty() && ch.isNotEmpty()) hubo.add(Pair(ir, ch)) }
-            Girok.namgi("pyo_hubo", mapOf("chul" to chul, "jong" to pj.jong, "su" to hubo.size))
-            val pj2 = pyoJul ?: return@json
-            if (hubo.isEmpty()) {
-                pyoMutgi(if (chul) 4 else 2, dwiMal + "$mal 근처의 $gotMal$eul 찾지 못했습니다. 가까운 큰 도시 이름으로 다시 말씀해 주십시오.", dap)
-                return@json
+        if (chul) pj.chulDosi = mal else pj.dochak = mal
+        pj.chulK = ""; pj.hubo = emptyList(); pj.jjak = emptyList()
+        if (pj.dochak.isEmpty()) { pyoMutgi(2, dwiMal + "어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap); return }
+        var ap = dwiMal
+        if (pj.chulDosi.isEmpty()) {
+            val jd = jigeumDosi()
+            if (jd == null) { pyoMutgi(4, dwiMal + "어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap); return }
+            pj.chulDosi = jd; ap += "지금 계신 ${jd}에서 찾습니다. "
+        }
+        val im = PYO_IREUM[pj.jong] ?: "차"
+        Tongsin.json("yemae_noseon.php", mapOf("jong" to pj.jong, "chul" to pj.chulDosi, "dochak" to pj.dochak), 20000) { o ->
+            if (pyoJul !== pj) return@json
+            if (o == null || !o.optBoolean("ok")) {
+                Girok.namgi("pyo_noseon", mapOf("jong" to pj.jong, "chul" to pj.chulDosi, "dochak" to pj.dochak, "su" to -1))
+                pyoJul = null
+                dap(ap + "$im 노선을 지금 확인하지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false); return@json
             }
-            pj2.hubo = hubo.take(6)
-            if (hubo.size == 1) { pyoGoreun(0, chul, dwiMal + "${mal}의 $gotMal$eun ${hubo[0].first} 한 곳입니다. ", dap); return@json }
-            val mok = pj2.hubo.mapIndexed { i, h -> "${i + 1}번 ${h.first}" }.joinToString(", ")
-            val ap = if (chul) "가까운 순서로 " else ""
-            pyoMutgi(if (chul) 5 else 3, dwiMal + "${mal}의 $gotMal$eul ${ap}말씀드립니다. $mok. 번호나 이름으로 골라 주십시오.", dap)
+            val jj = ArrayList<List<String>>()
+            val a = o.optJSONArray("jjak")
+            if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; val c = x.optString("chul"); val e = x.optString("dochak"); if (c.isNotEmpty() && e.isNotEmpty()) jj.add(listOf(c, x.optString("chulI").ifEmpty { c }, e, x.optString("dochakI").ifEmpty { e })) }
+            val ta = o.optJSONArray("ttan"); val ttan = ArrayList<String>()
+            if (ta != null) for (i in 0 until ta.length()) { val v = ta.optString(i); if (PYO_IREUM.containsKey(v)) ttan.add(v) }
+            Girok.namgi("pyo_noseon", mapOf("jong" to pj.jong, "chul" to pj.chulDosi, "dochak" to pj.dochak, "su" to jj.size, "ttan" to ttan.joinToString(",")))
+            if (jj.isEmpty()) {
+                var m = ap + "${pj.chulDosi}에서 ${pj.dochak} 가는 ${im}는 " + (if (o.optBoolean("hwaksil")) "없습니다." else "자료에 없습니다.")
+                if (ttan.isEmpty()) { pyoJul = null; dap(m, false); return@json }
+                pj.ttan = ttan
+                val l = ttan.mapNotNull { PYO_IREUM[it] }
+                m += " ${l.joinToString(", ")}는 있습니다. ${if (l.size > 1) "무엇으로 가시겠습니까?" else "${l[0]}로 예매할까요?"}"
+                pyoMutgi(6, m, dap); return@json
+            }
+            pj.jjak = jj.take(6)
+            pj.hubo = pj.jjak.map { Pair("${it[1]}에서 ${it[3]}", it[0]) }
+            if (jj.size == 1) { pyoGoreun(0, false, ap, dap); return@json }
+            pyoMutgi(3, ap + "${im}는 " + pj.hubo.mapIndexed { i, h -> "${i + 1}번 ${h.first}" }.joinToString(", ") + "이 있습니다. 몇 번으로 가시겠습니까?", dap)
         }
     }
 
-    /** 고른 곳을 복창하고 다음으로 — 가실 곳이면 「어디서 출발하시나요」, 떠나는 곳이면 좌석 확인 */
+    /** 고른 구간을 정하고, 날짜를 모르면 그때 여쭘. 날짜까지 알면 찾기로 */
     private fun pyoGoreun(i: Int, chul: Boolean, ap: String, dap: (String, Boolean) -> Unit) {
         val pj = pyoJul ?: return
-        if (i >= pj.hubo.size) return
-        val h = pj.hubo[i]
-        val ck = h.second.replace(Regex("\\(.*\\)"), "").replace(Regex("[^가-힣]"), "")
-        if (!chul) {
-            pj.dochak = ck; pj.dochakIreum = h.first; pj.hubo = emptyList()
-            // 2.504.0 (261213-A119, 이사장님 「1」, 아이폰 I118과 같음) 떠나는 곳은 지금 계신 도시에서 가까운 곳부터
-            val jd = jigeumDosi()
-            if (jd != null) {
-                pj.dan = 4
-                pyoHuboChatgi(jd, true, ap + "${malEuro(h.first)} 가십니다. 지금 계신 ${jd}에서 떠나시는 것으로 찾습니다. 다른 곳에서 떠나시면 그 도시 이름을 말씀해 주십시오. ", dap)
-                return
-            }
-            pyoMutgi(4, ap + "${malEuro(h.first)} 가십니다. 어디서 출발하시나요? 서울, 수원, 부산처럼 말씀해 주십시오.", dap)
+        val j = pj.jjak.getOrNull(i) ?: return
+        pj.chulK = j[0]; pj.chulIreum = j[1]; pj.dochak = j[2]; pj.dochakIreum = j[3]
+        if (pj.nal.isEmpty()) {
+            pyoMutgi(1, ap + "${j[1]}에서 ${j[3]} 가는 ${PYO_IREUM[pj.jong] ?: "차"}가 있습니다. 언제 가십니까? 27년 4월 13일 오후 3시처럼 년, 월, 일, 시로 말씀해 주십시오.", dap)
             return
         }
+        pyoMachim(ap, dap)
+    }
+
+    /** 구간과 날짜가 다 정해짐 — 시간표와 자리를 찾음 */
+    private fun pyoMachim(ap: String, dap: (String, Boolean) -> Unit) {
+        val pj = pyoJul ?: return
+        if (pj.chulK.isEmpty() || pj.nal.isEmpty()) return
+        val ck = pj.chulK
         pyoJul = null
-        pj.chulK = ck
         pyoMajimak = pj
-        chulDaean = pj.hubo.filterIndexed { k, _ -> k != i }.map { it.second.replace(Regex("\\(.*\\)"), "").replace(Regex("[^가-힣]"), "") }.filter { it.isNotEmpty() && it != ck }
-        chulDaeanTtae = System.currentTimeMillis()
+        chulDaean = emptyList()   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         val s2 = "${pj.nal} ${ck}에서 ${pj.dochak} 가는 ${if (pj.tal == "배편") "여객선 표" else pj.tal} 알아봐 줘"
         Girok.namgi("pyo_chul", mapOf("chul" to ck, "dochak" to pj.dochak, "tal" to pj.tal))
-        val apMal = ap + "${h.first}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
+        val apMal = ap + "${pj.chulIreum}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = System.currentTimeMillis()
         var cheot = true
         val dap2: (String, Boolean) -> Unit = { m, ieo ->
@@ -1449,7 +1478,8 @@ object MalHagi {
                     val n = pyoNalPuri(t)
                     if (n != null) {
                         pj.nal = n.first; pj.nalMal = n.second
-                        if (pj.dochak.isEmpty()) pyoMutgi(2, "${n.second}에 떠나십니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap)
+                        if (pj.chulK.isNotEmpty()) pyoMachim("", dap)   // 2.509.0 구간을 먼저 정해 두었으면 곧바로 찾기
+                        else if (pj.dochak.isEmpty()) pyoMutgi(2, "${n.second}에 떠나십니다. 어디로 가시나요? 제주, 부산처럼 말씀해 주십시오.", dap)
                         else pyoHuboChatgi(pj.dochak, false, "${n.second}에 떠나십니다. ", dap)
                     } else pyoMutgi(1, "날짜를 알아듣지 못했습니다. 27년 4월 13일 오후 3시처럼 년, 월, 일로 말씀해 주십시오. 지난 날짜는 예매할 수 없습니다.", dap)
                     return
@@ -1476,6 +1506,19 @@ object MalHagi {
                     if (i != null) pyoGoreun(i, pj.dan == 5, "", dap)
                     else if (dd.length in 2..8 && Regex("^[가-힣]+$").matches(dd) && listOf("몇번", "다시", "그거", "이거").none { dd.contains(it) }) pyoHuboChatgi(dd, pj.dan == 5, "", dap)
                     else pyoMutgi(pj.dan, "고르신 곳을 알아듣지 못했습니다. " + pj.mureum, dap)
+                    return
+                }
+                6 -> {   // 2.509.0 그 구간에 있는 다른 교통수단 가운데
+                    val nm = listOf("비행기" to "hanggong", "항공" to "hanggong", "고속" to "gosok", "시외" to "siwoe", "배" to "bae", "여객선" to "bae")
+                    var j = nm.firstOrNull { z.contains(it.first) && pj.ttan.contains(it.second) }?.second
+                    if (j == null && pj.ttan.size == 1 && !z.startsWith("아니") && listOf("네", "예", "응", "어", "그래", "좋아", "해줘").any { z.startsWith(it) }) j = pj.ttan[0]
+                    if (j == null) pyoGorim(t, pj.ttan.map { Pair(PYO_IREUM[it] ?: "", it) })?.let { j = pj.ttan[it] }
+                    val jj = j
+                    if (jj != null) {
+                        pj.jong = jj; pj.tal = mapOf("hanggong" to "비행기표", "gosok" to "고속버스표", "siwoe" to "시외버스표", "bae" to "배편")[jj] ?: pj.tal; pj.ttan = emptyList()
+                        pyoHuboChatgi(pj.dochak, false, "", dap)
+                    } else if (z.startsWith("아니") || z.contains("안가")) { pyoJul = null; dap("표 예매를 그만두겠습니다.", false) }
+                    else pyoMutgi(6, "알아듣지 못했습니다. " + pj.mureum, dap)
                     return
                 }
                 else -> pyoJul = null
