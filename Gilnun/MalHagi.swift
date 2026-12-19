@@ -1506,7 +1506,22 @@ final class MalHagi: ObservableObject {
         return t.contains("예매") ? t : t + "예매"
     }
 
+    #if targetEnvironment(simulator)
+    /// 2.509.0 (261220, 이사장님 1시 12분 시험 뒤) 올리기 전 시험 — 하신 말씀을 글로 차례차례 넣어 길눈이 무어라 하는지 봄(시뮬레이터에서만, 폰에는 들어가지 않음)
+    func malSihum(_ l: [String], _ i: Int = 0) {
+        guard i < l.count else { NSLog("SIHUM 끝"); return }
+        let m = l[i]
+        if m == "==" { NSLog("SIHUM ----------"); pyoJul = nil; talMureum = nil; pyoChajeun = nil; mureum = .eopseum; jasehiGot = nil; YemaeDoumi.shared.pan = nil; YemaeDoumi.shared.majimakChatgi = nil; YeojeongEngine.shared.kkeut(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.malSihum(l, i + 1) }; return }
+        NSLog("SIHUM 나: \(m)")
+        if m.hasPrefix("고르기"), let n = Int(m.dropFirst(3)) { NSLog("SIHUM 화면: \(YemaeDoumi.shared.pan?.gari ?? [])"); YemaeDoumi.shared.panGol(n - 1) }
+        else { cheoriSok([m]) { t, mu in NSLog("SIHUM 길눈: \(t) [듣기 \(mu)]"); self.dapMal = t } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 22) { self.malSihum(l, i + 1) }
+    }
+    #endif
     private func dapHagi(_ t: String, _ mutneun0: Bool) {
+        #if targetEnvironment(simulator)
+        if !t.isEmpty { NSLog("SIHUM 길눈(늦은 대답): \(t)") }
+        #endif
         sangtae = .swim
         let mutneun = mutneun0 || malbeotIeo
         malbeotIeo = false
