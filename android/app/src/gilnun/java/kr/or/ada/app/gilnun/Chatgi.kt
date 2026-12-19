@@ -45,7 +45,19 @@ object Chatgi {
     private val sicheongIreum = mapOf("서울시청" to "서울특별시청", "부산시청" to "부산광역시청", "대구시청" to "대구광역시청", "인천시청" to "인천광역시청",
         "광주시청" to "광주광역시청", "대전시청" to "대전광역시청", "울산시청" to "울산광역시청", "세종시청" to "세종특별자치시청")
 
+    /** 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시 */
+    private val DAREUN = listOf("국립묘지" to listOf("현충원", "민주묘지", "호국원"))
     fun jangso(mal: String, kkeut: (List<Jangso>?) -> Unit) {
+        val namu = ArrayList<String>()
+        for ((a, bs) in DAREUN) if (mal.contains(a)) for (b in bs) namu.add(mal.replace(a, b))
+        fun haebogi(m: String, cheot: List<Jangso>?) {
+            jangso1(m) { l ->
+                if (!l.isNullOrEmpty() || namu.isEmpty()) kkeut(if (l.isNullOrEmpty()) (cheot ?: l) else l) else haebogi(namu.removeAt(0), cheot ?: l)
+            }
+        }
+        haebogi(mal, null)
+    }
+    private fun jangso1(mal: String, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")
         val jeongsik = sicheongIreum[mal0]
         val q = hashMapOf("a" to "jangso", "q" to (jeongsik ?: mal))

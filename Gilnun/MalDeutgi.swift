@@ -357,6 +357,8 @@ final class MalDeutgi: NSObject {
     }
 
     /// 2.26.0 폰의 모든 소리 멈춤(켬) / 되돌림(끔). 켤 때 다른 앱 소리가 멈추고, 끌 때 앱이 앞에 있으면 다른 앱이 이어 틀게 알림
+    /// 2.509.0 (261220) 소리 자리를 끝내 못 잡음 — 대답을 진동과 알림 글로도 알림
+    static var soriMakhim = false
     func moduSoriMeomchum(_ on: Bool) {
         guard on != moduMeomchumJung else { return }
         moduMeomchumJung = on
@@ -380,8 +382,13 @@ final class MalDeutgi: NSObject {
                     let ok = self.maikYeolgi(self.bangsik)
                     Girok.shared.namgi("maik_dasi", ["ok": ok, "gwi": "geudaero"])
                 }
+                MalDeutgi.soriMakhim = false
             } catch {
-                Girok.shared.namgi("modu_meomchum", ["ok": false, "code": (error as NSError).code])
+                // 2.509.0 (261220, 이사장님 승인 「그래」) 길눈이 뒤에 있으면 아이폰이 다른 앱 소리를 끊고 들어가는 것을 막음(560557684) — 다른 소리와 함께 나는 방식으로 다시 잡음
+                var ok2 = false
+                do { try s.setCategory(.playAndRecord, mode: .default, options: o.union(.mixWithOthers)); try s.setActive(true); ok2 = true } catch {}
+                MalDeutgi.soriMakhim = !ok2
+                Girok.shared.namgi("modu_meomchum", ["ok": false, "code": (error as NSError).code, "hamkke": ok2])
             }
             return
         }

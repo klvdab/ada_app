@@ -891,7 +891,8 @@ object MalHagi {
                 var n: Int? = Regex("^([0-9]{1,2})(번|$)").find(t)?.groupValues?.get(1)?.toIntOrNull()
                 if (n == null) { val i = p.gari.indexOfFirst { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t.contains(w) }; if (i >= 0) n = i + 1 }
                 if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번 ${p.gari[n - 1]}을 골랐습니다.", false); yd.panGol(n - 1); return true }
-                if (!z.contains("예매") || z.length <= 6) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
+                if (motDeureumMal(z)) { dap("", false); yd.dasiDeutgi(); return true }
+                if (z.length <= 12 && !z.contains("예매") && !z.contains("시") && !z.contains("가자")) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
             }
         }
         // 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
@@ -1324,6 +1325,7 @@ object MalHagi {
             pj.jjak = jj.take(6)
             pj.hubo = pj.jjak.map { Pair("${it[1]}에서 ${it[3]}", it[0]) }
             if (jj.size == 1) { pyoGoreun(0, false, ap, dap); return@json }
+            pyoPan("노선", "${im} 노선을 골라 주십시오.", pj.hubo.map { it.first }, pj) { i, d -> pyoGoreun(i, false, "", d) }
             pyoMutgi(3, ap + "${im}는 " + pj.hubo.mapIndexed { i, h -> "${i + 1}번 ${h.first}" }.joinToString(", ") + "이 있습니다. 몇 번으로 가시겠습니까?", dap)
         }
     }
@@ -1333,6 +1335,7 @@ object MalHagi {
         val pj = pyoJul ?: return
         val j = pj.jjak.getOrNull(i) ?: return
         pj.chulK = j[0]; pj.chulIreum = j[1]; pj.dochak = j[2]; pj.dochakIreum = j[3]
+        if (YemaeDoumi.pan != null) { YemaeDoumi.pan = null; hwalseong?.get()?.cheotHwamyeonEuro(null) }
         if (pj.nal.isEmpty()) {
             pyoMutgi(1, ap + "${j[1]}에서 ${j[3]} 가는 ${PYO_IREUM[pj.jong] ?: "차"}가 있습니다. 언제 가십니까? 27년 4월 13일 오후 3시처럼 년, 월, 일, 시로 말씀해 주십시오.", dap)
             return
@@ -1340,16 +1343,53 @@ object MalHagi {
         pyoMachim(ap, dap)
     }
 
+    /** 2.509.0 (261220, 이사장님 승인 「그래」) 여쭌 말을 못 들으셨다는 뜻의 말 — 「말을 해」를 가실 곳 이름으로 받던 일 */
+    private fun motDeureumMal(z: String): Boolean =
+        listOf("말을해", "말해봐", "말좀해", "왜말이", "안들", "못들", "어디로갈까", "어디로가냐", "뭐라", "대답해", "대답을").any { z.contains(it) } || z == "말해" || z == "뭐" || z == "응"
+    private fun ojeonOhuMoreum(nal: String): Boolean {
+        val h = Regex("([0-9]{1,2})시").find(nal)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        return h in 1..11 && listOf("새벽", "아침", "오전", "오후", "저녁", "밤").none { nal.contains(it) }
+    }
+    private fun ojeonOhuNeoki(w: String, dap: (String, Boolean) -> Unit) {
+        val pj = pyoJul ?: return
+        pj.nal = pj.nal.replace(Regex("([0-9]{1,2}시)"), "$w $1"); pj.nalMal = pj.nalMal.replace(Regex("([0-9]{1,2}시)"), "$w $1")
+        pyoMachim("", dap)
+    }
+    /** 2.509.0 (261220, 이사장님 승인 「그래」) 여쭙는 것을 고르는 화면에도 — 말을 못 알아들어도 화면은 그대로 남음 */
+    private fun pyoPan(jemok: String, mureum: String, gari: List<String>, pj: PyoJul, goreum: (Int, (String, Boolean) -> Unit) -> Unit) {
+        YemaeDoumi.panYeolgi(YemaeDoumi.GoreugiPan(jemok, mureum, gari, false, { i ->
+            hwalseong?.get()?.cheotHwamyeonEuro(null)
+            pyoJul = pj
+            goreum(i) { t, m -> nujeunDap(t, m) }
+        }, null))
+    }
+    /** 2.509.0 (261220, 이사장님 승인 「그래」) 찾은 고속버스·시외버스·배의 떠나는 시각을 고르는 화면 */
+    private fun siganPan(chul: String, dochak: String, sigan: List<String>, jong: String) {
+        val l = sigan.take(40)
+        YemaeDoumi.panYeolgi(YemaeDoumi.GoreugiPan("떠나는 시각", "${chul}에서 $dochak 가는 ${PYO_IREUM[jong] ?: "차"}의 시각을 골라 주십시오.", l.map { ojeonOhuMal(it) }, false, { i ->
+            hwalseong?.get()?.cheotHwamyeonEuro(null)
+            val p = l[i].split(":").mapNotNull { it.toIntOrNull() }
+            if (p.size == 2) cheoriSok(listOf("${p[0]}시" + (if (p[1] > 0) " ${p[1]}분" else "") + " ${if (jong == "bae") "배" else "차"} 예매해 줘")) { t, m -> nujeunDap(t, m) }
+        }, null))
+    }
+
     /** 구간과 날짜가 다 정해짐 — 시간표와 자리를 찾음 */
     private fun pyoMachim(ap: String, dap: (String, Boolean) -> Unit) {
         val pj = pyoJul ?: return
         if (pj.chulK.isEmpty() || pj.nal.isEmpty()) return
+        // 2.509.0 (261220, 이사장님 승인 「그래」) 1시에서 11시는 오전인지 오후인지 여쭘(아이폰과 같음)
+        if (ojeonOhuMoreum(pj.nal)) {
+            pyoPan("오전 오후", "${pj.nalMal}, 오전입니까, 오후입니까?", listOf("오전", "오후"), pj) { i, d -> ojeonOhuNeoki(if (i == 0) "오전" else "오후", d) }
+            pyoMutgi(7, ap + "${pj.nalMal}, 오전입니까, 오후입니까? 1번 오전, 2번 오후.", dap)
+            return
+        }
         val ck = pj.chulK
         pyoJul = null
         pyoMajimak = pj
         chulDaean = emptyList()   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         val s2 = "${pj.nal} ${ck}에서 ${pj.dochak} 가는 ${if (pj.tal == "배편") "여객선 표" else pj.tal} 알아봐 줘"
-        YemaeDoumi.saeroDakgi(); YemaeDoumi.pan = null
+        YemaeDoumi.saeroDakgi()
+        if (YemaeDoumi.pan != null) { YemaeDoumi.pan = null; hwalseong?.get()?.cheotHwamyeonEuro(null) }
         HanggongJosa.baram = if (pj.tal == "비행기표") HanggongJosa.siganBun(pj.nal) else null
         Girok.namgi("pyo_chul", mapOf("chul" to ck, "dochak" to pj.dochak, "tal" to pj.tal))
         val apMal = ap + "${pj.chulIreum}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
@@ -1493,7 +1533,7 @@ object MalHagi {
             if (z.length <= 10 && bureumMalMan(z)) {
                 Girok.namgi("pyo_bureum_geonneom", mapOf("dan" to pj.dan)); pyoMutgi(pj.dan, pj.mureum, dap); return
             }
-            if (z.length <= 12 && (z.startsWith("다시") || z.contains("다시말") || z.contains("다시읽") || z.contains("뭐라고"))) {
+            if (z.length <= 12 && (z.startsWith("다시") || z.contains("다시말") || z.contains("다시읽") || z.contains("뭐라고") || motDeureumMal(z))) {
                 Girok.namgi("pyo_dasi", mapOf("dan" to pj.dan)); pyoMutgi(pj.dan, pj.mureum, dap); return
             }
             when (pj.dan) {
@@ -1529,6 +1569,12 @@ object MalHagi {
                     if (i != null) pyoGoreun(i, pj.dan == 5, "", dap)
                     else if (dd.length in 2..8 && Regex("^[가-힣]+$").matches(dd) && listOf("몇번", "다시", "그거", "이거").none { dd.contains(it) }) pyoHuboChatgi(dd, pj.dan == 5, "", dap)
                     else pyoMutgi(pj.dan, "고르신 곳을 알아듣지 못했습니다. " + pj.mureum, dap)
+                    return
+                }
+                7 -> {   // 2.509.0 (261220) 오전·오후
+                    val w = if (listOf("오후", "저녁", "낮", "밤").any { z.contains(it) } || z.startsWith("2번") || z.startsWith("이번")) "오후"
+                        else if (listOf("오전", "아침", "새벽").any { z.contains(it) } || z.startsWith("1번") || z.startsWith("일번")) "오전" else ""
+                    if (w.isEmpty()) pyoMutgi(7, "알아듣지 못했습니다. " + pj.mureum, dap) else ojeonOhuNeoki(w, dap)
                     return
                 }
                 6 -> {   // 2.509.0 그 구간에 있는 다른 교통수단 가운데
@@ -2716,6 +2762,8 @@ object MalHagi {
                         return@json
                     }
                     val kkori = if (!hubo && !chaeum) "" else if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
+                    @Suppress("UNCHECKED_CAST") val sgP = mcA?.get(5) as? List<String>
+                    if (chaeum && !hubo && jong != "hanggong" && mcA != null && !sgP.isNullOrEmpty()) main.post { siganPan(mcA[1] as String, mcA[3] as String, sgP, jong) }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, YemaeDoumi.majimakChatgi != null && !hubo) }   // 2.504.0 (261213-A120) 찾은 것이 있으면 이어 들음
                 }
             }
@@ -3208,9 +3256,44 @@ object MalHagi {
         return gyehoekJean(j, { t, m -> main.post { sedae += 1; dapHagi(sedae, t, m) } }, apMal)
     }
 
-    fun gyehoekJean(j: Jangso, dap: (String, Boolean) -> Unit, apMal: String): Boolean {
+    /** 2.509.0 (261220, 이사장님 0시 38분 「대전 국립묘지 가자 이렇게 말해도 그 장소에 맞는 기차로, 고속버스로 … 내가 있는 곳에서 대전 현충원이 가까운 터미널로」) 아이폰과 같음 */
+    private class TalgotJul(val jong: String, val chul: String, val chulI: String, val dochak: String, val dochakI: String, val km: Double)
+    private fun talgotMutgi(j: Jangso, l: List<TalgotJul>, apMal: String) {
+        val im = mapOf("gicha" to "기차", "gosok" to "고속버스", "siwoe" to "시외버스", "hanggong" to "비행기")
+        Girok.namgi("talgot_mutgi", mapOf("mok" to j.ireum, "su" to l.size))
+        val p = YemaeDoumi.GoreugiPan("탈것", "${j.ireum}까지 무엇으로 가시겠습니까?",
+            l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") },
+            false, { i ->
+                val x = l[i]
+                Girok.namgi("talgot_gol", mapOf("jong" to x.jong, "chul" to x.chul, "dochak" to x.dochak))
+                hwalseong?.get()?.cheotHwamyeonEuro(null)
+                val d2: (String, Boolean) -> Unit = { t, m -> nujeunDap(t, m) }
+                if (x.jong == "gicha") gyehoekJean(j, d2, "", false, "gicha")
+                else {
+                    val pj = PyoJul(when (x.jong) { "hanggong" -> "비행기표"; "siwoe" -> "시외버스표"; else -> "고속버스표" }, x.jong)
+                    pj.jjak = listOf(listOf(x.chul, x.chulI, x.dochak, x.dochakI))
+                    hwaginBiugi()
+                    pyoJul = pj
+                    pyoGoreun(0, false, "", d2)
+                }
+            }, null)
+        hwaginBiugi()
+        YemaeDoumi.panYeolgi(p, apMal + YemaeDoumi.panMal(p))
+    }
+
+    fun gyehoekJean(j: Jangso, dap: (String, Boolean) -> Unit, apMal: String, talBoda: Boolean = true, tal: String = ""): Boolean {
         val w = Wichi.jigeum ?: return false
-        val l = GilGyehoek.jjagi(w.lat, w.lon, j)
+        if (talBoda && Wichi.geori(w.lat, w.lon, j.lat, j.lon) > 45000 && Seom.chatgi(j) == null && !GilGyehoek.jejuInga(j.lat, j.lon) && !GilGyehoek.jejuInga(w.lat, w.lon)) {
+            YeojeongEngine.jeonghagi(Mokjeok(j.ireum, j.lat, j.lon, j.juso))
+            Tongsin.json("talgot_gil.php", mapOf("la" to w.lat.toString(), "lo" to w.lon.toString(), "mla" to j.lat.toString(), "mlo" to j.lon.toString()), 15000) { o ->
+                val l = ArrayList<TalgotJul>(); val a = o?.optJSONArray("rows")
+                if (a != null) for (i in 0 until a.length()) { val x = a.optJSONObject(i) ?: continue; l.add(TalgotJul(x.optString("jong"), x.optString("chul"), x.optString("chulI"), x.optString("dochak"), x.optString("dochakI"), x.optDouble("km", 0.0))) }
+                main.post { if (l.isEmpty()) { if (!gyehoekJean(j, dap, apMal, false)) dap("${j.ireum} 가는 길을 짜지 못했습니다.", false) } else talgotMutgi(j, l, apMal) }
+            }
+            return true
+        }
+        val l0 = GilGyehoek.jjagi(w.lat, w.lon, j)
+        val l = if (tal.isEmpty()) l0 else l0.sortedBy { g -> if (g.gugan.any { it.tal == tal }) 0 else 1 }
         val cheot = l.firstOrNull() ?: return false
         GilGyehoek.jeanHagi(l)
         hwaginBiugi()

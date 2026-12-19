@@ -59,7 +59,15 @@ enum Chatgi {
     static let sicheongIreum: [String: String] = ["서울시청": "서울특별시청", "부산시청": "부산광역시청", "대구시청": "대구광역시청", "인천시청": "인천광역시청",
                                                  "광주시청": "광주광역시청", "대전시청": "대전광역시청", "울산시청": "울산광역시청", "세종시청": "세종특별자치시청"]
 
+    /// 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시
+    static let DAREUN: [(String, [String])] = [("국립묘지", ["현충원", "민주묘지", "호국원"])]
     static func jangso(_ mal: String) async -> [Jangso]? {
+        let l = await jangso1(mal)
+        if let l = l, !l.isEmpty { return l }
+        for (a, bs) in DAREUN where mal.contains(a) { for b in bs { if let m = await jangso1(mal.replacingOccurrences(of: a, with: b)), !m.isEmpty { return m } } }
+        return l
+    }
+    private static func jangso1(_ mal: String) async -> [Jangso]? {
         let mal0 = mal.replacingOccurrences(of: " ", with: "")
         let jeongsik = sicheongIreum[mal0]
         var q = ["a": "jangso", "q": jeongsik ?? mal]
