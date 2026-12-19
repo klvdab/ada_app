@@ -130,6 +130,8 @@ jobs:
         run: |
           mkdir -p /tmp/yg && cp tools/yeogi_sihum/main.swift Gilnun/YeogiYa.swift /tmp/yg/
           swiftc /tmp/yg/main.swift /tmp/yg/YeogiYa.swift -o /tmp/yg/s && /tmp/yg/s
+          mkdir -p /tmp/tt && cp tools/ttara_sihum/main.swift Gilnun/JeomTtara.swift /tmp/tt/
+          swiftc -O /tmp/tt/main.swift /tmp/tt/JeomTtara.swift -o /tmp/tt/s && /tmp/tt/s
 
       - name: 짓기(archive)
         run: |

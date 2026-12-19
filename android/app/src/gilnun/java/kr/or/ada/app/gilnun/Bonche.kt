@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.509.0"
         private set
-    const val bild = "261218-A129"
+    const val bild = "261219-A130"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,7 +34,12 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
-        Gochim("2.509.0", "261218-A129", "2026-12-18", listOf(
+        Gochim("2.509.0", "261219-A130", "2026-12-19", listOf(
+            "★점지도 따라가기 셈을 새로 만듦 — 위성 없이, 꺾이는 곳을 도시면 그 자리로 저절로 맞추고 보폭도 다시 맞춤. 걸음 셈이 멈추던 것을 고침(12-19 제기동 첫 점검, 이사장님 승인 12-19 21시 23분)",
+            "틀린 「벗어났습니다」「확인이 어렵습니다」를 뺌. 자리에 자신이 없을 때는 「이 둘레입니다」",
+            "경고도 정하신 목소리 하나로, 말소리를 끄시면 경고 말까지 꺼짐. 10분 넘게 걷지 않으시면 안내를 스스로 마침",
+            "차를 타셨는데 에스컬레이터라고 하던 것을 고침",
+            "도움말 「점지도를 따라 걸을 때 자리 맞추기」 고침",
             "통합 점지도(이사장님 12-18 21시) — 같은 길은 종합한 하나만 보이고, 길을 고른 화면에 「그려 주신 분 듣기」 더함",
             "도움말 「통합 점지도와 그려 주신 분」 새로 넣음"
         )),

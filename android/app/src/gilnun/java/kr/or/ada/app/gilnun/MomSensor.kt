@@ -64,6 +64,21 @@ object MomSensor : SensorEventListener {
     private var sijakUptime = 0L
     private val gr = FloatArray(3)          // 중력(위쪽을 가리킴)
     private var grItda = false
+    // 2.509.0 (261219) 폰이 놓인 자세 — 몸이 도는 것으로는 바뀌지 않고, 폰이 주머니에서 넘어지거나 손에 꺼내 들 때만 바뀜
+    private val grPpa = FloatArray(3); private val grNeu = FloatArray(3); private var grT = 0L
+    /** 폰이 놓인 자세가 마지막으로 바뀐 때(elapsedRealtime) */
+    @Volatile var jaseT = 0L; private set
+    private fun jaseBoda(ts: Long) {
+        if (grT == 0L) { for (i in 0..2) { grPpa[i] = gr[i]; grNeu[i] = gr[i] }; grT = ts; return }
+        val dt = min(0.2, max(0.0, (ts - grT) / 1e9)); grT = ts
+        val a = (dt / 0.8).toFloat(); val b = (dt / 5.0).toFloat()
+        var ab = 0.0; var aa = 0.0; var bb = 0.0
+        for (i in 0..2) {
+            grPpa[i] += (gr[i] - grPpa[i]) * a; grNeu[i] += (gr[i] - grNeu[i]) * b
+            ab += grPpa[i] * grNeu[i]; aa += grPpa[i] * grPpa[i]; bb += grNeu[i] * grNeu[i]
+        }
+        if (aa > 1 && bb > 1 && ab / sqrt(aa * bb) < 0.906) jaseT = SystemClock.elapsedRealtime()   // 25도 넘게
+    }
     private val gaJik = FloatArray(3)       // 선형 가속도가 없을 때 가속도에서 중력을 걸러 냄
     private var seonhyeongEopda = false
     private var lp = 0.0; private var lpAp = 0.0; private var lpApAp = 0.0
@@ -87,7 +102,7 @@ object MomSensor : SensorEventListener {
         sijakUptime = SystemClock.elapsedRealtimeNanos() - (max(0.0, heureunCho) * 1e9).toLong()
         lp = 0.0; lpAp = 0.0; lpApAp = 0.0; gotgolMin = 0.0; majimakGeoreum = 0L
         bongDeul.clear(); saiDeul.clear(); chungMax = 0.0; dolGeoreumSai = 0.0; majimakGyro = 0L
-        grItda = false
+        grItda = false; grT = 0L; jaseT = 0L
         val t = HandlerThread("jabong-momsensor").also { it.start() }
         jul = t
         val h = Handler(t.looper)
@@ -119,12 +134,12 @@ object MomSensor : SensorEventListener {
 
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
-            Sensor.TYPE_GRAVITY -> { gr[0] = e.values[0]; gr[1] = e.values[1]; gr[2] = e.values[2]; grItda = true }
+            Sensor.TYPE_GRAVITY -> { gr[0] = e.values[0]; gr[1] = e.values[1]; gr[2] = e.values[2]; grItda = true; jaseBoda(e.timestamp) }
             Sensor.TYPE_LINEAR_ACCELERATION -> if (grItda) wiArae(e.values[0], e.values[1], e.values[2], e.timestamp)
             Sensor.TYPE_ACCELEROMETER -> {
                 // 선형 가속도 센서가 없는 기종 — 천천히 따라가는 값을 중력으로 보고 나머지를 몸의 움직임으로
                 for (i in 0..2) gaJik[i] += (e.values[i] - gaJik[i]) * 0.1f
-                gr[0] = gaJik[0]; gr[1] = gaJik[1]; gr[2] = gaJik[2]; grItda = true
+                gr[0] = gaJik[0]; gr[1] = gaJik[1]; gr[2] = gaJik[2]; grItda = true; jaseBoda(e.timestamp)
                 wiArae(e.values[0] - gaJik[0], e.values[1] - gaJik[1], e.values[2] - gaJik[2], e.timestamp)
             }
             Sensor.TYPE_GYROSCOPE -> {

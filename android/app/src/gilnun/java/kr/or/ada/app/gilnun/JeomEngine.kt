@@ -298,7 +298,8 @@ object JeomEngine {
     private const val RAD = PI / 180
     /** "제대로 가고 있습니다" 간격(미터) — 2.7.0 설정(JeomSeol.hwaksinGan 5·10·20, 처음 10) */
     private val HWAKSIN_GAN: Double get() = JeomSeol.hwaksinGan.toDouble()
-    private val bocok: Double get() { val b = Seoljeong.bopok; return if (b > 0.3 && b < 1.2) b else 0.7 }
+    private val bocok: Double get() { ttara?.let { if (it.geonneun) return it.bopok }; return seolBocok }   // 2.509.0 걸으시는 동안 맞춰진 보폭
+    private val seolBocok: Double get() { val b = Seoljeong.bopok; return if (b > 0.3 && b < 1.2) b else 0.7 }
 
     private fun junbi(c: Context) {
         ctx = c.applicationContext
@@ -640,8 +641,8 @@ object JeomEngine {
             if (yg != null && g.from.isNotEmpty()) m += "${yeokApMal(yg, g.from)}에서 시작합니다. "
             m += (if (dw) "되돌아가기를 시작합니다. " else "따라 걷기를 시작합니다. ") + "모두 ${Jeomjido.bannol(nu.lastOrNull() ?: 0.0).toInt()}미터입니다."
             if (yg != null && !georeumGil) m += " 이 역 안 길은 걸음 기록이 모자라 거리가 정확하지 않을 수 있습니다. 더 조심해서 걸으십시오."
-            m += if (Seoljeong.bopokJaem) " 걸음 수는 ${Seoljeong.bopokModeIreum()} 보폭으로 알려 드립니다." else " 보폭을 아직 재지 않으셔서 걸음 수 대신 미터로 알려 드립니다."   // 2.18.0
-            if (Seoljeong.bopokJaem && georeumGil) m += " 그린 분 보폭 ${Jeomjido.bannol(gilBopok * 100).toInt()}센티, 내 보폭 ${Jeomjido.bannol(bocok * 100).toInt()}센티로 맞춰 셉니다."   // 2.35.0 보폭 상대 비교
+            m += if (Seoljeong.bopokJaem) " 걸음 수는 ${Seoljeong.bopokModeIreum()} 보폭으로 알려 드립니다." else " 보폭을 아직 재지 않으셔서 걸음 수 대신 미터로 알려 드립니다. 첫 꺾이는 곳까지는 자리가 많이 어긋날 수 있습니다. 설정의 점지도와 걸음에서 보폭 재기를 먼저 하시면 더 잘 맞습니다."   // 2.18.0
+            if (Seoljeong.bopokJaem && georeumGil) m += " 그린 분 보폭 ${Jeomjido.bannol(gilBopok * 100).toInt()}센티, 내 보폭 ${Jeomjido.bannol(seolBocok * 100).toInt()}센티로 맞춰 셉니다."   // 2.35.0 보폭 상대 비교
             if (kkeoks.isNotEmpty()) m += " 이 길에 꺾이는 자리가 ${kkeoks.size}곳 있습니다. 미리 알려 드리겠습니다."
             sijakMalHam = true
             mal(m)
@@ -657,6 +658,7 @@ object JeomEngine {
         byeonhwa?.invoke()
         // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 첫 자리도 위성으로 잡지 않음 — 출발 자리에 서 계신 것으로 시작(점지도 처음)
         onMove(p[0].lat, p[0].lon, 0.0)
+        ttaraSeda(0.0, if (Seoljeong.bopokJaem) seolBocok else null)
         momGak()?.let { gk -> bangGijun = (gilBang(0, 6.0) ?: 0.0) - gk }   // 길 처음 방향을 보고 계신 것으로(처음 세 걸음에서 다시 맞춤)
     }
 
@@ -704,6 +706,7 @@ object JeomEngine {
         if (garikiBonaen != null) { WatchLink.garikiBonae(null); garikiBonaen = null }
         if (momNaega) { MomSensor.kkeugi(); momNaega = false }
         momSseum = false
+        ttara = null; ttaraGak.setLength(0)   // 2.509.0
         munOn = false; mun = null; munList = emptyList(); munSu = 0; munKamera = false
         tagiJung = null; tagiGugan = emptyList(); tagiHan.clear()   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09)
         GnBicon.kkeugi(ctx); yeokGil = null   // 다음 판(261201)
@@ -916,7 +919,7 @@ object JeomEngine {
             } else if (!jeop20) {
                 jeop20 = true; jeopT = now
                 mal("$kkeutMal ${Jeomjido.bannol(rest).toInt()}미터 앞${siMal(e.lat, e.lon)}입니다.")
-            } else if (now - jeopT > 2500) {
+            } else if (now - jeopT > (if (ttara == null) 2500 else 10000) && now - S.stepT < 4000) {   // 2.509.0 되풀이를 줄임
                 jeopT = now
                 mal("남은 거리 ${georiMal(rest)}${siMal(e.lat, e.lon)}입니다.")
             }
@@ -982,7 +985,7 @@ object JeomEngine {
             return
         }
         offSu = 0
-        if (rest < 5 && georeoBoatda) { dochak(); return }   // 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음)
+        if (rest < (if (ttara == null) 5.0 else 10.0) && georeoBoatda && (ttara?.dochak ?: true)) { dochak(); return }   // 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음)
         pyoBoda()
         // 건널목 끝 표시가 없는 점지도 — 건널목 길이만큼 지나면 다 건넜다고
         if (geonneolI >= 0 && ap(geonneolI, idx) >= geonneolLen + 2) {
@@ -1009,6 +1012,13 @@ object JeomEngine {
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 시속 15킬로미터 넘게 10초 넘게 움직이는 중(차를 타신 듯)에는 벗어남·확인 어려움 경고를 되풀이하지 않음(아이폰과 같음)
         if (chaBareum) return
         jariGirok(now)
+        // 2.509.0 (261219) 도착하셨는데 안내가 저녁까지 이어지던 일 — 10분 넘게 걷지 않으시면 스스로 마침
+        if (now - max(S.stepT, sijakT) > 600_000L) {
+            mal("10분 넘게 걷지 않으셔서 따라 걷기를 마칩니다.")
+            Girok.namgi("jeom_swim_machim", mapOf("jin" to (S.jin ?: -1.0).toInt()))
+            geumanSok(false); yeojeongKkeut?.invoke(); byeonhwa?.invoke()
+            return
+        }
         naksangBoda(now)
         if (dwiro && now - dwiroMalT >= 15000 && now - malT >= 4000) {   // 2.35.0 돌아서 걷는 동안 15초마다
             dwiroMalT = now
@@ -1146,6 +1156,53 @@ object JeomEngine {
     private val georeumSalanna: Boolean
         get() = System.currentTimeMillis() - S.stepT < 120_000 && nachimban != null && !S.jumeoni
 
+    // MARK: 2.509.0 점지도 따라가기 새 셈 (261219, 12-19 제기동 첫 점검 뒤 이사장님 승인 21시 23분) — 아이폰과 똑같이 고칠 것
+    private var ttara: JeomTtara? = null
+    private val ttaraGak = StringBuilder()   // 걸음마다의 몸 각도(다음 점검 때 그대로 다시 돌려 볼 수 있게 기록에 남김)
+
+    /** 걸음 좌표 길에서 s 미터 자리부터 새 셈을 세움 */
+    private fun ttaraSeda(s: Double, bo: Double?) {
+        ttara = null; ttaraGak.setLength(0)
+        if (gil?.georeumJwa != true || pts.size < 3 || nu.size != pts.size || momGak() == null) return
+        val la0 = pts[0].lat; val lo0 = pts[0].lon; val c = cos(la0 * RAD)
+        val bp = JeomTtara.bangPyo(nu.toList(), pts.map { (it.lon - lo0) * 111320.0 * c }, pts.map { (it.lat - la0) * 111320.0 })
+        if (bp.size < 10) return
+        ttara = JeomTtara(bp, bo, s)
+    }
+
+    private fun ttaraGeorum(t: JeomTtara, gk: Double, now: Long) {
+        val jase = MomSensor.jaseT > 0 && android.os.SystemClock.elapsedRealtime() - MomSensor.jaseT < 2500
+        t.georeum(gk, jase)
+        if (ttaraGak.length < 600) ttaraGak.append(gk.toInt()).append(if (jase) "! " else " ")
+        bangGijun = -t.eogeut
+        S.yeop = 0.0; S.jumeoni = false; S.dolrim = 0.0; S.gyeol = "baro"; S.gamyeon = true; S.sinho = now
+        if (!t.geonneun) return   // 출발 자리에서 서성이시는 동안
+        val jeon = S.jin ?: 0.0; val jeonI = idx
+        if (t.dwiro != dwiro) {
+            dwiro = t.dwiro; dwiroMalT = now
+            val rest = max(0.0, (nu.lastOrNull() ?: 0.0) - t.jari)
+            if (dwiro) mal("돌아서셨습니다. 지금은 출발 쪽으로 가고 계십니다. 목적지까지 ${georeum(rest)}입니다.")
+            else mal("다시 목적지 쪽으로 걸으십니다. 목적지까지 ${georeum(rest)}입니다.")
+            Girok.namgi("jeom_dwiro", mapOf("on" to dwiro, "jin" to t.jari.toInt()))
+        }
+        var nj = t.jari
+        if (!dwiro && nj < jeon && jeon - nj < 8) nj = jeon   // 조금 뒤로 고쳐지는 것은 그 자리에서 기다림(앞뒤로 오가며 말하지 않게)
+        if (dwiro && nj > jeon && nj - jeon < 8) nj = jeon
+        var k = 0; while (k < nu.size - 1 && nu[k + 1] <= nj) k += 1
+        val dwiro10 = !dwiro && jeon - nj >= 8
+        if (dwiro10) for (q in pyo) if (q.i > k && q.i <= jeonI + 8) { q.said = false; q.near = false; q.said30 = false }   // 뒤로 옮겼으면 앞의 표시를 다시 알림
+        for (q in kkeoks) for (c in listOf("a", "b", "c")) {   // 몸이 이미 돌아 지나오신 꺾임에서 「지금 도십시오」를 하지 않음
+            if (q.i < k) kkeokHan.add("k${q.i}$c") else if (dwiro10 && q.i > k) kkeokHan.remove("k${q.i}$c")
+        }
+        if (abs(nj - jeon) >= 8) { S.kijun = null; S.malKijun = null; Girok.namgi("jeom_ttara_olmgim", mapOf("jeon" to jeon.toInt(), "s" to nj.toInt(), "pok" to t.pok.toInt())) }
+        idx = k; S.jin = nj; dwiNeolge = true
+        val q = jeomAt(nj)
+        onMove(q.first, q.second, 0.0)
+    }
+
+    /** 자리에 자신이 없을 때(짐작이 10미터 넘게 흩어져 있을 때) */
+    private val jariHeurim: Boolean get() = (ttara?.pok ?: 0.0) > 10
+
     /** 발을 한 번 디딜 때마다 */
     private fun georeum() {
         if (gil == null || dochakHam || tagiJung != null) return   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 탈것 구간에서는 걸음으로 셈하지 않음
@@ -1162,6 +1219,8 @@ object JeomEngine {
         }
         S.stepT = now
         S.stepSu += 1
+        val tt = ttara; val gkT = momGak()
+        if (tt != null && gkT != null) { if (!munOn) ttaraGeorum(tt, gkT, now); return }   // 2.509.0 새 셈. 아래 옛 셈은 자이로가 없는 폰에서만
         // 다음 판(261201) 걸음 좌표 길 — 처음 세 걸음을 걸으신 방향을 길 처음 방향으로 맞춤(나침반·위성 없이)
         if (gil?.georeumJwa == true && bangMoeum.size < 3 && tagiJung == null) {
             momGak()?.let { gk ->
@@ -1381,6 +1440,7 @@ object JeomEngine {
         }
         t.said = true; t.near = true; t.said30 = true
         if (nm == "엘리베이터 내림" || nm == "에스컬레이터 내림") { rideTaT = 0L; rideBalSu = 0; rideMeom = false }
+        ttara?.yeogi(s)   // 2.509.0
         idx = k; S.jin = s; S.yeop = 0.0; S.gyeolgwa.clear(); hdJul.clear(); majchumSu = 0; S.dallaSu = 0; S.majaSu = 0
         S.kijun = null; S.malKijun = null; dolgiMok = null
         if (S.gyeol == "beoseo" || S.gyeol == "heundeul") S.gyeol = ""
@@ -1491,7 +1551,8 @@ object JeomEngine {
         jariGirokT = now
         val mo = if (georeumUseon) "georeum" else if (geoMode) "iego" else if (georeumSalanna) "wiseong+georeum" else "wiseong"
         Girok.namgi("jeom_jari", mapOf("su" to S.stepSu, "jin" to (S.jin ?: -1.0).toInt(), "rest" to max(0.0, (nu.lastOrNull() ?: 0.0) - (S.jin ?: 0.0)).toInt(),
-            "yeop" to Jeomjido.bannol(S.yeop * 10) / 10.0, "gyeol" to S.gyeol, "dwi" to dwiro, "mo" to mo, "acc" to acc.toInt(), "idx" to idx))
+            "yeop" to Jeomjido.bannol(S.yeop * 10) / 10.0, "gyeol" to S.gyeol, "dwi" to dwiro, "mo" to mo, "acc" to acc.toInt(), "idx" to idx) + (ttara?.let { mapOf("pok" to it.pok.toInt(), "bo" to Math.round(it.bopok * 100) / 100.0, "gak" to ttaraGak.toString().trim()) } ?: emptyMap()))
+        ttaraGak.setLength(0)
     }
 
     private fun pandan() {
@@ -1809,6 +1870,10 @@ object JeomEngine {
             mal("${georeum(mi)} 앞에서 ${sigyeGak(dk.d)}으로 꺾습니다.")
         } else if (mi <= 5 && !kkeokHan.contains(key + "b")) {
             kkeokHan.add(key + "b")
+            if (jariHeurim) {   // 2.509.0 (261219) 자리에 자신이 없을 때 「지금 도십시오」는 차도로 이끌 수 있음 — 모퉁이를 손수 찾으시게
+                mal("이 둘레에서 ${sigyeGak(dk.d)}으로 꺾습니다. 지팡이로 꺾이는 곳을 찾으신 뒤에 도십시오.")
+                return
+            }
             mal("지금 ${sigyeGak(dk.d)}으로 도십시오.")
             watchBang(dk.d)
             dolgi(8.0)
@@ -2307,6 +2372,7 @@ object JeomEngine {
         mal("${t.kind}에서 내리실 곳입니다. 여기서부터 다시 걸음으로 안내합니다. " + daeumMalGil())
         Girok.namgi("jeom_tagi_kkeut", mapOf("kind" to t.kind))
         // 다음 판(261201) 걸음 좌표 길 — 내림 자리에서 다시 걸음으로(위성 자리로 잡지 않음)
+        if (ttara != null) ttaraSeda(nu[min(t.i1, nu.size - 1)], ttara?.bopok)
         if (gil?.georeumJwa == true && t.i1 < pts.size) { val q = pts[t.i1]; onMove(q.lat, q.lon, 0.0) }
         byeonhwa?.invoke()
     }
@@ -2358,7 +2424,7 @@ object JeomEngine {
                 var j = jigeumPyoMal(p)
                 // 다음 판(261201, 이사장님 승인 2026-12-01 「1」) 자봉이 확인 필요로 남긴 표시는 조심 말을 붙임
                 if (j.isNotEmpty() && p.p.hwaginPilyo) j += " 이 표시는 아직 확인이 필요합니다. 지팡이로 먼저 확인하십시오."
-                if (j.isNotEmpty()) mal(j)
+                if (j.isNotEmpty()) mal(if (jariHeurim) "이 둘레입니다. $j" else j)   // 2.509.0 자신이 없을 때는 딱 여기라고 하지 않음
                 if (yeokGil != null) biconNamgi(p.p.ireum)   // 다음 판(261201) 역 안 표시 자리마다 둘레 비콘 기록(안내에는 쓰지 않음)
             }
         }

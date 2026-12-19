@@ -56,6 +56,24 @@ final class MomSensor {
     private var _cadence: Double? = nil       // 만보기 걸음 빠르기(1초에 몇 걸음)
     private var _cheung: (Int, Int) = (0, 0)  // 오른 층, 내린 층
     private var _dollyeo = false
+    // 2.509.0 (261219) 폰이 놓인 자세 — 몸이 도는 것으로는 바뀌지 않고, 폰이 주머니에서 넘어지거나 손에 꺼내 들 때만 바뀜. 안드로이드와 똑같이 고칠 것
+    private var grPpa = [0.0, 0.0, 0.0], grNeu = [0.0, 0.0, 0.0], grItda = false
+    private var _jaseT: TimeInterval = 0
+    /// 폰이 놓인 자세가 마지막으로 바뀐 때(systemUptime)
+    var jaseT: TimeInterval { jamulsoe.lock(); defer { jamulsoe.unlock() }; return _jaseT }
+    private func jaseBoda(_ g: CMAcceleration, _ dt: Double) {
+        let v = [g.x, g.y, g.z]
+        if !grItda { grPpa = v; grNeu = v; grItda = true; return }
+        var ab = 0.0, aa = 0.0, bb = 0.0
+        for i in 0..<3 {
+            grPpa[i] += (v[i] - grPpa[i]) * dt / 0.8; grNeu[i] += (v[i] - grNeu[i]) * dt / 5
+            ab += grPpa[i] * grNeu[i]; aa += grPpa[i] * grPpa[i]; bb += grNeu[i] * grNeu[i]
+        }
+        if aa > 0.01 && bb > 0.01 && ab / (aa * bb).squareRoot() < 0.906 {   // 25도 넘게
+            let t = ProcessInfo.processInfo.systemUptime
+            jamulsoe.lock(); _jaseT = t; jamulsoe.unlock()
+        }
+    }
 
     var georeumSu: Int { jamulsoe.lock(); defer { jamulsoe.unlock() }; return _georeumSu }
     var hapseong: Double? { jamulsoe.lock(); defer { jamulsoe.unlock() }; return _hapseong }
@@ -98,9 +116,10 @@ final class MomSensor {
         _dollyeo = true
         _georeumSu = n0
         _nujeokDol = dol0
+        _jaseT = 0
         jamulsoe.unlock()
         sijakUptime = ProcessInfo.processInfo.systemUptime - max(0, heureun)
-        lp = 0; lpAp = 0; lpApAp = 0; gotgolMin = 0; majimakGeoreum = 0; bongDeul = []; saiDeul = []; chungMax = 0; dolGeoreumSai = 0; majimakSaemple = 0
+        lp = 0; lpAp = 0; lpApAp = 0; gotgolMin = 0; majimakGeoreum = 0; bongDeul = []; saiDeul = []; chungMax = 0; dolGeoreumSai = 0; majimakSaemple = 0; grItda = false
 
         if mm.isDeviceMotionAvailable {
             mm.deviceMotionUpdateInterval = 1.0 / Double(MomSensor.HZ)
@@ -147,6 +166,7 @@ final class MomSensor {
 
         // 중력 쪽(아래)과 위아래 가속도 — 폰을 어떻게 들든 몸의 위아래로 맞춤
         let g = dm.gravity, a = dm.userAcceleration, r = dm.rotationRate
+        jaseBoda(g, dt)
         let gk = max(0.0001, sqrt(g.x * g.x + g.y * g.y + g.z * g.z))
         let wiArae = -(a.x * g.x + a.y * g.y + a.z * g.z) / gk          // 위쪽이 +, 중력 단위
         // 몸이 도는 빠르기(땅에 수직인 축으로) — 오른쪽 + 가 되게 부호를 바꿈
