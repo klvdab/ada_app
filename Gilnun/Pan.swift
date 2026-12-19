@@ -12,13 +12,19 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.509.0" }
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.510.0" }
     static let bild = "261219-I129"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.510.0", bild: "261220-I130", nal: "2026-12-20", naeyong: [
+            "★AI 안경 기능을 길눈에 넣음(이사장님 12-20 1시 23분) — 둘러보기의 AI 안경, 또는 「보는 대로 읽어 줘」. 보는 대로 읽기, 책 읽기 모드, 사람 알림, 카메라 넓이, 카메라 눈을 한 화면에. 폰 안에서만 알아봄",
+            "★비행기 예매를 하나씩 고르는 화면으로 — 비행기, 좌석 종류, 할인, 약관, 광고, 마지막 확인. 위아래로 쓸어 고름",
+            "먼 곳은 「대전 현충원 가자」만 하시면 가까운 역과 터미널로 기차·고속버스·시외버스를 여쭘. 제주도는 비행기와 배",
+            "「버스 가는 고속버스는 없습니다」처럼 말이 안 되던 것을 고침. 시각은 오전·오후를 여쭘. 「말을 해」 하시면 다시 들려 드림",
+        ]),
         Gochim(pan: "2.509.0", bild: "261219-I129", nal: "2026-12-19", naeyong: [
             "★점지도 따라가기 셈을 새로 만듦 — 위성 없이, 꺾이는 곳을 도시면 그 자리로 저절로 맞추고 보폭도 다시 맞춤. 걸음 셈이 멈추던 것을 고침(12-19 제기동 첫 점검, 이사장님 승인 12-19 21시 23분)",
             "틀린 「벗어났습니다」「확인이 어렵습니다」를 뺌. 자리에 자신이 없을 때는 「이 둘레입니다」",

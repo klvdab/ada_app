@@ -186,6 +186,7 @@ struct DulreoTab: View {
                     case .angyeong:
                         #if ANGYEONG
                         AngyeongHwamyeon().navigationTitle("AI 안경").navigationBarTitleDisplayMode(.inline)
+                            .onAppear { AngyeongMyeong.maikBilrigi = { on in DispatchQueue.main.async { MalHagi.shared.maikBilrim(on) } } }
                         #else
                         EmptyView()
                         #endif
@@ -210,10 +211,11 @@ struct DulreoCheot: View {
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 NavigationLink(value: DulreoHwamyeon.sajin) { Text("사진 읽어 주기") }
+                    .buttonStyle(KeunDanchu())
                 #if ANGYEONG
                 NavigationLink(value: DulreoHwamyeon.angyeong) { Text("AI 안경 — 보는 대로 읽기, 카메라가 향한 곳의 글자와 사람을 저절로 알려 드립니다") }   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
-                #endif
                     .buttonStyle(KeunDanchu())
+                #endif
                 NavigationLink(value: DulreoHwamyeon.geulIlgi) { Text("즉석 글자 읽기 — 카메라를 대면 글자를 곧바로 읽어 드립니다") }   // 2.16.0
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: DulreoHwamyeon.gariki) { Text("가리키고 말하기 — 손가락으로 가리킨 단추의 글자를 읽어 드립니다") }   // 2.17.0
