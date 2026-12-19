@@ -162,7 +162,64 @@ object YemaeDoumi {
 
     fun gidarimKkeut() { if (gidarim) { gidarim = false; gidarimBun++ } }
 
+    // MARK: 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 하나씩 고르는 화면(아이폰과 같음)
+    /** 물음 하나와 고를 것만 한 줄에 하나씩. mokrok = 비행기 목록(번호·항공사·시각 말은 찾은 결과 고르기가 받음) */
+    class GoreugiPan(val jemok: String, val mureum: String, val gari: List<String>, val mokrok: Boolean, val goreum: (Int) -> Unit, val dwiro: (() -> Unit)?)
+    var pan: GoreugiPan? = null
+    var jemok = ""
+    var dwiIt = false
+    /** 판매처 화면을 보일지 — 직접 하셔야 할 때와 결제 때만 */
+    var nurijipBoim = true
+    val gandan: Boolean get() = pan != null || (chapyeon?.jong == "hanggong_yb" && !nurijipBoim && hwagin == null && gyeoljeJul.isEmpty() && !iljeongMureum && !seungaekMureum)
+
+    fun panYeolgi(p: GoreugiPan, mal: String? = null) {
+        val saero = pan == null
+        pan = p
+        Girok.namgi("yemae_pan", mapOf("jemok" to p.jemok, "su" to p.gari.size))
+        val t = MalHagi.hwalseong?.get()
+        if (saero) t?.cheotHwamyeonEuro(YemaeHwamyeon()) else t?.dasiGeurigi()
+        if (mal != null) MalHagi.nujeunDap(mal, true)
+    }
+    fun panGol(i: Int) {
+        val p = pan ?: return
+        if (i < 0 || i >= p.gari.size) return
+        pan = null
+        Girok.namgi("yemae_pan_gol", mapOf("jemok" to p.jemok, "n" to i + 1))
+        p.goreum(i)
+    }
+    fun dasiDeutgi() { val p = pan; if (p != null) MalHagi.nujeunDap(panMal(p), true) else if (allim.isNotEmpty()) MalHagi.nujeunDap(allim, true) }
+    fun panMal(p: GoreugiPan): String = p.mureum + " " + p.gari.take(5).mapIndexed { i, g -> "${i + 1}번 $g" }.joinToString(". ") + "." + (if (p.gari.size > 5) " 모두 ${p.gari.size}개입니다. 나머지는 화면에서 들으실 수 있습니다." else "")
+    fun dwiroGagi() {
+        val p = pan
+        if (p != null) { val f = p.dwiro ?: return; pan = null; f(); return }
+        if (!dwiIt) return
+        gari = emptyList(); dwiIt = false
+        Girok.namgi("yemae_dwiro", mapOf("jemok" to jemok))
+        gidarimSijak("앞으로 돌아갑니다.")
+        web?.evaluateJavascript("window.gilnunDwiro && window.gilnunDwiro()", null)
+        MalHagi.hwalseong?.get()?.dasiGeurigi()
+    }
+    fun geumanDugi() {
+        Girok.namgi("yemae_geuman", mapOf("jemok" to (pan?.jemok ?: jemok)))
+        pan = null; doDal = false
+        if (chapyeon != null) saeroDakgi() else MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
+        Sori.mal("예매를 그만두었습니다.")
+    }
+
+    /** 고르신 비행기 — 좌석 종류가 둘 넘으면 좌석 종류를 고르신 뒤에 예매를 엶 */
+    fun pyeonYeolgi(x: JosaPyeon) {
+        val hj = HanggongJosa
+        val l = hj.seokJong(x)
+        fun yeolgi(y: JosaPyeon) { sijak(YemaeChapyeon("", hj.chul, "", hj.dochak, hj.nal, y.sigan, 1, y.jong, y.hoesa, y.pm, y.unim, y.won)) }
+        if (l.size < 2) { pan = null; yeolgi(x); return }
+        val p = GoreugiPan("좌석 종류", "${x.hoesa} ${hj.siganMal(x.sigan)} 비행기를 골랐습니다. 좌석 종류를 골라 주십시오.",
+            l.map { (if (it.unim.isEmpty()) "일반" else it.unim) + ", " + hj.wonMal(it.won) + (if (it.seok != null) ", ${it.seok}석 남음" else "") },
+            false, { n -> yeolgi(l[n]) }, { hj.pyeonPan(); dasiDeutgi() })
+        panYeolgi(p, panMal(p))
+    }
+
     fun sijak(c: YemaeChapyeon) {
+        pan = null; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         gyeoljeBiugi()
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
@@ -178,7 +235,7 @@ object YemaeDoumi {
         val c = chapyeon ?: return
         if (daebon.isEmpty()) return
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
-            .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "")   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
+            .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "").put("goreugi", 1)   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
         w.evaluateJavascript("window.GILNUN_P = $p;\n$chaeumDaebon\n$daebon", null)
     }
 
@@ -329,6 +386,10 @@ object YemaeDoumi {
                 }
                 if (dangye == "gyeolje") { doDal = true; deo = GYEOLJE_TIP }
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
+                jemok = if (dangye == "goreugi") o.optString("jemok", "고르기") else ""
+                dwiIt = dangye == "goreugi" && o.optBoolean("dwi", false)
+                if (dangye == "goreugi" || dangye == "jinhaeng" || dangye == "seungaek_yocheong") nurijipBoim = chapyeon?.jong != "hanggong_yb"
+                else if (!(dangye == "jikjeop" && mal.isEmpty())) nurijipBoim = true
                 Girok.namgi("yemae_doumi", mapOf("dangye" to dangye))
                 var m = if (deo.isEmpty()) mal else if (mal.isEmpty()) deo else "$mal $deo"
                 if (deo.isNotEmpty()) allim = m
@@ -346,6 +407,22 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
     @SuppressLint("SetJavaScriptEnabled")
     override fun chaeugi(t: GilnunActivity) {
         val d = YemaeDoumi
+        // 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 물음 하나, 고를 것 한 줄에 하나씩
+        if (d.gandan) {
+            val p = d.pan
+            val gari = p?.gari ?: d.gari
+            val je = if (p != null) p.jemok else if (gari.isEmpty()) "예매하는 중" else d.jemok
+            val mr = t.geul(je, true); if (android.os.Build.VERSION.SDK_INT >= 28) mr.isAccessibilityHeading = true
+            t.geul(p?.mureum ?: d.allim)
+            val jul = ArrayList<android.widget.Button>()
+            gari.forEachIndexed { i, g -> jul.add(t.danchu("${i + 1}번, $g") { if (p != null) d.panGol(i) else d.gilGoreugi(g) }) }
+            jul.forEachIndexed { i, b -> goreugiJul(b, jul, i) }
+            if (gari.isNotEmpty()) t.danchu("다시 듣기") { d.dasiDeutgi() }
+            if (if (p != null) p.dwiro != null else d.dwiIt) t.danchu("앞으로 돌아가기") { d.dwiroGagi() }
+            t.danchu("예매 그만두기") { d.geumanDugi() }
+            if (d.chapyeon != null) nurijip(t, true)
+            return
+        }
         t.geul(d.allim, true)
         d.hwagin?.let { h ->
             t.geul("누리집이 묻습니다. $h")
@@ -363,6 +440,35 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
             t.danchu("일정에 넣기") { d.iljeongNeoki() }
             t.danchu("넣지 않고 닫기") { d.dakgi() }
         }
+        nurijip(t, false)
+    }
+
+    /** 톡백: 아래로 쓸면 다음, 위로 쓸면 앞, 두 번 두드리면 고름(왼쪽·오른쪽으로 쓸어도 됨) */
+    private fun goreugiJul(b: android.widget.Button, jul: List<android.widget.Button>, i: Int) {
+        b.accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(h: android.view.View, n: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(h, n)
+                n.className = "android.widget.SeekBar"
+                n.extras.putCharSequence("AccessibilityNodeInfo.roleDescription", "고르기")
+                if (i + 1 < jul.size) n.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+                if (i > 0) n.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+            }
+            override fun performAccessibilityAction(h: android.view.View, a: Int, g: android.os.Bundle?): Boolean {
+                val ga = when (a) {
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> i + 1
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> i - 1
+                    else -> return super.performAccessibilityAction(h, a, g)
+                }
+                val v = jul.getOrNull(ga) ?: return false
+                v.requestRectangleOnScreen(android.graphics.Rect(0, 0, v.width, v.height), true)
+                return v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun nurijip(t: GilnunActivity, sumgim: Boolean) {
+        val d = YemaeDoumi
         var w = d.web
         if (w == null) {
             w = WebView(t)
@@ -380,7 +486,7 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
                 w.settings.loadWithOverviewMode = true
             }
             // 2.504.0 (261213-A111) 길눈이 채우는 동안에는 손이 닿아도 받지 않음
-            w.setOnTouchListener { _, _ -> d.gidarim }
+            w.setOnTouchListener { _, _ -> d.gidarim || d.gandan }
             w.addJavascriptInterface(YemaeDoumi.Dari(), "GilnunAndroid")
             w.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(v: WebView, url: String) { d.isyongjaCharye = false; d.neoki(v) }
@@ -410,7 +516,10 @@ class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예�
         val boil = d.gyeoljeJul.lastOrNull() ?: w   // 새 창이 있으면 그 창을 보임
         (boil.parent as? ViewGroup)?.removeView(boil)
         boil.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, t.dp(900))
+        boil.importantForAccessibility = if (sumgim) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        boil.alpha = if (sumgim) 0.01f else 1f
         t.buchigi(boil)
+        if (sumgim) return
         if (boil !== w) t.danchu("새 창 닫기") { d.gyeoljeDakgi(null) }
         t.danchu("예매 도우미 닫기") { d.dakgi() }
     }
@@ -680,7 +789,7 @@ object HanggongJosa {
         webs.clear()
         eumKkeum(); hwaMyeonPulgi()
         gyeolgwa = mok.sortedWith(compareBy({ it.won }, { it.sigan }))
-        boyeojun = gyeolgwa; ilgeunSu = 0; gyeolgwaTtae = System.currentTimeMillis()
+        boyeojun = pyeonMan(gyeolgwa); ilgeunSu = 0; gyeolgwaTtae = System.currentTimeMillis()
         Girok.namgi("josa_kkeut", mapOf("su" to gyeolgwa.size.toString(), "mot" to mot.joinToString(",")))
         var m = if (gyeolgwa.isEmpty()) "그날 ${chul}에서 ${dochak} 가는 비행기 가운데 인터넷으로 자리가 남은 편을 찾지 못했습니다." else ilgeum("${chul}에서 ${dochak}, ")
         if (mot.isNotEmpty()) m += " ${mot.joinToString(", ")}은 이번에 보지 못했습니다."
@@ -697,17 +806,45 @@ object HanggongJosa {
         return "${h}시" + (if (mi > 0) " ${mi}분" else "")
     }
 
+    /** 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 바라시는 시각(분) — 말씀하신 시각에서 가까운 편부터 */
+    var baram: Int? = null
+    fun siganBun(t: String): Int? {
+        val z = t.replace(" ", "")
+        val m = Regex("([0-9]{1,2})시(([0-9]{1,2})분)?").find(z) ?: return null
+        var h = m.groupValues[1].toInt(); val mi = m.groupValues[3].toIntOrNull() ?: 0
+        if (listOf("오후", "저녁", "밤").any { z.contains(it) } && h < 12) h += 12
+        if (listOf("오전", "새벽", "아침").any { z.contains(it) } && h == 12) h = 0
+        return h * 60 + mi
+    }
+    private fun bun(s: String): Int { val p = s.split(":"); return if (p.size == 2) (p[0].toIntOrNull() ?: 0) * 60 + (p[1].toIntOrNull() ?: 0) else 0 }
+    /** 같은 비행기를 한 줄로(가장 싼 값) — 좌석 종류는 그 다음에 고르심 */
+    fun pyeonMan(l: List<JosaPyeon>): List<JosaPyeon> {
+        val o = l.sortedBy { it.won }.distinctBy { "${it.sigan} ${it.hoesa} ${it.pm}" }
+        val b = baram ?: return o
+        return o.sortedWith(compareBy<JosaPyeon> { kotlin.math.abs(bun(it.sigan) - b) }.thenBy { it.won })
+    }
+    fun seokJong(x: JosaPyeon): List<JosaPyeon> = gyeolgwa.filter { it.sigan == x.sigan && it.hoesa == x.hoesa && it.pm == x.pm }.sortedBy { it.won }.distinctBy { it.unim }
+    /** 찾은 비행기를 고르는 화면으로 */
+    fun pyeonPan() {
+        if (boyeojun.isEmpty()) return
+        val l = boyeojun
+        YemaeDoumi.panYeolgi(YemaeDoumi.GoreugiPan("비행기", "${chul}에서 $dochak 가는 비행기를 골라 주십시오.",
+            l.map { it.hoesa + (if (it.unhang.isEmpty()) "" else "(${it.unhang} 운항)") + " ${siganMal(it.sigan)}, ${wonMal(it.won)}부터" },
+            true, { n -> majimakGoreun = l[n] to System.currentTimeMillis(); YemaeDoumi.pyeonYeolgi(l[n]) }, null))
+    }
+
     /** 지금 좁힌 목록에서 다음 다섯을 읽음 */
     fun ilgeum(meori: String): String {
         if (boyeojun.isEmpty()) return meori + "그 조건에 맞는 편이 없습니다. 전체 다시라고 하시면 모두 다시 읽어 드립니다."
         val si = ilgeunSu
+        if (si == 0) pyeonPan()
         val ggeut = minOf(si + 5, boyeojun.size)
         val hang = (si until ggeut).map { i ->
             val x = boyeojun[i]
-            "${i + 1}번, ${x.hoesa}" + (if (x.unhang.isEmpty()) "" else "(${x.unhang} 운항)") + " ${siganMal(x.sigan)}, " + (if (x.unim.isEmpty()) "" else "${x.unim} ") + wonMal(x.won) + (if (x.seok != null) ", ${x.seok}석" else "") + (if (x.hoesa in hoewonMan) ", 회원만 예매 가능" else "")
+            "${i + 1}번, ${x.hoesa}" + (if (x.unhang.isEmpty()) "" else "(${x.unhang} 운항)") + " ${siganMal(x.sigan)}, " + wonMal(x.won) + "부터" + (if (x.seok != null) ", ${x.seok}석" else "") + (if (x.hoesa in hoewonMan) ", 회원만 예매 가능" else "")
         }
         ilgeunSu = ggeut
-        var m = meori + (if (si == 0) "자리가 남은 편이 ${boyeojun.size}개입니다. 싼 순서로 " else "") + hang.joinToString(". ") + "."
+        var m = meori + (if (si == 0) "자리가 남은 편이 ${boyeojun.size}개입니다. ${if (baram == null) "싼 순서로" else "말씀하신 시각에서 가까운 순서로"} " else "") + hang.joinToString(". ") + "."
         if (ggeut < boyeojun.size) m += " 더 들으시려면 더 알려 줘라고 하십시오."
         if (si == 0) m += " 오전만, 오후만, 대한항공만, 10만 원 아래처럼 좁히실 수 있고, 예매하실 편은 2번으로 예매해 줘, 또는 대한항공 10시 예매해 줘처럼 말씀해 주십시오."
         return m

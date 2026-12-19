@@ -898,6 +898,24 @@ final class MalHagi: ObservableObject {
     private func chajeunGoreugi(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         // 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만(앞서 찾은 목록의 다른 편을 다시 열던 일)
         let yd = YemaeDoumi.shared
+        // 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 하나씩 고르는 화면의 말 — 번호, 이름, 다시, 앞으로, 그만
+        if yd.gandan, yd.pan != nil || !yd.gari.isEmpty {
+            if z.contains("다시") && !z.contains("전체") { dap("", false); yd.dasiDeutgi(); return true }
+            if z.contains("돌아가") || z.contains("이전") || z.contains("뒤로") {
+                if yd.pan != nil ? yd.pan?.dwiro != nil : yd.dwiIt { dap("", false); yd.dwiroGagi() } else { dap("여기가 처음입니다. 번호로 골라 주십시오.", true) }
+                return true
+            }
+            if z.count <= 10, z.contains("그만") || z.contains("예매끝") || z.contains("취소") || z.contains("닫") { dap("", false); yd.geumanDugi(); return true }
+            if let p = yd.pan, !p.mokrok {
+                var t = z
+                for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where t.hasPrefix(h) { t = n + t.dropFirst(2); break }
+                var n: Int? = nil
+                if let r = t.range(of: "^[0-9]{1,2}(번|$)", options: .regularExpression) { n = Int(t[r].replacingOccurrences(of: "번", with: "")) }
+                else if let i = p.gari.firstIndex(where: { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t.contains(w) }) { n = i + 1 }
+                if let n = n, n >= 1, n <= p.gari.count { dap("\(n)번 \(p.gari[n - 1])을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if !z.contains("예매") || z.count <= 6 { dap("알아듣지 못했습니다. " + YemaeDoumi.panMal(p), true); return true }
+            }
+        }
         // 2.504.0 (261213-I114, 이사장님 16시 17분 「1」) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
         if let mg = HanggongJosa.shared.majimakGoreun, Date().timeIntervalSince(mg.ttae) < 1800,
            z.contains("전화"), ["예약센터", "예매", "항공사", "고객센터", "전화로"].contains(where: { z.contains($0) }),
@@ -1000,7 +1018,7 @@ final class MalHagi: ObservableObject {
             // 2.509.0 (261219) 「2번」이 「이번」으로 들려 「이번역은 파스타입니다」라는 가게를 찾던 일 — 목록을 읽어 드린 뒤에는 번호로
             var z = z
             for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where z == h || z.hasPrefix(h + "으로") || z.hasPrefix(h + "예매") || z.hasPrefix(h + "이요") { z = n + z.dropFirst(2); break }
-            if hj.boyeojun.isEmpty { hj.boyeojun = hj.gyeolgwa }
+            if hj.boyeojun.isEmpty { hj.boyeojun = hj.pyeonMan(hj.gyeolgwa) }
             func yeolgi(_ n: Int, _ x: JosaPyeon) {
                 Girok.shared.namgi("josa_goreum", ["n": n, "hoesa": x.hoesa, "sigan": x.sigan])
                 hj.majimakGoreun = (x, Date())
@@ -1008,9 +1026,9 @@ final class MalHagi: ObservableObject {
                 if HanggongJosa.hoewonMan.contains(x.hoesa) {
                     dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기는 회원만 예매할 수 있습니다. 예매 화면을 엽니다. 회원이 아니시면 예약센터에 전화해 줘라고 말씀하십시오.", false)
                 } else {
-                    dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
+                    dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기입니다.", false)
                 }
-                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong, hoesa: x.hoesa, pm: x.pm, unim: x.unim, won: x.won))
+                YemaeDoumi.shared.pyeonYeolgi(x)
             }
             // ①-1 번호(번호가 있으면 번호를 따름)
             if let r = z.range(of: "^[0-9]{1,2}(번)?", options: .regularExpression), !ttanJul.contains(where: { z.contains($0) }) {
@@ -1042,7 +1060,7 @@ final class MalHagi: ObservableObject {
                 if !naeyongMal { return false }
                 var jul = hj.boyeojun
                 var cha = jul.indices.filter { majna(jul[$0]) }
-                if cha.isEmpty { jul = hj.gyeolgwa; cha = jul.indices.filter { majna(jul[$0]) }; if !cha.isEmpty { hj.boyeojun = jul } }
+                if cha.isEmpty { jul = hj.pyeonMan(hj.gyeolgwa); cha = jul.indices.filter { majna(jul[$0]) }; if !cha.isEmpty { hj.boyeojun = jul } }
                 if cha.count == 1 { let i = cha[0]; yeolgi(i + 1, jul[i]); return true }
                 if cha.count > 1 {
                     let mal = cha.prefix(5).map { i in "\(i + 1)번 \(jul[i].hoesa) \(HanggongJosa.siganMal(jul[i].sigan)) \(HanggongJosa.wonMal(jul[i].won))" }.joined(separator: ", ")
@@ -1356,7 +1374,8 @@ final class MalHagi: ObservableObject {
         pyoMajimak = pj
         chulDaean = []   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         let s2 = "\(pj.nal) \(ck)에서 \(pj.dochak) 가는 \(pj.tal == "배편" ? "여객선 표" : pj.tal) 알아봐 줘"
-        YemaeDoumi.shared.saeroDakgi()
+        YemaeDoumi.shared.saeroDakgi(); YemaeDoumi.shared.pan = nil
+        HanggongJosa.shared.baram = pj.tal == "비행기표" ? HanggongJosa.siganBun(pj.nal) : nil
         Girok.shared.namgi("pyo_chul", ["chul": ck, "dochak": pj.dochak, "tal": pj.tal])
         let apMal = ap + "\(pj.chulIreum)에서 \(MalHagi.malEuro(pj.dochakIreum)), \(pj.nalMal)입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = Date()
@@ -3298,15 +3317,15 @@ final class MalHagi: ObservableObject {
             if z.contains("예매"), !z.contains("시"), let r = z.range(of: "[0-9]{1,2}번", options: .regularExpression), let n = Int(z[r].dropLast()) {
                 guard n >= 1, n <= hj.boyeojun.count else { dap("\(n)번은 목록에 없습니다. 1번부터 \(hj.boyeojun.count)번 가운데 말씀해 주십시오.", false); return true }
                 let x = hj.boyeojun[n - 1]
-                dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기 예매 화면을 엽니다.", false)
-                YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: hj.chul, dochakK: "", dochak: hj.dochak, nal: hj.nal, sigan: x.sigan, jong: x.jong, hoesa: x.hoesa, pm: x.pm, unim: x.unim, won: x.won))
+                dap("\(n)번, \(x.hoesa) \(HanggongJosa.siganMal(x.sigan)) 비행기입니다.", false)
+                YemaeDoumi.shared.pyeonYeolgi(x)
                 return true
             }
             if z.contains("더알려") || z.contains("더읽어") || z.contains("다음거") || z.contains("더들려") {
                 dap(hj.ilgeunSu >= hj.boyeojun.count ? "다 읽어 드렸습니다. 전체 다시라고 하시면 처음부터 읽어 드립니다." : hj.ilgeum(meori: ""), false); return true
             }
             if z.contains("전체다시") || z.contains("처음부터") || z.contains("다시읽") {
-                hj.boyeojun = hj.gyeolgwa; hj.ilgeunSu = 0; dap(hj.ilgeum(meori: ""), false); return true
+                hj.boyeojun = hj.pyeonMan(hj.gyeolgwa); hj.ilgeunSu = 0; dap(hj.ilgeum(meori: ""), false); return true
             }
             let hoesaJul: [(String, String)] = [("대한항공", "대한항공"), ("아시아나", "대한항공"), ("대한", "대한항공"), ("제주항공", "제주항공"), ("진에어", "진에어"), ("트리니티", "트리니티항공"), ("티웨이", "트리니티항공"), ("에어부산", "에어부산"), ("에어서울", "에어서울"), ("이스타", "이스타항공"), ("파라타", "파라타항공")]
             let gol = hoesaJul.first { z.contains($0.0) }?.1
@@ -3316,10 +3335,10 @@ final class MalHagi: ObservableObject {
             if let r = z.range(of: "[0-9]+만원?(아래|이하|밑|안쪽|까지|안)", options: .regularExpression) { hando = Int(String(z[r].prefix { $0.isNumber })).map { $0 * 10000 } }
             let pyeonMal = ["만", "편", "거", "것", "비행기"].contains(where: { z.contains($0) })
             if !z.contains("예매"), (gol != nil && z.contains("만")) || ((ojeon || ohu) && pyeonMal) || hando != nil {
-                hj.boyeojun = hj.gyeolgwa.filter { x in
+                hj.boyeojun = hj.pyeonMan(hj.gyeolgwa.filter { x in
                     let h = Int(x.sigan.prefix(2)) ?? 0
                     return (gol == nil || x.hoesa == gol!) && (!ojeon || h < 12) && (!ohu || h >= 12) && (hando == nil || x.won <= hando!)
-                }
+                })
                 hj.ilgeunSu = 0
                 dap(hj.ilgeum(meori: ""), false); return true
             }

@@ -876,6 +876,24 @@ object MalHagi {
     private fun chajeunGoreugi(z: String, dap: (String, Boolean) -> Unit): Boolean {
         // 2.504.0 (261213-A114, 이사장님 16시 9분 「1」, 아이폰과 같음) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만
         val yd = YemaeDoumi
+        // 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 하나씩 고르는 화면의 말(아이폰과 같음) — 번호, 이름, 다시, 앞으로, 그만
+        if (yd.gandan && (yd.pan != null || yd.gari.isNotEmpty())) {
+            val p = yd.pan
+            if (z.contains("다시") && !z.contains("전체")) { dap("", false); yd.dasiDeutgi(); return true }
+            if (z.contains("돌아가") || z.contains("이전") || z.contains("뒤로")) {
+                if (if (p != null) p.dwiro != null else yd.dwiIt) { dap("", false); yd.dwiroGagi() } else dap("여기가 처음입니다. 번호로 골라 주십시오.", true)
+                return true
+            }
+            if (z.length <= 10 && (z.contains("그만") || z.contains("예매끝") || z.contains("취소") || z.contains("닫"))) { dap("", false); yd.geumanDugi(); return true }
+            if (p != null && !p.mokrok) {
+                var t = z
+                for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t.startsWith(h)) { t = n + t.drop(2); break }
+                var n: Int? = Regex("^([0-9]{1,2})(번|$)").find(t)?.groupValues?.get(1)?.toIntOrNull()
+                if (n == null) { val i = p.gari.indexOfFirst { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t.contains(w) }; if (i >= 0) n = i + 1 }
+                if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번 ${p.gari[n - 1]}을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if (!z.contains("예매") || z.length <= 6) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
+            }
+        }
         // 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
         val mg = HanggongJosa.majimakGoreun
         if (mg != null && System.currentTimeMillis() - mg.second < 1800000L && z.contains("전화") && listOf("예약센터", "예매", "항공사", "고객센터", "전화로").any { z.contains(it) }) {
@@ -982,14 +1000,14 @@ object MalHagi {
             // 2.509.0 (261219, 아이폰과 같음) 「2번」이 「이번」으로 들려 가게 이름을 찾던 일 — 목록을 읽어 드린 뒤에는 번호로
             var z = z
             for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (z == h || z.startsWith(h + "으로") || z.startsWith(h + "예매") || z.startsWith(h + "이요")) { z = n + z.drop(2); break }
-            if (hj.boyeojun.isEmpty()) hj.boyeojun = hj.gyeolgwa
+            if (hj.boyeojun.isEmpty()) hj.boyeojun = hj.pyeonMan(hj.gyeolgwa)
             fun yeolgi(n: Int, x: JosaPyeon) {
                 Girok.namgi("josa_goreum", mapOf("n" to n, "hoesa" to x.hoesa, "sigan" to x.sigan))
                 hj.majimakGoreun = x to System.currentTimeMillis()
                 // 2.504.0 (261213-A115) 회원만 되는 곳은 먼저 알리고, 전화로 하는 길을 일러 드림
                 if (x.hoesa in HanggongJosa.hoewonMan) dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기는 회원만 예매할 수 있습니다. 예매 화면을 엽니다. 회원이 아니시면 예약센터에 전화해 줘라고 말씀하십시오.", false)
-                else dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기 예매 화면을 엽니다.", false)
-                YemaeDoumi.sijak(YemaeChapyeon("", hj.chul, "", hj.dochak, hj.nal, x.sigan, 1, x.jong, x.hoesa, x.pm, x.unim, x.won))
+                else dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기입니다.", false)
+                YemaeDoumi.pyeonYeolgi(x)
             }
             // ①-1 번호(번호가 있으면 번호를 따름)
             val bm = Regex("^([0-9]{1,2})(번)?").find(z)
@@ -1022,7 +1040,7 @@ object MalHagi {
                 }
                 var jul = hj.boyeojun
                 var cha = jul.indices.filter { majna(jul[it]) }
-                if (cha.isEmpty()) { jul = hj.gyeolgwa; cha = jul.indices.filter { majna(jul[it]) }; if (cha.isNotEmpty()) hj.boyeojun = jul }
+                if (cha.isEmpty()) { jul = hj.pyeonMan(hj.gyeolgwa); cha = jul.indices.filter { majna(jul[it]) }; if (cha.isNotEmpty()) hj.boyeojun = jul }
                 if (cha.size == 1) { val i = cha[0]; yeolgi(i + 1, jul[i]); return true }
                 if (cha.size > 1) {
                     val mal = cha.take(5).joinToString(", ") { i -> "${i + 1}번 ${jul[i].hoesa} ${hj.siganMal(jul[i].sigan)} ${hj.wonMal(jul[i].won)}" }
@@ -1331,7 +1349,8 @@ object MalHagi {
         pyoMajimak = pj
         chulDaean = emptyList()   // 2.509.0 노선이 있는 구간만 고르므로 다른 터미널로 더 찾지 않음
         val s2 = "${pj.nal} ${ck}에서 ${pj.dochak} 가는 ${if (pj.tal == "배편") "여객선 표" else pj.tal} 알아봐 줘"
-        YemaeDoumi.saeroDakgi()
+        YemaeDoumi.saeroDakgi(); YemaeDoumi.pan = null
+        HanggongJosa.baram = if (pj.tal == "비행기표") HanggongJosa.siganBun(pj.nal) else null
         Girok.namgi("pyo_chul", mapOf("chul" to ck, "dochak" to pj.dochak, "tal" to pj.tal))
         val apMal = ap + "${pj.chulIreum}에서 ${malEuro(pj.dochakIreum)}, ${pj.nalMal}입니다. 이제 좌석이 있는지 확인하겠습니다. "
         pyoSijakTtae = System.currentTimeMillis()
@@ -2551,15 +2570,15 @@ object MalHagi {
                 val n = bm.groupValues[1].toInt()
                 if (n < 1 || n > hj.boyeojun.size) { dap("${n}번은 목록에 없습니다. 1번부터 ${hj.boyeojun.size}번 가운데 말씀해 주십시오.", false); return true }
                 val x = hj.boyeojun[n - 1]
-                dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기 예매 화면을 엽니다.", false)
-                YemaeDoumi.sijak(YemaeChapyeon("", hj.chul, "", hj.dochak, hj.nal, x.sigan, 1, x.jong, x.hoesa, x.pm, x.unim, x.won))
+                dap("${n}번, ${x.hoesa} ${hj.siganMal(x.sigan)} 비행기입니다.", false)
+                YemaeDoumi.pyeonYeolgi(x)
                 return true
             }
             if (listOf("더알려", "더읽어", "다음거", "더들려").any { z.contains(it) }) {
                 dap(if (hj.ilgeunSu >= hj.boyeojun.size) "다 읽어 드렸습니다. 전체 다시라고 하시면 처음부터 읽어 드립니다." else hj.ilgeum(""), false); return true
             }
             if (listOf("전체다시", "처음부터", "다시읽").any { z.contains(it) }) {
-                hj.boyeojun = hj.gyeolgwa; hj.ilgeunSu = 0; dap(hj.ilgeum(""), false); return true
+                hj.boyeojun = hj.pyeonMan(hj.gyeolgwa); hj.ilgeunSu = 0; dap(hj.ilgeum(""), false); return true
             }
             val hoesaJul = listOf("대한항공" to "대한항공", "아시아나" to "대한항공", "대한" to "대한항공", "제주항공" to "제주항공", "진에어" to "진에어", "트리니티" to "트리니티항공", "티웨이" to "트리니티항공", "에어부산" to "에어부산", "에어서울" to "에어서울", "이스타" to "이스타항공", "파라타" to "파라타항공")
             val gol = hoesaJul.firstOrNull { z.contains(it.first) }?.second
@@ -2569,10 +2588,10 @@ object MalHagi {
             val hando = hm?.groupValues?.get(1)?.toIntOrNull()?.let { it * 10000 }
             val pyeonMal = listOf("만", "편", "거", "것", "비행기").any { z.contains(it) }
             if (!z.contains("예매") && ((gol != null && z.contains("만")) || ((ojeon || ohu) && pyeonMal) || hando != null)) {
-                hj.boyeojun = hj.gyeolgwa.filter { x ->
+                hj.boyeojun = hj.pyeonMan(hj.gyeolgwa.filter { x ->
                     val h = x.sigan.take(2).toIntOrNull() ?: 0
                     (gol == null || x.hoesa == gol) && (!ojeon || h < 12) && (!ohu || h >= 12) && (hando == null || x.won <= hando)
-                }
+                })
                 hj.ilgeunSu = 0
                 dap(hj.ilgeum(""), false); return true
             }
