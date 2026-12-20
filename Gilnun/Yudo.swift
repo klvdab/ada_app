@@ -124,7 +124,7 @@ struct YudoView: View {
                 yudo = yu; ev = e1; es = e2
                 var m = "\(y.ireum)역 — "
                 if yu.isEmpty && e1.isEmpty && e2.isEmpty { m += "음성유도기와 승강기 자료가 없습니다." }
-                else { m += "음성유도기 \(yu.count)곳, 엘리베이터 \(e1.count)대, 에스컬레이터 \(e2.count)대. 펼치기를 여시면 다섯 곳씩 읽어 드립니다." }
+                else { m += (yu.isEmpty ? "음성유도기는 자료에 적혀 있지 않습니다. " : "음성유도기 \(yu.count)곳, ") + "엘리베이터 \(e1.count)대, 에스컬레이터 \(e2.count)대. 펼치기를 여시면 다섯 곳씩 읽어 드립니다." }
                 yeokMal = m
                 Girok.shared.namgi("yudo", ["yeok": y.ireum])
                 SoriEngine.shared.mal(m, .jeongbo)

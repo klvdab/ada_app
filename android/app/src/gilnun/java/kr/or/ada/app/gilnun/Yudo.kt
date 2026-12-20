@@ -151,7 +151,7 @@ class YudoHwamyeon : Hwamyeon("음성유도기와 승강기") {
             yudo = yu; ev = e1; es = e2
             var m = "${y.ireum}역 — "
             m += if (yu.isEmpty() && e1.isEmpty() && e2.isEmpty()) "음성유도기와 승강기 자료가 없습니다."
-                else "음성유도기 ${yu.size}곳, 엘리베이터 ${e1.size}대, 에스컬레이터 ${e2.size}대. 펼치기를 여시면 다섯 곳씩 읽어 드립니다."
+                else (if (yu.isEmpty()) "음성유도기는 자료에 적혀 있지 않습니다. " else "음성유도기 ${yu.size}곳, ") + "엘리베이터 ${e1.size}대, 에스컬레이터 ${e2.size}대. 펼치기를 여시면 다섯 곳씩 읽어 드립니다."
             yeokMal = m
             Girok.namgi("yudo", mapOf("yeok" to y.ireum))
             Sori.mal(m, MalGeup.JEONGBO)
