@@ -31,9 +31,10 @@ object SaramGamji : KameraNunBupum {
 
     private val main = Handler(Looper.getMainLooper())
     private var tamji: PoseDetector? = null
-    @Volatile private var sijya = 63.0   // 카메라 가로(누운 쪽) 시야 도
     // 아래는 화면 줄에서만
     private var malT = 0L
+    private val georiJul = ArrayList<Triple<Long, Double, Int>>()
+    private var dagaomT = 0L
     private var majimakMal = ""
     private var boim = false
     private var eopT = 0L
@@ -62,12 +63,12 @@ object SaramGamji : KameraNunBupum {
 
     fun kyeogi(a: GilnunActivity? = null) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
+        BogiNun.hollo()
         if (kyeojim) return
         Kamera.heorak(t, this, "사람 감지를") { sijak(t) }
     }
 
     private fun sijak(t: GilnunActivity) {
-        sijya = Kamera.garoSijya(t)
         val d = tamji ?: PoseDetection.getClient(
             PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build()
         ).also { tamji = it }
@@ -78,7 +79,7 @@ object SaramGamji : KameraNunBupum {
                 boim = false; eopMal = true; majimakMal = ""; georiNow = 99.0
                 saeT = System.currentTimeMillis()
                 sangtae = "사람을 살피는 중입니다."
-                mal("사람 감지를 시작합니다. 폰을 가슴 앞에 세워 들고 걸으십시오.", sseuGi = true)
+                if (!BogiNun.kyeojim) mal("사람 감지를 시작합니다. 폰을 가슴 앞에 세워 들고 걸으십시오.", sseuGi = true)
                 Girok.namgi("saram", mapOf("kyeogi" to true))
                 main.removeCallbacks(sigye)
                 main.postDelayed(sigye, 10000)
@@ -104,6 +105,7 @@ object SaramGamji : KameraNunBupum {
 
     /** 10분 동안 사람을 한 번도 못 보면 카메라를 끔(배터리) */
     private fun salpigi() {
+        if (BogiNun.kyeojim) return
         if (!kyeojim || System.currentTimeMillis() - saeT <= 600000) return
         kkeugi(false)
         mal("10분 동안 사람이 보이지 않아 카메라를 껐습니다.", sseuGi = true)
@@ -128,8 +130,10 @@ object SaramGamji : KameraNunBupum {
         val lh = jeom(PoseLandmark.LEFT_HIP)
         val rh = jeom(PoseLandmark.RIGHT_HIP)
         // 세운 폰 기준 시야 — 세로 시야는 카메라 가로 시야, 가로 시야는 비율로 좁힘(아이폰과 같음)
-        val seroRad = sijya * PI / 180
-        val garoRad = 2 * atan(tan(seroRad / 2) * (w / max(1.0, h)))
+        // 2.511.0 눕혀 드시거나 보는 넓이를 바꾸셔도 맞게 — 긴 쪽 시야에서 셈
+        val ginRad = Kamera.jigeumSijya() * PI / 180
+        val seroRad = if (h >= w) ginRad else 2 * atan(tan(ginRad / 2) * (h / max(1.0, w)))
+        val garoRad = if (h >= w) 2 * atan(tan(ginRad / 2) * (w / max(1.0, h))) else ginRad
         val fy = (h / 2) / tan(seroRad / 2)
         val fx = (w / 2) / tan(garoRad / 2)
         var d: Double? = null
@@ -184,6 +188,14 @@ object SaramGamji : KameraNunBupum {
         georiNow = ga.first
         ttakMatchum(ga.first)
         boim = true
+        // 2.511.0 다가옴 — 12시 방향 사람까지의 거리가 1초 사이에 3분의 1 넘게 줄면 바로(4초에 한 번까지, 아이폰과 같음)
+        georiJul.add(Triple(now, ga.first, si)); georiJul.removeAll { now - it.first > 1200 }
+        val ye = georiJul.first()
+        if (si == 12 && ga.first <= 5 && ye.third == 12 && now - ye.first >= 700 && ga.first <= ye.second * 0.67 && now - dagaomT > 4000) {
+            dagaomT = now; malT = now; eopMal = false
+            mal("12시 방향 사람이 다가옵니다.", jong = NunJong.WIHEOM)
+            return
+        }
         val teok = if (georeum <= 1) 1 else if (georeum <= 3) 3 else if (georeum <= 5) 5 else 9
         val gyeol = "${minOf(su, 2)}|$si|$teok"   // 사람 수(한 명·여럿), 시계 방향, 걸음 문턱
         if (gyeol != majimakMal && now - malT >= 3000) {
@@ -208,7 +220,7 @@ object SaramGamji : KameraNunBupum {
         ttakGan = 0
     }
 
-    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) = KameraNun.mal(t, g, sseuGi)
+    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false, jong: NunJong = NunJong.SARAM) = NunMal.deo(t, jong, g, sseuGi)   // 2.511.0 눈의 입은 하나
 }
 
 /** 사람 감지 화면 — 둘러보기 탭 */

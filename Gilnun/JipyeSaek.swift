@@ -8,18 +8,15 @@ import AVFoundation
 import Vision
 import UIKit
 
-final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class JipyeSaek: NSObject, ObservableObject {
     static let shared = JipyeSaek()
 
     @Published private(set) var kyeojim = false
     @Published private(set) var sangtae = ""
     @Published private(set) var majimak = ""   // 방금 알린 것(다시 듣기용)
 
-    private let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.jipyesaek")
-    private var junbiDoem = false
     // 아래는 jul 에서만
-    private var boT = Date.distantPast
     private var ingneun = false
     private var beon = 0
     private var apDon = ""                      // 앞 장에서 읽은 지폐(두 장 잇달아 같아야 알림)
@@ -36,6 +33,7 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
     // MARK: 켜기·끄기
 
     func kyeogi() {
+        KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
@@ -53,43 +51,24 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            self.apDon = ""
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.apSaek = ""; self.malSaek = ""
-                self.saeT = Date()
-                self.sangtae = "살피는 중입니다."
-                UIApplication.shared.isIdleTimerDisabled = true
-                self.mal("지폐와 색깔 알아보기를 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건, 지폐에 한 뼘쯤 떨어뜨려 대 주십시오.", sseuGi: true)
-                Girok.shared.namgi("jipyesaek", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
-            }
+        KameraNunIl.jariBiugi("jipye")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        jul.async { self.apDon = "" }
+        Nun.shared.deul("jipye", gan: 0.5, gakkai: true, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.apSaek = ""; self.malSaek = ""
+            self.saeT = Date()
+            self.sangtae = "살피는 중입니다."
+            UIApplication.shared.isIdleTimerDisabled = true
+            if !BogiNun.shared.kyeojim { self.mal("지폐와 색깔 알아보기를 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건, 지폐에 한 뼘쯤 떨어뜨려 대 주십시오.", sseuGi: true) }
+            Girok.shared.namgi("jipyesaek", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("jipye")
         sigye?.invalidate(); sigye = nil
         guard kyeojim else { return }
         kyeojim = false
@@ -105,45 +84,23 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
 
     /// 5분 동안 새로 알린 것이 없으면 카메라를 끔(배터리)
     private func salpigi() {
-        guard kyeojim, Date().timeIntervalSince(saeT) > 300 else { return }
+        guard kyeojim, !BogiNun.shared.kyeojim, Date().timeIntervalSince(saeT) > 300 else { return }
         kkeugi(malHagi: false)
         mal("5분 동안 새로 알려 드릴 것이 없어 카메라를 껐습니다.", sseuGi: true)
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .high
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        if (try? k.lockForConfiguration()) != nil {
-            if k.isFocusModeSupported(.continuousAutoFocus) { k.focusMode = .continuousAutoFocus }
-            if k.isAutoFocusRangeRestrictionSupported { k.autoFocusRangeRestriction = .near }
-            k.unlockForConfiguration()
-        }
-        let op = AVCaptureVideoDataOutput()
-        op.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]   // 색 셈을 위해
-        op.alwaysDiscardsLateVideoFrames = true
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setSampleBufferDelegate(self, queue: jul)
-        return true
-    }
-
     // MARK: 한 장마다(jul) — 0.5초에 한 번 색, 1초에 한 번 지폐
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let now = Date()
-        guard now.timeIntervalSince(boT) >= 0.5, !ingneun, let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        boT = now
+    private func jang(_ j: NunJang) {
+        guard !ingneun else { return }
+        let px = j.px
         ingneun = true
         defer { ingneun = false }
         beon += 1
         let saek = JipyeSaek.saekSem(px)
         var don: String? = nil
         if beon % 2 == 0 {
-            let (juldeul, _) = GeulIlgi.ilgi(px, .right)
+            let (juldeul, _) = GeulIlgi.ilgi(px, j.bang)
             // 2.504.0 카드가 먼저(카드 번호의 숫자를 지폐로 잘못 읽지 않게) — 카드는 「카드:」를 붙여 넘김
             let d = JipyeSaek.kadeuGalla(juldeul).map { "카드:" + $0 } ?? JipyeSaek.jipyeGalla(juldeul)
             // 두 번 잇달아 같은 지폐로 읽혀야 알림(가격표 숫자 헛읽기 줄이기)
@@ -154,6 +111,25 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
     }
 
     // MARK: 알리기(메인)
+
+    /// 2.511.0 함께 볼 때 — 글자 읽기가 이미 읽은 글로 지폐·카드를 가름(두 번 잇달아 같을 때만). 지폐·카드면 참(그 글을 또 읽지 않게)
+    private var hamkkeAp = ""
+    func geulBatgi(_ juldeul: [String]) -> Bool {
+        guard !kyeojim, BogiNun.shared.gwansim == .modu else { return false }
+        let t = juldeul.joined().replacingOccurrences(of: " ", with: "").uppercased()
+        // 가격표의 「1,000원」을 지폐라 하지 않게 「한국은행」이 함께 보일 때만
+        let d = JipyeSaek.kadeuGalla(juldeul).map { "카드:" + $0 } ?? (t.contains("한국은행") ? JipyeSaek.jipyeGalla(juldeul) : nil)
+        defer { hamkkeAp = d ?? "" }
+        guard let g = d, g == hamkkeAp else { return false }
+        let now = Date()
+        if let x = donT[g], now.timeIntervalSince(x) < 10 { return true }
+        donT[g] = now
+        SoriEngine.shared.sori(.hwaksin)
+        let m = g.hasPrefix("카드:") ? String(g.dropFirst(3)) + "입니다." : g + " 지폐입니다."
+        majimak = m
+        if Seoljeong.shared.kameraMal { NunMal.shared.deo(m, .don) }
+        return true
+    }
 
     private func allida(_ saek: (String, Bool)?, _ don: String?) {
         guard kyeojim else { return }
@@ -166,7 +142,7 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
                 SoriEngine.shared.sori(.hwaksin)
                 let m = d.hasPrefix("카드:") ? String(d.dropFirst(3)) + "입니다." : d + " 지폐입니다."
                 majimak = m; sangtae = m
-                mal(m, .annae)   // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자와 확신음으로만
+                mal(m, .annae, jong: .don)   // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자와 확신음으로만
                 Girok.shared.namgi("jipyesaek", ["jipye": d.hasPrefix("카드:") ? "kadeu" : d])
                 return
             }
@@ -194,9 +170,9 @@ final class JipyeSaek: NSObject, ObservableObject, AVCaptureVideoDataOutputSampl
         mal(m, .annae)   // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 따름
     }
 
-    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
+    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false, jong: NunHubo.Jong = .saek) {
         if !Seoljeong.shared.kameraMal && !sseuGi { return }
-        SoriEngine.shared.mal(t, g)
+        NunMal.shared.deo(t, jong, g, sseuGi: sseuGi)   // 2.511.0 눈의 입은 하나
     }
 
     // MARK: 카드 가르기 — 2.504.0 (이사장님 2026-12-12 12시 13분 「1」) 지갑 속 카드가 무엇인지만(번호·날짜는 읽지도 말하지도 않음)
@@ -360,6 +336,6 @@ struct JipyeSaekView: View {
             g.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { g.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { g.kkeugi(malHagi: false) } }
     }
 }

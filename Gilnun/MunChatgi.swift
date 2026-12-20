@@ -106,15 +106,7 @@ final class MunChatgi: NSObject, ObservableObject, ARSessionDelegate {
 
     private func sijak(_ e: String) {
         eodiseo = e
-        GeulIlgi.shared.kkeugi(malHagi: false)   // 2.16.0 카메라는 한 곳만
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)   // 2.18.0
-        SangpumIlgi.shared.kkeugi(malHagi: false)  // 2.20.0
-        JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        QrEngine.shared.kkeugi(malHagi: false)
+        KameraNunIl.jariBiugi("mun")   // 2.511.0 카메라는 한 곳만
         jjikgiNow = (e == "jjikgi")
         if gidae == nil && !jjikgiNow, let w = WichiEngine.shared.jigeum, let h = NaeMun.shared.geulMun(w.lat, w.lon, 40) {
             gidae = (h.ireum, h.geul ?? [])

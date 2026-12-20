@@ -51,6 +51,7 @@ object JipyeSaek : KameraNunBupum {
 
     fun kyeogi(a: GilnunActivity? = null, bogi: PreviewView? = null) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
+        BogiNun.hollo()
         if (kyeojim) { if (bogi != null) Kamera.bogiDalgi(bogi); return }
         Kamera.heorak(t, this, "지폐와 색깔 알아보기를") { sijak(t, bogi) }
     }
@@ -65,7 +66,7 @@ object JipyeSaek : KameraNunBupum {
                 malSaek = ""
                 saeT = System.currentTimeMillis()
                 sangtae = "살피는 중입니다."
-                mal("지폐와 색깔 알아보기를 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건, 지폐에 한 뼘쯤 떨어뜨려 대 주십시오.", sseuGi = true)
+                if (!BogiNun.kyeojim) mal("지폐와 색깔 알아보기를 시작합니다. 폰 뒤쪽 카메라를 옷이나 물건, 지폐에 한 뼘쯤 떨어뜨려 대 주십시오.", sseuGi = true)
                 Girok.namgi("jipyesaek", mapOf("kyeogi" to true))
                 main.removeCallbacks(sigye)
                 main.postDelayed(sigye, 10000)
@@ -91,6 +92,7 @@ object JipyeSaek : KameraNunBupum {
 
     /** 5분 동안 새로 알린 것이 없으면 카메라를 끔(배터리) */
     private fun salpigi() {
+        if (BogiNun.kyeojim) return
         if (!kyeojim || System.currentTimeMillis() - saeT <= 300000) return
         kkeugi(false)
         mal("5분 동안 새로 알려 드릴 것이 없어 카메라를 껐습니다.", sseuGi = true)
@@ -119,6 +121,27 @@ object JipyeSaek : KameraNunBupum {
 
     // MARK: 알리기(화면 줄)
 
+    /** 2.511.0 함께 볼 때 — 글자 읽기가 읽은 글로 지폐·카드를 가름(두 번 잇달아 같을 때만, 아이폰과 같음) */
+    private var hamkkeAp = ""
+    fun geulBatgi(juldeul: List<String>): Boolean {
+        if (kyeojim || BogiNun.gwansim != BogiNun.Gwansim.MODU) return false
+        val t = juldeul.joinToString("").replace(" ", "")
+        // 가격표의 「1,000원」을 지폐라 하지 않게 「한국은행」이 함께 보일 때만
+        val d = kadeuGalla(juldeul)?.let { "카드:$it" } ?: if (t.contains("한국은행")) jipyeGalla(juldeul) else null
+        val ap = hamkkeAp
+        hamkkeAp = d ?: ""
+        if (d == null || d != ap) return false
+        val now = System.currentTimeMillis()
+        val x = donT[d]
+        if (x != null && now - x < 10000) return true
+        donT[d] = now
+        Eum.naegi(EumJong.HWAKSIN)
+        val m = if (d.startsWith("카드:")) d.removePrefix("카드:") + "입니다." else "$d 지폐입니다."
+        majimak = m
+        NunMal.deo(m, NunJong.DON)
+        return true
+    }
+
     private fun allida(saek: Pair<String, Boolean>?, don: String?) {
         if (!kyeojim) return
         val now = System.currentTimeMillis()
@@ -132,7 +155,7 @@ object JipyeSaek : KameraNunBupum {
                 val m = if (don.startsWith("카드:")) don.removePrefix("카드:") + "입니다." else "$don 지폐입니다."
                 majimak = m
                 sangtae = m
-                mal(m, MalGeup.ANNAE)   // 2.88.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자와 확신음으로만
+                mal(m, MalGeup.ANNAE, jong = NunJong.DON)   // 2.88.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자와 확신음으로만
                 Girok.namgi("jipyesaek", mapOf("jipye" to (if (don.startsWith("카드:")) "kadeu" else don)))
                 byeonhwa?.invoke()
                 return
@@ -163,7 +186,7 @@ object JipyeSaek : KameraNunBupum {
         byeonhwa?.invoke()
     }
 
-    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) = KameraNun.mal(t, g, sseuGi)
+    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false, jong: NunJong = NunJong.SAEK) = NunMal.deo(t, jong, g, sseuGi)   // 2.511.0 눈의 입은 하나
 
     // MARK: 지폐 가르기 — 지폐에 적힌 숫자·글자로(오만 원을 만 원보다, 오천 원을 천 원보다 먼저 봄)
 

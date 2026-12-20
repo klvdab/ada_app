@@ -15,43 +15,6 @@ final class Sangtae: ObservableObject {
 static let shared = Sangtae()
 
 @Published var bimilOK = false
-#if AIGR_KIT
-static let KIT = true
-#else
-static let KIT = false
-#endif
-/// 길눈 안에서는 비밀번호 없이 폰 안 기능을 씀. 서버 해설은 bimilOK 일 때만
-var sseulSu: Bool { Sangtae.KIT || bimilOK }
-/// 길눈에서 이 화면을 여심 — 카메라를 켜고, 말로 시키신 일이 있으면 바로
-func gilnunSijak() {
-cheoeum()
-kameraJunbi()
-#if AIGR_KIT
-let il = AngyeongMyeong.cheotIl; AngyeongMyeong.cheotIl = nil
-DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-switch il {
-case "chaek": self.chaekBakkugi(true)
-case "bogi": if !self.bogiKyeojim { self.bogiBakkugi(true) }
-default: break
-}
-}
-#endif
-}
-/// 화면을 떠나심 — 켜 둔 것을 모두 끄고 카메라와 마이크를 길눈에 돌려줌
-func gilnunKkeut() {
-if bogiKyeojim { bogiBakkugi(false, malHagi: false) }
-geulKyeojim = false; Jeukssi.shared.geulKyeojim = false
-saramKyeojim = false; Jeukssi.shared.saramKyeojim = false
-if KameraNun.shared.il != nil { KameraNun.shared.kkeugi(malHagi: false) }
-if jadong { jadong = false; jadongT?.invalidate(); jadongT = nil }
-gidarim?.invalidate(); gidarim = nil
-if malKyeojim { MalDeutgi.shared.kkeugi(); malKyeojim = false }
-jaewonMatchugi(); hwamyeonKkeumMakgi()
-Kamera.shared.kkeugi()
-#if AIGR_KIT
-AngyeongMyeong.maikBilrigi?(false)
-#endif
-}
 @Published var allimGeul = ""
 @Published var haeseol = "아직 해설이 없습니다."
 @Published var majimak: String? = nil
@@ -391,7 +354,7 @@ allim(m ?? "저절로 찍기를 멈췄습니다.")
 // MARK: 말로 찍기
 
 func malKyeogi() {
-guard sseulSu else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
+guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
 MalDeutgi.heorak { ok in
 guard ok else {
 self.maikMakhim = true
@@ -400,9 +363,6 @@ Girok.shared.namgi("mal_heorak_eopseum")
 return
 }
 self.maikMakhim = false
-#if AIGR_KIT
-AngyeongMyeong.maikBilrigi?(true)
-#endif
 guard MalDeutgi.shared.kyeogi() else {
 self.allim("말 듣기를 켜지 못했습니다. 잠시 뒤 다시 눌러 주십시오.")
 return
@@ -415,9 +375,6 @@ self.allim("말로 찍기를 켰습니다. 한 장 찍기는 읽어, 읽어줘, 
 
 func malKkeugi(_ m: String? = nil) {
 MalDeutgi.shared.kkeugi()
-#if AIGR_KIT
-AngyeongMyeong.maikBilrigi?(false)
-#endif
 malKyeojim = false
 Girok.shared.namgi("mal_kkeugi")
 allim(m ?? "말로 찍기를 껐습니다.")
@@ -555,7 +512,7 @@ allim("\(e.ireum) 님 얼굴을 지웠습니다.")
 // MARK: 보는 대로 읽기 (0.2.0)
 
 func bogiBakkugi(_ on: Bool, malHagi: Bool = true) {
-guard sseulSu else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
+guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
 if malHagi { angyeongBogiKyeom = false }   // 손이나 말로 직접 켜고 끄시면 그 뜻대로 둠
 bogiKyeojim = on
 Girok.shared.namgi("bogi", ["on": on])
@@ -596,7 +553,7 @@ UIApplication.shared.isIdleTimerDisabled = jadong || geulKyeojim || saramKyeojim
 
 /// 카메라 눈 켜기 — 보는 대로 읽기·글자 바로 읽기·사람 알림은 끄고(말이 겹치지 않게), 문 찾기면 저절로 찍기도 멈춤
 func nunKyeogi(_ i: KameraIl, chatneun: (String, [String])? = nil) {
-guard sseulSu else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
+guard bimilOK else { allim("시험 비밀번호를 먼저 넣어 주십시오."); return }
 var kkeun: [String] = []
 if bogiKyeojim { bogiKyeojim = false; Bogi.shared.kkeugi(); Jeukssi.shared.bogiHamkke = false; kkeun.append("보는 대로 읽기") }
 if geulKyeojim { geulKyeojim = false; Jeukssi.shared.geulKyeojim = false; kkeun.append("글자 바로 읽기") }

@@ -2,9 +2,6 @@
 // 첫 화면은 급한 것부터: 둘레 찾기, 사진 읽어 주기, 안면인식. 나머지는 "가는 김에 펼치기" 안에.
 // 목록은 다섯 개씩, 번호 없이, 나오면 초점을 첫 줄로. 이름을 두드리면 그곳까지 안내, 전화는 같은 줄의 동작(위아래로 쓸기)으로.
 import SwiftUI
-#if ANGYEONG
-import AigrKit   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
-#endif
 import UIKit
 import Vision
 import AVFoundation   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 사진 읽어 주기 카메라 허락 살피기
@@ -23,12 +20,12 @@ enum DulreoHwamyeon: Hashable {
     case masilGo(String)
     case haeseol      // 2.14.0 현장영상해설 받기
     case geulIlgi     // 2.16.0 즉석 글자 읽기(카메라 눈)
-    case angyeong     // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
     case gariki       // 2.17.0 가리키고 말하기(카메라 눈)
     case saram        // 2.18.0 사람 감지(카메라 눈)
     case sangpum      // 2.20.0 상품 바코드 읽기(카메라 눈)
     case jipye        // 2.21.0 지폐와 색깔 알아보기(카메라 눈)
     case bit          // 2.22.0 빛 알아보기(카메라 눈)
+    case nun          // 2.511.0 카메라 눈 — 한 자리에 모음
     case hanmadi      // 2.23.0 인터넷 없이 한마디 설명(카메라 눈)
 }
 
@@ -183,19 +180,13 @@ struct DulreoTab: View {
                     case .masilGo(let id): MasilGoView(id: id)
                     case .haeseol: HaeseolView()
                     case .geulIlgi: GeulIlgiView()
-                    case .angyeong:
-                        #if ANGYEONG
-                        AngyeongHwamyeon().navigationTitle("AI 안경").navigationBarTitleDisplayMode(.inline)
-                            .onAppear { AngyeongMyeong.maikBilrigi = { on in DispatchQueue.main.async { MalHagi.shared.maikBilrim(on) } } }
-                        #else
-                        EmptyView()
-                        #endif
                     case .gariki: GarikiIlgiView()
                     case .saram: SaramGamjiView()
                     case .sangpum: SangpumIlgiView()
                     case .jipye: JipyeSaekView()
                     case .bit: BitAlgiView()
                     case .hanmadi: HanmadiView()
+                    case .nun: BogiView()
                     }
                 }
         }
@@ -212,25 +203,8 @@ struct DulreoCheot: View {
                     .accessibilityFocused($chojeom)
                 NavigationLink(value: DulreoHwamyeon.sajin) { Text("사진 읽어 주기") }
                     .buttonStyle(KeunDanchu())
-                #if ANGYEONG
-                NavigationLink(value: DulreoHwamyeon.angyeong) { Text("AI 안경 — 보는 대로 읽기, 카메라가 향한 곳의 글자와 사람을 저절로 알려 드립니다") }   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
-                    .buttonStyle(KeunDanchu())
-                #endif
-                NavigationLink(value: DulreoHwamyeon.geulIlgi) { Text("즉석 글자 읽기 — 카메라를 대면 글자를 곧바로 읽어 드립니다") }   // 2.16.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.gariki) { Text("가리키고 말하기 — 손가락으로 가리킨 단추의 글자를 읽어 드립니다") }   // 2.17.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.saram) { Text("사람 감지 — 앞의 사람을 방향과 걸음 수로 알려 드립니다") }   // 2.18.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.sangpum) { Text("상품 바코드 읽기 — 상품을 카메라에 돌려 대면 이름을 읽어 드립니다") }   // 2.20.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.jipye) { Text("지폐와 색깔 알아보기 — 옷과 물건의 색, 지폐가 얼마짜리인지 알려 드립니다") }   // 2.21.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.bit) { Text("빛 알아보기 — 불이 켜졌는지, 창이 어느 쪽인지 소리 높낮이로 알려 드립니다") }   // 2.22.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.hanmadi) { Text("한마디 설명 — 인터넷 없이 카메라 앞을 한마디로 알려 드립니다") }   // 2.23.0
-                    .buttonStyle(KeunDanchu())
-                NavigationLink(value: DulreoHwamyeon.anmyeon) { Text("안면인식 — 카메라 앞의 사람을 알려 드립니다") }
+                // 2.511.0 (261220, 이사장님 11시 50분 「각종 기능들을 다 모아서 서로 상반돼는 부분이 없도록」) 카메라 기능은 모두 이 안에
+                NavigationLink(value: DulreoHwamyeon.nun) { Text("카메라 눈 — 카메라를 대면 글자, 사람, 지폐, 상품을 보는 대로 알려 드립니다") }
                     .buttonStyle(KeunDanchu())
                 // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 현장영상해설 받기 줄을 둘러보기 첫 화면에서 감춤 —
                 //   화면(HaeseolView)은 지우지 않고 그대로 둠. 말로 「현장영상해설 받고 싶어」는 영상통화서비스로 현장영상해설사에게 요청함(MalHagi)

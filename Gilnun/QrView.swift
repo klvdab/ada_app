@@ -3,9 +3,10 @@
 //          카메라 사진은 어디로도 보내지 않습니다. 화면을 떠나면 카메라는 저절로 꺼집니다.
 import SwiftUI
 import AVFoundation
+import Vision
 import UIKit
 
-final class QrEngine: NSObject, ObservableObject, AVCaptureMetadataOutputObjectsDelegate {
+final class QrEngine: NSObject, ObservableObject {
     static let shared = QrEngine()
 
     @Published var kyeojim = false
@@ -14,13 +15,12 @@ final class QrEngine: NSObject, ObservableObject, AVCaptureMetadataOutputObjects
     @Published var seolmyeong = ""           // 무엇으로 가는 QR인지 한 줄
     @Published var jigeumMal = "카메라가 꺼져 있습니다."
 
-    let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.qr")
-    private var junbiDoem = false
     private var majimakChajeum = Date()
     private var sigye: Timer?
 
     func kyeogi() {
+        KameraNunIl.hollo()
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
@@ -35,41 +35,23 @@ final class QrEngine: NSObject, ObservableObject, AVCaptureMetadataOutputObjects
     }
 
     private func sijak() {
-        AnmyeonEngine.shared.kkeugi(malHagi: false)   // 카메라는 한 곳만
-        MunChatgi.shared.kkeugi(malHagi: false)       // 2.20.0 다른 카메라 눈도 모두 끔
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.chajeun = nil
-                self.majimakChajeum = Date()
-                self.jigeumMal = "QR을 찾는 중입니다."
-                UIApplication.shared.isIdleTimerDisabled = true
-                SoriEngine.shared.mal("QR 찾기를 시작했습니다. 폰을 가슴 높이로 세워 들고 천천히 움직여 주십시오. QR이 잡히면 삐 소리가 납니다.")
-                Girok.shared.namgi("qr", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.gidarim() }
-            }
+        KameraNunIl.jariBiugi("qr")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        Nun.shared.deul("qr", gan: 0.2, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.chajeun = nil
+            self.majimakChajeum = Date()
+            self.jigeumMal = "QR을 찾는 중입니다."
+            UIApplication.shared.isIdleTimerDisabled = true
+            SoriEngine.shared.mal("QR 찾기를 시작했습니다. 폰을 가슴 높이로 세워 들고 천천히 움직여 주십시오. QR이 잡히면 삐 소리가 납니다.")
+            Girok.shared.namgi("qr", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.gidarim() }
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("qr")
         sigye?.invalidate(); sigye = nil
         guard kyeojim else { return }
         kyeojim = false
@@ -101,26 +83,12 @@ final class QrEngine: NSObject, ObservableObject, AVCaptureMetadataOutputObjects
         }
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .high
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureMetadataOutput()
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setMetadataObjectsDelegate(self, queue: jul)
-        op.metadataObjectTypes = op.availableMetadataObjectTypes.contains(.qr) ? [.qr] : []
-        return true
-    }
-
-    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        guard let q = metadataObjects.compactMap({ $0 as? AVMetadataMachineReadableCodeObject }).first,
-              let t = q.stringValue, !t.isEmpty else { return }
-        let b = q.bounds   // 카메라 기준(가로로 누운) 0~1 — 폰을 세워 들면 가로·세로가 바뀜
-        let x = 1 - b.midY, y = b.midX
+    private func jang(_ j: NunJang) {
+        let r = VNDetectBarcodesRequest()
+        r.symbologies = [.qr]
+        try? VNImageRequestHandler(cvPixelBuffer: j.px, orientation: j.bang, options: [:]).perform([r])
+        guard let q = (r.results ?? []).first(where: { !($0.payloadStringValue ?? "").isEmpty }), let t = q.payloadStringValue else { return }
+        let x = Double(q.boundingBox.midX), y = 1 - Double(q.boundingBox.midY)   // 바로 세운 화면, 왼쪽 위가 0
         DispatchQueue.main.async {
             guard self.kyeojim, self.chajeun == nil else { return }
             self.chajeun = t

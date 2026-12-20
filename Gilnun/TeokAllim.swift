@@ -62,17 +62,7 @@ final class TeokAllim: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        JipyeSaek.shared.kkeugi(malHagi: false)
-        BitAlgi.shared.kkeugi(malHagi: false)
-        Hanmadi.shared.kkeugi(malHagi: false)
+        KameraNunIl.jariBiugi("teok")   // 2.511.0 카메라는 한 곳만
         session.delegate = self
         session.delegateQueue = jul
         let c = ARWorldTrackingConfiguration()

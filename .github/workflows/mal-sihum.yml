@@ -2,7 +2,7 @@
 name: mal-sihum
 on:
   push:
-    paths: ["sihum/mal.txt", "AigrGil/**", "Gilnun/**", ".github/workflows/mal-sihum.yml"]
+    paths: ["sihum/mal.txt", "Gilnun/**", ".github/workflows/mal-sihum.yml"]
   workflow_dispatch:
 permissions:
   contents: read

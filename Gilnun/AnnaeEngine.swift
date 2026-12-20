@@ -163,6 +163,7 @@ final class AnnaeEngine: ObservableObject {
         SinhogiEngine.shared.chatgiKkeugi()
         MunChatgi.shared.kkeugi(malHagi: false)   // 2.15.0 문 찾기도 멈춤
         MunIkkeulgi.shared.meomchugi()            // 2.66.0 문까지 이끌기도 멈춤
+        BogiNun.shared.kkeugi(malHagi: false)     // 2.511.0 카메라 눈(함께 보기)도 멈춤
         GeulIlgi.shared.kkeugi(malHagi: false)    // 2.16.0 즉석 글자 읽기도 멈춤
         GarikiIlgi.shared.kkeugi(malHagi: false)  // 2.17.0 가리키고 말하기도 멈춤
         SaramGamji.shared.kkeugi(malHagi: false)  // 2.18.0 사람 감지도 멈춤

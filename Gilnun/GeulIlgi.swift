@@ -14,16 +14,14 @@ struct GeulJul: Identifiable, Hashable {
     let mal: String
 }
 
-final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class GeulIlgi: NSObject, ObservableObject {
     static let shared = GeulIlgi()
 
     @Published private(set) var kyeojim = false
     @Published private(set) var ilgeun: [GeulJul] = []    // 읽은 줄(새것이 위)
     @Published private(set) var majimak = ""
 
-    private let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.geulilgi")
-    private var junbiDoem = false
     // 아래는 jul 에서만
     private var boT = Date.distantPast
     private var ingneun = false
@@ -203,6 +201,7 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
 
     private var sijakJung = false   // 2.128.0 켜는 중에 화면이 또 켜지 않게
     func kyeogi() {
+        KameraNunIl.hollo()
         guard !kyeojim, !sijakJung else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
@@ -220,45 +219,27 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)   // 2.17.0
-        SaramGamji.shared.kkeugi(malHagi: false)   // 2.18.0
-        SangpumIlgi.shared.kkeugi(malHagi: false)  // 2.20.0
-        JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
+        KameraNunIl.jariBiugi("geul")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         sijakJung = true
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { self.sijakJung = false; SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            self.apJul = []
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.sijakJung = false
-                self.kyeojim = true
-                self.saeT = Date()
-                UIApplication.shared.isIdleTimerDisabled = true
-                if !self.chaAnJung && self.daeumChat == nil { self.mal("글자 읽기를 시작합니다. 폰을 글자 쪽으로 세워 들고 천천히 움직여 주십시오.", sseuGi: true) }
-                self.chaAnJung = false
-                Girok.shared.namgi("geulilgi", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
-                if let dc = self.daeumChat { self.daeumChat = nil; self.chatgiNeoki(dc.0, dc.1, dc.2) }   // 2.128.0 찾는 글자로 바로
-            }
+        jul.async { self.apJul = [] }
+        Nun.shared.deul("geul", gan: 0.5, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { self.sijakJung = false; SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.sijakJung = false
+            self.kyeojim = true
+            self.saeT = Date()
+            UIApplication.shared.isIdleTimerDisabled = true
+            if !self.chaAnJung && self.daeumChat == nil && !BogiNun.shared.kyeojim { self.mal("글자 읽기를 시작합니다. 폰을 글자 쪽으로 세워 들고 천천히 움직여 주십시오.", sseuGi: true) }
+            self.chaAnJung = false
+            Girok.shared.namgi("geulilgi", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
+            if let dc = self.daeumChat { self.daeumChat = nil; self.chatgiNeoki(dc.0, dc.1, dc.2) }   // 2.128.0 찾는 글자로 바로
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("geul")
+        sijakJung = false
         sigye?.invalidate(); sigye = nil
         guard kyeojim else { return }
         if chatneun != nil { chatgiKkeugi(malHagi: false) }   // 2.128.0
@@ -273,40 +254,26 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
 
     /// 3분 동안 새 글이 없으면 카메라를 끔
     private func salpigi() {
-        guard kyeojim, Date().timeIntervalSince(saeT) > 180 else { return }
+        guard kyeojim, !BogiNun.shared.kyeojim, Date().timeIntervalSince(saeT) > 180 else { return }
         let ir = chatneun
         kkeugi(malHagi: false)
         if let ir = ir { mal("3분 동안 \(ir)을 찾지 못해 카메라를 껐습니다.", sseuGi: true); return }   // 2.128.0
         mal("3분 동안 새 글자가 없어 카메라를 껐습니다. 다시 읽으시려면 이어 읽기를 누르십시오.", sseuGi: true)
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .high
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureVideoDataOutput()
-        op.alwaysDiscardsLateVideoFrames = true
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setSampleBufferDelegate(self, queue: jul)
-        return true
-    }
-
     // MARK: 한 장마다(jul) — 1초에 한 번
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+    private func jang(_ j: NunJang) {
         let now = Date()
         // 2.128.0 찾는 글자가 있으면 0.5초마다, 그 글자만
         let ks = chatKeys
-        guard now.timeIntervalSince(boT) >= (ks.isEmpty ? 1 : 0.5), !ingneun, let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard now.timeIntervalSince(boT) >= (ks.isEmpty ? 0.9 : 0.4), !ingneun else { return }
+        let px = j.px
         boT = now
         ingneun = true
         defer { ingneun = false }
         if !ks.isEmpty {
-            let hang = GeulIlgi.ilgiCheol(px, .right, ks.contains { $0.range(of: "[0-9]", options: .regularExpression) != nil } ? .accurate : .fast)
+            let hang = GeulIlgi.ilgiCheol(px, j.bang, ks.contains { $0.range(of: "[0-9]", options: .regularExpression) != nil } ? .accurate : .fast)
             let maj = hang.filter { h in let t = GeulIlgi.ttuk(h.0); return ks.contains { t.contains($0) } }
                           .max { $0.1.height < $1.1.height }
             if let m = maj, chatApBoim {
@@ -320,19 +287,25 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
             chatApBoim = (maj != nil)
             return
         }
-        let (juldeul, jallim) = GeulIlgi.ilgi(px, .right)
+        let (juldeul, jallim) = GeulIlgi.ilgi(px, j.bang)
         // 두 장 잇달아 보인 줄만(헛글 줄이기)
         let keys = juldeul.map { GeulIlgi.ttuk($0) }
         let hwakjeong = zip(juldeul, keys).filter { apJul.contains($0.1) }.map { $0.0 }
         apJul = Set(keys)
-        DispatchQueue.main.async { self.boda(hwakjeong, jallim) }
+        let boineun = Set(keys)
+        DispatchQueue.main.async {
+            // 2.511.0 함께 볼 때는 여기서 읽은 글로 지폐·카드도 알아봄(같은 장면을 두 번 읽지 않게)
+            if BogiNun.shared.kyeojim, JipyeSaek.shared.geulBatgi(juldeul) { return }
+            self.boda(hwakjeong, jallim, boineun)
+        }
     }
 
     // MARK: 알리기(메인)
 
-    private func boda(_ juldeul: [String], _ jallim: String?) {
+    private func boda(_ juldeul: [String], _ jallim: String?, _ boineun: Set<String>) {
         guard kyeojim else { return }
         let now = Date()
+        NunMal.shared.boineunGeul = boineun
         var sae: [String] = []
         for j in juldeul {
             let k = GeulIlgi.ttuk(j)
@@ -357,9 +330,9 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
         }
     }
 
-    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
+    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false, jong: NunHubo.Jong = .geul) {
         if !Seoljeong.shared.kameraMal && !sseuGi { return }   // 카메라 눈 말소리 끔 — 화면 글자로만
-        SoriEngine.shared.mal(t, g)
+        NunMal.shared.deo(t, jong, g, sseuGi: sseuGi)   // 2.511.0 눈의 입은 하나
     }
 
     // MARK: 글자 알아보기(폰 안에서만) — 차 안 간판 알림도 씀
@@ -420,6 +393,7 @@ final class GeulIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSample
 
 struct GeulIlgiView: View {
     @ObservedObject private var g = GeulIlgi.shared
+    @ObservedObject private var b = BogiNun.shared
     @ObservedObject private var s = Seoljeong.shared
     @State private var mokPyeol = false   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16)
     @AccessibilityFocusState private var chojeom: Bool
@@ -461,6 +435,11 @@ struct GeulIlgiView: View {
                     Button("엘리베이터 표지 찾기") { g.chatgiSijak("엘리베이터 표지", ["엘리베이터", "승강기", "ELEVATOR", "LIFT"]) }
                         .buttonStyle(KeunDanchu())
                 }
+                // 2.511.0 책 읽기와 보는 넓이
+                Toggle(isOn: Binding(get: { b.chaek }, set: { b.chaekBakkugi($0) })) { Text("책 읽기 — 끊지 않고 차례로").font(.title3.weight(.semibold)) }
+                    .padding(.horizontal, 4).frame(minHeight: 60)
+                Text("보는 넓이").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                NunNeolbiGoreum()
                 // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 펼치기 이름은 「읽은 글 펼치기」로 고정(읽는 동안 줄 수가 바뀌어 단추 이름이 흔들리던 것) — 펼칠 때 줄 수를 한 번 알림
                 DisclosureGroup("읽은 글 펼치기", isExpanded: $mokPyeol) {
                     Mokrok5(g.ilgeun) { j in Text(j.mal).font(.title3) }
@@ -485,6 +464,6 @@ struct GeulIlgiView: View {
             g.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { g.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { g.kkeugi(malHagi: false) } }
     }
 }

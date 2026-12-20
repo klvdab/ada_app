@@ -8,7 +8,7 @@ import AVFoundation
 import ImageIO
 import UIKit
 
-final class BitAlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class BitAlgi: NSObject, ObservableObject {
     static let shared = BitAlgi()
 
     @Published private(set) var kyeojim = false
@@ -18,11 +18,8 @@ final class BitAlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
         didSet { UserDefaults.standard.set(nopnaji, forKey: "gn.bitNopnaji") }
     }
 
-    private let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.bit")
-    private var junbiDoem = false
     // 아래는 jul 에서만
-    private var boT = Date.distantPast
     // 아래는 메인에서만
     private var girok: [(Date, Double)] = []    // 지난 6초의 밝기
     private var apDangye = ""                    // 앞 장의 밝기 말(두 장 잇달아 같아야 알림)
@@ -38,6 +35,7 @@ final class BitAlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     // MARK: 켜기·끄기
 
     func kyeogi() {
+        KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
@@ -55,42 +53,23 @@ final class BitAlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        JipyeSaek.shared.kkeugi(malHagi: false)
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.girok = []; self.apDangye = ""; self.malDangye = ""
-                self.saeT = Date()
-                self.sangtae = "빛을 살피는 중입니다."
-                UIApplication.shared.isIdleTimerDisabled = true
-                self.mal("빛 알아보기를 시작합니다. 밝을수록 높은 소리가 납니다. 폰을 천천히 돌려 보십시오.", sseuGi: true)
-                Girok.shared.namgi("bit", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
-            }
+        KameraNunIl.jariBiugi("bit")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        Nun.shared.deul("bit", gan: 0.4, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.girok = []; self.apDangye = ""; self.malDangye = ""
+            self.saeT = Date()
+            self.sangtae = "빛을 살피는 중입니다."
+            UIApplication.shared.isIdleTimerDisabled = true
+            self.mal("빛 알아보기를 시작합니다. 밝을수록 높은 소리가 납니다. 폰을 천천히 돌려 보십시오.", sseuGi: true)
+            Girok.shared.namgi("bit", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("bit")
         sigye?.invalidate(); sigye = nil
         player?.stop(); player = nil
         guard kyeojim else { return }
@@ -111,35 +90,11 @@ final class BitAlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
         mal("10분 동안 밝기가 바뀌지 않아 카메라를 껐습니다.", sseuGi: true)
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .medium
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureVideoDataOutput()
-        op.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        op.alwaysDiscardsLateVideoFrames = true
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setSampleBufferDelegate(self, queue: jul)
-        return true
-    }
-
     // MARK: 한 장마다(jul) — 0.4초에 한 번
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let now = Date()
-        guard now.timeIntervalSince(boT) >= 0.4 else { return }
-        boT = now
-        var bv: Double? = nil
-        if let att = CMCopyDictionaryOfAttachments(allocator: nil, target: sampleBuffer, attachmentMode: kCMAttachmentMode_ShouldPropagate) as? [String: Any],
-           let exif = att[kCGImagePropertyExifDictionary as String] as? [String: Any] {
-            bv = (exif[kCGImagePropertyExifBrightnessValue as String] as? NSNumber)?.doubleValue
-        }
+    private func jang(_ j: NunJang) {
         // 밝기 값이 없는 폰이면 점들의 평균 밝기로 어림
-        if bv == nil, let px = CMSampleBufferGetImageBuffer(sampleBuffer) { bv = BitAlgi.jeomBalgi(px) }
+        let bv = j.balgi ?? BitAlgi.jeomBalgi(j.px)
         guard let b = bv else { return }
         DispatchQueue.main.async { self.allida(b) }
     }
@@ -256,6 +211,6 @@ struct BitAlgiView: View {
             g.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { g.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { g.kkeugi(malHagi: false) } }
     }
 }

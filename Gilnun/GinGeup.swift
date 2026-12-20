@@ -595,6 +595,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         if MunChatgi.shared.kyeojim { kkeun.append("mun") }
         if TeokAllim.shared.kyeojim { kkeun.append("teok") }
         if SaramGamji.shared.kyeojim { kkeun.append("saram") }
+        BogiNun.shared.kkeugi(malHagi: false)   // 2.511.0
         MunChatgi.shared.kkeugi(malHagi: false)
         TeokAllim.shared.kkeugi(malHagi: false)
         JipyeSaek.shared.kkeugi(malHagi: false)

@@ -52,6 +52,7 @@ object SangpumIlgi : KameraNunBupum {
 
     fun kyeogi(a: GilnunActivity? = null, bogi: PreviewView? = null) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
+        BogiNun.hollo()
         if (kyeojim) { if (bogi != null) Kamera.bogiDalgi(bogi); return }
         Kamera.heorak(t, this, "상품 바코드 읽기를") { sijak(t, bogi) }
     }
@@ -70,7 +71,7 @@ object SangpumIlgi : KameraNunBupum {
                 dowumT = saeT
                 dowumHam = false
                 sangtae = "바코드를 찾는 중입니다."
-                mal("상품 바코드 읽기를 시작합니다. 폰에서 한 뼘쯤 떨어뜨려 상품을 천천히 돌려 주십시오.", sseuGi = true)
+                if (!BogiNun.kyeojim) mal("상품 바코드 읽기를 시작합니다. 폰에서 한 뼘쯤 떨어뜨려 상품을 천천히 돌려 주십시오.", sseuGi = true)
                 Girok.namgi("sangpum", mapOf("kyeogi" to true))
                 main.removeCallbacks(sigye)
                 main.postDelayed(sigye, 5000)
@@ -97,6 +98,7 @@ object SangpumIlgi : KameraNunBupum {
 
     /** 20초 동안 못 찾으면 찾는 법 한 번(2.59.0부터 되풀이하지 않음), 10분 동안 바코드를 못 찾으면 카메라를 끔(배터리) */
     private fun salpigi() {
+        if (BogiNun.kyeojim) return
         if (!kyeojim) return
         val now = System.currentTimeMillis()
         if (now - saeT > 600000) {
@@ -152,7 +154,7 @@ object SangpumIlgi : KameraNunBupum {
         while (jinan.size > 20) jinan.removeAt(jinan.size - 1)
         sangtae = m
         // 상품 이름은 사람이 기다리는 대답이므로 카메라 눈 말소리를 꺼도 읽어 드림
-        Sori.mal(m, MalGeup.ANNAE)
+        NunMal.deo(m, NunJong.SANGPUM, sseuGi = true)
         byeonhwa?.invoke()
     }
 
@@ -203,7 +205,7 @@ object SangpumIlgi : KameraNunBupum {
         return b.map { ir[it] ?: it.toString() }.joinToString(" ")
     }
 
-    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) = KameraNun.mal(t, g, sseuGi)
+    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false, jong: NunJong = NunJong.SANGPUM) = NunMal.deo(t, jong, g, sseuGi)   // 2.511.0 눈의 입은 하나
 }
 
 /** 상품 바코드 읽기 화면 — 둘러보기 탭 */

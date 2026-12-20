@@ -9,6 +9,7 @@ import Foundation
 enum KameraNunIl {
     /// 켜져 있는 카메라 눈 이름(없으면 nil)
     static func kyeojinIreum() -> String? {
+        if BogiNun.shared.kyeojim { return "카메라 눈" }
         if JipyeSaek.shared.kyeojim { return "지폐와 색깔 알아보기" }
         if GeulIlgi.shared.kyeojim { return "즉석 글자 읽기" }
         if GarikiIlgi.shared.kyeojim { return "가리키고 말하기" }
@@ -25,23 +26,37 @@ enum KameraNunIl {
     @discardableResult
     static func kkeugi() -> String? {
         guard let n = kyeojinIreum() else { return nil }
-        JipyeSaek.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        BitAlgi.shared.kkeugi(malHagi: false)
-        Hanmadi.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
+        jariBiugi("teok")   // 발 앞 계단·턱 알림은 그대로 둠
         Girok.shared.namgi("kameranun_dareunil", ["ireum": n])
         return "\(n)\(MalHagi.eul(n)) 껐습니다."
+    }
+
+    /// 2.511.0 한 가지만 볼 때 — 저를 뺀 나머지를 모두 쉬게 함. 함께 볼 때 켜는 것이면 아무도 끄지 않음
+    static func jariBiugi(_ na: String) {
+        if BogiNun.shared.yeoneunJung { return }
+        BogiNun.shared.kkeugi(malHagi: false)
+        if na != "anmyeon" { AnmyeonEngine.shared.kkeugi(malHagi: false) }
+        if na != "qr" { QrEngine.shared.kkeugi(malHagi: false) }
+        if na != "mun" { MunChatgi.shared.kkeugi(malHagi: false) }
+        if na != "geul" { GeulIlgi.shared.kkeugi(malHagi: false) }
+        if na != "gariki" { GarikiIlgi.shared.kkeugi(malHagi: false) }
+        if na != "saram" { SaramGamji.shared.kkeugi(malHagi: false) }
+        if na != "sangpum" { SangpumIlgi.shared.kkeugi(malHagi: false) }
+        if na != "jipye" { JipyeSaek.shared.kkeugi(malHagi: false) }
+        if na != "bit" { BitAlgi.shared.kkeugi(malHagi: false) }
+        if na != "hanmadi" { Hanmadi.shared.kkeugi(malHagi: false) }
+        if na != "teok" { TeokAllim.shared.kkeugi(malHagi: false) }
+    }
+
+    /// 한 가지만 켜시면 함께 보기는 먼저 끝냄
+    static func hollo() {
+        if BogiNun.shared.kyeojim && !BogiNun.shared.yeoneunJung { BogiNun.shared.kkeugi(malHagi: false) }
     }
 
     /// 카메라 눈을 그대로 둘 말 — 카메라 눈을 여는 말과, 지금 쓰시는 기능을 다루는 말(다시 말해·말 빠르게·말 느리게·말소리 꺼)
     /// z 는 띄어쓰기를 뺀 말
     static func jagiMal(_ z: String) -> Bool {
-        let dareum = ["다시말", "다시들려", "방금", "말빠르", "말느리", "빠르게", "느리게", "말소리", "소리크", "소리작", "크게말", "작게말",
+        let dareum = ["보는대로", "보이는대로", "카메라눈", "책읽기", "넓게봐", "넓게보", "보통으로봐", "보통으로보", "가깝게봐", "가깝게보", "글자만", "사람만", "물건만", "모두봐", "모두보", "다봐", "눈에들어", "다시말", "다시들려", "방금", "말빠르", "말느리", "빠르게", "느리게", "말소리", "소리크", "소리작", "크게말", "작게말",
                       "무슨색", "색깔", "색알려", "색이뭐", "지폐", "얼마짜리", "무슨카드", "어느카드", "카드뭐", "무슨신분증", "바코드", "상품뭐", "무슨상품", "상품이름", "상품읽",
                       "글자읽", "글씨읽", "가리키", "사람있", "사람감지", "앞에사람", "사람찾", "빛알", "밝은쪽", "불켜져",
                       "이게뭐", "이거뭐", "뭐가보여", "무엇이보여", "한마디", "qr", "QR", "큐알", "문찾", "손전등"]

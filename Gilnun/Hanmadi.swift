@@ -7,18 +7,15 @@ import AVFoundation
 import Vision
 import UIKit
 
-final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class Hanmadi: NSObject, ObservableObject {
     static let shared = Hanmadi()
 
     @Published private(set) var kyeojim = false
     @Published private(set) var sangtae = ""
     @Published private(set) var majimak = ""
 
-    private let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.hanmadi")
-    private var junbiDoem = false
     // 아래는 jul 에서만
-    private var boT = Date.distantPast
     private var ingneun = false
     private var apMal = ""                      // 앞 장의 한마디(두 장 잇달아 같아야 알림)
     // 아래는 메인에서만
@@ -30,6 +27,7 @@ final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     // MARK: 켜기·끄기
 
     func kyeogi() {
+        KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
@@ -47,43 +45,24 @@ final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        JipyeSaek.shared.kkeugi(malHagi: false)
-        BitAlgi.shared.kkeugi(malHagi: false)
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            self.apMal = ""
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.malHan = ""
-                self.saeT = Date()
-                self.sangtae = "살피는 중입니다."
-                UIApplication.shared.isIdleTimerDisabled = true
-                self.mal("한마디 설명을 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향해 주십시오.", sseuGi: true)
-                Girok.shared.namgi("hanmadi", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
-            }
+        KameraNunIl.jariBiugi("hanmadi")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        jul.async { self.apMal = "" }
+        Nun.shared.deul("hanmadi", gan: 1, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.malHan = ""
+            self.saeT = Date()
+            self.sangtae = "살피는 중입니다."
+            UIApplication.shared.isIdleTimerDisabled = true
+            if !BogiNun.shared.kyeojim { self.mal("한마디 설명을 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향해 주십시오.", sseuGi: true) }
+            Girok.shared.namgi("hanmadi", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("hanmadi")
         sigye?.invalidate(); sigye = nil
         guard kyeojim else { return }
         kyeojim = false
@@ -99,35 +78,19 @@ final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
 
     /// 5분 동안 새로 알린 것이 없으면 카메라를 끔(배터리)
     private func salpigi() {
-        guard kyeojim, Date().timeIntervalSince(saeT) > 300 else { return }
+        guard kyeojim, !BogiNun.shared.kyeojim, Date().timeIntervalSince(saeT) > 300 else { return }
         kkeugi(malHagi: false)
         mal("5분 동안 새로 알려 드릴 것이 없어 카메라를 껐습니다.", sseuGi: true)
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .high
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureVideoDataOutput()
-        op.alwaysDiscardsLateVideoFrames = true
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setSampleBufferDelegate(self, queue: jul)
-        return true
-    }
-
     // MARK: 한 장마다(jul) — 1초에 한 번
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let now = Date()
-        guard now.timeIntervalSince(boT) >= 1, !ingneun, let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        boT = now
+    private func jang(_ j: NunJang) {
+        guard !ingneun else { return }
+        let px = j.px
         ingneun = true
         defer { ingneun = false }
-        let m = Hanmadi.salpyeoBogi(px)
+        let m = Hanmadi.salpyeoBogi(px, j.bang)
         // 두 장 잇달아 같은 한마디일 때만(흔들려 헛보인 것 줄이기)
         let hwakjeong = (m == apMal) ? m : ""
         apMal = m
@@ -136,11 +99,11 @@ final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
     }
 
     /// 사진 갈래 셋까지 + 사람 수 + 글자 여부를 한마디로
-    static func salpyeoBogi(_ px: CVPixelBuffer) -> String {
+    static func salpyeoBogi(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> String {
         let gal = VNClassifyImageRequest()
         let saram = VNDetectHumanRectanglesRequest()
         let geul = VNDetectTextRectanglesRequest()
-        let h = VNImageRequestHandler(cvPixelBuffer: px, orientation: .right, options: [:])
+        let h = VNImageRequestHandler(cvPixelBuffer: px, orientation: bang, options: [:])
         try? h.perform([gal, saram, geul])
         var ireum: [String] = []
         for o in (gal.results ?? []).sorted(by: { $0.confidence > $1.confidence }) where o.confidence >= 0.35 {
@@ -175,9 +138,9 @@ final class Hanmadi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleB
         mal(majimak, .annae)   // 2.89.0 / 2.59.0 (261017-I43 / 261017-A47, 이사장님 승인 2026-10-17) 카메라 눈 말소리를 끄시면 화면 글자로만
     }
 
-    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
+    private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false, jong: NunHubo.Jong = .hanmadi) {
         if !Seoljeong.shared.kameraMal && !sseuGi { return }
-        SoriEngine.shared.mal(t, g)
+        NunMal.shared.deo(t, jong, g, sseuGi: sseuGi)   // 2.511.0 눈의 입은 하나
     }
 
     /// 애플 사진 갈래 이름을 우리말로 — 여기에 없는 갈래는 말하지 않음(뜻이 넓거나 헷갈리는 것은 일부러 뺌)
@@ -275,6 +238,6 @@ struct HanmadiView: View {
             g.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { g.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { g.kkeugi(malHagi: false) } }
     }
 }

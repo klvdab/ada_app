@@ -51,6 +51,7 @@ object Hanmadi : KameraNunBupum {
 
     fun kyeogi(a: GilnunActivity? = null, bogi: PreviewView? = null) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
+        BogiNun.hollo()
         if (kyeojim) { if (bogi != null) Kamera.bogiDalgi(bogi); return }
         Kamera.heorak(t, this, "한마디 설명을") { sijak(t, bogi) }
     }
@@ -70,7 +71,7 @@ object Hanmadi : KameraNunBupum {
                 malHan = ""
                 saeT = System.currentTimeMillis()
                 sangtae = "살피는 중입니다."
-                mal("한마디 설명을 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향해 주십시오.", sseuGi = true)
+                if (!BogiNun.kyeojim) mal("한마디 설명을 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향해 주십시오.", sseuGi = true)
                 Girok.namgi("hanmadi", mapOf("kyeogi" to true))
                 main.removeCallbacks(sigye)
                 main.postDelayed(sigye, 10000)
@@ -96,6 +97,7 @@ object Hanmadi : KameraNunBupum {
 
     /** 5분 동안 새로 알린 것이 없으면 카메라를 끔(배터리) */
     private fun salpigi() {
+        if (BogiNun.kyeojim) return
         if (!kyeojim || System.currentTimeMillis() - saeT <= 300000) return
         kkeugi(false)
         mal("5분 동안 새로 알려 드릴 것이 없어 카메라를 껐습니다.", sseuGi = true)
@@ -118,6 +120,20 @@ object Hanmadi : KameraNunBupum {
                     apMal = m
                     if (hwakjeong.isNotEmpty()) allida(hwakjeong)
                 }
+            }
+        }
+    }
+
+    /** 2.511.0 「지금 앞에 무엇이」 — 한 장만 보고 (한마디, 읽은 글)을 돌려줌. 결과는 화면 줄 */
+    fun hanBeon(jang: KameraJang, kkeut: (String, List<String>) -> Unit) {
+        val gl = galla ?: ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()).also { galla = it }
+        val eg = eolgul ?: FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST).setMinFaceSize(0.08f).build()).also { eolgul = it }
+        val img = jang.inputImage()
+        gl.process(img).addOnCompleteListener { lt ->
+            val labels: List<ImageLabel> = if (lt.isSuccessful) (lt.result ?: emptyList()) else emptyList()
+            eg.process(img).addOnCompleteListener { ft ->
+                val su = if (ft.isSuccessful) (ft.result?.size ?: 0) else 0
+                GeulIlgi.ilgi(jang) { jul, _ -> kkeut(salpyeoBogi(labels, su, false), jul) }
             }
         }
     }
@@ -165,7 +181,7 @@ object Hanmadi : KameraNunBupum {
         byeonhwa?.invoke()
     }
 
-    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) = KameraNun.mal(t, g, sseuGi)
+    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false, jong: NunJong = NunJong.HANMADI) = NunMal.deo(t, jong, g, sseuGi)   // 2.511.0 눈의 입은 하나
 
     /**
      * 사진 갈래 이름을 우리말로 — 아이폰 표(애플 갈래)를 그대로 싣고(작은 글자, 밑줄은 띄어쓰기로도 찾음),

@@ -241,6 +241,7 @@ object GeulIlgi : KameraNunBupum {
 
     private fun kyeogiSok(a: GilnunActivity?, bogi: PreviewView?, chaAn: Boolean) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
+        BogiNun.hollo()
         if (kyeojim) { if (bogi != null) Kamera.bogiDalgi(bogi); return }
         Kamera.heorak(t, this, "글자 읽기를") { sijak(t, bogi, chaAn) }
     }
@@ -253,7 +254,7 @@ object GeulIlgi : KameraNunBupum {
             if (ok) {
                 kyeojim = true
                 saeT = System.currentTimeMillis()
-                if (!chaAnJung && daeumChat == null) mal("글자 읽기를 시작합니다. 폰을 글자 쪽으로 세워 들고 천천히 움직여 주십시오.", sseuGi = true)
+                if (!chaAnJung && daeumChat == null && !BogiNun.kyeojim) mal("글자 읽기를 시작합니다. 폰을 글자 쪽으로 세워 들고 천천히 움직여 주십시오.", sseuGi = true)
                 Girok.namgi("geulilgi", mapOf("kyeogi" to true, "chaAn" to chaAnJung))
                 main.removeCallbacks(sigye)
                 main.postDelayed(sigye, 10000)
@@ -279,6 +280,7 @@ object GeulIlgi : KameraNunBupum {
 
     /** 3분 동안 새 글이 없으면 카메라를 끔 */
     private fun salpigi() {
+        if (BogiNun.kyeojim) return
         if (!kyeojim || System.currentTimeMillis() - saeT <= 180000) return
         val ir = chatneun
         kkeugi(false)
@@ -295,6 +297,9 @@ object GeulIlgi : KameraNunBupum {
             val keys = juldeul.map { ttuk(it) }
             val hwakjeong = juldeul.filterIndexed { i, _ -> apJul.contains(keys[i]) }
             apJul = keys.toHashSet()
+            NunMal.boineunGeul = apJul
+            // 2.511.0 함께 볼 때는 여기서 읽은 글로 지폐·카드도 알아봄(같은 장면을 두 번 읽지 않게)
+            if (BogiNun.kyeojim && JipyeSaek.geulBatgi(juldeul)) return@ilgiSok
             boda(hwakjeong, jallim)
         }
     }
@@ -330,7 +335,7 @@ object GeulIlgi : KameraNunBupum {
         }
     }
 
-    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) = KameraNun.mal(t, g, sseuGi)
+    private fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false, jong: NunJong = NunJong.GEUL) = NunMal.deo(t, jong, g, sseuGi)   // 2.511.0 눈의 입은 하나
 
     // MARK: 글자 알아보기(폰 안에서만) — 차 안 간판 알림·문 찾기도 씀
 
@@ -449,6 +454,8 @@ class GeulIlgiHwamyeon : KameraHwamyeon("즉석 글자 읽기") {
             t.danchu("화장실 표지 찾기") { g.chatgiSijak(t, "화장실 표지", listOf("화장실", "TOILET", "RESTROOM", "WC")); t.dasiGeurigi() }
             t.danchu("엘리베이터 표지 찾기") { g.chatgiSijak(t, "엘리베이터 표지", listOf("엘리베이터", "승강기", "ELEVATOR", "LIFT")); t.dasiGeurigi() }
         }
+        chaekDanchu(t)    // 2.511.0
+        neolbiDanchu(t)
         lateinit var mb: Button
         mb = t.danchu(mokGeul()) {
             mokPyeol = !mokPyeol

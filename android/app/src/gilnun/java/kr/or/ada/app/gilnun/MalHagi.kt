@@ -2464,6 +2464,7 @@ object MalHagi {
     /** 명령 — 하면 참 */
     private fun myeongryeong(alts: List<String>, z: String, dap: (String, Boolean) -> Unit): Boolean {
         val s = MalSajeon
+        if (BogiNun.malMyeong(hwalseong?.get(), z, dap)) return true   // 2.511.0 카메라 눈 — 함께 보기
         if (doeMal(z, dap)) return true   // 2.83.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
         // 2.92.0 (261109-A80, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」(아이폰 2.128.0과 같음)
         GeulIlgi.chatneunMal(z)?.let { c ->

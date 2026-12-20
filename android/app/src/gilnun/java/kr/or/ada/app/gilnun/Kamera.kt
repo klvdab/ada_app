@@ -201,12 +201,14 @@ object Kamera {
 
     /** 모든 카메라 눈 끄기 — 말로 하기 "그만", 긴급통화가 시작될 때 */
     fun modukkeugi(malHagi: Boolean) {
+        if (BogiNun.kyeojim) BogiNun.kkeugi(malHagi)
         for (b in bupumDeul.toList()) if (b.kyeojim) b.kkeugi(malHagi)
         juin?.let { if (it.kyeojim) it.kkeugi(malHagi) }
     }
 
     /** 2.84.0 (261027-A72, 이사장님 승인 2026-10-27 「1」, 아이폰 2.119.0과 같음) 켜져 있는 카메라 눈 — 다른 일을 시키시면 끌 것들(발 앞 계단·턱 알림은 안전 경고, 안면인식은 따로 열어 쓰므로 뺌) */
     fun dareunIlKkeulBupum(): KameraNunBupum? {
+        if (BogiNun.kyeojim) return BogiNun
         val l = bupumDeul.toList() + listOfNotNull(juin)
         return l.firstOrNull { it.kyeojim && it !== TeokAllim && it !== AnmyeonEngine }
     }
@@ -243,6 +245,7 @@ object Kamera {
         bunseokFn = null
         unbind()
         hwamyeonKeojiAnke(false)
+        bangGamji?.disable()
         main.removeCallbacks(tonghwaSalpim)
     }
 
@@ -304,6 +307,8 @@ object Kamera {
             return
         }
         if (!heorakItda(a)) { dwe(false); return }
+        // 2.511.0 함께 볼 때 — 카메라를 새로 열지 않고 이미 뜬 눈의 장면을 나누어 받음
+        if (BogiNun.yeoneunJung) { BogiNun.ilkkunNeoki(b, ganMs, bunseok); dwe(true); return }
         hanGotman(b)
         unbind()
         juin = b
@@ -315,6 +320,18 @@ object Kamera {
         majimakT = 0L
         noChul = null
         if (sijyaGap < 0) garoSijya(a)
+        banghyang(a)
+        val bk = bakkat
+        if (bk != null) {   // 2.511.0 폰 밖의 눈(원샷·안경)
+            bakkatKyeojim = true
+            bk.kyeogi { ok -> main.post {
+                if (my == sedae && juin === b) {
+                    if (ok) { hwamyeonKeojiAnke(true); gwanchal(); dwe(true) }
+                    else { bakkat = null; bakkatKyeojim = false; Sori.mal("${bk.ireum} 카메라를 열지 못해 폰 카메라로 봅니다."); sijak(a, b, bogi, ganMs, bunseok, dwe) }
+                }
+            } }
+            return
+        }
         val f = try { ProcessCameraProvider.getInstance(a) } catch (e: Exception) { null }
         if (f == null) { silpae(b, my, "provider", dwe); return }
         f.addListener({
@@ -330,6 +347,7 @@ object Kamera {
                          else p.bindToLifecycle(a, CameraSelector.DEFAULT_BACK_CAMERA, ia)
                 bogiUse = pv
                 bunseokUse = ia
+                neolbiJeokyong()
             } catch (e: Exception) {
                 Girok.namgi("kamera_oryu", mapOf("dan" to "bind", "e" to (e.message ?: "")))
                 silpae(b, my, "bind", dwe)
@@ -353,6 +371,7 @@ object Kamera {
     fun kkeugi(b: KameraNunBupum) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { kkeugi(b) }; return }
         if (heorakJuin === b) { heorakDwi = null; heorakJuin = null; heorakSu += 1 }
+        BogiNun.ilkkunPpaegi(b)
         if (juin !== b) return
         noaJugiSok()
     }
@@ -383,6 +402,7 @@ object Kamera {
     val bogiItda: Boolean get() = bogiUse != null
 
     private fun unbind() {
+        if (bakkatKyeojim) { bakkatKyeojim = false; bakkat?.kkeugi() }
         try { saeng?.unbindAll() } catch (e: Exception) {}
         kamera = null
         bogiUse = null
@@ -433,6 +453,65 @@ object Kamera {
             bappeum = false
             Girok.namgi("kamera_oryu", mapOf("dan" to "bunseok", "e" to (e.message ?: "")))
         }
+    }
+
+    // MARK: 2.511.0 폰 밖의 눈 · 보는 넓이 · 들고 계신 방향(아이폰 Nun.swift 와 같음)
+
+    /** 끼운 눈(null 이면 폰 카메라). 다음에 켤 때부터 */
+    var bakkat: NunBakkat? = null
+    private var bakkatKyeojim = false
+    private var bakkatSijya = 0.0
+    /** 폰 밖의 눈이 장면을 넣는 문 — dolim: 바로 세우려면 시계 방향으로 돌릴 도, sijya: 긴 쪽 시야 도 */
+    fun neoki(bm: Bitmap, dolim: Int, sijya: Double) {
+        bunseokJul.execute {
+            val fn = bunseokFn
+            val now = System.currentTimeMillis()
+            if (!bakkatKyeojim || fn == null || (bappeum && now - bappeumT < 8000) || now - majimakT < gan) return@execute
+            bakkatSijya = sijya; majimakT = now; bappeum = true; bappeumT = now
+            try { fn(KameraJang(bm, dolim, now, null) { bappeum = false }) } catch (e: Exception) { bappeum = false }
+        }
+    }
+
+    enum class Neolbi(val ireum: String) { NEOLGE("넓게"), BOTONG("보통"), GAKKAPGE("가깝게") }
+    val neolbi: Neolbi get() = Neolbi.values().firstOrNull { it.name == KameraNun.neolbiGeul } ?: Neolbi.BOTONG
+    fun neolbiBakkugi(n: Neolbi) {
+        val mn = kamera?.cameraInfo?.zoomState?.value?.minZoomRatio
+        if (n == Neolbi.NEOLGE && mn != null && mn >= 0.95f) { Sori.mal("이 폰에서는 더 넓게 볼 수 없습니다. 보통으로 둡니다."); KameraNun.neolbiGeul = Neolbi.BOTONG.name; neolbiJeokyong(); return }
+        KameraNun.neolbiGeul = n.name
+        neolbiJeokyong()
+        Sori.mal("보는 넓이는 ${n.ireum}입니다.")
+        Girok.namgi("nun_neolbi", mapOf("n" to n.name.lowercase()))
+    }
+    @Volatile private var baesu = 1.0
+    private fun neolbiJeokyong() {
+        val k = kamera ?: return
+        val z = k.cameraInfo.zoomState.value
+        val mn = z?.minZoomRatio ?: 1f
+        val mx = z?.maxZoomRatio ?: 1f
+        val b = when (neolbi) { Neolbi.NEOLGE -> maxOf(mn, 0.5f); Neolbi.BOTONG -> 1f; Neolbi.GAKKAPGE -> minOf(mx, 2f) }.coerceIn(minOf(mn, 1f), maxOf(mx, 1f))
+        baesu = b.toDouble()
+        k.cameraControl.setZoomRatio(b)
+    }
+    /** 지금 장면의 긴 쪽 시야 도 — 넓이를 바꾸신 것까지 셈 */
+    fun jigeumSijya(): Double {
+        if (bakkatKyeojim && bakkatSijya > 0) return bakkatSijya
+        val g = if (sijyaGap > 0) sijyaGap else 63.0
+        return 2 * atan(kotlin.math.tan(g * PI / 360) / baesu) * 180 / PI
+    }
+
+    private var bangGamji: android.view.OrientationEventListener? = null
+    /** 폰을 눕혀 드셔도 바로 세운 장면을 받게 */
+    private fun banghyang(a: Context) {
+        if (bangGamji == null) bangGamji = object : android.view.OrientationEventListener(a.applicationContext) {
+            override fun onOrientationChanged(d: Int) {
+                if (d == ORIENTATION_UNKNOWN) return
+                val r = when (d) { in 60..120 -> android.view.Surface.ROTATION_270; in 150..210 -> android.view.Surface.ROTATION_180; in 240..300 -> android.view.Surface.ROTATION_90
+                    in 0..30, in 330..359 -> android.view.Surface.ROTATION_0; else -> return }
+                val u = bunseokUse ?: return
+                if (u.targetRotation != r) u.targetRotation = r
+            }
+        }
+        bangGamji?.enable()
     }
 
     // MARK: 손전등
@@ -541,6 +620,11 @@ object KameraNun {
     var kameraMal: Boolean
         get() = d?.getBoolean("kameraMal", true) ?: true
         set(v) { d?.edit()?.putBoolean("kameraMal", v)?.apply() }
+
+    /** 2.511.0 보는 넓이(Kamera.Neolbi 이름) */
+    var neolbiGeul: String
+        get() = d?.getString("nunNeolbi", "BOTONG") ?: "BOTONG"
+        set(v) { d?.edit()?.putString("nunNeolbi", v)?.apply() }
 
     /** 카메라 눈의 말 — 말소리를 끄셨으면 sseuGi(꼭 할 말)만 */
     fun mal(t: String, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) {
@@ -667,6 +751,7 @@ abstract class KameraHwamyeon(jemok: String) : Hwamyeon(jemok) {
     }
 
     override fun boilttae(t: GilnunActivity) {
+        if (bupum !== BogiNun) BogiNun.hollo()   // 2.511.0 한 가지만 여시면 함께 보기는 먼저 끝냄
         if (jadong && (cheotBoim || sumgyeojim) && !bupum.kyeojim) kyeogi(t)
         cheotBoim = false
         sumgyeojim = false
@@ -689,7 +774,8 @@ abstract class KameraHwamyeon(jemok: String) : Hwamyeon(jemok) {
                     val tteonam = t.isFinishing || t.isDestroyed || t.wiHwamyeon !== this@KameraHwamyeon
                     if (tteonam) {
                         sumgyeojim = true
-                        if (bupum.kyeojim) bupum.kkeugi(false) else Kamera.kkeugi(bupum)
+                        if (BogiNun.kyeojim && bupum !== BogiNun) { }   // 2.511.0 카메라 눈 화면으로 돌아가셨으면 그 안에서 계속 씀
+                        else if (bupum.kyeojim) bupum.kkeugi(false) else Kamera.kkeugi(bupum)
                     }
                 }
             }
@@ -724,6 +810,24 @@ abstract class KameraHwamyeon(jemok: String) : Hwamyeon(jemok) {
             KameraNun.kameraMal = !KameraNun.kameraMal
             b.text = malsoriGeul()
             b.announceForAccessibility(if (KameraNun.kameraMal) "카메라 눈 말소리를 켰습니다." else "카메라 눈 말소리를 껐습니다.")
+        }
+        return b
+    }
+
+    /** 2.511.0 책 읽기 켜기·끄기 */
+    protected fun chaekDanchu(t: GilnunActivity): Button {
+        lateinit var b: Button
+        b = t.danchu(chaekGeul()) { BogiNun.chaekBakkugi(!BogiNun.chaek); b.text = chaekGeul() }
+        return b
+    }
+    protected fun chaekGeul() = "책 읽기, 끊지 않고 차례로 — 지금 " + (if (BogiNun.chaek) "켜짐, 누르면 꺼짐" else "꺼짐, 누르면 켜짐")
+    /** 2.511.0 보는 넓이 — 누를 때마다 보통, 가깝게, 넓게 */
+    protected fun neolbiDanchu(t: GilnunActivity): Button {
+        lateinit var b: Button
+        fun g() = "보는 넓이 — 지금 ${Kamera.neolbi.ireum}, 누르면 바뀜"
+        b = t.danchu(g()) {
+            Kamera.neolbiBakkugi(when (Kamera.neolbi) { Kamera.Neolbi.BOTONG -> Kamera.Neolbi.GAKKAPGE; Kamera.Neolbi.GAKKAPGE -> Kamera.Neolbi.NEOLGE; else -> Kamera.Neolbi.BOTONG })
+            b.text = g()
         }
         return b
     }

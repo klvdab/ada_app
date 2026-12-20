@@ -263,7 +263,7 @@ final class SeoljeongDanyeo: ObservableObject {
         case "dul":
             TabGil.shared.tab = 1
             let h: DulreoHwamyeon? = ["anmyeon": .anmyeon, "sajin": .sajin, "geulIlgi": .geulIlgi, "gariki": .gariki, "saram": .saram, "sangpum": .sangpum,
-                                      "jipye": .jipye, "bit": .bit, "hanmadi": .hanmadi][b[1]]
+                                      "jipye": .jipye, "bit": .bit, "hanmadi": .hanmadi, "nun": .nun][b[1]]
             if let h = h { DulreoGil.shared.path.append(h) }
         case "bang":
             TabGil.shared.tab = 2

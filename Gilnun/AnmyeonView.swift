@@ -15,7 +15,7 @@ struct AnmyeonSaram: Equatable {
     var ireum: String?    // 등록한 사람이면 이름(짐작)
 }
 
-final class AnmyeonEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class AnmyeonEngine: NSObject, ObservableObject {
     static let shared = AnmyeonEngine()
 
     @Published var kyeojim = false
@@ -23,10 +23,7 @@ final class AnmyeonEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     @Published var ireumDeul: [String] = []
     @Published var deungrokJung = false
 
-    let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.anmyeon")
-    private var junbiDoem = false
-    private var majimakBoda = Date.distantPast
     private var majimakMalSigan = Date.distantPast
     private var majimakMal = ""
     private var bonSaram: [AnmyeonSaram] = []
@@ -44,6 +41,7 @@ final class AnmyeonEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     // MARK: 켜고 끄기
 
     func kyeogi() {
+        KameraNunIl.hollo()
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
@@ -59,41 +57,20 @@ final class AnmyeonEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     }
 
     private func sijak() {
-        // 2.20.0 카메라는 한 곳만 — QR 찾기와 다른 카메라 눈을 모두 끔
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        GarikiIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)
-        SangpumIlgi.shared.kkeugi(malHagi: false)
-        JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.majimakMal = ""
-                self.majimakMalSigan = .distantPast
-                UIApplication.shared.isIdleTimerDisabled = true
-                SoriEngine.shared.mal("안면인식을 켰습니다. 폰 뒤쪽 카메라를 앞으로 향해 들어 주십시오.")
-                Girok.shared.namgi("anmyeon", ["kyeogi": true])
-            }
+        KameraNunIl.jariBiugi("anmyeon")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        Nun.shared.deul("anmyeon", gan: 0.5, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.majimakMal = ""
+            self.majimakMalSigan = .distantPast
+            UIApplication.shared.isIdleTimerDisabled = true
+            SoriEngine.shared.mal("안면인식을 켰습니다. 폰 뒤쪽 카메라를 앞으로 향해 들어 주십시오.")
+            Girok.shared.namgi("anmyeon", ["kyeogi": true])
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async {
-            if self.sesyeon.isRunning { self.sesyeon.stopRunning() }
-        }
+        Nun.shared.naga("anmyeon")
         guard kyeojim else { return }
         kyeojim = false
         deungrokJung = false
@@ -102,30 +79,13 @@ final class AnmyeonEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         if malHagi { SoriEngine.shared.mal("안면인식을 껐습니다.", .jeongbo) }
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .vga640x480
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureVideoDataOutput()
-        op.alwaysDiscardsLateVideoFrames = true
-        op.setSampleBufferDelegate(self, queue: jul)
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        return true
-    }
-
     // MARK: 얼굴 보기 — 0.5초에 한 번
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+    private func jang(_ j: NunJang) {
         let now = Date()
-        guard now.timeIntervalSince(majimakBoda) > 0.5,
-              let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        majimakBoda = now
+        let pb = j.px
         // 폰을 세워 든 채 뒤쪽 카메라 — 화면 기준 바로 세움
-        let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .right, options: [:])
+        let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: j.bang, options: [:])
         // 얼굴 자리와 고개 돌림(yaw)은 얼굴 찾기에서, 입 모양은 이목구비 찾기에서
         let eolgul = VNDetectFaceRectanglesRequest()
         do { try handler.perform([eolgul]) } catch { return }
@@ -381,6 +341,6 @@ struct AnmyeonView: View {
         }
         .sokHwamyeon("안면인식")
         .onAppear { chojeom = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { chojeom = true } }   // 2.12.1 매번 첫 줄로
-        .onDisappear { e.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { e.kkeugi(malHagi: false) } }
     }
 }

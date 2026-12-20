@@ -19,9 +19,6 @@
 import Foundation
 import UIKit
 import UserNotifications
-#if ANGYEONG
-import AigrKit   // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」)
-#endif
 import AVFoundation
 import Combine
 import SwiftUI   // 2.7.0 둘러보기 화면 길(NavigationPath)
@@ -853,6 +850,7 @@ final class MalHagi: ObservableObject {
         if let y = YeojeongEngine.shared.jigeum, y.danggye != .dochak { return true }
         if JeomEngine.shared.georeoJung || JeomEngine.shared.tagoGaneunJung { return true }
         if DoeEngine.shared.sangtae == .annae || MalgilEngine.shared.geotneun || SinhogiEngine.shared.chatneunJung { return true }
+        if BogiNun.shared.kyeojim { return true }
         if MunChatgi.shared.kyeojim || GeulIlgi.shared.kyeojim || GarikiIlgi.shared.kyeojim || SaramGamji.shared.kyeojim { return true }
         if SangpumIlgi.shared.kyeojim || JipyeSaek.shared.kyeojim || BitAlgi.shared.kyeojim || Hanmadi.shared.kyeojim || TeokAllim.shared.kyeojim { return true }
         return false
@@ -1622,16 +1620,7 @@ final class MalHagi: ObservableObject {
     }
 
     /// 부름 기다리기를 다시 엶 — 길눈이 말하는 중이면 다 말한 뒤에
-    /// 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」) 안경 화면의 「말로 찍기」가 마이크를 쓰는 동안 길눈의 귀를 닫아 둠
-    private var maikBilryeotna = false
-    func maikBilrim(_ on: Bool) {
-        guard on != maikBilryeotna else { return }
-        maikBilryeotna = on
-        Girok.shared.namgi("maik_bilrim", ["on": on])
-        if on { bureumDolgo = false; MalDeutgi.shared.meomchugi() } else { bureumDasi(1.0) }
-    }
     private func bureumDasi(_ dwi: Double) {
-        if maikBilryeotna { return }
         if sangtae == .swim { bureumSoriDollim() }   // 2.12.2 명령을 마쳤으면 멈췄던 소리를 되돌림
         guard !bureumYeyak else { return }
         bureumYeyak = true
@@ -2486,6 +2475,7 @@ final class MalHagi: ObservableObject {
             MalgilEngine.shared.geuman()   // 2.14.0 말로 그린 길 안내도 그만
             MunChatgi.shared.kkeugi()      // 2.15.0 문 찾기도 그만
             MunIkkeulgi.shared.meomchugi() // 2.66.0 문까지 이끌기도 그만
+            BogiNun.shared.kkeugi()        // 2.511.0 카메라 눈(함께 보기)도 그만
             GeulIlgi.shared.kkeugi()       // 2.16.0 즉석 글자 읽기도 그만
             GarikiIlgi.shared.kkeugi()     // 2.17.0 가리키고 말하기도 그만
             SaramGamji.shared.kkeugi()     // 2.18.0 사람 감지도 그만
@@ -3249,21 +3239,8 @@ final class MalHagi: ObservableObject {
 
     private func myeongryeong(_ alts: [String], _ z: String, _ tg: Talgeot?, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         let s = sajeon
+        if BogiNun.shared.malMyeong(z, dap) { return true }   // 2.511.0 카메라 눈 — 함께 보기
         if doeMal(z, dap) { return true }   // 2.118.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
-        #if ANGYEONG
-        // 2.510.0 (261220, 이사장님 1시 23분 「ai안경기능을 다넣어」) 「보는 대로 읽어 줘」·「AI 안경」·「책 읽기 모드」
-        let zA = z.lowercased()
-        if ["ai안경", "에이아이안경", "인공지능안경", "안경켜", "안경열", "안경모드", "보는대로읽", "보이는대로읽", "책읽기모드"].contains(where: { zA.contains($0) }) {
-            AngyeongMyeong.cheotIl = zA.contains("책읽기") ? "chaek" : "bogi"
-            AngyeongMyeong.maikBilrigi = { on in DispatchQueue.main.async { MalHagi.shared.maikBilrim(on) } }
-            Girok.shared.namgi("angyeong_mal", ["il": AngyeongMyeong.cheotIl ?? ""])
-            dap("AI 안경을 엽니다.", false)
-            TabGil.shared.tab = 1
-            DulreoGil.shared.path = NavigationPath()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { DulreoGil.shared.path.append(DulreoHwamyeon.angyeong) }
-            return true
-        }
-        #endif
         // 2.128.0 (261109-I82, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」「7번 출구 표지 찾아 줘」
         if let c = GeulIlgi.chatneunMal(z) {
             dap("", false)

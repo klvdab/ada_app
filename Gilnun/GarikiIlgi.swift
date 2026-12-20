@@ -9,18 +9,15 @@ import AVFoundation
 import Vision
 import UIKit
 
-final class GarikiIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+final class GarikiIlgi: NSObject, ObservableObject {
     static let shared = GarikiIlgi()
 
     @Published private(set) var kyeojim = false
     @Published private(set) var majimak = ""
     @Published private(set) var ilgeun: [GeulJul] = []
 
-    private let sesyeon = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.gariki")
-    private var junbiDoem = false
     // 아래는 jul 에서만
-    private var boT = Date.distantPast
     private var ingneun = false
     private var apGeul = ""            // 바로 앞 장에서 가리킨 글(두 번 잇달아 같아야 읽음)
     // 아래는 메인에서만
@@ -40,6 +37,7 @@ final class GarikiIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     // MARK: 켜기·끄기
 
     func kyeogi() {
+        KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
@@ -57,43 +55,24 @@ final class GarikiIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     }
 
     private func sijak() {
-        // 카메라는 한 곳만
-        AnmyeonEngine.shared.kkeugi(malHagi: false)
-        QrEngine.shared.kkeugi(malHagi: false)
-        MunChatgi.shared.kkeugi(malHagi: false)
-        GeulIlgi.shared.kkeugi(malHagi: false)
-        SaramGamji.shared.kkeugi(malHagi: false)   // 2.18.0
-        SangpumIlgi.shared.kkeugi(malHagi: false)  // 2.20.0
-        JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
-        Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
-        TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
-        jul.async {
-            if !self.junbiDoem {
-                guard self.junbi() else {
-                    DispatchQueue.main.async { SoriEngine.shared.mal("카메라를 열지 못했습니다.") }
-                    return
-                }
-                self.junbiDoem = true
-            }
-            self.apGeul = ""
-            if !self.sesyeon.isRunning { self.sesyeon.startRunning() }
-            DispatchQueue.main.async {
-                self.kyeojim = true
-                self.malHanGeul = ""; self.sonBoim = false; self.sonEopT = Date(); self.sonEopMalSu = 0; self.geulEopMal = false
-                self.sonCheot = true; self.sonBoimMalT = .distantPast   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16)
-                self.saeT = Date()
-                UIApplication.shared.isIdleTimerDisabled = true
-                self.mal("가리키고 말하기를 시작합니다. 한 손으로 폰을 단추판 쪽으로 들고, 다른 손 검지로 단추를 가리키십시오.", sseuGi: true)
-                Girok.shared.namgi("gariki", ["kyeogi": true])
-                self.sigye?.invalidate()
-                self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
-            }
+        KameraNunIl.jariBiugi("gariki")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
+        jul.async { self.apGeul = "" }
+        Nun.shared.deul("gariki", gan: 0.5, gakkai: true, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
+            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            self.kyeojim = true
+            self.malHanGeul = ""; self.sonBoim = false; self.sonEopT = Date(); self.sonEopMalSu = 0; self.geulEopMal = false
+            self.sonCheot = true; self.sonBoimMalT = .distantPast   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16)
+            self.saeT = Date()
+            UIApplication.shared.isIdleTimerDisabled = true
+            self.mal("가리키고 말하기를 시작합니다. 한 손으로 폰을 단추판 쪽으로 들고, 다른 손 검지로 단추를 가리키십시오.", sseuGi: true)
+            Girok.shared.namgi("gariki", ["kyeogi": true])
+            self.sigye?.invalidate()
+            self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
         }
     }
 
     func kkeugi(malHagi: Bool = true) {
-        jul.async { if self.sesyeon.isRunning { self.sesyeon.stopRunning() } }
+        Nun.shared.naga("gariki")
         sigye?.invalidate(); sigye = nil
         guard kyeojim else { return }
         kyeojim = false
@@ -112,30 +91,14 @@ final class GarikiIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         mal("3분 동안 새로 읽은 글이 없어 카메라를 껐습니다. 다시 쓰시려면 이어 읽기를 누르십시오.", sseuGi: true)
     }
 
-    private func junbi() -> Bool {
-        sesyeon.beginConfiguration()
-        defer { sesyeon.commitConfiguration() }
-        sesyeon.sessionPreset = .high
-        guard let k = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let ip = try? AVCaptureDeviceInput(device: k), sesyeon.canAddInput(ip) else { return false }
-        sesyeon.addInput(ip)
-        let op = AVCaptureVideoDataOutput()
-        op.alwaysDiscardsLateVideoFrames = true
-        guard sesyeon.canAddOutput(op) else { return false }
-        sesyeon.addOutput(op)
-        op.setSampleBufferDelegate(self, queue: jul)
-        return true
-    }
-
     // MARK: 한 장마다(jul) — 0.5초에 한 번
 
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let now = Date()
-        guard now.timeIntervalSince(boT) >= 0.5, !ingneun, let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        boT = now
+    private func jang(_ j: NunJang) {
+        guard !ingneun else { return }
+        let px = j.px
         ingneun = true
         defer { ingneun = false }
-        let (son, geul) = GarikiIlgi.boda(px)
+        let (son, geul) = GarikiIlgi.boda(px, j.bang)
         var hwakjeong: String?
         if let g = geul {
             if g == apGeul { hwakjeong = g }   // 두 장 잇달아 같은 글이면 읽음(손떨림 줄이기)
@@ -147,14 +110,14 @@ final class GarikiIlgi: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     }
 
     /// 손끝과, 손끝이 가리키는 쪽의 가장 가까운 낱말(폰 안에서만)
-    static func boda(_ px: CVPixelBuffer) -> (Bool, String?) {
+    static func boda(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> (Bool, String?) {
         let son = VNDetectHumanHandPoseRequest()
         son.maximumHandCount = 2
         let geul = VNRecognizeTextRequest()
         geul.recognitionLevel = .accurate
         geul.recognitionLanguages = ["ko-KR", "en-US"]
         geul.usesLanguageCorrection = false
-        let h = VNImageRequestHandler(cvPixelBuffer: px, orientation: .right, options: [:])
+        let h = VNImageRequestHandler(cvPixelBuffer: px, orientation: bang, options: [:])
         try? h.perform([son, geul])
         // 검지 끝 — 믿음이 가장 큰 손
         var kkeut: CGPoint?
@@ -289,6 +252,6 @@ struct GarikiIlgiView: View {
             g.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { g.kkeugi(malHagi: false) }
+        .onDisappear { if !BogiNun.shared.kyeojim { g.kkeugi(malHagi: false) } }
     }
 }

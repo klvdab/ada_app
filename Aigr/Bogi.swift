@@ -135,7 +135,6 @@ final class Bogi {
     }
 
     private func mutgi(_ jpg: Data) {
-        guard !K.isEmpty else { return }   // 261220 비밀번호 없이 쓰실 때는 폰 안에서만 읽고 서버로 아무것도 보내지 않음
         var c = URLComponents(string: Seobeo.base)!
         c.queryItems = [URLQueryItem(name: "a", value: "ys_haeseol"), URLQueryItem(name: "k", value: K)]
         let gyeong = "aigr-" + UUID().uuidString
