@@ -413,6 +413,7 @@ object BogiNun : KameraNunBupum {
 
     /** 「보는 대로 말해 줘」 — 「오는 대로」로 받아 적은 것도(아이폰과 같음) */
     fun boneunDaero(z: String) = z.contains("보는대로") || z.contains("보이는대로") ||
+        z in listOf("앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘") ||
         (listOf("오는대로", "모는대로", "부는대로").any { z.startsWith(it) } && (z.contains("말해") || z.contains("알려")))
 
     /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
@@ -483,6 +484,8 @@ object BogiNun : KameraNunBupum {
             return true
         }
         // 2.512.0 「보고 있어」(아이폰과 같음)
+        // 2.514.0 (아이폰과 같음) 「뭐가 보이니」 — 꺼져 있으면 바로 켬
+        if (!kyeojim && z.length <= 12 && (z.contains("뭐가보이") || z.contains("무엇이보이"))) { chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
         if (z.length <= 12 && listOf("보고있", "보이니", "보이냐", "잘보여", "보고는있", "보는중").any { z.contains(it) }) {
             if (!kyeojim) { dap("카메라 눈은 꺼져 있습니다. 보는 대로 알려 줘라고 하시면 켭니다.", false); return true }
             jigeumBoda { m -> dap("", false); Sori.mal("네, 보고 있습니다. $m") }

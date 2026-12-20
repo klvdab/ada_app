@@ -32,7 +32,6 @@ final class MalSajeon {
             }
             JiyeokEngine.shared.gaengsin(WichiEngine.shared.jigeum)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { Tongsin.shared.doesalligi() }
         Task {
             if let d = try? await Tongsin.shared.get("malsajeon.json"),
                let o = try? JSONSerialization.jsonObject(with: d.data) as? [String: Any] {

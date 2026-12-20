@@ -134,21 +134,6 @@ final class Tongsin: ObservableObject {
         Girok.shared.namgi("saerogochim", [:])
     }
 
-    /// 2.514.0 (261220) 랜섬 뒤 서버에서 사라진 협회 자료(콜 번호표 등)를 이사장님 폰에 받아 둔 것으로 되살림 — 개인 정보가 없는 공용 자료 다섯 가지만, 한 번
-    func doesalligi() {
-        guard Girok.shared.dev.hasPrefix("8AD6") || Girok.shared.dev.hasPrefix("4284"), !UserDefaults.standard.bool(forKey: "gn.doesalligi1") else { return }
-        UserDefaults.standard.set(true, forKey: "gn.doesalligi1")
-        DispatchQueue.global(qos: .utility).async {
-            for p in ["call.json", "kol_annae.json", "hyuil.json", "malsajeon.json", "taxi_yogeum.json"] {
-                guard let u = self.juso(p, [:]) else { continue }
-                let f = self.gamchum.appendingPathComponent(Tongsin.kiMandeulgi(u.absoluteString))
-                guard let d = try? Data(contentsOf: f), (try? JSONSerialization.jsonObject(with: d)) != nil else { Girok.shared.namgi("doesalligi", ["p": p, "n": 0]); continue }
-                let b = Array(d.base64EncodedString()), k = 3000, n = (b.count + k - 1) / k
-                for i in 0..<n { Girok.shared.namgi("doesalligi", ["p": p, "n": n, "i": i, "b": String(b[(i * k)..<min(b.count, (i + 1) * k)])]) }
-            }
-        }
-    }
-
     static func kiMandeulgi(_ s: String) -> String {
         SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
     }

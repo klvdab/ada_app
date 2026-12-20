@@ -352,7 +352,7 @@ final class BogiNun: ObservableObject {
 
     /// 「보는 대로 말해 줘」 — 아이폰이 「오는 대로」로 받아 적은 것도(12-20 17시 47분)
     static func boneunDaero(_ z: String) -> Bool {
-        z.contains("보는대로") || z.contains("보이는대로") || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
+        z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘"].contains(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
     }
 
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
@@ -434,6 +434,8 @@ final class BogiNun: ObservableObject {
             return true
         }
         // 2.512.0 (261220, 14시 33분 「보고 있어」를 못 알아듣던 일)
+        // 2.514.0 (12-20 15시 「앞에 보자」·「뭐가 보이니」가 말벗으로 가던 일) 꺼져 있으면 바로 켬
+        if !kyeojim, z.count <= 12, z.contains("뭐가보이") || z.contains("무엇이보이") { chaek = false; gwansim = .modu; yeolgi(dap); return true }
         if z.count <= 12, ["보고있", "보이니", "보이냐", "잘보여", "보고는있", "보는중"].contains(where: { z.contains($0) }) {
             guard kyeojim else { dap("카메라 눈은 꺼져 있습니다. 보는 대로 알려 줘라고 하시면 켭니다.", false); return true }
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal("네, 보고 있습니다. " + m) }
