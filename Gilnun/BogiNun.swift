@@ -350,6 +350,11 @@ final class BogiNun: ObservableObject {
 
     // MARK: 지금 앞에 무엇이 — 눈에 들어온 것을 하나로 모아
 
+    /// 「보는 대로 말해 줘」 — 아이폰이 「오는 대로」로 받아 적은 것도(12-20 17시 47분)
+    static func boneunDaero(_ z: String) -> Bool {
+        z.contains("보는대로") || z.contains("보이는대로") || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
+    }
+
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
     static func ilgiMal(_ z: String) -> Bool {
         z.count <= 12 && ["읽어", "읽으", "읽자", "읽을"].contains(where: { z.contains($0) })
@@ -434,7 +439,7 @@ final class BogiNun: ObservableObject {
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal("네, 보고 있습니다. " + m) }
             return true
         }
-        let yeol = z.contains("보는대로") || z.contains("보이는대로") || (z.contains("카메라눈") && !z.contains("말소리"))
+        let yeol = BogiNun.boneunDaero(z) || (z.contains("카메라눈") && !z.contains("말소리"))
         if yeol { chaek = false; gwansim = malGwansim(z) ?? .modu; yeolgi(dap); return true }
         if !kyeojim {
             // 2.514.0 (261220, 이사장님 17시 28분 「뭐가 보여」) 한마디 설명만 켜고 말이 없을 수 있던 것 — 카메라 눈을 떠서 곧 앞에 있는 것을 말함

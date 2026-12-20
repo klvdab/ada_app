@@ -411,6 +411,10 @@ object BogiNun : KameraNunBupum {
 
     // MARK: 지금 앞에 무엇이
 
+    /** 「보는 대로 말해 줘」 — 「오는 대로」로 받아 적은 것도(아이폰과 같음) */
+    fun boneunDaero(z: String) = z.contains("보는대로") || z.contains("보이는대로") ||
+        (listOf("오는대로", "모는대로", "부는대로").any { z.startsWith(it) } && (z.contains("말해") || z.contains("알려")))
+
     /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
     fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
         listOf("메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간").none { z.contains(it) }
@@ -484,7 +488,7 @@ object BogiNun : KameraNunBupum {
             jigeumBoda { m -> dap("", false); Sori.mal("네, 보고 있습니다. $m") }
             return true
         }
-        if (nun || z.contains("보는대로") || z.contains("보이는대로")) { chaek = false; gwansim = malGwansim(z) ?: Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
+        if (nun || boneunDaero(z)) { chaek = false; gwansim = malGwansim(z) ?: Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
         if (!kyeojim) {
             // 2.514.0 (아이폰과 같음) 「뭐가 보여」 — 카메라 눈을 떠서 곧 앞에 있는 것을 말함
             if (listOf("뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐").any { z.contains(it) }) { chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }

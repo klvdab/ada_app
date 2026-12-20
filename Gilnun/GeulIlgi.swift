@@ -311,6 +311,8 @@ final class GeulIlgi: NSObject, ObservableObject {
         for j in juldeul {
             let k = GeulIlgi.ttuk(j)
             if let t = ilgeunT[k], now.timeIntervalSince(t) < 30 { ilgeunT[k] = now; continue }
+            // 2.514.0 방금 읽은 줄의 토막이거나 한두 글자만 달리 읽힌 같은 줄이면 다시 읽지 않음(손이 흔들리면 같은 글을 조금씩 다르게 알아봄)
+            if ilgeunT.contains(where: { now.timeIntervalSince($0.value) < 30 && GeulIlgi.gateunJul($0.key, k) }) { ilgeunT[k] = now; continue }
             ilgeunT[k] = now
             sae.append(j)
             if sae.count >= 8 { break }
@@ -367,6 +369,20 @@ final class GeulIlgi: NSObject, ObservableObject {
             if b.minY < 0.015 { jallim = "6시 쪽"; break }
         }
         return (hang.map { $0.0 }, jallim)
+    }
+
+    /// 같은 줄인가 — 읽은 줄(a) 속의 토막이거나, 길이가 비슷하고 다섯 글자에 한 글자 넘게 다르지 않음. 숫자가 다르면 다른 글
+    static func gateunJul(_ a: String, _ b: String) -> Bool {
+        if b.count >= 2, a.contains(b) { return true }
+        guard b.count >= 5, abs(a.count - b.count) <= 2, a.filter({ $0.isNumber }) == b.filter({ $0.isNumber }) else { return false }
+        let x = Array(a), y = Array(b)
+        var ap = Array(0...y.count)
+        for i in 1...x.count {
+            var ji = [i] + [Int](repeating: 0, count: y.count)
+            for j in 1...y.count { ji[j] = min(ap[j] + 1, ji[j - 1] + 1, ap[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1)) }
+            ap = ji
+        }
+        return ap[y.count] * 5 <= max(x.count, y.count)
     }
 
     static func ttuk(_ s: String) -> String { s.replacingOccurrences(of: " ", with: "").uppercased() }

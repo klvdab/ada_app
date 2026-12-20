@@ -626,6 +626,7 @@ final class MalHagi: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: yeolgi)
             }
         } else if sori {
+            Girok.shared.namgi("dingdong_sori", [:])   // 2.514.0 단추로 여셨을 때도 남김
             SoriEngine.shared.sori(.dingdong)   // 2.26.0 딩동 — 이제 말씀하십시오(말소리를 끈 분, 되물은 뒤)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: yeolgi)
         } else {

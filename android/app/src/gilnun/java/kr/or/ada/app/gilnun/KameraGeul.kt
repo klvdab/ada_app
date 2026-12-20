@@ -306,6 +306,20 @@ object GeulIlgi : KameraNunBupum {
 
     // MARK: 알리기(화면 줄)
 
+    /** 같은 줄인가(아이폰 GeulIlgi.gateunJul과 같음) — 숫자가 다르면 다른 글 */
+    fun gateunJul(a: String, b: String): Boolean {
+        if (b.length >= 2 && a.contains(b)) return true
+        if (b.length < 5 || kotlin.math.abs(a.length - b.length) > 2 || a.filter { it.isDigit() } != b.filter { it.isDigit() }) return false
+        var ap = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val ji = IntArray(b.length + 1)
+            ji[0] = i
+            for (j in 1..b.length) ji[j] = minOf(ap[j] + 1, ji[j - 1] + 1, ap[j - 1] + (if (a[i - 1] == b[j - 1]) 0 else 1))
+            ap = ji
+        }
+        return ap[b.length] * 5 <= maxOf(a.length, b.length)
+    }
+
     private fun boda(juldeul: List<String>, jallim: String?) {
         if (!kyeojim) return
         val now = System.currentTimeMillis()
@@ -314,6 +328,8 @@ object GeulIlgi : KameraNunBupum {
             val k = ttuk(j)
             val t = ilgeunT[k]
             if (t != null && now - t < 30000) { ilgeunT[k] = now; continue }
+            // 2.514.0 (아이폰과 같음) 방금 읽은 줄의 토막이거나 한두 글자만 달리 읽힌 같은 줄이면 다시 읽지 않음
+            if (ilgeunT.any { now - it.value < 30000 && gateunJul(it.key, k) }) { ilgeunT[k] = now; continue }
             ilgeunT[k] = now
             sae.add(j)
             if (sae.size >= 8) break
