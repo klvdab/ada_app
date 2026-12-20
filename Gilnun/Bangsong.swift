@@ -163,7 +163,9 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     private var gaengsinJakeop: DispatchWorkItem?   // 2.122.0 방송사 주소가 끝나기 전에 새 주소 받기
     private var ssak = Set<AnyCancellable>()
     private var sttGwanchal: NSKeyValueObservation?
-    private var tk: String { Yeolsoe.ilgi("eumakTk") ?? "" }
+    /// 협회 폰의 열쇠가 먼저, 없으면 우수 이용자로 허락받은 표(2.514.0 이사장님 12-21)
+    private var tk: String { let t = Yeolsoe.ilgi("eumakTk") ?? ""; return t.isEmpty ? Pyochang.shared.eumakPyo : t }
+    var eumakYeollim: Bool { !tk.isEmpty }
 
     static let ppuri = "https://lvd.ada.or.kr"
 
@@ -901,7 +903,10 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     private func mokBadeum(_ j: [String: Any]?, apMal: String) {
         if (j?["ok"] as? Bool) != true {
             let e = (j?["error"] as? String) ?? "불러오지 못했습니다. 통신을 확인해 주십시오."
-            if (j?["error"] as? String)?.contains("열쇠") == true { Yeolsoe.sseugi("eumakTk", ""); eumakDeureom = false }
+            if (j?["error"] as? String)?.contains("열쇠") == true {
+                if (Yeolsoe.ilgi("eumakTk") ?? "").isEmpty, !Pyochang.shared.eumakPyo.isEmpty { Pyochang.shared.salpigi(true); return }   // 허락이 끝났으면 그 까닭을 거기서 말함
+                Yeolsoe.sseugi("eumakTk", ""); eumakDeureom = false
+            }
             SoriEngine.shared.mal(e)
             return
         }

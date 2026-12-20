@@ -338,7 +338,9 @@ object Bangsong {
     private var majimakJindan = 0L
     private var anNaomMalTtae = 0L
 
-    private val tk: String get() = BangsongSeol.eumakTk
+    /** 협회 폰의 열쇠가 먼저, 없으면 우수 이용자로 허락받은 표(2.514.0 이사장님 12-21) */
+    private val tk: String get() = BangsongSeol.eumakTk.ifEmpty { Pyochang.eumakPyo }
+    val eumakYeollim: Boolean get() = tk.isNotEmpty()
 
     /** 지금 소리가 나고 있거나 멈춰 둔 방송이 있음 */
     val itda: Boolean get() = jong != BangsongJong.EOPSEUM
@@ -1145,6 +1147,7 @@ object Bangsong {
     private fun mokBadeum(j: JSONObject?, apMal: String) {
         if (j?.optBoolean("ok", false) != true) {
             val er = j?.bsGeul("error") ?: ""
+            if (er.contains("열쇠") && BangsongSeol.eumakTk.isEmpty() && Pyochang.eumakPyo.isNotEmpty()) { Pyochang.salpigi(true); return }   // 허락이 끝났으면 그 까닭을 거기서 말함
             if (er.contains("열쇠")) { BangsongSeol.eumakTk = ""; eumakDeureom = false; allim() }
             Sori.mal(er.ifEmpty { "불러오지 못했습니다. 통신을 확인해 주십시오." })
             return
@@ -2024,7 +2027,7 @@ object BangsongMal {
             }
             q = q.trim { it.isWhitespace() || ".,!?~·'\"".indexOf(it) >= 0 }
             for (p in listOf("을", "를")) if (q.endsWith(p) && q.length > 2) q = q.dropLast(1).trim()
-            if (BangsongSeol.eumakTk.isEmpty()) {   // 2.19.0 음악 전체는 다시 열쇠
+            if (!b.eumakYeollim) {   // 2.19.0 음악 전체는 다시 열쇠
                 b.nugunaTeulgi("", "나스 음악 열쇠를 아직 넣지 않으셔서 누구나 음악을 틉니다. 지나는 고장 노래는 열쇠 없이 고장 노래 틀어 줘라고 하시면 됩니다.")
                 dap("", false)
                 return true

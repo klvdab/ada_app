@@ -4159,7 +4159,7 @@ final class MalHagi: ObservableObject {
             }
             q = q.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             for p in ["을", "를"] where q.hasSuffix(p) && q.count > 2 { q = String(q.dropLast()).trimmingCharacters(in: .whitespaces) }
-            if (Yeolsoe.ilgi("eumakTk") ?? "").isEmpty {   // 2.19.0 음악 전체는 다시 열쇠(이사장님 지시 2)
+            if !b.eumakYeollim {   // 2.19.0 음악 전체는 다시 열쇠(이사장님 지시 2)
                 Task { await b.nugunaTeulgi("", "나스 음악 열쇠를 아직 넣지 않으셔서 누구나 음악을 틉니다. 지나는 고장 노래는 열쇠 없이 고장 노래 틀어 줘라고 하시면 됩니다.") }
                 dap("", false)
                 return true

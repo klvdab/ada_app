@@ -37,6 +37,7 @@ final class Bonche {
         SoriGirok.shared.sijak()     // 2.126.0 (261109-I80, 이사장님 지시 2026-11-09) 볼륨 단추·소리 방식·방송 이어짐·비정상 종료·고장 보고 기록
         DeutgiYeyak.shared.sijak()      // 2.115.0 듣기 예약 — 정한 시각에 라디오 틀기·끄기(이사장님 승인 2026-10-27)
         Iljeong.shared.sijak()          // 2.116.0 일정 — 아침 브리핑·떠날 시각 지킴이와 알림(이사장님 승인 2026-10-27)
+        if !Seoljeong.jabongApp { Pyochang.shared.sijak() }   // 2.514.0 (이사장님 12-21) 우수 이용자 허락 살피기
         GongjiEngine.shared.sijak()     // 2.9.0 알림 — 15분마다, 긴급 공지는 첫 화면 맨 위
         Heundeul.shared.sijak()         // 2.9.0 흔들면(설정에서 켬)
         JihacheolEngine.shared.ieoGagi()   // 지하철 타고 가던 중이면 역 알림을 이어 감

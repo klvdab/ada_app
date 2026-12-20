@@ -49,6 +49,7 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { SeoryuhamView() } label: { Text("내 서류 보관함 — 복지카드와 신분증 담아 두기, 복지콜 등록").accessibilityInputLabels(["내 서류 보관함"]) }
                     .buttonStyle(KeunDanchu())
+                PyochangDanchu()   // 2.514.0 (이사장님 12-21) 협회가 적용을 켠 뒤에만 보임
                 DisclosureGroup("폰 펼치기 — 흔들면 자리 번호, 현 위치정보 말할 내용") {
                     VStack(alignment: .leading, spacing: 10) {
                         NavigationLink { HeundeulView() } label: { Text("흔들면 자리 번호 — 영상통화 열기 또는 국가지점번호").accessibilityInputLabels(["흔들면 자리 번호"]) }
