@@ -119,6 +119,28 @@ object TalgeotGamji : SensorEventListener {
         }
     }
 
+    // MARK: 2.514.0 위성 빠르기로 바로(아이폰 sokdoBoda와 같음)
+
+    private var sokdoApT = 0L
+    private var sokdoApLa = 0.0
+    private var sokdoApLo = 0.0
+    private var sokdoSu = 0
+    private var ppareunTtae = 0L
+    fun sokdoBoda(w: Jari) {
+        val now = System.currentTimeMillis()
+        if (jiha || w.georeumChu || w.jjimjakWon || w.ochae <= 0 || w.ochae > 25 || now - w.ttae > 5000) return
+        if (w.sokdo < 4.5 || sokdoApT == 0L) { sokdoSu = 0; sokdoApT = now; sokdoApLa = w.lat; sokdoApLo = w.lon; return }
+        val dt = (now - sokdoApT) / 1000.0
+        if (dt < 3) return
+        val d = Wichi.geori(sokdoApLa, sokdoApLo, w.lat, w.lon)
+        sokdoApT = now; sokdoApLa = w.lat; sokdoApLo = w.lon
+        if (dt > 15 || d / dt < 3.5) { sokdoSu = 0; return }
+        sokdoSu += 1
+        if (sokdoSu < 2) return
+        ppareunTtae = now; majimakTalgeot = now; georeumSijak = 0L; jigeumUmjigim = "탈것"
+        if (chujeong == Talgeot.GEOREUM) { if (chaSijak == 0L) { chaSijak = now; chaSijakJari = w }; chongPandan("위성 빠르기 시속 ${(w.sokdo * 3.6).toInt()}") }
+    }
+
     // MARK: 5초마다 판단
 
     private fun pandan() {
@@ -139,7 +161,7 @@ object TalgeotGamji : SensorEventListener {
         val ganghanJisok = ganghanSijak > 0 && now - ganghanMajimak <= 2000 && now - ganghanSijak >= 10000
         val heundeulimCha = !wiseongSokdo && ganghanJisok && georeum20 == 0
 
-        if (georeum15 >= 12) {
+        if (georeum15 >= 12 && now - ppareunTtae > 6000) {   // 2.514.0 달리는 차 안에서 폰을 만지신 것은 걸음으로 보지 않음
             jigeumUmjigim = "걸음"
             chaSijak = 0L; meomchumSijak = 0L
             if (georeumSijak == 0L) georeumSijak = now
@@ -278,6 +300,11 @@ object TalgeotGamji : SensorEventListener {
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 여정을 끝내거나 하던 일을 멈출 때 — 묵은 탈것 판단을 모두 지우고 처음부터
      *  (땅속 판단은 위성이 잘 잡힐 때만 지움) */
     fun saeroSijak() {
+        // 2.514.0 (아이폰과 같음) 지금 달리는 중이면 탈것 판단은 그대로 둠
+        if (majimakTalgeot > 0 && System.currentTimeMillis() - majimakTalgeot < 60_000 && jigeumUmjigim != "걸음" && (chujeong == Talgeot.CHA || chujeong == Talgeot.BEOSEU)) {
+            Girok.namgi("talgeot_dugi", mapOf("talgeot" to chujeong.name.lowercase()))
+            return
+        }
         chaSijak = 0L; meomchumSijak = 0L
         yeokGeuncheo = false; jeongryujangSeom = 0
         if (jiha && wiseongJoeum) {

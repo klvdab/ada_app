@@ -184,7 +184,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             #if targetEnvironment(simulator)
             NSLog("SIHUM 보이스오버로: \(t.prefix(80))")
             #endif
-            if UIAccessibility.isVoiceOverRunning {
+            // 길눈이 뒤에 있거나 화면이 꺼져 있으면 보이스오버가 읽어 주지 못해 길눈 목소리로
+            if UIAccessibility.isVoiceOverRunning, UIApplication.shared.applicationState != .background {
                 if geup == .gyeonggo { Jindong.hagi("long") }
                 self.voMal = t
                 self.voMalT = max(now, self.voMalT).addingTimeInterval(min(45, 0.6 + Double(t.count) * 0.14))
@@ -315,7 +316,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             }
             if !Seoljeong.shared.malKyeojim {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 // 2.513.0 다만 「여기서 내리십시오」처럼 급한 말은 보이스오버로(안드로이드는 톡백으로 이미 들림)
-                if UIAccessibility.isVoiceOverRunning, !Seoljeong.jabongApp {
+                if UIAccessibility.isVoiceOverRunning, !Seoljeong.jabongApp, geup == .gyeonggo || UIApplication.shared.applicationState != .background {
                     let f = (eodi as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "")
                     if geup == .gyeonggo || !SoriEngine.geotneunAnnae.contains(f) { self.kkokMal(t); return }
                     // 2.514.0 (261220, 이사장님 21시 37분 「그래」) 말소리가 꺼진 채 안내가 시작되면 조용히 있지 않고 켤지 여쭘(30분에 한 번)

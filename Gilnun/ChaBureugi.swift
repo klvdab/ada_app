@@ -415,7 +415,7 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
         gochigi(h.id) { $0.tan = Date() }
         if mureumId == h.id { mureumId = nil; gochigi(h.id) { if $0.gyeolgwa == nil { $0.gyeolgwa = "baecha"; $0.gyeolgwaTtae = Date() } } }
         let bun = max(1, Int((jinan / 60).rounded()))
-        SoriEngine.shared.mal("차에 타셨습니다. \(JeonggiHochul.sigakMal(Calendar.current.component(.hour, from: h.ttae), Calendar.current.component(.minute, from: h.ttae)))에 부르셔서 \(bun)분 기다리셨습니다.", .jeongbo)
+        SoriEngine.shared.kkokMal("차에 타셨습니다. \(JeonggiHochul.sigakMal(Calendar.current.component(.hour, from: h.ttae), Calendar.current.component(.minute, from: h.ttae)))에 부르셔서 \(bun)분 기다리셨습니다.", .jeongbo)
         Girok.shared.namgi("kol_tan", ["bun": bun])
     }
 
@@ -434,6 +434,12 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
         guard let h = girok.last, h.gyeolgwa != "andoem", h.naerim == nil, h.pulrim == nil else { return false }
         guard Date().timeIntervalSince(h.tan ?? h.gyeolgwaTtae ?? h.ttae) < 3 * 3600 else { return false }
         return h.gyeolgwa == "baecha" || h.gyeolgwa == "gidarim" || h.tan != nil
+    }
+
+    /// 2.514.0 부른 차를 기다리는 중(부른 뒤 한 시간, 탄 뒤 3분까지) — 이때는 위성을 정밀하게 받아 떠나는 것을 바로 알아챔
+    var chaGidarim: Bool {
+        guard let h = girok.last, h.gyeolgwa != "andoem", h.naerim == nil, h.pulrim == nil, Date().timeIntervalSince(h.ttae) < 3600 else { return false }
+        return h.tan.map { Date().timeIntervalSince($0) < 180 } ?? true
     }
 
     /// 2.60.0 가장 최근 콜(3시간 안, 안 된다고 하지 않은 것) — "복지콜 기다리는 중"처럼 말씀하시면 다시 걸지 않고 형편을 알려 드림

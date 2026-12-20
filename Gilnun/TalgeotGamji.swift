@@ -89,11 +89,42 @@ final class TalgeotGamji: ObservableObject {
         return Date().timeIntervalSince(t) > 30
     }
 
+    // MARK: 위성 빠르기로 바로(2.514.0)
+
+    private var sokdoAp: (Date, Double, Double)?
+    private var sokdoSu = 0
+    private(set) var ppareunTtae: Date?
+    /// 2.514.0 (261220, 이사장님 22시 57분 「차가 출발을 했는데도 차에 탄 건지 걷는 건지를 구별하지 못했는데」) —
+    ///   움직임 감지기의 20초를 기다리지 않고, 위성 빠르기가 사람이 걷는 빠르기를 넘으면(시속 16킬로미터) 곧바로 탈것으로 봄.
+    ///   위성이 튀어 빠르게 보이는 것은 거름 — 오차 25미터 안, 짐작 자리 아님, 3초 넘게 떨어진 두 자리 사이를 실제로도 그만큼 옮겨 간 것이 두 번 이어져야
+    func sokdoBoda(_ w: Wichi) {
+        let now = Date()
+        guard !jiha, !w.georeumChu, !w.jjimjakWon, w.ochae > 0, w.ochae <= 25, now.timeIntervalSince(w.ttae) < 5 else { return }
+        guard w.sokdo >= 4.5 else { sokdoSu = 0; sokdoAp = (now, w.lat, w.lon); return }
+        guard let a = sokdoAp else { sokdoAp = (now, w.lat, w.lon); return }
+        let dt = now.timeIntervalSince(a.0)
+        guard dt >= 3 else { return }
+        sokdoAp = (now, w.lat, w.lon)
+        guard dt <= 15, WichiEngine.geori(a.1, a.2, w.lat, w.lon) / dt >= 3.5 else { sokdoSu = 0; return }
+        sokdoSu += 1
+        guard sokdoSu >= 2 else { return }
+        ppareunTtae = now
+        majimakTalgeot = now
+        georeumSijak = nil
+        jigeumUmjigim = "탈것"
+        if chujeong == .georeum {
+            if chaSijak == nil { chaSijak = now; chaSijakJari = w }
+            pandan("위성 빠르기 시속 \(Int(w.sokdo * 3.6))")
+        }
+    }
+
     // MARK: 움직임
 
     private func hwalBatda(_ a: CMMotionActivity) {
         let now = Date()
         if !jiha && TalgeotGamji.wiseongJoeum { jisangJari = WichiEngine.shared.jigeum }
+        // 2.514.0 위성으로 빠르게 달리는 중이면 폰이 흔들려 「걸음」으로 잡힌 것은 버림(차 안에서 폰을 만지실 때)
+        if (a.walking || a.running) && !a.automotive, let p = ppareunTtae, now.timeIntervalSince(p) < 6 { return }
         if (a.walking || a.running) && !a.automotive {
             jigeumUmjigim = "걸음"
             majimakGeoreum = now
@@ -169,6 +200,11 @@ final class TalgeotGamji: ObservableObject {
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 여정을 끝내거나 하던 일을 멈출 때 — 묵은 탈것 판단을 모두 지우고 처음부터
     ///   (땅속 판단은 위성이 잘 잡힐 때만 지움)
     func saeroSijak() {
+        // 2.514.0 (12-20 21시 5분 한강로 — 시속 44킬로미터로 달리는 차 안에서 안내를 멈췄다 다시 시작하자 걷는 것으로 되돌리던 일) 지금 달리는 중이면 탈것 판단은 그대로 둠
+        if let m = majimakTalgeot, Date().timeIntervalSince(m) < 60, jigeumUmjigim != "걸음", chujeong == .cha || chujeong == .beoseu {
+            Girok.shared.namgi("talgeot_dugi", ["talgeot": chujeong.rawValue])
+            return
+        }
         chaSijak = nil
         meomchumSijak = nil
         yeokGeuncheo = false

@@ -503,6 +503,15 @@ internal object ChaBureugi {
             return h.gyeolgwa == "baecha" || h.gyeolgwa == "gidarim" || h.tan != 0L
         }
 
+    /** 2.514.0 (아이폰과 같음) 부른 차를 기다리는 중 — 위성을 정밀하게 받아 떠나는 것을 바로 알아챔 */
+    val chaGidarim: Boolean
+        get() {
+            val h = girok.lastOrNull() ?: return false
+            val now = System.currentTimeMillis()
+            if (h.gyeolgwa == "andoem" || h.naerim != 0L || h.pulrim != 0L || now - h.ttae > 3_600_000L) return false
+            return h.tan == 0L || now - h.tan < 180_000L
+        }
+
     /** 2.31.0 가장 최근 콜(3시간 안, 안 된다고 하지 않은 것) — "복지콜 기다리는 중"처럼 말씀하시면 다시 걸지 않고 형편을 알려 드림 */
     val choegeun: KolGirokHang?
         get() {

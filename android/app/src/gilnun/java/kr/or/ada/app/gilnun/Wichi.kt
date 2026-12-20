@@ -156,7 +156,8 @@ object Wichi : SensorEventListener, LocationListener {
     @Volatile var geurigiGil = false
         set(v) { if (field != v) { field = v; main.post { jeongmilBakkugi() } } }
     private fun jeongmilPilyo(): Boolean =
-        (ctx?.packageName == "kr.or.ada.jabong" && (geurigiHwamyeon || geurigiGil)) || YeojeongEngine.jigeum != null || JeomEngine.gil != null
+        (ctx?.packageName == "kr.or.ada.jabong" && (geurigiHwamyeon || geurigiGil)) || YeojeongEngine.jigeum != null || JeomEngine.gil != null ||
+            (ctx?.packageName != "kr.or.ada.jabong" && ChaBureugi.chaGidarim)   // 2.514.0 부른 차를 기다리실 때도(아이폰과 같음)
     /** 10초마다 살펴 형편이 바뀌었으면 위성만 다시 엶(걸음 세기는 건드리지 않음) */
     @SuppressLint("MissingPermission")
     private fun jeongmilSalpim() {
@@ -388,6 +389,7 @@ object Wichi : SensorEventListener, LocationListener {
     private fun naegi(j: Jari) {
         jigeum = j
         for (f in deutneun) f(j)
+        TalgeotGamji.sokdoBoda(j)   // 2.514.0
     }
 
     // MARK: 방향·걸음

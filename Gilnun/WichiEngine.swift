@@ -114,7 +114,7 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
     static var geurigiHwamyeon = false { didSet { if geurigiHwamyeon != oldValue { DispatchQueue.main.async { WichiEngine.shared.jeongmilMatchugi() } } } }
     static var geurigiGil = false { didSet { if geurigiGil != oldValue { DispatchQueue.main.async { WichiEngine.shared.jeongmilMatchugi() } } } }
     func jeongmilMatchugi() {
-        let pilyo = (Seoljeong.jabongApp && (WichiEngine.geurigiHwamyeon || WichiEngine.geurigiGil)) || YeojeongEngine.shared.jigeum != nil || JeomEngine.shared.gil != nil
+        let pilyo = (Seoljeong.jabongApp && (WichiEngine.geurigiHwamyeon || WichiEngine.geurigiGil)) || YeojeongEngine.shared.jigeum != nil || JeomEngine.shared.gil != nil || (!Seoljeong.jabongApp && ChaBureugi.shared.chaGidarim)   // 2.514.0 부른 차를 기다리실 때도 — 차가 떠나면 바로 알게
         guard pilyo != jeongmil else { return }
         jeongmil = pilyo
         mgr.desiredAccuracy = pilyo ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyNearestTenMeters
@@ -319,6 +319,7 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         DispatchQueue.main.async {
             self.jigeum = w
             self.saeWichi.send(w)
+            TalgeotGamji.shared.sokdoBoda(w)   // 2.514.0
         }
     }
 
