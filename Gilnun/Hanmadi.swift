@@ -119,7 +119,7 @@ final class Hanmadi: NSObject, ObservableObject {
             if ireum.count >= 6 { break }
         }
         // 흰 벽이나 종이를 하늘로 잘못 보는 일 — 하늘·구름·눈은 바깥 것이 함께 보일 때만
-        let heuin: Set<String> = ["하늘", "맑은 하늘", "흐린 하늘", "구름", "눈", "얼음", "비"]
+        let heuin: Set<String> = ["하늘", "밤하늘", "노을", "맑은 하늘", "흐린 하늘", "구름", "눈", "얼음", "비"]
         let bakkat: Set<String> = ["나무", "건물", "높은 건물", "도시 풍경", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "풀과 나무", "지붕", "다리", "탑", "물가", "바닷가"]
         if !ireum.contains(where: { bakkat.contains($0) }) { ireum.removeAll { heuin.contains($0) } }
         return (ireum, (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)

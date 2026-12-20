@@ -155,7 +155,7 @@ object Hanmadi : KameraNunBupum {
         }
         // 흰 벽이나 종이를 하늘로 잘못 보는 일 — 하늘·구름·눈은 바깥 것이 함께 보일 때만(아이폰과 같음)
         val bakkat = setOf("나무", "건물", "높은 건물", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "지붕", "다리", "탑", "바닷가")
-        if (ireum.none { it in bakkat }) ireum.removeAll { it in setOf("하늘", "구름", "눈", "얼음", "비") }
+        if (ireum.none { it in bakkat }) ireum.removeAll { it in setOf("하늘", "밤하늘", "노을", "구름", "눈", "얼음", "비") }
         val jogak = ArrayList<String>()
         if (su == 1) jogak.add("사람 한 명이 보입니다")
         else if (su > 1) jogak.add("사람 ${su}명이 보입니다")
