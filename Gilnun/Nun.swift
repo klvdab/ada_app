@@ -142,7 +142,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
 
     func neolbiBakkugi(_ n: Neolbi) {
         if n == .neolge, AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) == nil {
-            SoriEngine.shared.mal("이 폰에는 넓게 보는 카메라가 없습니다. 보통으로 둡니다.")
+            SoriEngine.shared.kkokMal("이 폰에는 넓게 보는 카메라가 없습니다. 보통으로 둡니다.")
             return
         }
         neolbi = n
@@ -183,7 +183,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             if !bakkatKyeojim {
                 bakkatKyeojim = true
                 b.kyeogi { ok in
-                    if !ok { SoriEngine.shared.mal("\(b.ireum) 카메라를 열지 못해 폰 카메라로 봅니다."); self.bakkatKkiugi(nil) }
+                    if !ok { SoriEngine.shared.kkokMal("\(b.ireum) 카메라를 열지 못해 폰 카메라로 봅니다."); self.bakkatKkiugi(nil) }
                 }
             }
             return true

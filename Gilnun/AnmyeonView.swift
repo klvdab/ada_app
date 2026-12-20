@@ -48,7 +48,7 @@ final class AnmyeonEngine: NSObject, ObservableObject {
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
                     if ok { self.sijak() }
-                    else { SoriEngine.shared.mal("카메라를 쓸 수 없어 안면인식을 켜지 못했습니다.") }
+                    else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 안면인식을 켜지 못했습니다.") }
                 }
             }
         default:
@@ -59,12 +59,12 @@ final class AnmyeonEngine: NSObject, ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("anmyeon")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         Nun.shared.deul("anmyeon", gan: 0.5, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.majimakMal = ""
             self.majimakMalSigan = .distantPast
             UIApplication.shared.isIdleTimerDisabled = true
-            SoriEngine.shared.mal("안면인식을 켰습니다. 폰 뒤쪽 카메라를 앞으로 향해 들어 주십시오.")
+            SoriEngine.shared.kkokMal("안면인식을 켰습니다. 폰 뒤쪽 카메라를 앞으로 향해 들어 주십시오.")
             Girok.shared.namgi("anmyeon", ["kyeogi": true])
         }
     }
@@ -76,7 +76,7 @@ final class AnmyeonEngine: NSObject, ObservableObject {
         deungrokJung = false
         jigeumMal = "카메라가 꺼져 있습니다."
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("안면인식을 껐습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("안면인식을 껐습니다.", .jeongbo) }
     }
 
     // MARK: 얼굴 보기 — 0.5초에 한 번
@@ -145,7 +145,7 @@ final class AnmyeonEngine: NSObject, ObservableObject {
             guard gyeol != self.majimakMal, now.timeIntervalSince(self.majimakMalSigan) >= 3, !self.deungrokJung else { return }
             self.majimakMal = gyeol
             self.majimakMalSigan = now
-            SoriEngine.shared.mal(mal, .jeongbo)
+            SoriEngine.shared.kkokMal(mal, .jeongbo)
         }
     }
 
@@ -227,15 +227,15 @@ final class AnmyeonEngine: NSObject, ObservableObject {
 
     func deungrokSijak(_ ireum: String) {
         let i = ireum.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !i.isEmpty else { SoriEngine.shared.mal("등록할 분의 이름을 먼저 적어 주십시오."); return }
-        guard kyeojim else { SoriEngine.shared.mal("먼저 안면인식을 켜 주십시오."); return }
+        guard !i.isEmpty else { SoriEngine.shared.kkokMal("등록할 분의 이름을 먼저 적어 주십시오."); return }
+        guard kyeojim else { SoriEngine.shared.kkokMal("먼저 안면인식을 켜 주십시오."); return }
         jul.async {
             self.deungrokIreum = i
             self.deungrokMoeum = []
         }
         deungrokJung = true
         jigeumMal = "\(i)님 얼굴을 담는 중입니다."
-        SoriEngine.shared.mal("\(i)님 얼굴을 담습니다. 그분 얼굴이 카메라에 보이게 몇 초 들고 계십시오.")
+        SoriEngine.shared.kkokMal("\(i)님 얼굴을 담습니다. 그분 얼굴이 카메라에 보이게 몇 초 들고 계십시오.")
     }
 
     private func deungrokKkeut() {
@@ -247,7 +247,7 @@ final class AnmyeonEngine: NSObject, ObservableObject {
         DispatchQueue.main.async {
             self.deungrokJung = false
             self.ireumDeul = deul.keys.sorted()
-            SoriEngine.shared.mal("\(i)님을 등록했습니다. 폰 안에만 보관합니다.")
+            SoriEngine.shared.kkokMal("\(i)님을 등록했습니다. 폰 안에만 보관합니다.")
             Girok.shared.namgi("anmyeon", ["deungrok": true])
         }
         jeojang(deul)
@@ -260,7 +260,7 @@ final class AnmyeonEngine: NSObject, ObservableObject {
             self.jeojang(deul)
             DispatchQueue.main.async {
                 self.ireumDeul = deul.keys.sorted()
-                SoriEngine.shared.mal("\(ireum)님을 지웠습니다.")
+                SoriEngine.shared.kkokMal("\(ireum)님을 지웠습니다.")
             }
         }
     }

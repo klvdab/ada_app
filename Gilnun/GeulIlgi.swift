@@ -194,7 +194,7 @@ final class GeulIlgi: NSObject, ObservableObject {
     func kyeogiChaAn() {
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         chaAnJung = true
         kyeogi()
     }
@@ -204,13 +204,13 @@ final class GeulIlgi: NSObject, ObservableObject {
         KameraNunIl.hollo()
         guard !kyeojim, !sijakJung else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 글자 읽기를 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 글자 읽기를 켜지 못했습니다.") }
                 }
             }
         default:
@@ -223,7 +223,7 @@ final class GeulIlgi: NSObject, ObservableObject {
         sijakJung = true
         jul.async { self.apJul = [] }
         Nun.shared.deul("geul", gan: 0.5, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { self.sijakJung = false; SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { self.sijakJung = false; SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.sijakJung = false
             self.kyeojim = true
             self.saeT = Date()
@@ -245,11 +245,11 @@ final class GeulIlgi: NSObject, ObservableObject {
         if chatneun != nil { chatgiKkeugi(malHagi: false) }   // 2.128.0
         kyeojim = false
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("글자 읽기를 멈췄습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("글자 읽기를 멈췄습니다.", .jeongbo) }
     }
 
     func dasiDeutgi() {
-        SoriEngine.shared.mal(majimak.isEmpty ? "아직 읽은 글자가 없습니다." : majimak)
+        SoriEngine.shared.kkokMal(majimak.isEmpty ? "아직 읽은 글자가 없습니다." : majimak)
     }
 
     /// 3분 동안 새 글이 없으면 카메라를 끔
@@ -403,7 +403,7 @@ struct GeulIlgiView: View {
     /// 2.128.0 칸에 적은 글자로 찾기 — 「105호」면 105호·105 둘 다로
     private func chatgi() {
         let t = chatGeul.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { SoriEngine.shared.mal("찾을 글자를 먼저 적어 주십시오."); return }
+        guard !t.isEmpty else { SoriEngine.shared.kkokMal("찾을 글자를 먼저 적어 주십시오."); return }
         if let r = GeulIlgi.chatneunMal(t.replacingOccurrences(of: " ", with: "") + "찾"), !r.1.isEmpty { g.chatgiSijak(r.0, r.1) }
         else { g.chatgiSijak(t, [t]) }
         chatGeul = ""
@@ -447,7 +447,7 @@ struct GeulIlgiView: View {
                 }
                 .font(.title3)
                 .onChange(of: mokPyeol) { p in
-                    if p { SoriEngine.shared.mal(g.ilgeun.isEmpty ? "아직 읽은 글이 없습니다." : "읽은 글 \(g.ilgeun.count)줄입니다.") }
+                    if p { SoriEngine.shared.kkokMal(g.ilgeun.isEmpty ? "아직 읽은 글이 없습니다." : "읽은 글 \(g.ilgeun.count)줄입니다.") }
                 }
                 Toggle(isOn: $s.kameraMal) { Text("카메라 눈 말소리").font(.title3.weight(.semibold)) }
                     .padding(.horizontal, 4)

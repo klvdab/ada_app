@@ -26,7 +26,7 @@ final class QrEngine: NSObject, ObservableObject {
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 QR 찾기를 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 QR 찾기를 켜지 못했습니다.") }
                 }
             }
         default:
@@ -37,13 +37,13 @@ final class QrEngine: NSObject, ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("qr")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         Nun.shared.deul("qr", gan: 0.2, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.chajeun = nil
             self.majimakChajeum = Date()
             self.jigeumMal = "QR을 찾는 중입니다."
             UIApplication.shared.isIdleTimerDisabled = true
-            SoriEngine.shared.mal("QR 찾기를 시작했습니다. 폰을 가슴 높이로 세워 들고 천천히 움직여 주십시오. QR이 잡히면 삐 소리가 납니다.")
+            SoriEngine.shared.kkokMal("QR 찾기를 시작했습니다. 폰을 가슴 높이로 세워 들고 천천히 움직여 주십시오. QR이 잡히면 삐 소리가 납니다.")
             Girok.shared.namgi("qr", ["kyeogi": true])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.gidarim() }
@@ -57,7 +57,7 @@ final class QrEngine: NSObject, ObservableObject {
         kyeojim = false
         jigeumMal = "카메라가 꺼져 있습니다."
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("QR 찾기를 그만두고 카메라를 껐습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("QR 찾기를 그만두고 카메라를 껐습니다.", .jeongbo) }
     }
 
     /// 찾은 뒤 계속 — 다른 QR 찾기
@@ -65,21 +65,21 @@ final class QrEngine: NSObject, ObservableObject {
         chajeun = nil
         majimakChajeum = Date()
         jigeumMal = "QR을 찾는 중입니다."
-        SoriEngine.shared.mal("계속 찾습니다.", .jeongbo)
+        SoriEngine.shared.kkokMal("계속 찾습니다.", .jeongbo)
         if !kyeojim { kyeogi() }
     }
 
     func sangtaeMal() {
-        if !kyeojim { SoriEngine.shared.mal("카메라가 꺼져 있습니다. QR 찾기 시작을 누르십시오."); return }
-        if let c = chajeun { SoriEngine.shared.mal("찾은 QR — \(seolmyeong) \(c.prefix(60))"); return }
-        SoriEngine.shared.mal("QR 찾기 중입니다. 폰의 판독기로 살피고 있습니다.")
+        if !kyeojim { SoriEngine.shared.kkokMal("카메라가 꺼져 있습니다. QR 찾기 시작을 누르십시오."); return }
+        if let c = chajeun { SoriEngine.shared.kkokMal("찾은 QR — \(seolmyeong) \(c.prefix(60))"); return }
+        SoriEngine.shared.kkokMal("QR 찾기 중입니다. 폰의 판독기로 살피고 있습니다.")
     }
 
     private func gidarim() {
         guard kyeojim, chajeun == nil else { return }
         if Date().timeIntervalSince(majimakChajeum) > 60 {
             majimakChajeum = Date()
-            SoriEngine.shared.mal("아직 QR이 잡히지 않았습니다. 찾는 중입니다.", .jeongbo)
+            SoriEngine.shared.kkokMal("아직 QR이 잡히지 않았습니다. 찾는 중입니다.", .jeongbo)
         }
     }
 
@@ -100,7 +100,7 @@ final class QrEngine: NSObject, ObservableObject {
             self.jigeumMal = "QR을 찾았습니다. \(s)"
             SoriEngine.shared.sori(.dochak)
             Jindong.hagi("arrive")
-            SoriEngine.shared.mal("QR을 찾았습니다. \(eodi) \(s) 내용은 \(t.prefix(80)).")
+            SoriEngine.shared.kkokMal("QR을 찾았습니다. \(eodi) \(s) 내용은 \(t.prefix(80)).")
             Girok.shared.namgi("qr_chajeum", ["jong": k])
         }
     }
@@ -144,7 +144,7 @@ struct QrView: View {
                     }
                     Button("글 복사하기") {
                         UIPasteboard.general.string = c
-                        SoriEngine.shared.mal("복사했습니다.", .jeongbo)
+                        SoriEngine.shared.kkokMal("복사했습니다.", .jeongbo)
                     }
                     .buttonStyle(KeunDanchu())
                     Button("다른 QR 찾기 — 계속") { q.gyesok() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["다른 QR 찾기"])

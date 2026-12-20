@@ -38,13 +38,13 @@ final class BitAlgi: NSObject, ObservableObject {
         KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 빛 알아보기를 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 빛 알아보기를 켜지 못했습니다.") }
                 }
             }
         default:
@@ -55,7 +55,7 @@ final class BitAlgi: NSObject, ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("bit")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         Nun.shared.deul("bit", gan: 0.4, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.girok = []; self.apDangye = ""; self.malDangye = ""
             self.saeT = Date()
@@ -76,11 +76,11 @@ final class BitAlgi: NSObject, ObservableObject {
         kyeojim = false
         sangtae = ""
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("빛 알아보기를 멈췄습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("빛 알아보기를 멈췄습니다.", .jeongbo) }
     }
 
     func jigeumMal() {
-        SoriEngine.shared.mal(kyeojim ? (BitAlgi.dangye(jigeum) + ".") : "빛 알아보기가 꺼져 있습니다.")
+        SoriEngine.shared.kkokMal(kyeojim ? (BitAlgi.dangye(jigeum) + ".") : "빛 알아보기가 꺼져 있습니다.")
     }
 
     /// 10분 동안 밝기가 바뀌지 않으면 카메라를 끔(배터리)
@@ -171,7 +171,7 @@ final class BitAlgi: NSObject, ObservableObject {
 
     private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
         if !Seoljeong.shared.kameraMal && !sseuGi { return }   // 카메라 눈 말소리 끔 — 높낮이 소리로만
-        SoriEngine.shared.mal(t, g)
+        SoriEngine.shared.kkokMal(t, g)
     }
 }
 

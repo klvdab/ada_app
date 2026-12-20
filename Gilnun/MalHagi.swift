@@ -550,7 +550,7 @@ final class MalHagi: ObservableObject {
         huboI = 0
         huboHwagin = false
         let beon = Iljeong.shared.mureumBeon
-        SoriEngine.shared.mal(q, .annae)
+        SoriEngine.shared.kkokMal(q)   // 2.513.0 말소리를 꺼 두셔도 여쭌 말은 들리게
         let yeolgi = { [weak self] in
             guard let self = self, self.sijakham, Iljeong.shared.mureumBeon == beon, Iljeong.shared.mureumItda, self.sangtae == .swim,
                   GinGeup.shared.sangtae == .eopseum, !self.pyeonjipJung, !JeonhwaGamsi.shared.jeonhwaJung, MalDeutgi.heorakItda else { return }
@@ -565,6 +565,8 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 「네」·「잠깐만 기다려 주세요」를 목소리로 하는가 — 2.513.0부터 모두 소리(두 음·한 음)로
+    static let neMal = false
     private func myeongryeongYeolgi(sori: Bool) {
         guard GinGeup.shared.sangtae == .eopseum else { return }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 전화 중이면 어떤 길로도 마이크를 열지 않음(이어 듣기·하이 길눈·지킴이·단추 모두)
@@ -643,7 +645,8 @@ final class MalHagi: ObservableObject {
             }
         }
         // 2.62.0 (261010-I16, 이사장님 승인 2026-10-10) 대답 뒤 이어 들을 때도 딩동 대신 「네」(10월 1일 결정 — 딩동 자리는 「네」, 말소리를 끈 분만 딩동)
-        if sori && Seoljeong.shared.malKyeojim {
+        // 2.513.0 (261220, 이사장님 승인 16시 41분 「네」) 말소리를 켜든 끄든 모두 같은 소리 — 부르시면 두 음, 다 들으면 한 음
+        if sori && MalHagi.neMal {
             // 2.30.0 딩동 대신 또렷한 「네」 — 말하는 동안 귀를 닫고, 다 말한 뒤 곧바로 엶
             MalDeutgi.shared.gwiDatgi(true)
             Girok.shared.namgi("ne", ["gwi": MalDeutgi.shared.saeIeum ? "hana" : "sae"])
@@ -704,14 +707,14 @@ final class MalHagi: ObservableObject {
                 // 저절로 연 마이크에 말씀이 없으면 조용히 닫음
                 jadongYeolim = 0
                 MalDeutgi.shared.swigi()
-                if !Seoljeong.shared.malKyeojim { SoriEngine.shared.sori(.ttaeng) }
+                if !MalHagi.neMal { SoriEngine.shared.sori(.ttaeng) }
                 bureumDasi(0.8)
                 return
             }
             if !dasiHanbeon && GinGeup.shared.sangtae == .eopseum {
                 // 2.30.0 한 번만 「다시 한번 말씀해 주세요」 하고 같은 귀로 한 번 더 들음
                 dasiHanbeon = true
-                if Seoljeong.shared.malKyeojim {
+                if MalHagi.neMal {
                     sangtae = .deutneun
                     SoriEngine.shared.myeongryeongDeutneunJung = true
                     MalDeutgi.shared.gwiDatgi(true)
@@ -727,7 +730,7 @@ final class MalHagi: ObservableObject {
             // 그래도 못 들으면 조용히 물러남
             dasiHanbeon = false
             MalDeutgi.shared.swigi()
-            if !Seoljeong.shared.malKyeojim { SoriEngine.shared.sori(.ttaeng) }
+            if !MalHagi.neMal { SoriEngine.shared.sori(.ttaeng) }
             Girok.shared.namgi("dap_kkeut", ["mureoNam": true])
             bureumDasi(0.8)
             return
@@ -780,14 +783,14 @@ final class MalHagi: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
             guard let self = self, self.araboGidarim == mb, self.myeongBeon == mb else { return }
             self.araboGidarim = 0
-            if !Seoljeong.shared.malKyeojim { self.malHamMan("알아보는 중입니다.") }
+            if !MalHagi.neMal { self.malHamMan("알아보는 중입니다.") }
         }
         // 2.140.0 (261125, 이사장님 승인 「1」) 기다리는 동안에도 「길눈아」·「하이 길눈」을 들음 — 부르시면 기다리던 대답은 버리고 새 말씀을 따름
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             guard let self = self, self.myeongBeon == mb, self.sangtae == .araboneun else { return }
             self.araboBureumYeolgi()
         }
-        if Seoljeong.shared.malKyeojim {
+        if MalHagi.neMal {
             // 2.30.0 (대표님 지시) 땡 대신 「잠깐만 기다려 주세요」 — 귀는 이미 닫음
             // 2.31.0 (대표님 승인) 결과가 1초 안에 나오면 곧바로 말씀드리고, 1초 넘게 걸릴 때만 「잠깐만 기다려 주세요」
             var malSijak = false   // 잠깐만을 말하기 시작했나
@@ -1751,7 +1754,7 @@ final class MalHagi: ObservableObject {
         // 2.26.0 (대표님 지시) "하이 길눈"하고 끊으시면 곧바로 — 폰의 모든 소리를 멈추고 다음 말씀을 기다림
         // 2.30.0 말소리를 켜 두셨으면 딩동 대신 또렷한 「네」(myeongryeongYeolgi 에서)
         MalDeutgi.shared.moduSoriMeomchum(true)
-        if !Seoljeong.shared.malKyeojim { Girok.shared.namgi("dingdong", ["bappeum": SoriEngine.shared.bappeum]) }
+        if !MalHagi.neMal { Girok.shared.namgi("dingdong", ["bappeum": SoriEngine.shared.bappeum]) }
         myeongryeongYeolgi(sori: true)
     }
 
@@ -3249,6 +3252,11 @@ final class MalHagi: ObservableObject {
 
     private func myeongryeong(_ alts: [String], _ z: String, _ tg: Talgeot?, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         let s = sajeon
+        #if targetEnvironment(simulator)
+        if z == "시험부저" || z == "둘째부저" { UserDefaults.standard.set(z == "시험부저" ? 0 : 3, forKey: "gn.bujeo4"); SoriEngine.shared.mal("점지도에서 벗어났습니다. 멈추고 방향을 다시 잡으십시오. 3시 방향으로 세 걸음 벗어났습니다. 10시 방향으로 세 걸음 옮기십시오.", .gyeonggo); dap("", false); return true }
+        #endif
+        // 2.513.0 부저만 울린 경고를 말로 — 「무슨 경고야」
+        if z.count <= 16, z.contains("경고") || z.contains("부저") || z.contains("무슨소리"), ["무슨", "뭐", "무엇", "알려", "다시"].contains(where: { z.contains($0) }) { dap(SoriEngine.shared.gyeonggoMal(), false); return true }
         if BogiNun.shared.malMyeong(z, dap) { return true }   // 2.511.0 카메라 눈 — 함께 보기
         if doeMal(z, dap) { return true }   // 2.118.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
         // 2.128.0 (261109-I82, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」「7번 출구 표지 찾아 줘」
@@ -3867,7 +3875,7 @@ final class MalHagi: ObservableObject {
         }
         if s.itda(alts, "annae_kkeum") {
             Seoljeong.shared.malKyeojim = false
-            dap("길눈 말소리를 껐습니다. 경고는 그대로 말씀드리고, 말로 하기의 대답은 보이스오버로 드립니다.", false)
+            dap("길눈 말소리를 껐습니다. 경고는 부저 소리와 진동으로 알리고, 말로 하기와 카메라 눈, 예매의 대답은 보이스오버로 드립니다.", false)
             return true
         }
         if s.itda(alts, "annae_kyeom") {

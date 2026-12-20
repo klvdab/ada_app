@@ -22,7 +22,7 @@ final class NunMal {
 
     func deo(_ t: String, _ jong: NunHubo.Jong, _ g: MalGeup = .annae, sseuGi: Bool = false) {
         let b = BogiNun.shared
-        guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else { SoriEngine.shared.mal(t, jong == .wiheom ? .gyeonggo : g); return }
+        guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else { SoriEngine.shared.kkokMal(t, jong == .wiheom ? .gyeonggo : g); return }
         if g == .jeongbo { return }   // 함께 볼 때는 곁가지 알림(글자가 잘렸습니다, 사람이 없습니다)을 하지 않음
         let now = Date()
         if jong == .geul && b.chaek {
@@ -67,7 +67,7 @@ final class NunMal {
                 malgi(NunHubo(jong: .geul, mal: chaekJul.removeFirst(), ttae: now))
             } else if BogiNun.shared.chaek && !daAllim && now.timeIntervalSince(geulT) > 3 {
                 daAllim = true
-                SoriEngine.shared.mal("보이는 글을 다 읽었습니다. 다음 쪽으로 넘겨 주십시오.")
+                SoriEngine.shared.kkokMal("보이는 글을 다 읽었습니다. 다음 쪽으로 넘겨 주십시오.")
             }
         }
         if julseo.isEmpty && chaekJul.isEmpty && (daAllim || !BogiNun.shared.chaek) { sigye?.invalidate(); sigye = nil }
@@ -77,7 +77,7 @@ final class NunMal {
     private func malgi(_ h: NunHubo) {
         jigeum = h
         malT = Date()
-        SoriEngine.shared.mal(h.mal, h.jong == .wiheom ? .gyeonggo : .annae)
+        SoriEngine.shared.kkokMal(h.mal, h.jong == .wiheom ? .gyeonggo : .annae)
         BogiNun.shared.bangeum(h.mal)
         // 2.512.0 무엇을 알렸는지 기록 — 글은 몇 줄·몇 글자인지만, 카드와 신분증은 이름도 남기지 않음
         let jeokeul: String
@@ -131,7 +131,7 @@ final class BogiNun: ObservableObject {
 
     func kyeogi() {
         guard !kyeojim, !sijakJung else { return }
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["SIHUM_MAL"] != nil { Nun.shared.bakkatKkiugi(SihumNun.shared); sijak(); return }
         #endif
@@ -140,7 +140,7 @@ final class BogiNun: ObservableObject {
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 카메라 눈을 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 카메라 눈을 켜지 못했습니다.") }
                 }
             }
         default:
@@ -158,7 +158,7 @@ final class BogiNun: ObservableObject {
             DispatchQueue.main.async { self?.balgiBoda(b) }
         }) { ok in
             self.sijakJung = false
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.saeT = Date(); self.eodumSu = 0
             self.matchugi()
@@ -166,7 +166,7 @@ final class BogiNun: ObservableObject {
             let kkeojyeo = !Seoljeong.shared.kameraMal
             if kkeojyeo { Seoljeong.shared.kameraMal = true }
             self.sijakT = Date(); self.joyongAllim = false; self.dasiYeon = false; self.bolSu = 0
-            SoriEngine.shared.mal("카메라 눈을 떴습니다. " + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
+            SoriEngine.shared.kkokMal("카메라 눈을 떴습니다. " + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
             Girok.shared.namgi("nun_malsori", ["kkeojyeo": kkeojyeo])
             self.jikim?.invalidate()
             self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
@@ -216,7 +216,7 @@ final class BogiNun: ObservableObject {
         kyeojim = false
         NunMal.shared.biugi()
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("카메라 눈을 감았습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("카메라 눈을 감았습니다.", .jeongbo) }
     }
 
     func gwansimBakkugi(_ g: Gwansim, malHagi: Bool = true) {
@@ -232,7 +232,7 @@ final class BogiNun: ObservableObject {
         if kyeojim { bakkwieosseum(true) }
         else {
             NunMal.shared.biugi()
-            SoriEngine.shared.mal(k ? "책 읽기입니다. 글을 끝까지 차례로 읽어 드립니다." : "책 읽기를 껐습니다. 새로 보이는 글을 바로 읽어 드립니다.")
+            SoriEngine.shared.kkokMal(k ? "책 읽기입니다. 글을 끝까지 차례로 읽어 드립니다." : "책 읽기를 껐습니다. 새로 보이는 글을 바로 읽어 드립니다.")
         }
     }
 
@@ -247,7 +247,7 @@ final class BogiNun: ObservableObject {
             // 장면이 4초 넘게 없음 — 한 번은 조용히 다시 열고, 그래도 없으면 알림
             if jinan > 4, t >= 4 {
                 if !self.dasiYeon { self.dasiYeon = true; Girok.shared.namgi("nun_dasi", ["iyu": iyu]); Nun.shared.dasiYeolgi(); self.sijakT = Date() }
-                else if !self.joyongAllim { self.joyongAllim = true; SoriEngine.shared.mal("카메라에서 장면이 들어오지 않습니다. 다른 앱이 카메라를 쓰고 있지 않은지 보시고, 카메라 눈을 껐다가 다시 켜 주십시오.") }
+                else if !self.joyongAllim { self.joyongAllim = true; SoriEngine.shared.kkokMal("카메라에서 장면이 들어오지 않습니다. 다른 앱이 카메라를 쓰고 있지 않은지 보시고, 카메라 눈을 껐다가 다시 켜 주십시오.") }
                 return
             }
             guard !SoriEngine.shared.malhaneunJung else { return }
@@ -255,10 +255,10 @@ final class BogiNun: ObservableObject {
                 // 켜고 나서 첫 대답 — 그사이 알린 것이 없으면 앞에 있는 것을 모아 말함
                 self.bolSu = 1
                 if self.saeT > self.sijakT { return }
-                self.jigeumBoda { m in if self.kyeojim, self.saeT <= self.sijakT || self.majimak == m { SoriEngine.shared.mal(m) } }
+                self.jigeumBoda { m in if self.kyeojim, self.saeT <= self.sijakT || self.majimak == m { SoriEngine.shared.kkokMal(m) } }
             } else if self.bolSu == 1, !self.joyongAllim, Date().timeIntervalSince(max(self.saeT, self.sijakT)) > 15 {
                 self.joyongAllim = true
-                SoriEngine.shared.mal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
+                SoriEngine.shared.kkokMal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
             }
         }
     }
@@ -267,27 +267,27 @@ final class BogiNun: ObservableObject {
         NunMal.shared.biugi()
         saeT = Date()
         if kyeojim { matchugi() }
-        if malHagi { SoriEngine.shared.mal(gwansimMal) }
+        if malHagi { SoriEngine.shared.kkokMal(gwansimMal) }
         Girok.shared.namgi("kameranun", ["gwansim": gwansim.rawValue, "chaek": chaek])
     }
 
     func bangeum(_ t: String) { majimak = t; saeT = Date(); joyongAllim = false }
 
-    func dasiDeutgi() { SoriEngine.shared.mal(majimak.isEmpty ? "아직 알려 드린 것이 없습니다." : majimak) }
+    func dasiDeutgi() { SoriEngine.shared.kkokMal(majimak.isEmpty ? "아직 알려 드린 것이 없습니다." : majimak) }
 
     private func balgiBoda(_ b: Double) {
         guard kyeojim else { return }
         eodumSu = b < -2.5 ? eodumSu + 1 : 0
         if eodumSu >= 2, Date().timeIntervalSince(eodumT) > 30 {
             eodumT = Date()
-            SoriEngine.shared.mal("너무 어둡거나 카메라가 가려졌습니다.")
+            SoriEngine.shared.kkokMal("너무 어둡거나 카메라가 가려졌습니다.")
         }
     }
 
     private func salpigi() {
         guard kyeojim, Date().timeIntervalSince(saeT) > 600 else { return }
         kkeugi(malHagi: false)
-        SoriEngine.shared.mal("10분 동안 새로 보이는 것이 없어 카메라를 껐습니다.")
+        SoriEngine.shared.kkokMal("10분 동안 새로 보이는 것이 없어 카메라를 껐습니다.")
     }
 
     // MARK: 지금 앞에 무엇이 — 눈에 들어온 것을 하나로 모아
@@ -339,7 +339,7 @@ final class BogiNun: ObservableObject {
         // 2.512.0 (261220, 14시 33분 「보고 있어」를 못 알아듣던 일)
         if z.count <= 12, ["보고있", "보이니", "보이냐", "잘보여", "보고는있", "보는중"].contains(where: { z.contains($0) }) {
             guard kyeojim else { dap("카메라 눈은 꺼져 있습니다. 보는 대로 알려 줘라고 하시면 켭니다.", false); return true }
-            jigeumBoda { m in dap("", false); SoriEngine.shared.mal("네, 보고 있습니다. " + m) }
+            jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal("네, 보고 있습니다. " + m) }
             return true
         }
         let yeol = z.contains("보는대로") || z.contains("보이는대로") || (z.contains("카메라눈") && !z.contains("말소리"))
@@ -351,7 +351,7 @@ final class BogiNun: ObservableObject {
         }
         if let g = malGwansim(z) { gwansimBakkugi(g); dap("", false); return true }
         if ["뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐", "앞에뭐", "눈에들어"].contains(where: { z.contains($0) }) {
-            jigeumBoda { m in dap("", false); SoriEngine.shared.mal(m) }
+            jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal(m) }
             return true
         }
         for (k, n) in [("넓게", Nun.Neolbi.neolge), ("보통으로", .botong), ("가깝게", .gakkapge)] where z.contains(k + "봐") || z.contains(k + "보") || z.contains(k + "해") {
@@ -403,7 +403,7 @@ struct BogiView: View {
                 Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { b.kkeugi() } else { b.kyeogi() } }
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
-                Button("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { SoriEngine.shared.mal($0) } }
+                Button("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { SoriEngine.shared.kkokMal($0) } }
                     .buttonStyle(KeunDanchu())
                 Button("방금 알린 것 다시 듣기") { b.dasiDeutgi() }
                     .buttonStyle(KeunDanchu())

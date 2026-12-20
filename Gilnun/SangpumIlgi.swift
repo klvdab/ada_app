@@ -33,13 +33,13 @@ final class SangpumIlgi: NSObject, ObservableObject {
         KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 상품 바코드 읽기를 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 상품 바코드 읽기를 켜지 못했습니다.") }
                 }
             }
         default:
@@ -50,7 +50,7 @@ final class SangpumIlgi: NSObject, ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("sangpum")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         Nun.shared.deul("sangpum", gan: 0.3, gakkai: true, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.chatneun = false
             self.saeT = Date(); self.dowumT = Date(); self.dowumHam = false
@@ -71,12 +71,12 @@ final class SangpumIlgi: NSObject, ObservableObject {
         chatneun = false
         sangtae = ""
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("상품 바코드 읽기를 멈췄습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("상품 바코드 읽기를 멈췄습니다.", .jeongbo) }
     }
 
     func dasiDeutgi() {
-        if !majimak.isEmpty { SoriEngine.shared.mal(majimak) }
-        else { SoriEngine.shared.mal(kyeojim ? "아직 읽은 상품이 없습니다. 바코드를 찾는 중입니다." : "아직 읽은 상품이 없습니다.") }
+        if !majimak.isEmpty { SoriEngine.shared.kkokMal(majimak) }
+        else { SoriEngine.shared.kkokMal(kyeojim ? "아직 읽은 상품이 없습니다. 바코드를 찾는 중입니다." : "아직 읽은 상품이 없습니다.") }
     }
 
     /// 20초 동안 못 찾으면 찾는 법 한 번(2.89.0부터 되풀이하지 않음), 10분 동안 바코드를 못 찾으면 카메라를 끔(배터리)

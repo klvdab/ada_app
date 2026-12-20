@@ -352,7 +352,7 @@ struct YeogiJeomgeomView: View {
         await jeogi(await seobeo("gabolgot.php", [("a", "gabol"), ("lat", la), ("lon", lo)], "가 볼 곳"))
         let malOk = SFSpeechRecognizer.authorizationStatus() == .authorized && AVAudioSession.sharedInstance().recordPermission == .granted
         await jeogi(malOk ? "말로 하기 허락 받음" : "말로 하기 허락이 없습니다. 말로 하기를 한 번 두드려 허락해 주십시오")
-        await jeogi(Seoljeong.shared.malKyeojim ? "길눈 말소리 켜짐" : "길눈 말소리가 꺼져 있습니다. 경고만 말합니다")
+        await jeogi(Seoljeong.shared.malKyeojim ? "길눈 말소리 켜짐" : "길눈 말소리가 꺼져 있습니다. 경고 부저와 청하신 일의 대답만 들립니다")
         let an = await UNUserNotificationCenter.current().notificationSettings()
         await jeogi(an.authorizationStatus == .authorized ? "폰 알림 허락 받음" : "폰 알림 허락이 없습니다. 알림 화면에서 켜실 수 있습니다")
         let mot = await MainActor.run { jul.filter { $0.contains("막힘") || $0.contains("실패") || $0.contains("닿지") || $0.contains("없습니다") || $0.contains("끊겨") || $0.contains("못") } }

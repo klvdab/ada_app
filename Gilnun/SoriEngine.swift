@@ -15,6 +15,7 @@ enum MalGeup: Int {
 enum SoriJong: Equatable {
     case hwaksin   // 제대로 가고 있음
     case gyeonggo  // 조심
+    case bujeo(Int) // 2.513.0 경고 부저 — 0 낙상·턱, 1 건널목, 2 막다른 길, 3 고칠 곳, 4 그 밖(벗어남·안내 끊김)
     case dochak    // 도착
     case deutgi    // 말로 하기 — 이제 말씀하십시오
     case ttaeng    // 말로 하기 — 대답을 마치고 실행에 들어감
@@ -122,7 +123,66 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     /// 말하고 있거나 줄에 선 말이 있는가
     var bappeum: Bool { malJung || !jul.isEmpty }
     /// 2.12.6 지금 입으로 말하는 중인가(줄에 남은 말은 셈하지 않음 — 멈춘 줄이 남아 부름을 버리던 것)
-    var malhaneunJung: Bool { malJung }
+    var malhaneunJung: Bool { malJung || Date() < voMalT }
+
+    // MARK: 2.513.0 (261220, 이사장님 승인 16시 41분) 위험 경고 부저 · 말소리를 꺼 두셔도 들려 드리는 말
+
+    private var bujeoJung = false
+    private var bujeoBeon = 0
+    private(set) var majimakGyeonggo: (mal: String, ttae: Date)?
+    /// 보이스오버로 건넨 말이 끝날 즈음
+    private var voMalT = Date.distantPast
+    private var voMal = ""
+
+    /// 어떤 부저인가 — 위험을 알리는 말만(버스가 들어온다, 여기서 내리라는 말 등은 그대로 말로)
+    static func bujeoGalla(_ t: String) -> Int? {
+        if t.contains("낙상") { return 0 }
+        if t.contains("건널목입니다. 멈추십시오") { return 1 }
+        if t.contains("막다른 길입니다") { return 2 }
+        if t.contains("고칠 곳입니다") { return 3 }
+        if t.contains("벗어났습니다") || t.contains("확인이 어렵습니다") || t.contains("안내가 끊겼습니다") { return 4 }
+        return nil
+    }
+    /// 부저 뒤에도 말로 남기는 것 — 어느 쪽으로 몇 걸음, 어느 쪽이 낙상 위험인지, 신호등이 있는지처럼 움직이시는 데 꼭 필요한 문장만
+    static func bujeoKkori(_ t: String) -> String {
+        t.components(separatedBy: ". ").filter { m in
+            !m.contains("벗어났습니다") && !m.contains("비켜나") && m.range(of: "[0-9]+시|걸음|미터|신호등|차 소리|주머니", options: .regularExpression) != nil
+        }.map { $0.hasSuffix(".") ? $0 : $0 + "." }.joined(separator: " ")
+    }
+    static let bujeoIreum = ["낮은 소리 세 번은 낙상 주의", "높고 낮은 소리가 번갈아 나면 건널목", "낮은 소리가 길게 한 번 나면 막다른 길", "짧은 소리 두 번은 점지도에서 고칠 곳", "중간 소리 한 번은 길에서 벗어났거나 안내가 끊긴 것"]
+
+    /// 「무슨 경고야」
+    func gyeonggoMal() -> String {
+        guard let g = majimakGyeonggo, Date().timeIntervalSince(g.ttae) < 600 else { return "조금 전에 울린 경고가 없습니다. " + SoriEngine.bujeoIreum.joined(separator: ". ") + "입니다." }
+        let cho = Int(Date().timeIntervalSince(g.ttae))
+        return (cho < 60 ? "방금" : "\(cho / 60)분 전") + " 울린 경고는 이것입니다. " + g.mal
+    }
+
+    /// 카메라 눈과 예매처럼 청하신 일의 대답 — 길눈 말소리를 꺼 두셨으면 보이스오버로, 보이스오버도 안 쓰시면 그래도 길눈 목소리로
+    func kkokMal(_ t0: String, _ geup: MalGeup = .annae) {
+        let t = t0.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        if Seoljeong.shared.malKyeojim { mal(t, geup); return }
+        DispatchQueue.main.async {
+            if self.malAnham { self.majimak = t; return }
+            let now = Date()
+            if let d = self.dunmal[t], now.timeIntervalSince(d) < 3 { return }
+            self.dunmal[t] = now
+            self.majimak = t
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 보이스오버로: \(t.prefix(80))")
+            #endif
+            if UIAccessibility.isVoiceOverRunning {
+                if geup == .gyeonggo { Jindong.hagi("long") }
+                self.voMal = t
+                self.voMalT = max(now, self.voMalT).addingTimeInterval(min(20, 0.6 + Double(t.count) * 0.11))
+                UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: t, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
+            } else {
+                self.jul.append(Mal(t: t, geup: .annae))
+                self.naeboenda()
+            }
+        }
+    }
     /// 2.136.0 (261125) 말을 마친 때 — 받아쓰기가 조금 늦게 적는 길눈 제 말소리를 부름으로 듣지 않게 1.5초 더 봄
     private(set) var malKkeutTtae = Date.distantPast
     /// 2.136.0 길눈이 제 입으로 「길눈」·「하이」를 말하는 중이거나 막 마쳤는가
@@ -169,12 +229,18 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             // 2.136.0 (261125, 이사장님 말씀 「화면을 터치하면 그 신호를 반드시 지키도록」) 화면을 만지시면 길눈이 하던 말과 줄에 선 말을 곧바로 멈춤(경고는 남김)
             // 앱이 새 화면·결과를 보이며 커서를 옮긴 것(말이 막 들어오거나 막 시작한 1.5초 안)은 만짐으로 치지 않음
             let gakkai = min(Date().timeIntervalSince(self.malDeureonTtae), Date().timeIntervalSince(self.malSijakTtae))
-            if (self.malJung || !self.jul.isEmpty) && gakkai > 1.5 {
+            let buj = self.bujeoJung && (self.player?.isPlaying ?? false)
+            if buj || ((self.malJung || !self.jul.isEmpty) && gakkai > 1.5) {
                 Girok.shared.namgi("teochi_meomchum", ["mal": String(self.hanunMal.prefix(20)), "jul": self.jul.count])
                 self.modu_geodugi()
             }
             // 2.140.0 (261125, 이사장님 승인 「1」) 말벗 같은 대답을 기다리는 중에 화면을 만지시면 기다리던 대답을 버림(늦게 와도 말하지 않음)
             MalHagi.shared.manjimGeodugi()
+        }
+        // 2.513.0 보이스오버가 건넨 말을 다 읽었으면 곧바로 다음 말로
+        NotificationCenter.default.addObserver(forName: UIAccessibility.announcementDidFinishNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self = self, let s = n.userInfo?[UIAccessibility.announcementStringValueUserInfoKey] as? String, s == self.voMal else { return }
+            self.voMalT = .distantPast
         }
         // 2.96.0 (261017-I50) 5초마다 막힘 살피기 — 끊김이 끝났다는 알림이 오지 않거나, 말이 끝났다는 신호가 오지 않아도 줄이 멈추지 않게
         DispatchQueue.main.async {
@@ -203,6 +269,32 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 return
             }
             if geup == .gyeonggo { Jindong.hagi("long") }   // 2.509.0 경고는 먼저 진동
+            // 2.513.0 (261220, 이사장님 승인 16시 41분 「네」) 위험 경고는 말 대신 부저와 진동으로 — 말소리를 꺼 두셔도 남
+            //   어느 소리가 무엇인지 익히시도록 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게(보통 안내 말이라 부르시거나 만지시면 바로 멈춤). 그 뒤로는 「무슨 경고야」로 들으심
+            if geup == .gyeonggo, let n = SoriEngine.bujeoGalla(t) {
+                let now = Date()
+                if let d = self.dunmal["부저\(n)"], now.timeIntervalSince(d) < 3 { return }
+                self.dunmal["부저\(n)"] = now
+                self.majimakGyeonggo = (t, now)
+                self.sori(.bujeo(n))
+                let k = "gn.bujeo\(n)", su = UserDefaults.standard.integer(forKey: k)
+                Girok.shared.namgi("bujeo", ["n": n, "su": su])
+                #if targetEnvironment(simulator)
+                NSLog("SIHUM 부저 \(n) \(su)번째")
+                #endif
+                self.majimak = t
+                let hal = su >= 3 ? SoriEngine.bujeoKkori(t) : t
+                if su < 3 { UserDefaults.standard.set(su + 1, forKey: k) }
+                if hal.isEmpty { return }
+                // 부저가 끝난 뒤에 말을 붙임(겹치지 않게). 그사이 부르시거나 만지시면 말도 하지 않음
+                let bb = self.bujeoBeon
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                    guard let self = self, self.bujeoBeon == bb else { return }
+                    self.kkokMal(hal)
+                    self.majimak = t
+                }
+                return
+            }
             if !Seoljeong.shared.malKyeojim {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 self.majimak = t
                 return
@@ -262,6 +354,9 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     func modu_geodugi() {
         DispatchQueue.main.async {
+            self.bujeoBeon += 1
+            if self.bujeoJung { self.player?.stop(); self.player = nil; self.bujeoJung = false }   // 2.513.0 부저도 바로 멈춤
+            if Date() < self.voMalT { self.voMalT = .distantPast; UIAccessibility.post(notification: .announcement, argument: " ") }
             self.jul.removeAll()   // 2.509.0 (261219) 멈추면 경고도 멈춤
             self.jigeumMalKkeunki(.immediate)
         }
@@ -631,6 +726,15 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         switch j {
         case .hwaksin: data = SoriEngine.wav([(880, 0.08)])
         case .gyeonggo: data = SoriEngine.wav([(440, 0.15), (0, 0.08), (440, 0.15)]); gil = 0.4
+        case .bujeo(let n):
+            let l: [[(Double, Double)]] = [
+                [(330, 0.16), (0, 0.06), (330, 0.16), (0, 0.06), (330, 0.16)],        // 낮은 소리 짧게 세 번
+                [(880, 0.16), (587, 0.16), (880, 0.16), (587, 0.16)],                  // 높고 낮은 소리 번갈아
+                [(294, 0.9)],                                                          // 낮은 소리 길게 한 번
+                [(440, 0.15), (0, 0.08), (440, 0.15)],                                 // 짧게 두 번
+                [(440, 0.45)]]                                                         // 중간 소리 한 번
+            let g = l[max(0, min(4, n))]
+            data = SoriEngine.wav(g); gil = g.reduce(0) { $0 + $1.1 }
         case .dochak: data = SoriEngine.wav([(660, 0.12), (0, 0.04), (880, 0.12), (0, 0.04), (1100, 0.22)]); gil = 0.6
         case .deutgi: data = SoriEngine.wav([(660, 0.07), (0, 0.03), (990, 0.1)])
         case .ttaeng: data = SoriEngine.wav([(1320, 0.2)])
@@ -647,7 +751,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         }
         DispatchQueue.main.async {
             // 명령을 듣는 동안에는 걷는 안내의 작은 소리를 내지 않음(마이크를 지킴) — 경고와 말로 하기 소리는 냄
-            if self.myeongryeongDeutneunJung && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong && j != .naerimAllam { return }
+            var buj = false; if case .bujeo = j { buj = true }
+            if self.myeongryeongDeutneunJung && !buj && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong && j != .naerimAllam { return }
             // 2.12.0 짧은 확신음은 하이 길눈 듣기를 닫지 않고, 듣는 중이면 소리 자리도 건드리지 않음
             var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin)
             // 2.504.0 (261213-I117, 이사장님 20시 48분 「지금의 음향소리 볼륨을 반으로」) 찾기·기다림 음은 다른 소리의 절반(0.8 → 0.4)
@@ -667,7 +772,9 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             }
             self.naerigiJakeop?.cancel()
             self.sesyeonKyeogi()
-            BangsongEngine.shared.malSijak(j == .gyeonggo ? .gyeonggo : .annae)
+            BangsongEngine.shared.malSijak((j == .gyeonggo || buj) ? .gyeonggo : .annae)
+            self.bujeoJung = buj
+            if j == .dingdong { self.bujeoBeon += 1 }   // 부르시면 부저 뒤에 붙일 말도 거둠
             self.player = try? AVAudioPlayer(data: data)
             self.player?.volume = jjalbeunBol
             self.player?.play()

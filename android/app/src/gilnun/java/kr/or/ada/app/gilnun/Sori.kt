@@ -98,11 +98,55 @@ object Sori {
 
     private val ppareugi: Float get() = listOf(0.6f, 0.8f, 1.0f, 1.25f, 1.5f)[Seoljeong.bbareugiDan.coerceIn(0, 4)]
 
+    private var majimakGyeonggo: Pair<String, Long>? = null
+    /** 어떤 부저인가 — 위험을 알리는 말만(아이폰과 같음) */
+    fun bujeoGalla(t: String): Int? = when {
+        t.contains("낙상") -> 0
+        t.contains("건널목입니다. 멈추십시오") -> 1
+        t.contains("막다른 길입니다") -> 2
+        t.contains("고칠 곳입니다") -> 3
+        t.contains("벗어났습니다") || t.contains("확인이 어렵습니다") || t.contains("안내가 끊겼습니다") -> 4
+        else -> null
+    }
+    private var bujeoBeon = 0
+    private val KKOK = Regex("[0-9]+시|걸음|미터|신호등|차 소리|주머니")
+    /** 부저 뒤에도 말로 남기는 문장 — 움직이시는 데 꼭 필요한 것만(아이폰과 같음) */
+    fun bujeoKkori(t: String): String = t.split(". ").filter { !it.contains("벗어났습니다") && !it.contains("비켜나") && KKOK.containsMatchIn(it) }
+        .joinToString(" ") { if (it.endsWith(".")) it else "$it." }
+    /** 「무슨 경고야」 */
+    fun gyeonggoMal(): String {
+        val g = majimakGyeonggo
+        val cho = if (g == null) 9999L else (System.currentTimeMillis() - g.second) / 1000
+        if (g == null || cho >= 600) return "조금 전에 울린 경고가 없습니다. 낮은 소리 세 번은 낙상 주의. 높고 낮은 소리가 번갈아 나면 건널목. 낮은 소리가 길게 한 번 나면 막다른 길. 짧은 소리 두 번은 점지도에서 고칠 곳. 중간 소리 한 번은 길에서 벗어났거나 안내가 끊긴 것입니다."
+        return (if (cho < 60) "방금" else "${cho / 60}분 전") + " 울린 경고는 이것입니다. " + g.first
+    }
+
     /** 길눈이 말하기. 다 말한 뒤 할 일이 있으면 kkeutnamyeon 에 */
     fun mal(t0: String, geup: MalGeup = MalGeup.ANNAE, kkeutnamyeon: (() -> Unit)? = null) {
         val t = t0.trim()
         if (t.isEmpty()) { kkeutnamyeon?.let { main.post(it) }; return }
         main.post {
+            // 2.513.0 (261220, 이사장님 승인 16시 41분, 아이폰과 같음) 위험 경고는 말 대신 부저와 진동으로. 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게, 그 뒤로는 「무슨 경고야」로 들으심
+            val bn = if (geup == MalGeup.GYEONGGO && !malAnham) bujeoGalla(t) else null
+            if (bn != null) {
+                val nw = System.currentTimeMillis()
+                val ap0 = dunmal["부저$bn"]
+                if (ap0 != null && nw - ap0 < 3000) { kkeutnamyeon?.let { main.post(it) }; return@post }
+                dunmal["부저$bn"] = nw
+                majimakGyeonggo = t to nw
+                GinGeup.jindongGilge(false)
+                Eum.naegi(EumJong.values()[EumJong.BUJEO0.ordinal + bn])
+                val p = ctxJeojang?.getSharedPreferences("gilnun", Context.MODE_PRIVATE)
+                val su = p?.getInt("bujeo$bn", 0) ?: 0
+                Girok.namgi("bujeo", mapOf("n" to bn, "su" to su))
+                majimak = t
+                val hal = if (su >= 3) bujeoKkori(t) else t
+                if (su < 3) p?.edit()?.putInt("bujeo$bn", su + 1)?.apply()
+                if (hal.isEmpty()) { kkeutnamyeon?.let { main.postDelayed(it, 900) }; return@post }
+                val bb = bujeoBeon
+                main.postDelayed({ if (bb == bujeoBeon) mal(hal, MalGeup.ANNAE, kkeutnamyeon) else kkeutnamyeon?.invoke() }, 1000)   // 부저가 끝난 뒤에 말을 붙임
+                return@post
+            }
             malDeureonTtae = System.currentTimeMillis()   // 2.101.0
             // 2.6.0 긴급통화 중 — 말하지 않고, 경고는 길게 진동
             if (malAnham) {   // 2.30.0 전화 중에도
@@ -213,6 +257,7 @@ object Sori {
     private var malDeureonTtae = 0L
     fun teochiMeomchum() {
         main.post {
+            if (Eum.bujeoMeomchugi()) bujeoBeon += 1
             if (!malhaneunJung) return@post
             // 앱이 새 화면·결과를 보이며 커서를 옮긴 것(말이 막 들어온 1.5초 안)은 만짐으로 치지 않음
             if (System.currentTimeMillis() - malDeureonTtae < 1500) return@post
@@ -223,7 +268,7 @@ object Sori {
     }
 
     /** 하던 말을 멈춤 */
-    fun meomchugi() { main.post { tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
+    fun meomchugi() { main.post { bujeoBeon += 1; Eum.bujeoMeomchugi(); tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
 
     /** 2.4.0 말로 하기가 마이크를 엶 — 하던 말을 멈추고, 닫힐 때까지 경고가 아닌 말은 맡아 둠 */
     fun deutgiSijak() {

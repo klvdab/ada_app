@@ -370,7 +370,7 @@ final class MunChatgi: NSObject, ObservableObject, ARSessionDelegate {
 
     private func mal(_ t: String, _ g: MalGeup = .annae, sseuGi: Bool = false) {
         if !Seoljeong.shared.kameraMal && !sseuGi && kyeojim { return }   // 카메라 눈 말소리 끔 — 소리만
-        SoriEngine.shared.mal(t, g)
+        SoriEngine.shared.kkokMal(t, g)
     }
 
     // MARK: 셈

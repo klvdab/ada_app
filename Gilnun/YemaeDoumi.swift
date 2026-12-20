@@ -142,7 +142,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         Girok.shared.namgi("yemae_geuman", ["jemok": pan?.jemok ?? jemok])
         pan = nil; doDal = false
         if chapyeon != nil { saeroDakgi() } else { GilGil.shared.cheotHwamyeon() }
-        SoriEngine.shared.mal("예매를 그만두었습니다.")
+        SoriEngine.shared.kkokMal("예매를 그만두었습니다.")
     }
 
     /// 고르신 비행기 — 좌석 종류가 둘 넘으면 좌석 종류를 고르신 뒤에 예매를 엶
@@ -192,7 +192,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gidarim = true; gidarimBun += 1
         let my = gidarimBun
         web?.isUserInteractionEnabled = false
-        SoriEngine.shared.mal(mal)
+        SoriEngine.shared.kkokMal(mal)
         DispatchQueue.main.asyncAfter(deadline: .now() + (mal.count > 20 ? 4 : 2.5)) { [weak self] in
             guard let self = self, self.gidarim, self.gidarimBun == my else { return }
             self.gidarimTimer?.invalidate()
@@ -205,7 +205,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             guard let self = self, self.gidarim, self.gidarimBun == my else { return }
             Girok.shared.namgi("yemae_gidarim_sigan", ["jong": self.chapyeon?.jong ?? ""])
             self.gidarimKkeut()
-            SoriEngine.shared.mal("길눈이 더 진행하지 못했습니다. 이제 화면을 직접 쓰셔도 됩니다.")
+            SoriEngine.shared.kkokMal("길눈이 더 진행하지 못했습니다. 이제 화면을 직접 쓰셔도 됩니다.")
         }
     }
 
@@ -236,7 +236,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         Girok.shared.namgi("yemae_goreum", ["gol": t, "jong": chapyeon?.jong ?? ""])   // 2.504.0 (261213-I115) 고르신 단추를 기록에
         if chapyeon?.jong == "hanggong_7c" && t.contains("비회원") {
             // 2.504.0 (261213-I115, 이사장님 16시 51분 「1」) 제주항공 비회원은 그림 보안문자가 있어 화면낭독기로 할 수 없음 — 기다리게 하지 않고 알림(12-13 16시 32분 2분 기다림)
-            SoriEngine.shared.mal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
+            SoriEngine.shared.kkokMal("제주항공 비회원 로그인은 그림으로 된 보안문자가 있어 화면낭독기로 하실 수 없습니다. 카카오나 네이버 간편 로그인으로 하십시오.")
         } else if t == "결제하기" {
             // 2.504.0 (261213-I116) 이용자가 고르신 결제하기 — 다음은 결제 화면(이용자 차례)이라 화면을 막지 않음
             isyongjaCharye = true
@@ -268,7 +268,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         seungaekMureum = false
         let o = YemaeDoumi.naJeongbo()
         guard o["ireum"] != nil, let d = try? JSONSerialization.data(withJSONObject: o), let js = String(data: d, encoding: .utf8) else {
-            SoriEngine.shared.mal(YemaeDoumi.seungaekMal()); return
+            SoriEngine.shared.kkokMal(YemaeDoumi.seungaekMal()); return
         }
         Girok.shared.namgi("yemae_seungaek", ["kan": o.count])
         gidarimSijak()
@@ -277,7 +277,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func seungaekJikjeop() {
         seungaekMureum = false
-        SoriEngine.shared.mal("탑승객 정보를 직접 넣으십시오.")
+        SoriEngine.shared.kkokMal("탑승객 정보를 직접 넣으십시오.")
         web?.evaluateJavaScript("window.gilnunSeungaek && window.gilnunSeungaek(null)", completionHandler: nil)   // 대본이 다음 물음(할인 등)으로
     }
 
@@ -293,7 +293,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     func dakgi() {
         if doDal && !iljeongMureum && chapyeon != nil {
             iljeongMureum = true
-            SoriEngine.shared.mal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
+            SoriEngine.shared.kkokMal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
             return
         }
         gidarimKkeut()
@@ -324,21 +324,21 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         let fm = DateFormatter()
         fm.locale = Locale(identifier: "ko_KR")
         fm.dateFormat = "yyyyMMddHH:mm"
-        guard let t = fm.date(from: c.nal + c.sigan) else { SoriEngine.shared.mal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
+        guard let t = fm.date(from: c.nal + c.sigan) else { SoriEngine.shared.kkokMal("출발 날짜와 시각을 알 수 없어 일정에 넣지 못했습니다."); return }
         let got0 = YemaeDoumi.talGot(c)
         let yb = c.jong == "bae" ? 40 : (c.jong.hasPrefix("hanggong") ? 60 : 20)
         // 2.504.0 (이사장님 12-12 「1」) 비행기·배는 신분증이 있어야 타므로 알림 제목에 챙길 것을 붙임
         let jemok = "\(c.sigan) \(c.ireum) \(c.chul)에서 \(c.dochak)" + (c.jong.hasPrefix("hanggong") || c.jong == "bae" ? " — 신분증·복지카드 챙기기" : "")
         let hagi = { (got: String, dowum: String) in
             if Iljeong.shared.yemaeNeoki(jemok: jemok, jangso: got, sijak: t, yeoyu: yb, dowum: dowum) {
-                SoriEngine.shared.mal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, \(got)에 \(yb)분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
+                SoriEngine.shared.kkokMal("일정에 넣었습니다. 전날 저녁 7시와 출발 두 시간 전에 알려 드리고, \(got)에 \(yb)분 먼저 닿게 떠나실 시각에 길 안내를 여쭙니다.")
             } else {
-                SoriEngine.shared.mal("일정에 넣지 못했습니다. 아이폰 설정의 길눈에서 캘린더 허락이 전체 접근인지 확인해 주십시오.")
+                SoriEngine.shared.kkokMal("일정에 넣지 못했습니다. 아이폰 설정의 길눈에서 캘린더 허락이 전체 접근인지 확인해 주십시오.")
             }
             self.iljeongMureum = true
             self.dakgi()
         }
-        SoriEngine.shared.mal("\(got0) 자리와 안내 전화를 찾아 일정에 넣습니다.")
+        SoriEngine.shared.kkokMal("\(got0) 자리와 안내 전화를 찾아 일정에 넣습니다.")
         Task {
             let (got, dowum) = await YemaeDoumi.talGotChatgi(c, got0)
             await MainActor.run {
@@ -411,7 +411,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             // 2.504.0 (261213-I119, 이사장님 12-13 23시 52분 시험 — 할인·동의·결제하기를 말로 고를 수 있게 해 놓고 마이크를 열지 않아 모두 손으로 고르신 일) 고르기·동의 차례는 말한 뒤 듣기
             if !m.isEmpty {
                 if ["goreugi", "dongui", "seungaek_yocheong", "jari", "jari_an"].contains(dangye) && !jadongChaeum { MalHagi.shared.nujeunDap(m, true) }   // jari: 버스 「몇 번 자리에 앉으시겠습니까?」 뒤 듣기(12-14 서버 시험에서 찾음)
-                else { SoriEngine.shared.mal(m) }
+                else { SoriEngine.shared.kkokMal(m) }
             }
             if jadongChaeum { self.seungaekChaeugi() }
         }
@@ -430,7 +430,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         NSLog("SIHUM 예매[못 엶] \(c) \(w.url?.absoluteString ?? "")")
         #endif
         gidarimKkeut()
-        SoriEngine.shared.mal("예매 누리집이 열리지 않습니다. 통신을 확인하시고 잠시 뒤 다시 예매해 줘라고 말씀해 주십시오.")
+        SoriEngine.shared.kkokMal("예매 누리집이 열리지 않습니다. 통신을 확인하시고 잠시 뒤 다시 예매해 줘라고 말씀해 주십시오.")
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { motYeolda(w, e) }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { motYeolda(w, e) }
@@ -442,11 +442,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gidarimKkeut(); isyongjaCharye = true
         hwaginKkeut = completionHandler
         hwagin = message
-        SoriEngine.shared.mal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
+        SoriEngine.shared.kkokMal("누리집이 묻습니다. \(message) 아래 예 또는 아니요를 누르십시오.")
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         Girok.shared.namgi("yemae_allimchang", ["mal": String(message.prefix(60))])   // 2.504.0 (261213-I119) 누리집 알림 창도 기록
-        SoriEngine.shared.mal("누리집 알림. \(message)")
+        SoriEngine.shared.kkokMal("누리집 알림. \(message)")
         allim = message
         completionHandler()
     }
@@ -461,11 +461,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gyeoljeJul.append(p)
         Girok.shared.namgi("yemae_gyeolje_chang", ["jong": chapyeon?.jong ?? ""])
         allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
-        SoriEngine.shared.mal(allim)
+        SoriEngine.shared.kkokMal(allim)
         return p
     }
-    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); allim = "새 창이 닫혔습니다."; SoriEngine.shared.mal(allim) } }
-    func gyeoljeDakgi() { if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.mal(allim) }
+    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); allim = "새 창이 닫혔습니다."; SoriEngine.shared.kkokMal(allim) } }
+    func gyeoljeDakgi() { if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.kkokMal(allim) }
 
     /// 토스·네이버·카드사 앱 열기 — 누리집 주소(http)가 아닌 앱 주소는 아이폰에 넘김
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -473,7 +473,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         decisionHandler(.cancel)
         guard chapyeon != nil else { return }
         UIApplication.shared.open(u, options: [:]) { ok in
-            if !ok { SoriEngine.shared.mal("결제에 쓸 앱이 이 폰에 없습니다. 앱을 먼저 설치하시거나 다른 결제 방법을 고르십시오.") }
+            if !ok { SoriEngine.shared.kkokMal("결제에 쓸 앱이 이 폰에 없습니다. 앱을 먼저 설치하시거나 다른 결제 방법을 고르십시오.") }
         }
     }
     func hwaginDap(_ ye: Bool) { hwaginKkeut?(ye); hwaginKkeut = nil; hwagin = nil }

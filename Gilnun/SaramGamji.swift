@@ -39,13 +39,13 @@ final class SaramGamji: NSObject, ObservableObject {
         KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async {
-                    if ok { self.sijak() } else { SoriEngine.shared.mal("카메라를 쓸 수 없어 사람 감지를 켜지 못했습니다.") }
+                    if ok { self.sijak() } else { SoriEngine.shared.kkokMal("카메라를 쓸 수 없어 사람 감지를 켜지 못했습니다.") }
                 }
             }
         default:
@@ -56,7 +56,7 @@ final class SaramGamji: NSObject, ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("saram")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
         Nun.shared.deul("saram", gan: 0.4, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
-            guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
+            guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.boim = false; self.eopMal = true; self.majimakMal = ""; self.georiNow = 99
             self.saeT = Date()
@@ -77,11 +77,11 @@ final class SaramGamji: NSObject, ObservableObject {
         kyeojim = false
         sangtae = ""
         UIApplication.shared.isIdleTimerDisabled = false
-        if malHagi { SoriEngine.shared.mal("사람 감지를 멈췄습니다.", .jeongbo) }
+        if malHagi { SoriEngine.shared.kkokMal("사람 감지를 멈췄습니다.", .jeongbo) }
     }
 
     func jigeumMal() {
-        SoriEngine.shared.mal(kyeojim ? (sangtae.isEmpty ? "사람을 살피는 중입니다." : sangtae) : "사람 감지가 꺼져 있습니다.")
+        SoriEngine.shared.kkokMal(kyeojim ? (sangtae.isEmpty ? "사람을 살피는 중입니다." : sangtae) : "사람 감지가 꺼져 있습니다.")
     }
 
     /// 10분 동안 사람을 한 번도 못 보면 카메라를 끔(배터리)

@@ -17,7 +17,7 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, NAERIM }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
+enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, NAERIM, BUJEO0, BUJEO1, BUJEO2, BUJEO3, BUJEO4 }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
 
 object Eum {
     private const val SR = 22050
@@ -28,6 +28,12 @@ object Eum {
     private fun jogak(j: EumJong): List<Pair<Double, Double>> = when (j) {
         EumJong.HWAKSIN -> listOf(880.0 to 0.08)
         EumJong.GYEONGGO -> listOf(440.0 to 0.15, 0.0 to 0.08, 440.0 to 0.15)
+        // 2.513.0 경고 부저(아이폰과 같은 값) — 0 낙상·턱, 1 건널목, 2 막다른 길, 3 고칠 곳, 4 그 밖
+        EumJong.BUJEO0 -> listOf(330.0 to 0.16, 0.0 to 0.06, 330.0 to 0.16, 0.0 to 0.06, 330.0 to 0.16)
+        EumJong.BUJEO1 -> listOf(880.0 to 0.16, 587.0 to 0.16, 880.0 to 0.16, 587.0 to 0.16)
+        EumJong.BUJEO2 -> listOf(294.0 to 0.9)
+        EumJong.BUJEO3 -> listOf(440.0 to 0.15, 0.0 to 0.08, 440.0 to 0.15)
+        EumJong.BUJEO4 -> listOf(440.0 to 0.45)
         EumJong.DOCHAK -> listOf(660.0 to 0.12, 0.0 to 0.04, 880.0 to 0.12, 0.0 to 0.04, 1100.0 to 0.22)
         EumJong.JEOMOK -> listOf(1320.0 to 0.07)
         EumJong.BIKYEO -> listOf(700.0 to 0.12)
@@ -56,13 +62,25 @@ object Eum {
         return out
     }
 
+    // 2.513.0 부르시거나 화면을 만지시면 울리던 부저를 바로 멈춤
+    private var bujeoT: AudioTrack? = null
+    private var bujeoKkeut = 0L
+    fun bujeoMeomchugi(): Boolean {
+        if (System.currentTimeMillis() > bujeoKkeut) return false
+        bujeoKkeut = 0L
+        try { bujeoT?.pause(); bujeoT?.flush() } catch (e: Exception) {}
+        bujeoT = null
+        return true
+    }
+
     /** 소리 하나 내기 — 겹쳐도 되고, 다 나면 스스로 치움 */
     fun naegi(j: EumJong) {
         main.post {
             if (Sori.malAnham) return@post   // 2.6.0 긴급통화 중에는 알림 소리도 내지 않음(아이폰과 같음)
-            if (Sori.deutneunJung && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG && j != EumJong.NAERIM) return@post
+            if (Sori.deutneunJung && j.ordinal < EumJong.BUJEO0.ordinal && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG && j != EumJong.NAERIM) return@post
             val s = gotgan.getOrPut(j) { mandeulgi(jogak(j)) }
-            teulgi(s)
+            val t = teulgi(s)
+            if (j.ordinal >= EumJong.BUJEO0.ordinal) { bujeoT = t; bujeoKkeut = System.currentTimeMillis() + 1100 }
         }
     }
 
@@ -84,9 +102,8 @@ object Eum {
         }
     }
 
-    private fun teulgi(s: ShortArray, bol: Float = 0.8f) {
-        run {
-            if (s.isEmpty()) return
+    private fun teulgi(s: ShortArray, bol: Float = 0.8f): AudioTrack? {
+            if (s.isEmpty()) return null
             try {
                 val t = AudioTrack.Builder()
                     .setAudioAttributes(
@@ -113,9 +130,10 @@ object Eum {
                     try { t.stop() } catch (e: Exception) {}
                     t.release()
                 }, gil)
+                return t
             } catch (e: Exception) {
                 Girok.namgi("eum_oryu", mapOf("e" to (e.message ?: "")))
+                return null
             }
-        }
     }
 }

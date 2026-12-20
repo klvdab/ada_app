@@ -161,7 +161,7 @@ class MalSeolHwamyeon : Hwamyeon("말하기 설정") {
         // 2.42.0 (이사장님 승인 2026-10-14 「1」) 설정 첫 화면에 있던 말소리·말 빠르기를 이 화면 맨 위로(아이폰과 같은 자리)
         t.danchu("길눈 말소리 — 지금 " + (if (Seoljeong.malKyeojim) "켜짐, 누르면 꺼짐" else "꺼짐, 누르면 켜짐")) {
             Seoljeong.malKyeojim = !Seoljeong.malKyeojim
-            Sori.mal(if (Seoljeong.malKyeojim) "길눈 말소리를 켰습니다." else "길눈 말소리를 껐습니다. 경고는 그대로 말씀드립니다.", MalGeup.GYEONGGO)
+            Sori.mal(if (Seoljeong.malKyeojim) "길눈 말소리를 켰습니다." else "길눈 말소리를 껐습니다. 경고는 부저 소리와 진동으로 알려 드립니다.", MalGeup.GYEONGGO)
             t.dasiGeurigi()
         }
         t.danchu("빠르기 — 지금 " + Seoljeong.bbareugiIreum[Seoljeong.bbareugiDan] + ", 누르면 바뀜") {

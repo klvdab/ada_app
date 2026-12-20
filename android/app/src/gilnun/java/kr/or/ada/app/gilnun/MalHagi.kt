@@ -628,7 +628,7 @@ object MalHagi {
         bakkum(MalSangtae.DEUTNEUN)
         val yeol: () -> Unit = { if (sd == sedae && sangtae == MalSangtae.DEUTNEUN) maikYeolgi(sd) }
         // 2.33.0 (261010-A21, 이사장님 승인 2026-10-10) 대답 뒤 이어 들을 때도 딩동 대신 「네」(10월 1일 결정 — 말소리를 끈 분만 딩동, 아이폰과 같음)
-        if (sori && Seoljeong.malKyeojim) {
+        if (sori && neMal) {   // 2.513.0 (아이폰과 같음) 말소리를 켜든 끄든 모두 같은 소리
             malHuHagi("네", yeol)   // 아이폰 2.30.0 딩동 대신 또렷한 「네」 — 다 말한 뒤 곧바로 엶
         } else if (sori) {
             Eum.naegi(EumJong.DINGDONG)   // 이제 말씀하십시오(말소리를 끈 분, 되물은 뒤)
@@ -638,6 +638,8 @@ object MalHagi {
         }
     }
 
+    /** 「네」·「잠깐만 기다려 주세요」를 목소리로 하는가 — 2.513.0부터 모두 소리(두 음·한 음)로 */
+    private val neMal = false
     private fun maikYeolgi(sd: Int) {
         val c = ctx ?: return
         if (JeonhwaGamsi.jeonhwaJung) { chwiso(); return }   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「네」를 말하는 사이에 전화가 왔으면 열지 않음
@@ -730,13 +732,13 @@ object MalHagi {
             if (jadongYeolim > 0) {
                 // 저절로 연 마이크에 말씀이 없으면 조용히 닫음
                 jadongYeolim = 0
-                if (!Seoljeong.malKyeojim) Eum.naegi(EumJong.TTAENG)
+                if (!neMal) Eum.naegi(EumJong.TTAENG)
                 return
             }
             if (!dasiHanbeon) {
                 // 아이폰 2.30.0 한 번만 「다시 한번 말씀해 주세요」 하고 한 번 더 들음
                 dasiHanbeon = true
-                if (Seoljeong.malKyeojim) {
+                if (neMal) {
                     bakkum(MalSangtae.DEUTNEUN)
                     malHuHagi("다시 한번 말씀해 주세요") { if (sd == sedae && sangtae == MalSangtae.DEUTNEUN) maikYeolgi(sd) }
                 } else {
@@ -746,7 +748,7 @@ object MalHagi {
             }
             // 그래도 못 들으면 조용히 물러남
             dasiHanbeon = false
-            if (!Seoljeong.malKyeojim) Eum.naegi(EumJong.TTAENG)
+            if (!neMal) Eum.naegi(EumJong.TTAENG)
             Girok.namgi("dap_kkeut", mapOf("mureoNam" to true))
             return
         }
@@ -795,10 +797,10 @@ object MalHagi {
             if (sd == sedae && araboGidarim == sd && sangtae == MalSangtae.ARABONEUN) {
                 araboGidarim = 0
                 // 2.105.0 (아이폰 2.140.0과 같음) 말소리를 켜 두셨으면 1초에 「잠깐만 기다려 주세요」를 이미 했으므로 하지 않음(말이 겹치지 않게)
-                if (!Seoljeong.malKyeojim) Sori.mal("알아보는 중입니다.", MalGeup.JEONGBO)
+                if (!neMal) Sori.mal("알아보는 중입니다.", MalGeup.JEONGBO)
             }
         }, 3000)
-        if (Seoljeong.malKyeojim) {
+        if (neMal) {
             // 아이폰 2.31.0 결과가 1초 안에 나오면 곧바로, 1초 넘게 걸릴 때만 「잠깐만 기다려 주세요」
             var malSijak = false
             var malKkeut = false
@@ -2479,6 +2481,7 @@ object MalHagi {
     /** 명령 — 하면 참 */
     private fun myeongryeong(alts: List<String>, z: String, dap: (String, Boolean) -> Unit): Boolean {
         val s = MalSajeon
+        if (z.length <= 16 && (z.contains("경고") || z.contains("부저") || z.contains("무슨소리")) && listOf("무슨", "뭐", "무엇", "알려", "다시").any { z.contains(it) }) { dap(Sori.gyeonggoMal(), false); return true }   // 2.513.0
         if (BogiNun.malMyeong(hwalseong?.get(), z, dap)) return true   // 2.511.0 카메라 눈 — 함께 보기
         if (doeMal(z, dap)) return true   // 2.83.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
         // 2.92.0 (261109-A80, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」(아이폰 2.128.0과 같음)
@@ -2600,7 +2603,7 @@ object MalHagi {
         }
         if (s.itda(alts, "annae_kkeum")) {
             Seoljeong.malKyeojim = false
-            dap("길눈 말소리를 껐습니다. 경고는 그대로 말씀드리고, 말로 하기의 대답은 톡백으로 드립니다.", false)
+            dap("길눈 말소리를 껐습니다. 경고는 부저 소리와 진동으로 알리고, 말로 하기와 카메라 눈, 예매의 대답은 톡백으로 드립니다.", false)
             return true
         }
         if (s.itda(alts, "annae_kyeom")) {
