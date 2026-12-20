@@ -34,7 +34,9 @@ object Sori {
     /** 2.27.0 마지막으로 경고를 낸 때(말 자르고 새로 말하기가 경고는 끊지 않게) */
     private var gyeonggoTtae = 0L
     /** 길눈이 말하는 중 — 폰 목소리 또는 선희 목소리(2.7.0 b6) */
-    val malhaneunJung: Boolean get() = ttsMalhaneun || NasMoksori.malhaneunJung
+    val malhaneunJung: Boolean get() = ttsMalhaneun || NasMoksori.malhaneunJung || System.currentTimeMillis() < tokbaekKkaji
+    /** 2.514.0 톡백에 건넨 말을 다 읽을 즈음 — 카메라 눈의 다음 말과 마이크 열기가 겹치지 않게 */
+    @Volatile private var tokbaekKkaji = 0L
     var majimak = ""
         private set
     /** 말소리를 꺼 두셨을 때 톡백으로 알리는 자리(화면이 채움) */
@@ -109,6 +111,7 @@ object Sori {
         else -> null
     }
     private var bujeoBeon = 0
+    private fun jabong() = ctxJeojang?.packageName == "kr.or.ada.jabong"   // 자봉은 말소리를 꺼 두면 그대로 조용히
     private val KKOK = Regex("[0-9]+시|걸음|미터|신호등|차 소리|주머니")
     /** 부저 뒤에도 말로 남기는 문장 — 움직이시는 데 꼭 필요한 것만(아이폰과 같음) */
     fun bujeoKkori(t: String): String = t.split(". ").filter { !it.contains("벗어났습니다") && !it.contains("비켜나") && KKOK.containsMatchIn(it) }
@@ -127,7 +130,7 @@ object Sori {
         if (t.isEmpty()) { kkeutnamyeon?.let { main.post(it) }; return }
         main.post {
             // 2.513.0 (261220, 이사장님 승인 16시 41분, 아이폰과 같음) 위험 경고는 말 대신 부저와 진동으로. 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게, 그 뒤로는 「무슨 경고야」로 들으심
-            val bn = if (geup == MalGeup.GYEONGGO && !malAnham) bujeoGalla(t) else null
+            val bn = if (geup == MalGeup.GYEONGGO && !malAnham && !(jabong() && !Seoljeong.malKyeojim)) bujeoGalla(t) else null
             if (bn != null) {
                 val nw = System.currentTimeMillis()
                 val ap0 = dunmal["부저$bn"]
@@ -171,7 +174,10 @@ object Sori {
             if (geup == MalGeup.GYEONGGO) GinGeup.jindongGilge(false)   // 2.509.0 경고는 먼저 짧게 진동
             if (!Seoljeong.malKyeojim) {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 tokbaek?.invoke(t)
-                kkeutnamyeon?.let { main.postDelayed(it, (800 + t.length * 90L).coerceAtMost(8000)) }
+                // 2.514.0 8초에서 끊지 않고 글 길이만큼(길게 여쭈면 톡백이 읽는 중에 마이크가 열리던 일)
+                val gil = (800 + t.length * 120L).coerceAtMost(45000)
+                if (!jabong()) tokbaekKkaji = System.currentTimeMillis() + gil
+                kkeutnamyeon?.let { main.postDelayed(it, gil) }
                 return@post
             }
             val now = System.currentTimeMillis()
@@ -258,6 +264,7 @@ object Sori {
     fun teochiMeomchum() {
         main.post {
             if (Eum.bujeoMeomchugi()) bujeoBeon += 1
+            tokbaekKkaji = 0L; GeoneunEumak.manjim()
             if (!malhaneunJung) return@post
             // 앱이 새 화면·결과를 보이며 커서를 옮긴 것(말이 막 들어온 1.5초 안)은 만짐으로 치지 않음
             if (System.currentTimeMillis() - malDeureonTtae < 1500) return@post
@@ -268,7 +275,7 @@ object Sori {
     }
 
     /** 하던 말을 멈춤 */
-    fun meomchugi() { main.post { bujeoBeon += 1; Eum.bujeoMeomchugi(); tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
+    fun meomchugi() { main.post { bujeoBeon += 1; tokbaekKkaji = 0L; Eum.bujeoMeomchugi(); tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
 
     /** 2.4.0 말로 하기가 마이크를 엶 — 하던 말을 멈추고, 닫힐 때까지 경고가 아닌 말은 맡아 둠 */
     fun deutgiSijak() {

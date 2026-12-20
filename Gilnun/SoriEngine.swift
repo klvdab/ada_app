@@ -158,6 +158,17 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         return (cho < 60 ? "방금" : "\(cho / 60)분 전") + " 울린 경고는 이것입니다. " + g.mal
     }
 
+    /// 2.514.0 길눈이 여쭌 말을 다 들으신 뒤에 — 말소리를 꺼 두셨으면 보이스오버가 다 읽은 뒤(길게 여쭈면 8초 만에 마이크가 열려 겹치던 일)
+    func malKkeutnamyeon(_ f: @escaping () -> Void) {
+        if Seoljeong.shared.malKyeojim { kkeutnamyeon(f); return }
+        let sijak = Date()
+        func boda() {
+            let t = Date().timeIntervalSince(sijak)
+            if t < 50, self.malhaneunJung || !self.jul.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { boda() } } else { f() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { boda() }
+    }
+
     /// 카메라 눈과 예매처럼 청하신 일의 대답 — 길눈 말소리를 꺼 두셨으면 보이스오버로, 보이스오버도 안 쓰시면 그래도 길눈 목소리로
     func kkokMal(_ t0: String, _ geup: MalGeup = .annae) {
         let t = t0.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -175,7 +186,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             if UIAccessibility.isVoiceOverRunning {
                 if geup == .gyeonggo { Jindong.hagi("long") }
                 self.voMal = t
-                self.voMalT = max(now, self.voMalT).addingTimeInterval(min(20, 0.6 + Double(t.count) * 0.11))
+                self.voMalT = max(now, self.voMalT).addingTimeInterval(min(45, 0.6 + Double(t.count) * 0.14))
                 UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: t, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
             } else {
                 self.jul.append(Mal(t: t, geup: .annae))
@@ -258,7 +269,12 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     // MARK: 말하기
 
     /// 길눈이 하는 모든 말은 여기를 거칩니다.
-    func mal(_ t: String, _ geup: MalGeup = .annae) {
+    /// 2.514.0 (261220, 이사장님 승인 17시 31분) 걷고 타는 동안 길눈이 스스로 하는 안내 — 말소리를 끄시면 이것만 조용히.
+    ///   누르신 일의 대답과 설정을 바꾼 알림은 보이스오버로(안드로이드는 톡백). eodi 는 말을 시킨 파일 이름
+    private static let geotneunAnnae: Set<String> = ["AnnaeEngine", "JeomEngine", "YeojeongEngine", "Malgil", "JihacheolEngine", "GichaAnnae", "ChaGeodeul", "ChaMat", "Doe",
+        "MunBanghyang", "MunIkkeulgi", "JidoAllim", "JidoGeot", "GanpanAllim", "GeurinBun", "TalgeotGamji", "TalgeotJikimi", "BeoseuTagi", "WichiEngine", "TeokAllim"]
+
+    func mal(_ t: String, _ geup: MalGeup = .annae, _ eodi: String = #fileID) {
         let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         DispatchQueue.main.async {
@@ -271,7 +287,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             if geup == .gyeonggo { Jindong.hagi("long") }   // 2.509.0 경고는 먼저 진동
             // 2.513.0 (261220, 이사장님 승인 16시 41분 「네」) 위험 경고는 말 대신 부저와 진동으로 — 말소리를 꺼 두셔도 남
             //   어느 소리가 무엇인지 익히시도록 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게(보통 안내 말이라 부르시거나 만지시면 바로 멈춤). 그 뒤로는 「무슨 경고야」로 들으심
-            if geup == .gyeonggo, let n = SoriEngine.bujeoGalla(t) {
+            // 자봉은 말소리를 꺼 두면 그대로 조용히(그리는 동안 소리 없음)
+            if geup == .gyeonggo, !(Seoljeong.jabongApp && !Seoljeong.shared.malKyeojim), let n = SoriEngine.bujeoGalla(t) {
                 let now = Date()
                 if let d = self.dunmal["부저\(n)"], now.timeIntervalSince(d) < 3 { return }
                 self.dunmal["부저\(n)"] = now
@@ -297,7 +314,10 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             }
             if !Seoljeong.shared.malKyeojim {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
                 // 2.513.0 다만 「여기서 내리십시오」처럼 급한 말은 보이스오버로(안드로이드는 톡백으로 이미 들림)
-                if geup == .gyeonggo, UIAccessibility.isVoiceOverRunning { self.kkokMal(t); return }
+                if UIAccessibility.isVoiceOverRunning, !Seoljeong.jabongApp {
+                    let f = (eodi as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "")
+                    if geup == .gyeonggo || !SoriEngine.geotneunAnnae.contains(f) { self.kkokMal(t); return }
+                }
                 self.majimak = t
                 return
             }
@@ -825,6 +845,10 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         }
     }
 
+    /// 2.514.0 영상통화를 거는 음악이 소리 자리를 쥠·놓음
+    func eumakJari() { naerigiJakeop?.cancel(); sesyeonKyeogi() }
+    func eumakKkeut() { sesyeonNaerigi(1.5) }
+
     /// 다 말하고 나면 다른 소리를 되돌려 줌
     private func sesyeonNaerigi(_ dwi: Double) {
         let w = DispatchWorkItem { [weak self] in
@@ -832,6 +856,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             if self.malJung || !self.jul.isEmpty || (self.player?.isPlaying ?? false) { return }
             if self.deutgiKyeojim || self.myeongryeongDeutneunJung || MalDeutgi.shared.dolgoItda { return }   // 말로 하기가 이어서 씀(2.12.1 마이크가 열려 있으면 그대로)
             if RemoteDanchu.shared.kyeojim { return }   // 이어폰 단추를 받는 중
+            if GeoneunEumak.shared.nagoItda { return }   // 2.514.0
             if BangsongEngine.shared.itda { return }     // 2.8.0 길눈 방송이 소리 자리를 씀
             do {
                 try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

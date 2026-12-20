@@ -12,13 +12,20 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.513.0" }
-    static let bild = "261220-I133"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
+    static let bild = "261220-I134"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.514.0", bild: "261220-I134", nal: "2026-12-20", naeyong: [
+            "★영상통화를 거는 동안 음악이 남(이사장님 12-20 17시 26분) — 가족·지인은 즐거운 나의 집, 자원봉사자는 신세계 교향곡 라르고, 현장영상해설사는 프롬나드. 말소리를 꺼 두셔도 나고, 받으시면 바로 멈춤",
+            "★「뭐가 보여」, 「이게 뭐야」라고 하시면 카메라 눈을 떠서 곧 대답함",
+            "카메라 눈 기능을 하나만 켜셨을 때도 장면이 들어오는지 살피고, 오래 새것이 없으면 보고 있다고 알림",
+            "★길눈 말소리를 꺼 두셔도 단추와 설정의 대답, 영상통화 알림이 보이스오버로 들림. 길게 여쭌 뒤에는 보이스오버가 다 읽고 나서 마이크가 열림",
+            "도움말 「영상통화 — 거는 동안 나는 음악」 새로 넣고, 한마디 설명 항목 고침",
+        ]),
         Gochim(pan: "2.513.0", bild: "261220-I133", nal: "2026-12-20", naeyong: [
             "★부르시면 두 음(딩동), 다 들으면 한 음(땡) — 길눈 말소리를 켜든 끄든 모든 분께 같게(이사장님 12-20 16시 41분)",
             "★낙상·건널목·막다른 길·고칠 곳·벗어남 경고를 말 대신 부저 소리와 긴 진동으로. 소리마다 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게. 부르시거나 화면을 만지시면 바로 멈춤. 「무슨 경고야」로 다시 들음",

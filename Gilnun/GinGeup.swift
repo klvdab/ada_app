@@ -65,7 +65,11 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
 
     enum Sangtae { case eopseum, yocheong, yeongyeol, tonghwa }
 
-    @Published private(set) var sangtae: Sangtae = .eopseum
+    @Published private(set) var sangtae: Sangtae = .eopseum {
+        didSet {   // 2.514.0 거는 동안에만 음악
+            if sangtae == .yocheong { GeoneunEumak.shared.sijak(galrae) } else if oldValue == .yocheong { GeoneunEumak.shared.meomchugi() }
+        }
+    }
     @Published private(set) var geul = ""
     @Published var malHan = ""
     /// 2.94.0 (261017-I48, 이사장님 승인 2026-10-17) 요청·통화하는 동안 내 자리를 8초마다 받는 분께 보냄(웹 길눈 jari_nanum.js 1.1에서 옮김)

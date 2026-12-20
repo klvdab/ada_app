@@ -75,6 +75,8 @@ object NunMal {
         val b = BogiNun
         if (!b.kyeojim && !(jong == NunJong.GEUL && b.chaek && g == MalGeup.ANNAE && !sseuGi)) {
             Sori.mal(t, if (jong == NunJong.WIHEOM) MalGeup.GYEONGGO else g)
+            HolloJikim.malham()
+            girok(NunHubo(jong, t, System.currentTimeMillis()))   // 2.514.0 (아이폰과 같음)
             return
         }
         if (g == MalGeup.JEONGBO) return   // 함께 볼 때는 곁가지 알림을 하지 않음
@@ -130,6 +132,10 @@ object NunMal {
         malT = System.currentTimeMillis()
         Sori.mal(h.mal, if (h.jong == NunJong.WIHEOM) MalGeup.GYEONGGO else MalGeup.ANNAE)
         BogiNun.bangeum(h.mal)
+        girok(h)
+    }
+
+    private fun girok(h: NunHubo) {
         // 2.512.0 무엇을 알렸는지 기록 — 글은 몇 줄·몇 글자인지만, 카드와 신분증은 이름도 남기지 않음
         val jeokeul = when (h.jong) {
             NunJong.GEUL -> "글 ${h.mal.split(". ").size}줄 ${h.mal.length}자"
@@ -137,6 +143,51 @@ object NunMal {
             else -> h.mal.take(60)
         }
         Girok.namgi("nun_mal", mapOf("jong" to h.jong.name.lowercase(), "mal" to jeokeul))
+    }
+}
+
+/** 2.514.0 (아이폰 HolloJikim과 같음) 한 가지만 켜셨을 때의 지킴이 — 장면이 들어오는지 보고, 오래 말이 없으면 보고 있다고 알림 */
+object HolloJikim {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var nuga: KameraNunBupum? = null
+    private var sijakT = 0L
+    private var malT = 0L
+    private var cho = 0
+    private var jangAllim = false
+    private var joyong = false
+    private var cheot = false
+    private val sigye = object : Runnable {
+        override fun run() { boda(); if (nuga != null) main.postDelayed(this, 1000) }
+    }
+
+    fun sijak(b: KameraNunBupum) {
+        if (b !in listOf(GeulIlgi, SaramGamji, SangpumIlgi, JipyeSaek, BitAlgi, Hanmadi, GarikiIlgi) || BogiNun.kyeojim || BogiNun.yeoneunJung) return
+        nuga = b
+        sijakT = System.currentTimeMillis(); malT = sijakT; cho = 0; jangAllim = false; joyong = false; cheot = false
+        main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
+    }
+    fun malham() { if (cho > 1) cheot = true; malT = System.currentTimeMillis(); joyong = false }
+
+    private fun boda() {
+        val b = nuga ?: return
+        if (!b.kyeojim || BogiNun.kyeojim) { if (!b.kyeojim && cho < 3) { cho += 1; return }; nuga = null; return }
+        cho += 1
+        val now = System.currentTimeMillis()
+        val jinan = now - maxOf(Kamera.jangT, sijakT)
+        if (cho == 5 || cho % 30 == 0) Girok.namgi("nun_jang", mapOf("nuga" to b.ireum, "su" to Kamera.jangSu, "jinan" to (jinan / 1000).toInt(), "cho" to cho))
+        if (jinan > 8000) {
+            if (!jangAllim) { jangAllim = true; Sori.mal("카메라에서 장면이 들어오지 않습니다. 다른 앱이 카메라를 쓰고 있지 않은지 보시고, 다시 열어 주십시오.") }
+            return
+        }
+        if (Sori.malhaneunJung) { malT = now; return }
+        if (b === Hanmadi && !cheot && now - malT > 3000) {
+            cheot = true
+            BogiNun.jigeumBoda { m -> if (nuga === b) { Sori.mal(m); malT = System.currentTimeMillis() } }
+        } else if (!joyong && b !== BitAlgi && now - malT > 15000) {
+            joyong = true
+            Sori.mal("${b.ireum}, 계속 보고 있습니다. 새로 알려 드릴 것이 없습니다.")
+            Girok.namgi("nun_joyong", mapOf("nuga" to b.ireum))
+        }
     }
 }
 
@@ -411,6 +462,8 @@ object BogiNun : KameraNunBupum {
         }
         if (nun || z.contains("보는대로") || z.contains("보이는대로")) { chaek = false; gwansim = malGwansim(z) ?: Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
         if (!kyeojim) {
+            // 2.514.0 (아이폰과 같음) 「뭐가 보여」 — 카메라 눈을 떠서 곧 앞에 있는 것을 말함
+            if (listOf("뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐").any { z.contains(it) }) { chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
             val g = malGwansim(z) ?: return false
             if (g == Gwansim.MODU || listOf("읽", "알려", "봐", "보여").none { z.contains(it) }) return false
             chaek = false; gwansim = g; malroJeonghaem = true; yeolgi(a, dap); return true

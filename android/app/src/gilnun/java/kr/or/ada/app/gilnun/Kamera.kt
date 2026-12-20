@@ -304,19 +304,20 @@ object Kamera {
      * dwe(되었나)는 화면 줄에서. 허락은 미리 heorak 으로 받을 것
      */
     fun sijak(a: GilnunActivity, b: KameraNunBupum, bogi: PreviewView?, ganMs: Long,
-              bunseok: (KameraJang) -> Unit, dwe: (Boolean) -> Unit) {
-        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { sijak(a, b, bogi, ganMs, bunseok, dwe) }; return }
+              bunseok: (KameraJang) -> Unit, dwe0: (Boolean) -> Unit) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { sijak(a, b, bogi, ganMs, bunseok, dwe0) }; return }
         if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) {
             Sori.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다.")
-            dwe(false)
+            dwe0(false)
             return
         }
-        if (!heorakItda(a)) { dwe(false); return }
+        if (!heorakItda(a)) { dwe0(false); return }
         // 2.511.0 함께 볼 때 — 카메라를 새로 열지 않고 이미 뜬 눈의 장면을 나누어 받음
-        if (BogiNun.yeoneunJung) { BogiNun.ilkkunNeoki(b, ganMs, bunseok); dwe(true); return }
+        if (BogiNun.yeoneunJung) { BogiNun.ilkkunNeoki(b, ganMs, bunseok); dwe0(true); return }
         hanGotman(b)
         unbind()
         juin = b
+        val dwe: (Boolean) -> Unit = { ok -> dwe0(ok); if (ok) HolloJikim.sijak(b) }   // 2.514.0 한 가지만 볼 때의 지킴이
         sedae += 1
         val my = sedae
         bunseokFn = bunseok

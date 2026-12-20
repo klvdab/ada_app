@@ -127,13 +127,14 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             let ok = self.matchugi()
             if !ok { self.ilkkun[ireum] = nil }
             // 여는 사이에 그만두셨으면 켜졌다고 알리지 않음
-            DispatchQueue.main.async { if self.wonham[ireum] == b { kkeut(ok) } }
+            DispatchQueue.main.async { if self.wonham[ireum] == b { kkeut(ok); if ok { HolloJikim.shared.sijak(ireum) } } }
         }
     }
 
     /// 이름을 내림 — 아무도 없으면 눈을 감음
     func naga(_ ireum: String) {
         wonham[ireum] = nil
+        HolloJikim.shared.kkeut(ireum)
         jul.async {
             guard self.ilkkun.removeValue(forKey: ireum) != nil else { return }
             self.matchugi()

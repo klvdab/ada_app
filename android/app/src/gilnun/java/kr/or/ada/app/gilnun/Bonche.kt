@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.513.0"
+    var pan = "2.514.0"
         private set
-    const val bild = "261220-A133"
+    const val bild = "261220-A134"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,13 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.514.0", "261220-A134", "2026-12-20", listOf(
+            "★영상통화를 거는 동안 음악이 남(이사장님 12-20 17시 26분) — 가족·지인은 즐거운 나의 집, 자원봉사자는 신세계 교향곡 라르고, 현장영상해설사는 프롬나드. 말소리를 꺼 두셔도 나고, 받으시면 바로 멈춤",
+            "★「뭐가 보여」, 「이게 뭐야」라고 하시면 카메라 눈을 떠서 곧 대답함",
+            "카메라 눈 기능을 하나만 켜셨을 때도 장면이 들어오는지 살피고, 오래 새것이 없으면 보고 있다고 알림",
+            "길눈 말소리를 꺼 두셨을 때 길게 여쭌 뒤에는 톡백이 읽을 만큼 기다렸다가 마이크가 열림",
+            "도움말 「영상통화 — 거는 동안 나는 음악」 새로 넣고, 한마디 설명 항목 고침",
+        )),
         Gochim("2.513.0", "261220-A133", "2026-12-20", listOf(
             "★부르시면 두 음(딩동), 다 들으면 한 음(땡) — 길눈 말소리를 켜든 끄든 모든 분께 같게(이사장님 12-20 16시 41분)",
             "★낙상·건널목·막다른 길·고칠 곳·벗어남 경고를 말 대신 부저 소리와 긴 진동으로. 소리마다 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게. 부르시거나 화면을 만지시면 바로 멈춤. 「무슨 경고야」로 다시 들음",

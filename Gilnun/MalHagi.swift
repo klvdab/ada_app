@@ -312,12 +312,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1   // 저절로 연 마이크 — 딩동, 10초 기다리고 말씀이 없으면 조용히 닫음
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            // 말소리를 꺼 두셨으면 보이스오버가 단추를 읽을 만큼 기다림
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     /// 2.67.0 (261013-I21, 이사장님 승인 2026-10-13) 길눈이 먼저 가실 곳을 여쭙고 마이크를 한 번 엶 — 걷는 안내 중 열차를 타신 것 같을 때 등.
@@ -337,11 +332,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
     /// 2.77.0 (261015-I31, 이사장님 승인 2026-10-15 「1」) 차 부르기 단추 — 바로 걸지 않고 「○○에 전화할까요?」를 여쭙고 마이크를 엶. 네면 길눈이 겁니다.
     ///   마이크를 쓸 수 없으면(허락 없음·통화 중·영상통화 중) 예전처럼 곧장 겁니다
@@ -364,11 +355,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     /// 2.502.0 (261206, 이사장님 승인 2026-12-06) 「역무원에게 전화」 단추 — 가까운 역(이름을 주면 그 역)을 찾아 「○○역 역무실에 전화할까요?」를 여쭙고 마이크를 엶
@@ -398,11 +385,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(12, 1.2 + Double(d.0.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     /// 2.501.0 (261205, 이사장님 승인 「1」) 말로 그린 길 — 「지금 어디 계십니까?」를 여쭙고 마이크를 한 번 엶(q가 비면 하던 말이 끝난 뒤 엶)
@@ -418,11 +401,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     /// 2.105.0 타신 역을 여쭌 지 2분 안인가
@@ -441,11 +420,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     // MARK: 2.105.0 (261024-I59) 역 말 알아듣기 — z 는 띄어쓰기를 뺀 말
@@ -558,11 +533,7 @@ final class MalHagi: ObservableObject {
             self.jadongYeolim = 1
             self.myeongryeongYeolgi(sori: true)
         }
-        if Seoljeong.shared.malKyeojim {
-            SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 1.2 + Double(q.count) * 0.09), execute: yeolgi)
-        }
+        SoriEngine.shared.malKkeutnamyeon { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: yeolgi) }   // 2.514.0
     }
 
     /// 「네」·「잠깐만 기다려 주세요」를 목소리로 하는가 — 2.513.0부터 모두 소리(두 음·한 음)로
@@ -844,7 +815,7 @@ final class MalHagi: ObservableObject {
         if Seoljeong.shared.malKyeojim {
             SoriEngine.shared.mal(t, .jeongbo)
         } else {
-            UIAccessibility.post(notification: .announcement, argument: t)
+            SoriEngine.shared.kkokMal(t)
         }
     }
 
@@ -1607,8 +1578,8 @@ final class MalHagi: ObservableObject {
             SoriEngine.shared.mal(t, .annae)
             SoriEngine.shared.kkeutnamyeon(ihu)
         } else {
-            UIAccessibility.post(notification: .announcement, argument: t)
-            DispatchQueue.main.asyncAfter(deadline: .now() + min(8, 0.8 + Double(t.count) * 0.09), execute: ihu)
+            SoriEngine.shared.kkokMal(t)
+            SoriEngine.shared.malKkeutnamyeon(ihu)   // 2.514.0 다 들으신 뒤에
         }
     }
 
@@ -3255,6 +3226,12 @@ final class MalHagi: ObservableObject {
         #if targetEnvironment(simulator)
         // 흉내 시험: 「시험 부저 N」(처음처럼 말을 다 붙임), 「둘째 부저 N」(세 번 들으신 뒤처럼 꼭 필요한 말만)
         let shB = ["낙상": "낙상 주의. 3시 쪽으로 비켜나셨습니다. 9시 방향으로 반 걸음 옮기십시오.", "건널목": "신호등 없는 건널목입니다. 멈추십시오. 차 소리를 잘 들으십시오. 건널목은 12시 방향으로 스무 걸음입니다.", "막다른길": "여기는 막다른 길입니다. 앞으로 길이 없습니다. 멈추십시오. 6시 방향으로 도십시오.", "고칠곳": "곧 이 점지도의 고칠 곳입니다. 아직 확인이 덜 된 자리이니 더 조심하십시오.", "끊김": "안내가 끊겼습니다. 멈추고 주변을 확인하십시오.", "내림": "약수역 정류장입니다. 여기서 내리십시오."]
+        if z.hasPrefix("시험음악") {   // 거는 음악만 — 아무에게도 걸지 않음
+            GeoneunEumak.shared.sijak(z.contains("가족") ? .jiin : z.contains("해설") ? .haeseolsa : .haebong)
+            SoriEngine.shared.mal("음악 시험입니다.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { GeoneunEumak.shared.meomchugi() }
+            dap("", false); return true
+        }
         if z.hasPrefix("시험부저") || z.hasPrefix("둘째부저"), let m = shB[String(z.dropFirst(4))] {
             for k in 0..<5 { UserDefaults.standard.set(z.hasPrefix("시험") ? 0 : 3, forKey: "gn.bujeo\(k)") }
             SoriEngine.shared.mal(m, .gyeonggo); dap("", false); return true
