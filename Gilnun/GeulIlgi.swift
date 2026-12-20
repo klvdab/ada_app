@@ -295,6 +295,7 @@ final class GeulIlgi: NSObject, ObservableObject {
         let boineun = Set(keys)
         DispatchQueue.main.async {
             // 2.511.0 함께 볼 때는 여기서 읽은 글로 지폐·카드도 알아봄(같은 장면을 두 번 읽지 않게)
+            NunMal.shared.boineunGeul = boineun
             if BogiNun.shared.kyeojim, JipyeSaek.shared.geulBatgi(juldeul) { return }
             self.boda(hwakjeong, jallim, boineun)
         }

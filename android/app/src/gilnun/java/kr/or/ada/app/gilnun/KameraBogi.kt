@@ -110,6 +110,8 @@ object NunMal {
         julseo.removeAll { now - it.ttae > it.sumyeong }
         if (!malhaneun()) {
             jigeum = null
+            // 기다리던 글이 이미 앞에서 사라졌으면 뒤늦게 읽지 않음(책 읽기는 끝까지)
+            if (!BogiNun.chaek) chaekJul.removeAll { !geulBoim(it) }
             val i = noe.goreugi(julseo)
             if (i != null) malgi(julseo.removeAt(i))
             else if (chaekJul.isNotEmpty()) malgi(NunHubo(NunJong.GEUL, chaekJul.removeAt(0), now))
@@ -334,7 +336,9 @@ object BogiNun : KameraNunBupum {
                 val saek = JipyeSaek.saekSem(j)
                 Hanmadi.hanBeon(j) { h0, geul ->
                     val m = ArrayList<String>()
-                    val h = h0.replace("글자가 보입니다", "").trim('.', ' ')
+                    var h = h0.replace("글자가 보입니다", "").trim('.', ' ')
+                    // 글이 적힌 흰 종이를 하늘·구름·눈으로 잘못 보는 일이 있어, 글이 읽히면 그 말은 뺌
+                    if (geul.isNotEmpty() && listOf("하늘", "구름", "눈").any { h.contains(it) }) h = ""
                     if (h.isNotEmpty()) m.add(h)
                     if (saek != null && !saek.second) m.add("가운데 색은 ${saek.first}")
                     if (geul.isNotEmpty()) m.add("글자는 " + geul.take(8).joinToString(", "))

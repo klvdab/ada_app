@@ -59,6 +59,8 @@ final class NunMal {
         julseo.removeAll { now.timeIntervalSince($0.ttae) > $0.sumyeong }
         if !malhaneun {
             jigeum = nil
+            // 기다리던 글이 이미 앞에서 사라졌으면 뒤늦게 읽지 않음(책 읽기는 끝까지)
+            if !BogiNun.shared.chaek { chaekJul.removeAll { !geulBoim($0) } }
             if let i = noe.goreugi(julseo) {
                 malgi(julseo.remove(at: i))
             } else if !chaekJul.isEmpty {
@@ -261,11 +263,13 @@ final class BogiNun: ObservableObject {
 
     static func moeugi(_ j: NunJang) -> String {
         var m: [String] = []
-        let h = Hanmadi.salpyeoBogi(j.px, j.bang).replacingOccurrences(of: "글자가 보입니다", with: "")
+        let g = GeulIlgi.ilgi(j.px, j.bang).0
+        var h = Hanmadi.salpyeoBogi(j.px, j.bang).replacingOccurrences(of: "글자가 보입니다", with: "")
             .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        // 글이 적힌 흰 종이를 하늘·구름·눈으로 잘못 보는 일이 있어, 글이 읽히면 그 말은 뺌
+        if !g.isEmpty, ["하늘", "구름", "눈"].contains(where: { h.contains($0) }) { h = "" }
         if !h.isEmpty { m.append(h) }
         if let s = JipyeSaek.saekSem(j.px), !s.1 { m.append("가운데 색은 \(s.0)") }
-        let g = GeulIlgi.ilgi(j.px, j.bang).0
         if !g.isEmpty { m.append("글자는 " + g.prefix(8).joined(separator: ", ")) }
         return m.isEmpty ? "" : m.joined(separator: ". ") + "."
     }
