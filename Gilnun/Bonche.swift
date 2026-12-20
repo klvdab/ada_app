@@ -43,7 +43,7 @@ final class Bonche {
         DoeEngine.shared.ieoGagi()         // 2.13.0 되짚어 나가기 — 기억하던 중이면 이어 기억
         Nalssi.shared.cheotMal()           // 2.13.0 앱을 켠 뒤 날씨 한 번(웹 길눈과 같이)
         // 2.66.0 (261013-I20, 이사장님 승인 2026-10-13) 누가 어떤 판을 쓰는지 알 수 있게 — 설정의 「내 이름」(영상통화 때 보이는 이름)과 호칭을 함께 남김
-        Girok.shared.namgi("app_sijak", ["pan": Pan.pan, "bild": Pan.bild, "appBild": Pan.appBild,
+        Girok.shared.namgi("app_sijak", ["malsori": Seoljeong.shared.malKyeojim, "bbareugi": Seoljeong.shared.bbareugiDan, "pan": Pan.pan, "bild": Pan.bild, "appBild": Pan.appBild,
                                          "ireum": GinGeup.shared.naIrum, "hoching": Seoljeong.shared.hoching])
         // 현장에서는 늘 의외의 일이 생깁니다 — 1분마다 저절로 저장
         sigye = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.jeojang() }

@@ -86,6 +86,7 @@ final class MalHagi: ObservableObject {
     private var ieoGeumman = false
     private var watchMal = false
     private var choegeunMal: [String] = []
+    private var choegeunT = Date.distantPast
     private var daehwaGirok: [[String]] = []
     private var bureumDolgo = false
     /// 2.142.0 (261126, 이사장님 승인 「네」) 대답을 기다리는 동안 연 부름 귀인가 — 대답이 나오면 이 귀를 내려놓고, 대답 뒤 새로 엶
@@ -732,6 +733,9 @@ final class MalHagi: ObservableObject {
             dapHagi(Seoljeong.shared.haiGilnun ? "네, 필요하시면 하이 길눈이라고 불러 주십시오." : "네, 필요하시면 말로 하기 단추를 두드려 주십시오.", false)
             return
         }
+        // 2.514.0 (261220, 이사장님 17시 40분 「같은 소리 자꾸 한다고 타박이네」) 카메라 눈에 거듭 물으시는 것은 세지 않고, 2분이 지난 말도 세지 않음
+        if Date().timeIntervalSince(choegeunT) > 120 || KameraNunIl.jagiMal(zz) { choegeunMal = [] }
+        choegeunT = Date()
         choegeunMal.append(zz)
         if choegeunMal.count > 3 { choegeunMal.removeFirst() }
         if choegeunMal.count == 3 && Set(choegeunMal).count == 1 && zz.count > 1 {
@@ -739,7 +743,7 @@ final class MalHagi: ObservableObject {
             ieoGeumman = true
             sangtae = .swim
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi("같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 영상통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
+            dapHagi("제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 영상통화로 현장영상해설사에게 물어보실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]

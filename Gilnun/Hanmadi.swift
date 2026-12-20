@@ -1,5 +1,5 @@
 // 인터넷 없이 한마디 설명(카메라 눈 묶음 8) — 앱 2.23.0 (빌드 260930-10, 대표님 승인 "8번 이어 짓기")
-// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상인 듯합니다. 글자가 보입니다").
+// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상으로 보입니다. 글자가 보입니다").
 // 애플이 폰에 열어 둔 사진 갈래 알아보기(Vision)와 글자·사람 알아보기만 쓰며, 인터넷과 요금이 들지 않습니다.
 // 자세한 설명은 둘러보기 탭의 사진 읽어 주기가 맡습니다. 사진은 담지도 보내지도 않습니다.
 import SwiftUI
@@ -133,7 +133,7 @@ final class Hanmadi: NSObject, ObservableObject {
         if !ireum.isEmpty {
             // 사람을 따로 셌으면 갈래의 사람은 뺌
             let nam = (su > 0 || hamkke) ? ireum.filter { $0 != "사람" && $0 != "어린이" } : ireum
-            if !nam.isEmpty { jogak.append(nam.joined(separator: ", ") + "인 듯합니다") }
+            if !nam.isEmpty { jogak.append(nam.joined(separator: ", ") + MalHagi.ro(nam.last ?? "") + " 보입니다") }
         }
         if geul && !hamkke { jogak.append("글자가 보입니다") }
         return jogak.joined(separator: ". ")
@@ -148,7 +148,7 @@ final class Hanmadi: NSObject, ObservableObject {
         guard m != malHan, now.timeIntervalSince(malT) >= (BogiNun.shared.kyeojim ? 7 : 4) else { return }
         if BogiNun.shared.kyeojim {
             // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
-            let l = m.replacingOccurrences(of: "인 듯합니다", with: "").components(separatedBy: ", ")
+            let l = m.replacingOccurrences(of: "으?로 보입니다", with: "", options: .regularExpression).components(separatedBy: ", ")
             malL = malL.filter { now.timeIntervalSince($0.value) < 30 }
             let sae = l.filter { malL[$0] == nil }
             for x in l { malL[x] = now }
@@ -275,7 +275,7 @@ struct HanmadiView: View {
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상인 듯합니다처럼 대강 한마디로 알려 드립니다. 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
+                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상으로 보입니다처럼 대강 한마디로 알려 드립니다. 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
                         .font(.body)
                 }
                 .font(.title3)

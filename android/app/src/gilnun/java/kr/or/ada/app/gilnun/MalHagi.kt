@@ -146,6 +146,7 @@ object MalHagi {
     private var ieoSu = 0
     private var ieoGeumman = false
     private val choegeunMal = ArrayList<String>()
+    private var choegeunT = 0L
     private val daehwaGirok = ArrayList<Pair<String, String>>()
     private var dasiHanbeon = false
     private var ijeonMal = ""
@@ -779,13 +780,16 @@ object MalHagi {
             dapHagi(sd, if (Seoljeong.hiGilnun) "네, 필요하시면 하이 길눈이라고 불러 주십시오." else "네, 필요하시면 말로 하기 단추를 눌러 주십시오.", false)
             return
         }
+        // 2.514.0 (아이폰과 같음) 카메라 눈에 거듭 물으시는 것과 2분이 지난 말은 세지 않음
+        if (System.currentTimeMillis() - choegeunT > 120000 || KameraNunIl.jagiMal(zz)) choegeunMal.clear()
+        choegeunT = System.currentTimeMillis()
         choegeunMal.add(zz)
         if (choegeunMal.size > 3) choegeunMal.removeAt(0)
         if (choegeunMal.size == 3 && choegeunMal.toSet().size == 1 && zz.length > 1) {
             choegeunMal.clear()
             ieoGeumman = true
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi(sd, "같은 말씀을 여러 번 하셨습니다. 제가 잘 돕지 못했다면 다른 말로 여쭤 봐 주시거나, 영상통화로 현장영상해설사에게 요청하실 수 있습니다.", false)
+            dapHagi(sd, "제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 영상통화로 현장영상해설사에게 물어보실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]

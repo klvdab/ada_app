@@ -350,6 +350,35 @@ final class BogiNun: ObservableObject {
 
     // MARK: 지금 앞에 무엇이 — 눈에 들어온 것을 하나로 모아
 
+    /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
+    static func ilgiMal(_ z: String) -> Bool {
+        z.count <= 12 && ["읽어", "읽으", "읽자", "읽을"].contains(where: { z.contains($0) })
+            && !["메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간"].contains(where: { z.contains($0) })
+    }
+
+    /// 지금 앞에 있는 글을 모두
+    private func geulIlgeo(_ dap: @escaping (String) -> Void) {
+        var kkeutnam = false
+        let naegi: ([String]?) -> Void = { l in
+            guard !kkeutnam else { return }
+            kkeutnam = true
+            Nun.shared.naga("hanjang")
+            let m = (l ?? []).isEmpty ? "읽을 글자를 찾지 못했습니다. 폰을 글에서 두 뼘쯤 떼고 잠깐 멈춘 뒤 다시 읽어 줘라고 하십시오." : (l ?? []).prefix(40).joined(separator: ". ") + "."
+            if !(l ?? []).isEmpty { self.majimak = m; self.saeT = Date() }
+            Girok.shared.namgi("nun_ilgeo", ["jul": (l ?? []).count])
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 눈[읽어]: \(m)")
+            #endif
+            NunMal.shared.biugi()
+            dap(m)
+        }
+        Nun.shared.deul("hanjang", gan: 30, jul: jul, jang: { j in
+            let l = GeulIlgi.ilgi(j.px, j.bang).0
+            DispatchQueue.main.async { naegi(l) }
+        }) { ok in if !ok { naegi(nil) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { naegi(nil) }
+    }
+
     func jigeumBoda(_ dap: @escaping (String) -> Void) {
         var kkeutnam = false
         let naegi: (String) -> Void = { m in
@@ -389,6 +418,11 @@ final class BogiNun: ObservableObject {
             let ys = kyeojim
             kkeugi(malHagi: false)
             dap(ys ? "카메라 눈을 감았습니다." : "카메라 눈은 꺼져 있습니다.", false); return true
+        }
+        // 2.514.0 (261220, 이사장님 17시 40분 「글씨가 보인다 해서 읽으라 해도 읽지는 않는데」) 「읽어」만 하셔도 앞의 글을 모두 읽음
+        if BogiNun.ilgiMal(z) {
+            if kyeojim { geulIlgeo { m in dap("", false); SoriEngine.shared.kkokMal(m) }; return true }
+            if Hanmadi.shared.kyeojim || SaramGamji.shared.kyeojim || SangpumIlgi.shared.kyeojim || JipyeSaek.shared.kyeojim { chaek = false; gwansim = .geul; yeolgi(dap); return true }
         }
         if z.contains("책읽기") {
             if kkeum { chaekBakkugi(false); dap("", false) } else { chaek = true; yeolgi(dap) }

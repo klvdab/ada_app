@@ -182,7 +182,7 @@ object HolloJikim {
         if (Sori.malhaneunJung) { malT = now; return }
         if (b === Hanmadi && !cheot && now - malT > 3000) {
             cheot = true
-            BogiNun.jigeumBoda { m -> if (nuga === b) { Sori.mal(m); malT = System.currentTimeMillis() } }
+            Sori.mal("아직 알아본 것이 없습니다. 폰을 조금 움직여 주십시오.")
         } else if (!joyong && b !== BitAlgi && now - malT > 15000) {
             joyong = true
             Sori.mal("${b.ireum}, 계속 보고 있습니다. 새로 알려 드릴 것이 없습니다.")
@@ -411,6 +411,25 @@ object BogiNun : KameraNunBupum {
 
     // MARK: 지금 앞에 무엇이
 
+    /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
+    fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
+        listOf("메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간").none { z.contains(it) }
+
+    private fun geulIlgeo(dap: (String) -> Unit) {
+        var kkeutnam = false
+        fun naegi(l: List<String>) {
+            if (kkeutnam) return
+            kkeutnam = true
+            val m = if (l.isEmpty()) "읽을 글자를 찾지 못했습니다. 폰을 글에서 두 뼘쯤 떼고 잠깐 멈춘 뒤 다시 읽어 줘라고 하십시오." else l.take(40).joinToString(". ") + "."
+            if (l.isNotEmpty()) { majimak = m; saeT = System.currentTimeMillis() }
+            Girok.namgi("nun_ilgeo", mapOf("jul" to l.size))
+            NunMal.biugi()
+            dap(m)
+        }
+        synchronized(jamulsoe) { hanJang = { j -> GeulIlgi.ilgi(j) { l, _ -> main.post { naegi(l) } } } }
+        main.postDelayed({ naegi(emptyList()) }, 6000)
+    }
+
     fun jigeumBoda(dap: (String) -> Unit) {
         if (!kyeojim) { dap("카메라 눈이 꺼져 있습니다. 이어 보기를 눌러 주십시오."); return }
         var kkeutnam = false
@@ -449,6 +468,11 @@ object BogiNun : KameraNunBupum {
             val ys = kyeojim
             kkeugi(false)
             dap(if (ys) "카메라 눈을 감았습니다." else "카메라 눈은 꺼져 있습니다.", false); return true
+        }
+        // 2.514.0 (아이폰과 같음) 「읽어」만 하셔도 앞의 글을 모두 읽음
+        if (ilgiMal(z)) {
+            if (kyeojim) { geulIlgeo { m -> dap("", false); Sori.mal(m) }; return true }
+            if (Hanmadi.kyeojim || SaramGamji.kyeojim || SangpumIlgi.kyeojim || JipyeSaek.kyeojim) { chaek = false; gwansim = Gwansim.GEUL; malroJeonghaem = true; yeolgi(a, dap); return true }
         }
         if (z.contains("책읽기")) {
             if (kkeum) { chaekBakkugi(false); dap("", false) } else { chaek = true; yeolgi(a, dap) }

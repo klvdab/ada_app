@@ -1,5 +1,5 @@
 // 안드로이드 길눈 — 인터넷 없이 한마디 설명(묶음 b4_dulreo, 아이폰 Hanmadi.swift 2.23.0 을 같은 말로 옮김)
-// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상인 듯합니다. 글자가 보입니다").
+// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상으로 보입니다. 글자가 보입니다").
 // 아이폰은 애플 사진 갈래(Vision), 사람 찾기, 글자 찾기를 씀. 안드로이드는 ML Kit 사진 갈래(앱 안 기본 모델, 영어 갈래 이름 →
 // 아래 우리말 표로 옮김 — 표에 없는 갈래는 말하지 않음), 얼굴 찾기(얼굴이 보이는 사람만 셈), 한글 글자 알아보기(b3 GeulIlgi)를 씁니다.
 // 인터넷과 요금이 들지 않고, 사진은 담지도 보내지도 않습니다. 자세한 설명은 사진 읽어 주기가 맡습니다.
@@ -20,6 +20,8 @@ import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import java.util.Locale
 
 object Hanmadi : KameraNunBupum {
+    /** 으로·로 — 받침이 없거나 ㄹ이면 로 */
+    private fun roJosa(w: String): String { val c = (w.lastOrNull() ?: '가').code - 0xAC00; val b = if (c in 0..11171) c % 28 else 0; return if (b == 0 || b == 8) "로" else "으로" }
     override val ireum = "한마디 설명"
     override var kyeojim = false
         private set
@@ -162,7 +164,7 @@ object Hanmadi : KameraNunBupum {
         if (ireum.isNotEmpty()) {
             // 사람을 따로 셌으면 갈래의 사람은 뺌
             val nam = if (su > 0) ireum.filter { it != "사람" && it != "어린이" } else ireum
-            if (nam.isNotEmpty()) jogak.add(nam.joinToString(", ") + "인 듯합니다")
+            if (nam.isNotEmpty()) jogak.add(nam.joinToString(", ") + roJosa(nam.last()) + " 보입니다")
         }
         if (geulItda) jogak.add("글자가 보입니다")
         return jogak.joinToString(". ")
@@ -182,7 +184,7 @@ object Hanmadi : KameraNunBupum {
         if (m == malHan || now - malT < (if (BogiNun.kyeojim) 7000 else 4000)) return
         if (BogiNun.kyeojim) {
             // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
-            val l = m.replace("인 듯합니다", "").split(", ")
+            val l = m.replace(Regex("으?로 보입니다"), "").split(", ")
             malL.entries.removeAll { now - it.value >= 30000 }
             val sae = l.filter { !malL.containsKey(it) }
             for (x in l) malL[x] = now
@@ -296,7 +298,7 @@ class HanmadiHwamyeon : KameraHwamyeon("한마디 설명") {
         val dd = t.danchu("방금 한마디 다시 듣기") { g.dasiDeutgi() }
         bogiNeoki(t, dd)
         malsoriDanchu(t)
-        alaDuSil(t, "화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상인 듯합니다처럼 대강 한마디로 알려 드립니다. 얼굴이 보이는 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
+        alaDuSil(t, "화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상으로 보입니다처럼 대강 한마디로 알려 드립니다. 얼굴이 보이는 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
         return kb
     }
 
