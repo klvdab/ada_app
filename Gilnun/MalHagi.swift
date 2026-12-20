@@ -3253,7 +3253,12 @@ final class MalHagi: ObservableObject {
     private func myeongryeong(_ alts: [String], _ z: String, _ tg: Talgeot?, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         let s = sajeon
         #if targetEnvironment(simulator)
-        if z == "시험부저" || z == "둘째부저" { UserDefaults.standard.set(z == "시험부저" ? 0 : 3, forKey: "gn.bujeo4"); SoriEngine.shared.mal("점지도에서 벗어났습니다. 멈추고 방향을 다시 잡으십시오. 3시 방향으로 세 걸음 벗어났습니다. 10시 방향으로 세 걸음 옮기십시오.", .gyeonggo); dap("", false); return true }
+        // 흉내 시험: 「시험 부저 N」(처음처럼 말을 다 붙임), 「둘째 부저 N」(세 번 들으신 뒤처럼 꼭 필요한 말만)
+        let shB = ["낙상": "낙상 주의. 3시 쪽으로 비켜나셨습니다. 9시 방향으로 반 걸음 옮기십시오.", "건널목": "신호등 없는 건널목입니다. 멈추십시오. 차 소리를 잘 들으십시오. 건널목은 12시 방향으로 스무 걸음입니다.", "막다른길": "여기는 막다른 길입니다. 앞으로 길이 없습니다. 멈추십시오. 6시 방향으로 도십시오.", "고칠곳": "곧 이 점지도의 고칠 곳입니다. 아직 확인이 덜 된 자리이니 더 조심하십시오.", "끊김": "안내가 끊겼습니다. 멈추고 주변을 확인하십시오.", "내림": "약수역 정류장입니다. 여기서 내리십시오."]
+        if z.hasPrefix("시험부저") || z.hasPrefix("둘째부저"), let m = shB[String(z.dropFirst(4))] {
+            for k in 0..<5 { UserDefaults.standard.set(z.hasPrefix("시험") ? 0 : 3, forKey: "gn.bujeo\(k)") }
+            SoriEngine.shared.mal(m, .gyeonggo); dap("", false); return true
+        }
         #endif
         // 2.513.0 부저만 울린 경고를 말로 — 「무슨 경고야」
         if z.count <= 16, z.contains("경고") || z.contains("부저") || z.contains("무슨소리"), ["무슨", "뭐", "무엇", "알려", "다시"].contains(where: { z.contains($0) }) { dap(SoriEngine.shared.gyeonggoMal(), false); return true }
