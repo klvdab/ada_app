@@ -132,7 +132,8 @@ final class DeuraibingAllim {
                 malhan[g.ki] = t; teokTtae = t
                 mal = "곧 과속방지턱입니다."
             case "h":
-                guard d <= 2000, d >= 500 else { continue }
+                // 2.514.0 (261220) 서울 시내에서 「앙성휴게소」 — 공공 자료에 자리가 틀린 것과 택시·퀵서비스 쉼터가 섞여 있어, 고속도로 속도로 달릴 때만
+                guard d <= 2000, d >= 500, sokKm >= 80, !["택시", "퀵", "승강장"].contains(where: { g.ireum.contains($0) }) else { continue }
                 let bm = DeuraibingAllim.bangMal(g.bang)
                 malhan[g.ki] = t
                 mal = "\(DeuraibingAllim.mMal(d)) 앞에 \(g.ireum)" + (bm.isEmpty ? "" : "(\(bm))") + "가 있습니다."

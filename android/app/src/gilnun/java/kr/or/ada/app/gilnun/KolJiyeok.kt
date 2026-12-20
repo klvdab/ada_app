@@ -106,47 +106,39 @@ internal object KolJiyeok {
         val w = Wichi.jigeum
         gaengsin(w)
         val m = majimak
-        if (m != null && (w == null || Wichi.geori(m.lat, m.lon, w.lat, w.lon) <= 3000)) {
-            return Triple(m.sido, m.sigungu, if (w == null) "마지막" else "주소")
-        }
-        if (w == null) return null
-        val sg = o?.optJSONArray("시군")
-        if (sg != null) {
-            var bd = Double.MAX_VALUE; var bg: JSONObject? = null
-            for (i in 0 until sg.length()) {
-                val g = sg.optJSONObject(i) ?: continue
-                val a = g.optDouble("위도", Double.NaN); val b = g.optDouble("경도", Double.NaN)
-                if (a.isNaN() || b.isNaN()) continue
-                val dd = Wichi.geori(w.lat, w.lon, a, b)
-                if (dd < bd) { bd = dd; bg = g }
+        if (w == null) return m?.let { Triple(it.sido, it.sigungu, "마지막") }
+        // 2.514.0 (아이폰과 같음) 가장 가까운 센터로 짐작하지 않고, 앱 안의 전국 경계로 지금 지역을 곧바로 앎
+        val g = Gyeonggye.chatgi(w.lat, w.lon)
+        if (g != null) {
+            var sg = g.second
+            if (m != null) {
+                val d = Wichi.geori(m.lat, m.lon, w.lat, w.lon)
+                if (m.sido != g.first && d < 100) return Triple(m.sido, m.sigungu.filter { it.endsWith("시") || it.endsWith("군") || it.endsWith("구") }, "주소")
+                if (sg.isEmpty() && m.sido == g.first && d < 800) sg = m.sigungu.filter { it.endsWith("군") || it.endsWith("구") }
             }
-            if (bg != null && bd < 15000) return Triple(bg.optString("시도"), bg.optString("시군구").let { if (it.isEmpty()) emptyList() else listOf(it) }, "가까운 센터")
+            return Triple(g.first, sg, "경계")
         }
-        val jy = o?.optJSONArray("지역")
-        if (jy != null) {
-            var bn = Double.MAX_VALUE; var bnm: String? = null
-            for (i in 0 until jy.length()) {
-                val g = jy.optJSONObject(i) ?: continue
-                val s = g.optJSONArray("상자") ?: continue
-                if (s.length() != 4) continue
-                val a0 = s.optDouble(0); val a1 = s.optDouble(1); val o0 = s.optDouble(2); val o1 = s.optDouble(3)
-                if (w.lat in a0..a1 && w.lon in o0..o1) {
-                    val n = (a1 - a0) * (o1 - o0)
-                    if (n < bn) { bn = n; bnm = g.optString("이름") }
-                }
-            }
-            if (bnm != null) return Triple(bnm, emptyList(), "네모")
-        }
+        if (m != null && Wichi.geori(m.lat, m.lon, w.lat, w.lon) <= 3000) return Triple(m.sido, m.sigungu, "주소")
         return null
+    }
+
+    private var boimAp = ""
+    /** 화면에 보인 지역과 첫 번호를 남김(바뀔 때만) */
+    fun boimGirok(o: JSONObject?) {
+        val j = jiyeok(o) ?: return
+        val cheot = mok(o).firstOrNull()?.ireum ?: "없음"
+        val k = j.first + j.second.joinToString(" ") + cheot
+        if (k == boimAp) return
+        boimAp = k
+        Girok.namgi("kol_boim", mapOf("eodi" to "hwamyeon", "sido" to j.first, "sg" to j.second.joinToString(" "), "gil" to j.third, "cheot" to cheot, "pyo" to (o != null)))
     }
 
     fun mal(o: JSONObject?): String {
         val j = jiyeok(o) ?: return "위치를 아직 잡지 못했습니다. 잠시 뒤 다시 열어 주십시오."
-        val gu = j.second.firstOrNull()?.let { " $it" } ?: ""
+        val gu = if (j.second.isEmpty()) "" else " " + j.second.take(2).joinToString(" ")
+        if (o == null && j.first != "서울특별시") return "지금 계신 곳은 ${j.first}${gu}입니다. 그런데 이 지역의 차 부르는 번호표를 아직 받지 못했습니다. 인터넷 연결을 보시고 잠시 뒤 다시 열어 주십시오."
         return when (j.third) {
             "마지막" -> "위치를 새로 잡지 못해 마지막으로 확인한 ${j.first}${gu}의 번호입니다."
-            "가까운 센터" -> "주소를 찾지 못해 가장 가까운 ${j.first}${gu} 센터 기준 번호입니다."
-            "네모" -> "주소를 찾지 못해 대략 ${j.first} 번호입니다."
             else -> "지금 계신 곳은 ${j.first}${gu}입니다."
         }
     }
@@ -161,6 +153,7 @@ internal object KolJiyeok {
             bon.add(t); l.add(NnKol.Kol(nm, t, bigo))
         }
         if (o == null) {
+            if (jiyeok(null)?.first.let { it != null && it != "서울특별시" }) return l   // 2.514.0 다른 지역에서 서울 번호를 내놓지 않음
             l.add(NnKol.Kol("서울 복지콜", "0220920000", "번호표를 아직 받지 못해 서울 번호입니다"))
             l.add(NnKol.Kol("서울 장애인콜택시", "15884388", "서울시설공단"))
             l.add(NnKol.Kol("서울 나비콜(바우처택시)", "18001133", "바우처택시 이용등록을 마친 뒤 이용"))

@@ -65,6 +65,7 @@ enum Annae {
 }
 
 final class AnnaeEngine: ObservableObject {
+    private var chaSijakT = Date.distantPast   // 2.514.0
     static let shared = AnnaeEngine()
 
     @Published private(set) var namEunGeori: Double?
@@ -1867,8 +1868,16 @@ final class AnnaeEngine: ObservableObject {
             // 남은 거리 눈금은 다음 위치 때(2.504.0(261213) 차 길을 받는 중이면 곧은 거리 대신 길 거리를 받은 뒤에)
         } else if majimakGeoriMal == nil {
             for g in dan where Double(g) >= d { chaGeori.insert(g) }
-            malHagi("\(mok)까지 \(Annae.geoMal(d)) 남았습니다.")
             majimakGeoriMal = d
+            if chaNaerim {
+                // 2.514.0 (261220) 차 안 안내를 시작할 때 말이 몰리던 것 — 걸리는 시간과 길을 먼저 말하고, 그것을 10초 안에 못 받은 때만 남은 거리를
+                let t0 = now, g0 = "\(mok)까지 \(Annae.geoMal(d)) 남았습니다."
+                chaSijakT = now
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                    guard let self = self, self.yj.jigeum != nil, self.chaSijakT == t0, Deuraibing.malT < t0.addingTimeInterval(-3) else { return }
+                    self.malHagi(g0)
+                }
+            } else { malHagi("\(mok)까지 \(Annae.geoMal(d)) 남았습니다.") }
         } else {
             let saero = dan.filter { Double($0) >= d && !chaGeori.contains($0) }
             if let g = saero.min() {
@@ -1937,7 +1946,9 @@ final class AnnaeEngine: ObservableObject {
         defer { if (majimakGil, majimakDong) != jeon { gilMalTtae = Date() } }
         // 2.91.0 (261017-I45) 기차는 찻길을 달리지 않으니 길 이름은 말하지 않음(동네는 그대로, 웹 길눈과 같음)
         if !gil.isEmpty && gil != majimakGil && yj.talgeot != .gicha {
-            if majimakGil.isEmpty {
+            if majimakGil.isEmpty, Date().timeIntervalSince(chaSijakT) < 25 || majimakGeoriMal == nil {
+                // 2.514.0 막 시작한 때 — 지금 길 이름은 말하지 않음
+            } else if majimakGil.isEmpty {
                 malHagi("지금 달리는 길은 \(gil)입니다.", .jeongbo)
             } else {
                 malHagi("이제 \(gil)에 들어섰습니다.", .jeongbo)

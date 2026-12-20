@@ -128,6 +128,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     // MARK: 2.513.0 (261220, 이사장님 승인 16시 41분) 위험 경고 부저 · 말소리를 꺼 두셔도 들려 드리는 말
 
     private var bujeoJung = false
+    private var malsoriMutT = Date.distantPast
     private var bujeoBeon = 0
     private(set) var majimakGyeonggo: (mal: String, ttae: Date)?
     /// 보이스오버로 건넨 말이 끝날 즈음
@@ -317,6 +318,13 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 if UIAccessibility.isVoiceOverRunning, !Seoljeong.jabongApp {
                     let f = (eodi as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "")
                     if geup == .gyeonggo || !SoriEngine.geotneunAnnae.contains(f) { self.kkokMal(t); return }
+                    // 2.514.0 (261220, 이사장님 21시 37분 「그래」) 말소리가 꺼진 채 안내가 시작되면 조용히 있지 않고 켤지 여쭘(30분에 한 번)
+                    if ["AnnaeEngine", "JeomEngine", "JihacheolEngine", "GichaAnnae"].contains(f), Date().timeIntervalSince(self.malsoriMutT) > 1800 {
+                        self.malsoriMutT = Date()
+                        self.majimak = t
+                        MalHagi.shared.malsoriMutgi(t)
+                        return
+                    }
                 }
                 self.majimak = t
                 return

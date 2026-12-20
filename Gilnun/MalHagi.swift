@@ -337,6 +337,23 @@ final class MalHagi: ObservableObject {
     }
     /// 2.77.0 (261015-I31, 이사장님 승인 2026-10-15 「1」) 차 부르기 단추 — 바로 걸지 않고 「○○에 전화할까요?」를 여쭙고 마이크를 엶. 네면 길눈이 겁니다.
     ///   마이크를 쓸 수 없으면(허락 없음·통화 중·영상통화 중) 예전처럼 곧장 겁니다
+    private var malsoriDaegi: (mal: String, ttae: Date)?
+    /// 2.514.0 말소리가 꺼진 채 길 안내가 시작됨 — 켤지 여쭘. 「네」면 켜고, 못 들으신 안내를 다시 말함
+    func malsoriMutgi(_ mal: String) {
+        malsoriDaegi = (mal, Date())
+        Girok.shared.namgi("malsori_mutgi", [:])
+        SoriEngine.shared.kkokMal("길눈 말소리가 꺼져 있어 안내가 들리지 않습니다. 켤까요? 네 하시면 켭니다.")
+        SoriEngine.shared.malKkeutnamyeon { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                guard let self = self, self.sijakham, self.malsoriDaegi != nil, self.sangtae == .swim, GinGeup.shared.sangtae == .eopseum,
+                      !self.pyeonjipJung, !JeonhwaGamsi.shared.jeonhwaJung, MalDeutgi.heorakItda else { return }
+                self.dasiHanbeon = false
+                self.jadongYeolim = 1
+                self.myeongryeongYeolgi(sori: true)
+            }
+        }
+    }
+
     func kolMutgi(_ k: KolBeonho, q q0: String? = nil) {
         guard sijakham, MalDeutgi.heorakItda, !JeonhwaGamsi.shared.jeonhwaJung, GinGeup.shared.sangtae == .eopseum else {
             if YeokJeonhwa.geolgiInga(k) { YeokJeonhwa.shared.geolgi(k, dap: nil) } else { ChaBureugi.shared.geolgi(k) }   // 2.502.0
@@ -1878,6 +1895,15 @@ final class MalHagi: ObservableObject {
             }
         }
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
+        if let md = malsoriDaegi {
+            malsoriDaegi = nil
+            if Date().timeIntervalSince(md.ttae) < 60, let h = MalHagi.hwaginDap1(t) ?? (MalSajeon.ttuk(t).hasPrefix("켜") ? .ye : nil) {
+                Girok.shared.namgi("malsori_dap", ["ye": h == .ye])
+                if h == .ye { Seoljeong.shared.malKyeojim = true; dap("길눈 말소리를 켰습니다. " + md.mal, false) }
+                else { dap("말소리를 꺼 둔 채로 안내합니다. 켜시려면 길눈 말소리 켜 줘라고 하십시오.", false) }
+                return
+            }
+        }
         Girok.shared.namgi("malhagi", ["mal": String(t.prefix(60))])
         // 2.505.0 (261218, 이사장님 12-18) 나만의 길 — 시작·표시·도착·이름·따라 걷기
         if let (m, ieo) = NaeGeurigi.shared.malDap(alts0.first ?? t) { hwaginBiugi(); dap(m, ieo); return }
@@ -3231,6 +3257,20 @@ final class MalHagi: ObservableObject {
         #if targetEnvironment(simulator)
         // 흉내 시험: 「시험 부저 N」(처음처럼 말을 다 붙임), 「둘째 부저 N」(세 번 들으신 뒤처럼 꼭 필요한 말만)
         let shB = ["낙상": "낙상 주의. 3시 쪽으로 비켜나셨습니다. 9시 방향으로 반 걸음 옮기십시오.", "건널목": "신호등 없는 건널목입니다. 멈추십시오. 차 소리를 잘 들으십시오. 건널목은 12시 방향으로 스무 걸음입니다.", "막다른길": "여기는 막다른 길입니다. 앞으로 길이 없습니다. 멈추십시오. 6시 방향으로 도십시오.", "고칠곳": "곧 이 점지도의 고칠 곳입니다. 아직 확인이 덜 된 자리이니 더 조심하십시오.", "끊김": "안내가 끊겼습니다. 멈추고 주변을 확인하십시오.", "내림": "약수역 정류장입니다. 여기서 내리십시오."]
+        if z == "시험지역" {   // 우리나라를 0.04도 눈금으로 — 어느 시·군·구로 아는지
+            DispatchQueue.global().async {
+                var l: [String] = []
+                for i in 0..<138 { for k in 0..<140 {
+                    let la = 33.10 + Double(i) * 0.04, lo = 125.0 + Double(k) * 0.04
+                    if let g = Gyeonggye.shared.chatgi(la, lo) { l.append("\(i),\(k),\(g.sido) \(g.sigungu.joined(separator: " "))") }
+                    if l.count == 8 { NSLog("SIHUM 지역 " + l.joined(separator: ";")); l = [] }
+                } }
+                NSLog("SIHUM 지역 " + l.joined(separator: ";"))
+                let a = Gyeonggye.shared.chatgi(37.514343, 126.937994)
+                NSLog("SIHUM 노량진 \(a?.sido ?? "") \(a?.sigungu.joined(separator: " ") ?? "")")
+            }
+            dap("지역 시험입니다.", false); return true
+        }
         if z.hasPrefix("시험음악") {   // 거는 음악만 — 아무에게도 걸지 않음
             GeoneunEumak.shared.sijak(z.contains("가족") ? .jiin : z.contains("해설") ? .haeseolsa : .haebong)
             SoriEngine.shared.mal("음악 시험입니다.")

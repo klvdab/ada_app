@@ -91,53 +91,46 @@ extension MalSajeon {
     func kolJiyeok() -> (sido: String, sigungu: [String], gil: String)? {
         let w = WichiEngine.shared.jigeum
         JiyeokEngine.shared.gaengsin(w)
-        if let m = JiyeokEngine.shared.majimak {
-            if let w = w, WichiEngine.geori(m.lat, m.lon, w.lat, w.lon) > 3000 {
-                // 주소 찾기가 아직 따라오지 못함 — 아래 가까운 센터로 셈
-            } else {
-                return (m.sido, m.sigungu, w == nil ? "마지막" : "주소")   // 2.83.0 (261016-I37, 이사장님 승인 2026-10-16 「2」) 위치를 새로 못 잡았으면 마지막으로 확인한 곳이라고(안드로이드와 같음)
-            }
-        }
+        let m = JiyeokEngine.shared.majimak
         guard let w = w else {
-            if let m = JiyeokEngine.shared.majimak { return (m.sido, m.sigungu, "마지막") }
+            if let m = m { return (m.sido, m.sigungu, "마지막") }
             return nil
         }
-        // 가장 가까운 시·군 센터(15킬로미터 안)
-        if let o = kolJaryo, let sg = o["시군"] as? [[String: Any]] {
-            var best: (Double, [String: Any])?
-            for g in sg {
-                guard let a = Chatgi.su(g["위도"]), let b = Chatgi.su(g["경도"]) else { continue }
-                let d = WichiEngine.geori(w.lat, w.lon, a, b)
-                if best == nil || d < best!.0 { best = (d, g) }
+        // 2.514.0 (261220, 이사장님 21시 37분 — 서울 노량진에서 광명시 차량이 뜨던 일) 주소가 오기 전에 가장 가까운 센터로 짐작하던 것을 그만두고,
+        //   앱 안의 전국 경계로 지금 지역을 곧바로 앎. 폰의 주소는 같은 시·도 안에서 구 이름이 빈 곳(나뉜 인천 구)을 채우는 데만 씀
+        if let g = Gyeonggye.shared.chatgi(w.lat, w.lon) {
+            var sg = g.sigungu
+            if let m = m, WichiEngine.geori(m.lat, m.lon, w.lat, w.lon) < 800 {
+                if m.sido != g.sido, WichiEngine.geori(m.lat, m.lon, w.lat, w.lon) < 100 {
+                    // 시·도 경계에 바짝 붙어 있어 폰의 주소가 다르면 주소를 따름
+                    let l = m.sigungu.filter { ["시", "군", "구"].contains(String($0.suffix(1))) }
+                    return (m.sido, l, "주소")
+                }
+                if sg.isEmpty, m.sido == g.sido { sg = m.sigungu.filter { ["군", "구"].contains(String($0.suffix(1))) } }
             }
-            if let b = best, b.0 < 15000, let sd = b.1["시도"] as? String, let gu = b.1["시군구"] as? String {
-                return (sd, gu.isEmpty ? [] : [gu], "가까운 센터")
-            }
+            return (g.sido, sg, "경계")
         }
-        // 가장 작은 네모
-        if let o = kolJaryo, let jy = o["지역"] as? [[String: Any]] {
-            var best: (Double, String)?
-            for g in jy {
-                guard let s = g["상자"] as? [Any], s.count == 4,
-                      let a0 = Chatgi.su(s[0]), let a1 = Chatgi.su(s[1]), let o0 = Chatgi.su(s[2]), let o1 = Chatgi.su(s[3]),
-                      w.lat >= a0 && w.lat <= a1 && w.lon >= o0 && w.lon <= o1,
-                      let nm = g["이름"] as? String else { continue }
-                let neolbi = (a1 - a0) * (o1 - o0)
-                if best == nil || neolbi < best!.0 { best = (neolbi, nm) }
-            }
-            if let b = best { return (b.1, [], "네모") }
-        }
+        if let m = m, WichiEngine.geori(m.lat, m.lon, w.lat, w.lon) <= 3000 { return (m.sido, m.sigungu, "주소") }
         return nil
     }
+
+    /// 화면에 보이거나 말로 드린 지역과 첫 번호를 남김 — 엉뚱한 지역이 뜨면 기록으로 바로 알게(바뀔 때만)
+    func kolBoimGirok(_ eodi: String) {
+        guard let j = kolJiyeok() else { return }
+        let k = [eodi, j.sido, j.sigungu.joined(separator: " "), kolDeul().first?.ireum ?? "없음"]
+        guard k != MalSajeon.kolBoimAp else { return }
+        MalSajeon.kolBoimAp = k
+        Girok.shared.namgi("kol_boim", ["eodi": eodi, "sido": j.sido, "sg": j.sigungu.joined(separator: " "), "gil": j.gil, "cheot": k[3], "pyo": kolJaryo != nil])
+    }
+    private static var kolBoimAp: [String] = []
 
     /// 사람에게 들려줄 지역 이름(콜 목록 앞머리)
     func kolJiyeokMal() -> String {
         guard let j = kolJiyeok() else { return "위치를 아직 잡지 못했습니다. 잠시 뒤 다시 열어 주십시오." }
-        let gu = j.sigungu.first.map { " " + $0 } ?? ""
+        let gu = j.sigungu.isEmpty ? "" : " " + j.sigungu.prefix(2).joined(separator: " ")
+        if kolJaryo == nil, j.sido != "서울특별시" { return "지금 계신 곳은 \(j.sido)\(gu)입니다. 그런데 이 지역의 차 부르는 번호표를 아직 받지 못했습니다. 인터넷 연결을 보시고 잠시 뒤 다시 열어 주십시오." }
         switch j.gil {
         case "마지막": return "위치를 새로 잡지 못해 마지막으로 확인한 \(j.sido)\(gu)의 번호입니다."
-        case "가까운 센터": return "주소를 찾지 못해 가장 가까운 \(j.sido)\(gu) 센터 기준 번호입니다."
-        case "네모": return "주소를 찾지 못해 대략 \(j.sido) 번호입니다."
         default: return "지금 계신 곳은 \(j.sido)\(gu)입니다."
         }
     }
@@ -153,6 +146,7 @@ extension MalSajeon {
             l.append(KolBeonho(ireum: nm, jeonhwa: t, bigo: bigo))
         }
         guard let o = kolJaryo else {
+            if let j = kolJiyeok(), j.sido != "서울특별시" { return [] }   // 2.514.0 다른 지역에서 서울 번호를 내놓지 않음
             // 번호표를 한 번도 못 받았을 때만 앱 안 기본(서울) — 이름에 서울을 밝힘
             return [KolBeonho(ireum: "서울 복지콜", jeonhwa: "0220920000", bigo: "번호표를 아직 받지 못해 서울 번호입니다"),
                     KolBeonho(ireum: "서울 장애인콜택시", jeonhwa: "15884388", bigo: "서울시설공단"),

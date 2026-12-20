@@ -416,6 +416,7 @@ object AnnaeEngine {
     }
 
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) barojabeum: 이용자가 차라고 하셨는가 — 지하철 짐작이 빗나가 차 안 안내로 넘어갈 때는 false(아이폰과 같음) */
+    private var chaSijakT = 0L   // 2.514.0
     fun chaTatda(mal: String? = null, barojabeum: Boolean = true) {
         if (yj.jigeum == null) return
         // 2.36.0 (261011-A1, 이사장님 승인 2026-10-11 「1」) 기차·배 안에서 목적지를 바꾸시면 차로 덮지 않음(아이폰과 같음)
@@ -1859,8 +1860,16 @@ object AnnaeEngine {
             // 남은 거리 눈금은 다음 위치 때(2.504.0(261213) 차 길을 받는 중이면 길 거리를 받은 뒤에)
         } else if (majimakGeoriMal == null) {
             for (g in dan) if (g.toDouble() >= d) chaGeori.add(g)
-            malHagi("${mok}까지 ${Annae.geoMal(d)} 남았습니다.")
             majimakGeoriMal = d
+            val g0 = "${mok}까지 ${Annae.geoMal(d)} 남았습니다."
+            if (chaNaerim) {
+                // 2.514.0 (아이폰과 같음) 시작할 때 말이 몰리지 않게 — 걸리는 시간과 길을 먼저, 그것을 10초 안에 못 받은 때만 남은 거리를
+                val t0 = System.currentTimeMillis()
+                chaSijakT = t0
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    if (yj.jigeum != null && chaSijakT == t0 && Deuraibing.malT < t0 - 3000) malHagi(g0)
+                }, 10000)
+            } else malHagi(g0)
         } else {
             val saero = dan.filter { it.toDouble() >= d && !chaGeori.contains(it) }
             val g = saero.minOrNull()
@@ -1914,7 +1923,8 @@ object AnnaeEngine {
         val jeonDong = majimakDong
         // 2.61.0 (261017-A49) 기차는 찻길을 달리지 않으니 길 이름은 말하지 않음(동네는 그대로, 웹 길눈과 같음)
         if (gil.isNotEmpty() && gil != majimakGil && yj.talgeot != Talgeot.GICHA) {
-            if (majimakGil.isEmpty()) malHagi("지금 달리는 길은 ${gil}입니다.", MalGeup.JEONGBO)
+            if (majimakGil.isEmpty() && (System.currentTimeMillis() - chaSijakT < 25000 || majimakGeoriMal == null)) {   // 2.514.0 막 시작한 때 — 지금 길 이름은 말하지 않음
+            } else if (majimakGil.isEmpty()) malHagi("지금 달리는 길은 ${gil}입니다.", MalGeup.JEONGBO)
             else malHagi("이제 ${gil}에 들어섰습니다.", MalGeup.JEONGBO)
             majimakGil = gil
         }

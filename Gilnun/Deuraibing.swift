@@ -9,6 +9,7 @@ import Foundation
 
 enum Deuraibing {
     /// 길을 받아 할 말을 만듦 — gyeon 이면 다른 길 견주기만
+    static var malT = Date.distantPast   // 2.514.0 걸리는 시간과 길을 말한 때
     static func mal(mokLat: Double, mokLon: Double, mok: String, gyeon: Bool) async -> String {
         guard let w = WichiEngine.shared.jigeum else { return "지금 자리를 알 수 없어 길을 미리 받지 못했습니다." }
         let o = await Chatgi.json("gilmiri.php", ["la1": String(format: "%.6f", w.lat), "lo1": String(format: "%.6f", w.lon),
@@ -20,6 +21,7 @@ enum Deuraibing {
         let m = (o["mal"] as? String) ?? "", g = (o["gyeon"] as? String) ?? ""
         let t = gyeon ? (g.isEmpty ? "\(mok)까지는 다른 길도 지금 길과 거의 같습니다. " + m : g) : "\(mok)까지 " + m + (g.isEmpty ? "" : " " + g)
         Girok.shared.namgi("deuraibing_mal", ["mal": t])
+        malT = Date()
         return t
     }
 

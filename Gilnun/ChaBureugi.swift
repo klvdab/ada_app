@@ -937,6 +937,7 @@ struct ChaBureugiView: View {
     @ObservedObject private var c = ChaBureugi.shared
     @ObservedObject private var j = JeonggiHochul.shared
     @State private var gaeng = 0
+    @State private var jiyeokGeul = ""   // 2.514.0 지역이 바뀌면 열려 있는 화면도 바로 바꿈
     @State private var meil = false
     @State private var seoryuGagi = false   // 2.83.0 (261016-I37, 이사장님 승인 2026-10-16 「2」)
     @AccessibilityFocusState private var meoriChojeom: Bool
@@ -959,7 +960,7 @@ struct ChaBureugiView: View {
                         .accessibilityFocused($meoriChojeom)
                     Button("다른 수단에 걸지 않기") { c.daeumGeuman() }.buttonStyle(KeunDanchu())
                 } else {
-                    Text(MalSajeon.shared.kolJiyeokMal()).font(.body).accessibilityFocused($meoriChojeom)
+                    Text(jiyeokGeul.isEmpty ? MalSajeon.shared.kolJiyeokMal() : jiyeokGeul).font(.body).accessibilityFocused($meoriChojeom)
                 }
                 if let k = sudan.first {
                     Button("\(k.ireum) 부르기") { MalHagi.shared.kolMutgi(k) }.buttonStyle(KeunDanchu())   // 2.77.0 여쭙고 네면 겁니다
@@ -1016,7 +1017,17 @@ struct ChaBureugiView: View {
             .id(gaeng)
         }
         .sokHwamyeon("차 부르기")
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            let t = MalSajeon.shared.kolJiyeokMal()
+            guard t != jiyeokGeul else { return }
+            let cheot = jiyeokGeul.isEmpty
+            jiyeokGeul = t
+            MalSajeon.shared.kolBoimGirok("hwamyeon")
+            if !cheot { SoriEngine.shared.kkokMal(t) }
+        }
         .onAppear {
+            jiyeokGeul = MalSajeon.shared.kolJiyeokMal()
+            MalSajeon.shared.kolBoimGirok("hwamyeon")
             gaeng += 1
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { meoriChojeom = true }
         }

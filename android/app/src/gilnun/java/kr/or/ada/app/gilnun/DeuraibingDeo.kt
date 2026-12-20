@@ -110,7 +110,7 @@ object DeuraibingAllim {
                     mal = "곧 과속방지턱입니다."
                 }
                 "h" -> {
-                    if (d > 2000 || d < 500) continue
+                    if (d > 2000 || d < 500 || sokKm < 80 || listOf("택시", "퀵", "승강장").any { g.ireum.contains(it) }) continue   // 2.514.0 (아이폰과 같음) 고속도로에서만
                     val bm = bangMal(g.bang)
                     malhan[g.ki] = t
                     mal = "${mMal(d)} 앞에 ${g.ireum}" + (if (bm.isEmpty()) "" else "($bm)") + "가 있습니다."

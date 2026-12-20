@@ -1151,6 +1151,8 @@ class JeonggiReceiver : BroadcastReceiver() {
 // MARK: - 차 부르기 화면
 
 class ChaBureugiHwamyeon : Hwamyeon("차 부르기") {
+    private var jiyeokGeul = ""
+    private val jiyeokH = android.os.Handler(android.os.Looper.getMainLooper())
     private var dareunPyeol = false
     private var geuBakkPyeol = false
 
@@ -1160,6 +1162,17 @@ class ChaBureugiHwamyeon : Hwamyeon("차 부르기") {
         if (NnKol.jaryo == null) NnKol.batgi { if (nnBoinda(t, this)) t.dasiGeurigi() }
         if (KolAnnaeJaryo.jul.isEmpty()) KolAnnaeJaryo.bureogi { if (nnBoinda(t, this)) t.dasiGeurigi() }
         c.byeonhwa = { if (nnBoinda(t, this)) t.dasiGeurigi() }
+        // 2.514.0 (아이폰과 같음) 지역이 바뀌면 열려 있는 화면도 바로 바꾸고 말로 알림
+        KolJiyeok.boimGirok(NnKol.jaryo)
+        jiyeokGeul = NnKol.jiyeokMal()
+        jiyeokH.removeCallbacksAndMessages(null)
+        jiyeokH.postDelayed(object : Runnable {
+            override fun run() {
+                if (t.isFinishing || t.isDestroyed || !nnBoinda(t, this@ChaBureugiHwamyeon)) return
+                val g = NnKol.jiyeokMal()
+                if (g != jiyeokGeul) { Sori.mal(g); t.dasiGeurigi() } else jiyeokH.postDelayed(this, 2000)
+            }
+        }, 2000)
         // 2.48.0 (261015-A36, 이사장님 승인 2026-10-15 「1」) 「네」 한마디에 바로 걸리게 — 전화 걸기 허락을 처음 한 번 여쭘(통화 단추를 다시 누르지 않게)
         if (ContextCompat.checkSelfPermission(t, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             val sp = t.getSharedPreferences("gilnun", android.content.Context.MODE_PRIVATE)

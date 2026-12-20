@@ -9,6 +9,7 @@ object Deuraibing {
     private fun f6(v: Double) = String.format(Locale.US, "%.6f", v)
 
     /** 길을 받아 할 말을 만듦 — gyeon 이면 다른 길 견주기만 */
+    @Volatile var malT = 0L   // 2.514.0
     fun mal(mokLat: Double, mokLon: Double, mok: String, gyeon: Boolean, kkeut: (String) -> Unit) {
         val w = Wichi.jigeum
         if (w == null) { kkeut("지금 자리를 알 수 없어 길을 미리 받지 못했습니다."); return }
@@ -21,6 +22,7 @@ object Deuraibing {
             val m = o.optString("mal"); val g = o.optString("gyeon")
             val t = if (gyeon) (if (g.isEmpty()) "${mok}까지는 다른 길도 지금 길과 거의 같습니다. $m" else g) else "${mok}까지 $m" + (if (g.isEmpty()) "" else " $g")
             Girok.namgi("deuraibing_mal", mapOf("mal" to t))
+            malT = System.currentTimeMillis()
             kkeut(t)
         }
     }
