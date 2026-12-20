@@ -296,6 +296,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 return
             }
             if !Seoljeong.shared.malKyeojim {   // 2.509.0 (261219) 끄면 경고 말도 꺼짐
+                // 2.513.0 다만 「여기서 내리십시오」처럼 급한 말은 보이스오버로(안드로이드는 톡백으로 이미 들림)
+                if geup == .gyeonggo, UIAccessibility.isVoiceOverRunning { self.kkokMal(t); return }
                 self.majimak = t
                 return
             }
