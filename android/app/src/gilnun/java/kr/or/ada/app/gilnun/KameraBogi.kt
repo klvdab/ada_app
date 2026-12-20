@@ -48,6 +48,7 @@ class PonNoe : NunNoe {
     }
     override fun kkeunki(jigeum: NunHubo, sae: NunHubo, chaek: Boolean): Boolean {
         if (sae.jong == NunJong.WIHEOM) return false      // 경고는 말소리 쪽에서 저절로 먼저 나옴
+        if (jigeum.jong == NunJong.HANMADI || jigeum.jong == NunJong.SAEK) return sae.jong >= NunJong.GEUL
         if (jigeum.jong != NunJong.GEUL || chaek) return false
         return sae.jong >= NunJong.GEUL                   // 새로 비친 것이 먼저
     }
@@ -129,6 +130,13 @@ object NunMal {
         malT = System.currentTimeMillis()
         Sori.mal(h.mal, if (h.jong == NunJong.WIHEOM) MalGeup.GYEONGGO else MalGeup.ANNAE)
         BogiNun.bangeum(h.mal)
+        // 2.512.0 무엇을 알렸는지 기록 — 글은 몇 줄·몇 글자인지만, 카드와 신분증은 이름도 남기지 않음
+        val jeokeul = when (h.jong) {
+            NunJong.GEUL -> "글 ${h.mal.split(". ").size}줄 ${h.mal.length}자"
+            NunJong.DON -> if (h.mal.contains("지폐")) h.mal else "카드나 신분증"
+            else -> h.mal.take(60)
+        }
+        Girok.namgi("nun_mal", mapOf("jong" to h.jong.name.lowercase(), "mal" to jeokeul))
     }
 }
 
@@ -165,12 +173,40 @@ object BogiNun : KameraNunBupum {
     private val sigye = object : Runnable {
         override fun run() {
             if (!kyeojim) return
+            jikigi()
+            if (!kyeojim) return
             if (System.currentTimeMillis() - saeT > 600000) {
                 kkeugi(false)
                 Sori.mal("10분 동안 새로 보이는 것이 없어 카메라를 껐습니다.")
                 return
             }
-            main.postDelayed(this, 10000)
+            main.postDelayed(this, 1000)
+        }
+    }
+    private var sijakT = 0L
+    private var cho = 0
+    private var bolSu = 0
+    private var joyongAllim = false
+    private var jangAllim = false
+
+    /** 2.512.0 (아이폰과 같음) 1초마다 — 장면이 들어오는지 보고, 켠 뒤 곧 첫 대답을 드리고, 말없이 두지 않음 */
+    private fun jikigi() {
+        val now = System.currentTimeMillis()
+        cho += 1
+        val jinan = now - maxOf(Kamera.jangT, sijakT)
+        if (cho == 5 || cho % 30 == 0) Girok.namgi("nun_jang", mapOf("su" to Kamera.jangSu, "jinan" to (jinan / 1000).toInt(), "cho" to cho))
+        if (jinan > 8000) {
+            if (!jangAllim) { jangAllim = true; Sori.mal("카메라에서 장면이 들어오지 않습니다. 다른 앱이 카메라를 쓰고 있지 않은지 보시고, 카메라 눈을 껐다가 다시 켜 주십시오.") }
+            return
+        }
+        if (Sori.malhaneunJung) return
+        if (bolSu == 0 && now - sijakT >= 2500) {
+            bolSu = 1
+            if (saeT > sijakT) return
+            jigeumBoda { m -> if (kyeojim && (saeT <= sijakT || majimak == m)) Sori.mal(m) }
+        } else if (bolSu == 1 && !joyongAllim && now - maxOf(saeT, sijakT) > 15000) {
+            joyongAllim = true
+            Sori.mal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
         }
     }
 
@@ -190,9 +226,12 @@ object BogiNun : KameraNunBupum {
                     hwamyeon = java.lang.ref.WeakReference(t)
                     saeT = System.currentTimeMillis(); eodumSu = 0
                     matchugi()
-                    Sori.mal("카메라 눈을 떴습니다. ${gwansimMal()}")
+                    val kkeojyeo = !KameraNun.kameraMal   // 꺼 두셨어도 보아 달라고 하셨으니 켜고 알림
+                    if (kkeojyeo) KameraNun.kameraMal = true
+                    sijakT = System.currentTimeMillis(); saeT = sijakT; cho = 0; bolSu = 0; joyongAllim = false; jangAllim = false
+                    Sori.mal("카메라 눈을 떴습니다. " + (if (kkeojyeo) "꺼 두셨던 카메라 눈 말소리도 켰습니다." else ""))
                     Girok.namgi("kameranun", mapOf("kyeogi" to true, "gwansim" to gwansim.name.lowercase(), "chaek" to chaek))
-                    main.removeCallbacks(sigye); main.postDelayed(sigye, 10000)
+                    main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
                     byeonhwa?.invoke()
                 }
             }
@@ -225,7 +264,8 @@ object BogiNun : KameraNunBupum {
         q(g == Gwansim.MODU || g == Gwansim.SARAM, SaramGamji) { SaramGamji.kyeogi(t) }
         q(g == Gwansim.MODU || g == Gwansim.MULGEON, SangpumIlgi) { SangpumIlgi.kyeogi(t) }
         q(g == Gwansim.MULGEON, JipyeSaek) { JipyeSaek.kyeogi(t) }
-        q(g == Gwansim.MULGEON, Hanmadi) { Hanmadi.kyeogi(t) }
+        // 2.512.0 모두 볼 때도 물건과 둘레를 말함
+        q(g == Gwansim.MODU || g == Gwansim.MULGEON, Hanmadi) { Hanmadi.kyeogi(t) }
         yeoneunJung = false
     }
 
@@ -237,7 +277,7 @@ object BogiNun : KameraNunBupum {
     private var malroJeonghaem = false
 
     fun gwansimMal(): String = if (chaek) "책 읽기입니다. 글을 끝까지 차례로 읽어 드립니다." else when (gwansim) {
-        Gwansim.MODU -> "글자, 사람, 지폐, 상품을 보는 대로 알려 드립니다."
+        Gwansim.MODU -> "글자, 사람, 지폐, 상품, 물건을 보는 대로 알려 드립니다."
         Gwansim.GEUL -> "글자만 읽어 드립니다."
         Gwansim.SARAM -> "사람만 알려 드립니다."
         Gwansim.MULGEON -> "상품과 지폐, 색깔, 물건을 알려 드립니다."
@@ -269,7 +309,7 @@ object BogiNun : KameraNunBupum {
         byeonhwa?.invoke()
     }
 
-    fun bangeum(t: String) { majimak = t; saeT = System.currentTimeMillis() }
+    fun bangeum(t: String) { majimak = t; saeT = System.currentTimeMillis(); joyongAllim = false }
     fun dasiDeutgi() = Sori.mal(if (majimak.isEmpty()) "아직 알려 드린 것이 없습니다." else majimak)
 
     // MARK: 장면 나누기
@@ -363,6 +403,12 @@ object BogiNun : KameraNunBupum {
             if (kkeum) { chaekBakkugi(false); dap("", false) } else { chaek = true; yeolgi(a, dap) }
             return true
         }
+        // 2.512.0 「보고 있어」(아이폰과 같음)
+        if (z.length <= 12 && listOf("보고있", "보이니", "보이냐", "잘보여", "보고는있", "보는중").any { z.contains(it) }) {
+            if (!kyeojim) { dap("카메라 눈은 꺼져 있습니다. 보는 대로 알려 줘라고 하시면 켭니다.", false); return true }
+            jigeumBoda { m -> dap("", false); Sori.mal("네, 보고 있습니다. $m") }
+            return true
+        }
         if (nun || z.contains("보는대로") || z.contains("보이는대로")) { chaek = false; gwansim = malGwansim(z) ?: Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
         if (!kyeojim) {
             val g = malGwansim(z) ?: return false
@@ -426,7 +472,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
         t.danchu("빛 알아보기 — 불이 켜졌는지, 창이 어느 쪽인지 소리 높낮이로 알려 드립니다") { t.yeolgi(BitAlgiHwamyeon()) }
         t.danchu("한마디 설명 — 인터넷 없이 카메라 앞을 한마디로 알려 드립니다") { t.yeolgi(HanmadiHwamyeon()) }
         t.danchu("안면인식 — 카메라 앞의 사람을 알려 드립니다") { t.yeolgi(AnmyeonHwamyeon()) }
-        alaDuSil(t, "화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드를 보는 대로 알려 드립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 글자만, 사람만, 물건만을 누르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 누르실 때마다 보통, 가깝게, 넓게로 바뀝니다. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.") {
+        alaDuSil(t, "화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드, 물건을 보는 대로 알려 드립니다. 켜신 뒤 3초쯤 지나면 앞에 있는 것부터 말하고, 한동안 새것이 없으면 보고 있다고 한 번 알립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자, 물건 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 글자만, 사람만, 물건만을 누르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 누르실 때마다 보통, 가깝게, 넓게로 바뀝니다. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.") {
             bulbitDanchu(t)
         }
         return kb

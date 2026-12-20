@@ -62,6 +62,30 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     private var bakkat: NunBakkat?
     private var bakkatKyeojim = false
     private var bang: CGImagePropertyOrientation = .right
+    private var jangSu = 0              // 카메라가 준 장면 수
+    private var jangT = Date.distantPast
+    private var meomchumIyu = 0
+
+    /// 2.512.0 (261220, 이사장님 「보겠다고만 하고 함흥차사였어」) 장면이 정말 들어오는지 — (장면 수, 마지막 장면 뒤 초, 멈춘 까닭)
+    func sangtae(_ f: @escaping (Int, Double, Int) -> Void) {
+        jul.async {
+            let a = self.jangSu, b = Date().timeIntervalSince(self.jangT), c = self.meomchumIyu
+            DispatchQueue.main.async { f(a, b, c) }
+        }
+    }
+    /// 장면이 들어오지 않을 때 카메라를 처음부터 다시 엶
+    func dasiYeolgi() {
+        jul.async {
+            guard self.bakkat == nil, !self.ilkkun.isEmpty else { return }
+            if self.sesyeon.isRunning { self.sesyeon.stopRunning() }
+            self.sesyeon.beginConfiguration()
+            for i in self.sesyeon.inputs { self.sesyeon.removeInput(i) }
+            for o in self.sesyeon.outputs { self.sesyeon.removeOutput(o) }
+            self.sesyeon.commitConfiguration()
+            self.kige = nil; self.kkin = nil
+            self.matchugi()
+        }
+    }
 
     override init() {
         super.init()
@@ -76,6 +100,14 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             default: b = nil            // 눕혀 드셨으면 앞의 방향 그대로
             }
             if let b = b { self?.jul.async { self?.bang = b } }
+        }
+        NotificationCenter.default.addObserver(forName: .AVCaptureSessionWasInterrupted, object: sesyeon, queue: nil) { [weak self] n in
+            let r = (n.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue ?? 0
+            Girok.shared.namgi("nun_meomchum", ["iyu": r])
+            self?.jul.async { self?.meomchumIyu = r }
+        }
+        NotificationCenter.default.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: sesyeon, queue: nil) { [weak self] _ in
+            self?.jul.async { self?.meomchumIyu = 0 }
         }
         NotificationCenter.default.addObserver(forName: .AVCaptureSessionRuntimeError, object: sesyeon, queue: nil) { [weak self] n in
             Girok.shared.namgi("nun_oryu", ["code": ((n.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.code ?? 0)])
@@ -202,6 +234,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     // MARK: 장면 나누기(jul)
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        jangT = Date()
         guard bakkat == nil, dolgo < hanbeone, let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         var bv: Double?
         if let att = CMCopyDictionaryOfAttachments(allocator: nil, target: sampleBuffer, attachmentMode: kCMAttachmentMode_ShouldPropagate) as? [String: Any],
@@ -214,6 +247,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     /// 오래 기다린 일꾼부터, 한꺼번에 둘까지. 폰이 뜨거우면 띄엄띄엄
     private func nanugi(_ j: NunJang) {
         let now = Date()
+        jangSu += 1; jangT = now
         let neurim: Double
         switch ProcessInfo.processInfo.thermalState {
         case .serious: neurim = 2
@@ -270,6 +304,7 @@ struct PonNoe: NunNoe {
     }
     func kkeunki(_ jigeum: NunHubo, _ sae: NunHubo, chaek: Bool) -> Bool {
         if sae.jong == .wiheom { return false }                    // 경고는 말소리 쪽에서 저절로 먼저 나옴
+        if jigeum.jong == .hanmadi || jigeum.jong == .saek { return sae.jong.rawValue >= NunHubo.Jong.geul.rawValue }
         if jigeum.jong != .geul { return false }
         if chaek { return false }                                  // 책 읽기 — 읽던 글을 끝까지
         return sae.jong.rawValue >= NunHubo.Jong.geul.rawValue     // 즉시 읽기 — 새로 비친 것이 먼저

@@ -17,9 +17,10 @@ final class Hanmadi: NSObject, ObservableObject {
     private let jul = DispatchQueue(label: "gilnun.hanmadi")
     // 아래는 jul 에서만
     private var ingneun = false
-    private var apMal = ""                      // 앞 장의 한마디(두 장 잇달아 같아야 알림)
+    private var apL = Set<String>(), apSu = 0, apGeul = false   // 앞 장에서 본 것
     // 아래는 메인에서만
     private var malHan = ""
+    private var malL: [String: Date] = [:]
     private var malT = Date.distantPast
     private var saeT = Date()
     private var sigye: Timer?
@@ -46,7 +47,7 @@ final class Hanmadi: NSObject, ObservableObject {
 
     private func sijak() {
         KameraNunIl.jariBiugi("hanmadi")   // 2.511.0 눈은 하나 — 한 가지만 볼 때는 다른 것을 쉬게, 함께 볼 때는 그대로
-        jul.async { self.apMal = "" }
+        jul.async { self.apL = []; self.apSu = 0; self.apGeul = false }
         Nun.shared.deul("hanmadi", gan: 1, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
             guard ok else { SoriEngine.shared.mal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
@@ -90,16 +91,22 @@ final class Hanmadi: NSObject, ObservableObject {
         let px = j.px
         ingneun = true
         defer { ingneun = false }
-        let m = Hanmadi.salpyeoBogi(px, j.bang)
-        // 두 장 잇달아 같은 한마디일 때만(흔들려 헛보인 것 줄이기)
-        let hwakjeong = (m == apMal) ? m : ""
-        apMal = m
+        // 2.512.0 두 장에 함께 보인 것만 — 한마디가 통째로 같아야 말하던 것은, 손에 들면 조금씩 달라져 거의 말하지 못했음
+        let (l, su, geul) = Hanmadi.gallae(px, j.bang)
+        let gat = l.filter { apL.contains($0) }
+        let hwakjeong = Hanmadi.malMandeulgi(Array(gat.prefix(3)), min(su, apSu), geul && apGeul, hamkke: BogiNun.shared.kyeojim)
+        apL = Set(l); apSu = su; apGeul = geul
         guard !hwakjeong.isEmpty else { return }
         DispatchQueue.main.async { self.allida(hwakjeong) }
     }
 
     /// 사진 갈래 셋까지 + 사람 수 + 글자 여부를 한마디로
     static func salpyeoBogi(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> String {
+        let (l, su, geul) = gallae(px, bang)
+        return malMandeulgi(Array(l.prefix(3)), su, geul, hamkke: false)
+    }
+    /// 2.512.0 사진 갈래(우리말, 또렷한 차례로 여섯까지), 사람 수, 글자 여부
+    static func gallae(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> ([String], Int, Bool) {
         let gal = VNClassifyImageRequest()
         let saram = VNDetectHumanRectanglesRequest()
         let geul = VNDetectTextRectanglesRequest()
@@ -109,18 +116,22 @@ final class Hanmadi: NSObject, ObservableObject {
         for o in (gal.results ?? []).sorted(by: { $0.confidence > $1.confidence }) where o.confidence >= 0.35 {
             guard let k = Hanmadi.urimal[o.identifier], !ireum.contains(k) else { continue }
             ireum.append(k)
-            if ireum.count >= 3 { break }
+            if ireum.count >= 6 { break }
         }
+        return (ireum, (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)
+    }
+    /// 함께 볼 때는 사람과 글자는 다른 일꾼이 말하므로 뺌
+    static func malMandeulgi(_ ireum: [String], _ su0: Int, _ geul: Bool, hamkke: Bool) -> String {
         var jogak: [String] = []
-        let su = (saram.results ?? []).filter { $0.confidence > 0.5 }.count
+        let su = hamkke ? 0 : su0
         if su == 1 { jogak.append("사람 한 명이 보입니다") }
         else if su > 1 { jogak.append("사람 \(su)명이 보입니다") }
         if !ireum.isEmpty {
             // 사람을 따로 셌으면 갈래의 사람은 뺌
-            let nam = su > 0 ? ireum.filter { $0 != "사람" && $0 != "어린이" } : ireum
+            let nam = (su > 0 || hamkke) ? ireum.filter { $0 != "사람" && $0 != "어린이" } : ireum
             if !nam.isEmpty { jogak.append(nam.joined(separator: ", ") + "인 듯합니다") }
         }
-        if (geul.results ?? []).count >= 2 { jogak.append("글자가 보입니다") }
+        if geul && !hamkke { jogak.append("글자가 보입니다") }
         return jogak.joined(separator: ". ")
     }
 
@@ -130,7 +141,15 @@ final class Hanmadi: NSObject, ObservableObject {
         guard kyeojim else { return }
         let now = Date()
         // 바뀌었을 때만, 4초에 한 번까지
-        guard m != malHan, now.timeIntervalSince(malT) >= 4 else { return }
+        guard m != malHan, now.timeIntervalSince(malT) >= (BogiNun.shared.kyeojim ? 7 : 4) else { return }
+        if BogiNun.shared.kyeojim {
+            // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
+            let l = m.replacingOccurrences(of: "인 듯합니다", with: "").components(separatedBy: ", ")
+            malL = malL.filter { now.timeIntervalSince($0.value) < 30 }
+            let sae = l.filter { malL[$0] == nil }
+            for x in l { malL[x] = now }
+            if sae.isEmpty { return }
+        }
         malT = now; saeT = now
         malHan = m
         majimak = m + "."

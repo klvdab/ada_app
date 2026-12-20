@@ -46,19 +46,37 @@ object Chatgi {
         "광주시청" to "광주광역시청", "대전시청" to "대전광역시청", "울산시청" to "울산광역시청", "세종시청" to "세종특별자치시청")
 
     /** 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시 */
-    private val DAREUN = listOf("국립묘지" to listOf("현충원", "민주묘지", "호국원"))
+    private val DAREUN = listOf("국립묘지" to listOf("현충원", "민주묘지", "호국원"), "현충사" to listOf("현충원"))
+    /** 2.512.0 (261220, 아이폰 dasiMal 과 같음) 낱말이 끼거나 차례가 달라 못 찾으면 다시 찾을 말들 — (찾을 말, 찾은 이름에 꼭 있어야 할 낱말) */
+    fun dasiMal(mal: String): List<Pair<String, String>> {
+        val rip = listOf("국립", "시립", "도립", "구립")
+        val t = ArrayList<String>()
+        for (w in mal.split(" ").filter { it.isNotEmpty() }) {
+            val k = rip.firstOrNull { w.startsWith(it) && w.length > it.length + 1 }
+            if (k != null) { t.add(k); t.add(w.substring(k.length)) } else t.add(w)
+        }
+        if (t.size < 2) return emptyList()
+        val r = ArrayList<Pair<String, String>>()
+        fun neo(a: List<String>, p: String) { val m = a.joinToString(" "); if (m.isNotEmpty() && m != mal && r.none { it.first == m }) r.add(m to p) }
+        for (i in t.indices) if (t[i] in rip) neo(t.filterIndexed { k, _ -> k != i }, t[i])
+        for (i in 1 until t.size - 1) neo(t.filterIndexed { k, _ -> k != i }, t[i])
+        neo(listOf(t.joinToString("")), "")
+        if (t.size == 2) neo(listOf(t[1], t[0]), "")
+        return r.take(5)
+    }
     /** 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 섬 이름만 말씀하시면 그 섬 */
     val SEOM_IREUM = mapOf("해운대" to Jangso("해운대", "부산광역시 해운대구", 35.1587, 129.1604), "제주도" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "제주" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "울릉도" to Jangso("울릉도", "경상북도 울릉군", 37.4845, 130.9057))
     fun jangso(mal: String, kkeut: (List<Jangso>?) -> Unit) {
         SEOM_IREUM[mal.replace(" ", "")]?.let { kkeut(listOf(it)); return }
-        val namu = ArrayList<String>()
-        for ((a, bs) in DAREUN) if (mal.contains(a)) for (b in bs) namu.add(mal.replace(a, b))
-        fun haebogi(m: String, cheot: List<Jangso>?) {
-            jangso1(m) { l ->
+        val namu = ArrayList<Pair<String, String>>(dasiMal(mal))
+        for ((a, bs) in DAREUN) if (mal.contains(a)) for (b in bs) namu.add(mal.replace(a, b) to "")
+        fun haebogi(m: Pair<String, String>, cheot: List<Jangso>?) {
+            jangso1(m.first) { l0 ->
+                val l = l0?.filter { m.second.isEmpty() || (it.ireum + it.juso).contains(m.second) }
                 if (!l.isNullOrEmpty() || namu.isEmpty()) kkeut(if (l.isNullOrEmpty()) (cheot ?: l) else l) else haebogi(namu.removeAt(0), cheot ?: l)
             }
         }
-        haebogi(mal, null)
+        haebogi(mal to "", null)
     }
     private fun jangso1(mal: String, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")

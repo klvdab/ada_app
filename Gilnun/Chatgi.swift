@@ -60,7 +60,22 @@ enum Chatgi {
                                                  "광주시청": "광주광역시청", "대전시청": "대전광역시청", "울산시청": "울산광역시청", "세종시청": "세종특별자치시청"]
 
     /// 2.509.0 (261220, 이사장님 「대전 국립묘지」) 흔히 부르는 이름으로 못 찾으면 공식 이름으로 다시
-    static let DAREUN: [(String, [String])] = [("국립묘지", ["현충원", "민주묘지", "호국원"])]
+    static let DAREUN: [(String, [String])] = [("국립묘지", ["현충원", "민주묘지", "호국원"]), ("현충사", ["현충원"])]
+    /// 2.512.0 (261220, 이사장님 13시 53분 시험 — 「대전 국립 현충원 가자」를 못 알아듣던 일) 낱말이 끼거나 차례가 달라 못 찾으면 다시 찾을 말들 — (찾을 말, 찾은 이름에 꼭 있어야 할 낱말)
+    static func dasiMal(_ mal: String) -> [(String, String)] {
+        var t: [String] = []
+        for w in mal.split(separator: " ").map(String.init) {
+            if let k = ["국립", "시립", "도립", "구립"].first(where: { w.hasPrefix($0) && w.count > $0.count + 1 }) { t += [k, String(w.dropFirst(k.count))] } else { t.append(w) }
+        }
+        guard t.count >= 2 else { return [] }
+        var r: [(String, String)] = []
+        func neo(_ a: [String], _ p: String) { let m = a.joined(separator: " "); if m != mal, !r.contains(where: { $0.0 == m }) { r.append((m, p)) } }
+        for (i, w) in t.enumerated() where ["국립", "시립", "도립", "구립"].contains(w) { var a = t; a.remove(at: i); if !a.isEmpty { neo(a, w) } }
+        if t.count >= 3 { for i in 1..<(t.count - 1) { var a = t; let w = a.remove(at: i); neo(a, w) } }
+        neo([t.joined()], "")
+        if t.count == 2 { neo([t[1], t[0]], "") }
+        return Array(r.prefix(5))
+    }
     /// 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 섬 이름만 말씀하시면 그 섬 — 「제주도」에 제주도 민속자연사박물관을 고른 일
     static let SEOM_IREUM: [String: Jangso] = ["해운대": Jangso(ireum: "해운대", juso: "부산광역시 해운대구", lat: 35.1587, lon: 129.1604), "제주도": Jangso(ireum: "제주도", juso: "제주특별자치도 제주시", lat: 33.4996, lon: 126.5312), "제주": Jangso(ireum: "제주도", juso: "제주특별자치도 제주시", lat: 33.4996, lon: 126.5312),
                                                "울릉도": Jangso(ireum: "울릉도", juso: "경상북도 울릉군", lat: 37.4845, lon: 130.9057)]
@@ -68,6 +83,9 @@ enum Chatgi {
         if let s = SEOM_IREUM[mal.replacingOccurrences(of: " ", with: "")] { return [s] }
         let l = await jangso1(mal)
         if let l = l, !l.isEmpty { return l }
+        for (m, p) in dasiMal(mal) {
+            if let x = await jangso1(m)?.filter({ p.isEmpty || ($0.ireum + $0.juso).contains(p) }), !x.isEmpty { return x }
+        }
         for (a, bs) in DAREUN where mal.contains(a) { for b in bs { if let m = await jangso1(mal.replacingOccurrences(of: a, with: b)), !m.isEmpty { return m } } }
         return l
     }

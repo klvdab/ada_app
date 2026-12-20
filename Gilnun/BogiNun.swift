@@ -79,6 +79,14 @@ final class NunMal {
         malT = Date()
         SoriEngine.shared.mal(h.mal, h.jong == .wiheom ? .gyeonggo : .annae)
         BogiNun.shared.bangeum(h.mal)
+        // 2.512.0 무엇을 알렸는지 기록 — 글은 몇 줄·몇 글자인지만, 카드와 신분증은 이름도 남기지 않음
+        let jeokeul: String
+        switch h.jong {
+        case .geul: jeokeul = "글 \(h.mal.components(separatedBy: ". ").count)줄 \(h.mal.count)자"
+        case .don: jeokeul = h.mal.contains("지폐") ? h.mal : "카드나 신분증"
+        default: jeokeul = String(h.mal.prefix(60))
+        }
+        Girok.shared.namgi("nun_mal", ["jong": "\(h.jong)", "mal": jeokeul])
         #if targetEnvironment(simulator)
         NSLog("SIHUM 눈[\(h.jong)]: \(h.mal)")
         #endif
@@ -111,6 +119,11 @@ final class BogiNun: ObservableObject {
     private(set) var yeoneunJung = false
     private var sijakJung = false
     private var saeT = Date()
+    private var sijakT = Date()
+    private var jikim: Timer?
+    private var joyongAllim = false      // 「새로 보이는 것이 없습니다」를 한 번 했는지
+    private var dasiYeon = false
+    private var bolSu = 0
     private var eodumT = Date.distantPast
     private var eodumSu = 0
     private var sigye: Timer?
@@ -149,7 +162,14 @@ final class BogiNun: ObservableObject {
             self.kyeojim = true
             self.saeT = Date(); self.eodumSu = 0
             self.matchugi()
-            SoriEngine.shared.mal("카메라 눈을 떴습니다. \(self.gwansimMal)")
+            // 2.512.0 「카메라 눈 말소리」를 꺼 두셨어도, 보아 달라고 하셨으니 켜고 알림
+            let kkeojyeo = !Seoljeong.shared.kameraMal
+            if kkeojyeo { Seoljeong.shared.kameraMal = true }
+            self.sijakT = Date(); self.joyongAllim = false; self.dasiYeon = false; self.bolSu = 0
+            SoriEngine.shared.mal("카메라 눈을 떴습니다. " + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
+            Girok.shared.namgi("nun_malsori", ["kkeojyeo": kkeojyeo])
+            self.jikim?.invalidate()
+            self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
             Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
@@ -159,7 +179,7 @@ final class BogiNun: ObservableObject {
     private var gwansimMal: String {
         if chaek { return "책 읽기입니다. 글을 끝까지 차례로 읽어 드립니다." }
         switch gwansim {
-        case .modu: return "글자, 사람, 지폐, 상품을 보는 대로 알려 드립니다."
+        case .modu: return "글자, 사람, 지폐, 상품, 물건을 보는 대로 알려 드립니다."
         case .geul: return "글자만 읽어 드립니다."
         case .saram: return "사람만 알려 드립니다."
         case .mulgeon: return "상품과 지폐, 색깔, 물건을 알려 드립니다."
@@ -174,15 +194,18 @@ final class BogiNun: ObservableObject {
         if g == .modu || g == .geul { GeulIlgi.shared.kyeogi() } else { GeulIlgi.shared.kkeugi(malHagi: false) }
         if g == .modu || g == .saram { SaramGamji.shared.kyeogi() } else { SaramGamji.shared.kkeugi(malHagi: false) }
         if g == .modu || g == .mulgeon { SangpumIlgi.shared.kyeogi() } else { SangpumIlgi.shared.kkeugi(malHagi: false) }
-        if g == .mulgeon { JipyeSaek.shared.kyeogi(); Hanmadi.shared.kyeogi() }
-        else { JipyeSaek.shared.kkeugi(malHagi: false); Hanmadi.shared.kkeugi(malHagi: false) }
+        if g == .mulgeon { JipyeSaek.shared.kyeogi() } else { JipyeSaek.shared.kkeugi(malHagi: false) }
+        // 2.512.0 모두 볼 때도 물건과 둘레를 말함 — 글자·사람·지폐·상품이 없으면 아무 말도 하지 않던 것
+        if g == .modu || g == .mulgeon { Hanmadi.shared.kyeogi() } else { Hanmadi.shared.kkeugi(malHagi: false) }
     }
 
     func kkeugi(malHagi: Bool = true) {
         Nun.shared.naga("bogi")
         sijakJung = false
         sigye?.invalidate(); sigye = nil
+        jikim?.invalidate(); jikim = nil
         guard kyeojim else { return }
+        Girok.shared.namgi("kameranun", ["kkeugi": true, "cho": Int(Date().timeIntervalSince(sijakT))])
         yeoneunJung = true
         GeulIlgi.shared.kkeugi(malHagi: false)
         SaramGamji.shared.kkeugi(malHagi: false)
@@ -213,6 +236,33 @@ final class BogiNun: ObservableObject {
         }
     }
 
+    /// 2.512.0 (261220, 이사장님 「카메라눈은 보겠다고만하고 함흥차사였어」) 1초마다 — 장면이 들어오는지 보고, 켠 뒤 곧 첫 대답을 드리고, 말없이 두지 않음
+    private func jikigi() {
+        guard kyeojim else { return }
+        let gan = Date().timeIntervalSince(sijakT)
+        Nun.shared.sangtae { su, jinan, iyu in
+            guard self.kyeojim else { return }
+            let t = Int(gan)
+            if t == 5 || t % 30 == 0 { Girok.shared.namgi("nun_jang", ["su": su, "jinan": Int(min(jinan, 999)), "iyu": iyu, "cho": t]) }
+            // 장면이 4초 넘게 없음 — 한 번은 조용히 다시 열고, 그래도 없으면 알림
+            if jinan > 4, t >= 4 {
+                if !self.dasiYeon { self.dasiYeon = true; Girok.shared.namgi("nun_dasi", ["iyu": iyu]); Nun.shared.dasiYeolgi(); self.sijakT = Date() }
+                else if !self.joyongAllim { self.joyongAllim = true; SoriEngine.shared.mal("카메라에서 장면이 들어오지 않습니다. 다른 앱이 카메라를 쓰고 있지 않은지 보시고, 카메라 눈을 껐다가 다시 켜 주십시오.") }
+                return
+            }
+            guard !SoriEngine.shared.malhaneunJung else { return }
+            if self.bolSu == 0, gan >= 2.5 {
+                // 켜고 나서 첫 대답 — 그사이 알린 것이 없으면 앞에 있는 것을 모아 말함
+                self.bolSu = 1
+                if self.saeT > self.sijakT { return }
+                self.jigeumBoda { m in if self.kyeojim, self.saeT <= self.sijakT || self.majimak == m { SoriEngine.shared.mal(m) } }
+            } else if self.bolSu == 1, !self.joyongAllim, Date().timeIntervalSince(max(self.saeT, self.sijakT)) > 15 {
+                self.joyongAllim = true
+                SoriEngine.shared.mal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
+            }
+        }
+    }
+
     private func bakkwieosseum(_ malHagi: Bool) {
         NunMal.shared.biugi()
         saeT = Date()
@@ -221,7 +271,7 @@ final class BogiNun: ObservableObject {
         Girok.shared.namgi("kameranun", ["gwansim": gwansim.rawValue, "chaek": chaek])
     }
 
-    func bangeum(_ t: String) { majimak = t; saeT = Date() }
+    func bangeum(_ t: String) { majimak = t; saeT = Date(); joyongAllim = false }
 
     func dasiDeutgi() { SoriEngine.shared.mal(majimak.isEmpty ? "아직 알려 드린 것이 없습니다." : majimak) }
 
@@ -284,6 +334,12 @@ final class BogiNun: ObservableObject {
         }
         if z.contains("책읽기") {
             if kkeum { chaekBakkugi(false); dap("", false) } else { chaek = true; yeolgi(dap) }
+            return true
+        }
+        // 2.512.0 (261220, 14시 33분 「보고 있어」를 못 알아듣던 일)
+        if z.count <= 12, ["보고있", "보이니", "보이냐", "잘보여", "보고는있", "보는중"].contains(where: { z.contains($0) }) {
+            guard kyeojim else { dap("카메라 눈은 꺼져 있습니다. 보는 대로 알려 줘라고 하시면 켭니다.", false); return true }
+            jigeumBoda { m in dap("", false); SoriEngine.shared.mal("네, 보고 있습니다. " + m) }
             return true
         }
         let yeol = z.contains("보는대로") || z.contains("보이는대로") || (z.contains("카메라눈") && !z.contains("말소리"))
@@ -380,7 +436,7 @@ struct BogiView: View {
                 NavigationLink(value: DulreoHwamyeon.anmyeon) { Text("안면인식 — 카메라 앞의 사람을 알려 드립니다") }
                     .buttonStyle(KeunDanchu())
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드를 보는 대로 알려 드립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 보고 싶은 것에서 글자만, 사람만, 물건만을 고르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 넓게, 보통, 가깝게 가운데 고르십시오. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.")
+                    Text("화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드, 물건을 보는 대로 알려 드립니다. 켜신 뒤 3초쯤 지나면 앞에 있는 것부터 말하고, 한동안 새것이 없으면 보고 있다고 한 번 알립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자, 물건 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 보고 싶은 것에서 글자만, 사람만, 물건만을 고르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 넓게, 보통, 가깝게 가운데 고르십시오. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.")
                         .font(.body)
                 }
                 .font(.title3)
@@ -403,7 +459,7 @@ final class SihumNun: NunBakkat {
     let ireum = "시험"
     private var sigye: Timer?
     private var n = 0
-    private let jangmyeon = [["제기동 약국", "평일 오전 9시부터"], ["제기동 약국", "평일 오전 9시부터", "일요일은 쉽니다"], ["한국은행", "50000", "오만원"], ["엘리베이터", "지하 1층"]]
+    private let jangmyeon = [[], [], [], [], ["제기동 약국", "평일 오전 9시부터"], ["제기동 약국", "평일 오전 9시부터", "일요일은 쉽니다"], ["한국은행", "50000", "오만원"], ["엘리베이터", "지하 1층"]]
     func kyeogi(_ kkeut: @escaping (Bool) -> Void) {
         DispatchQueue.main.async {
             self.n = 0

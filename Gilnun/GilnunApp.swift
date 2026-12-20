@@ -3,6 +3,7 @@
 // 이 판은 1단계 기초판입니다. 앱의 틀, 소리 엔진, 위치 엔진, 여정 엔진, 통신과 저장, 기록을 세웠습니다.
 // 설계도: 나스 /test/ada_app/길눈앱_설계도_260928.txt
 import SwiftUI
+import Vision
 import UIKit
 import BackgroundTasks
 
@@ -22,6 +23,9 @@ final class GilnunAppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         #if targetEnvironment(simulator)
         if let m = ProcessInfo.processInfo.environment["SIHUM_MAL"], !m.isEmpty {
+            #if targetEnvironment(simulator)
+            if let l = try? VNClassifyImageRequest().supportedIdentifiers() { for i in stride(from: 0, to: l.count, by: 25) { NSLog("GALLAE " + l[i..<min(i + 25, l.count)].joined(separator: " ")) } }
+            #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 25) { NSLog("SIHUM 자리: \(WichiEngine.shared.jigeum.map { "\($0.lat) \($0.lon)" } ?? "없음")"); MalHagi.shared.malSihum(m.components(separatedBy: "|")) }
         }
         #endif

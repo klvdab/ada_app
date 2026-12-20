@@ -12,13 +12,19 @@ struct Gochim: Identifiable {
 enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
-    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.511.0" }
-    static let bild = "261220-I131"
+    static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.512.0" }
+    static let bild = "261220-I132"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.512.0", bild: "261220-I132", nal: "2026-12-20", naeyong: [
+            "★카메라 눈이 「보겠다」고만 하고 말이 없던 것을 고침(이사장님 12-20 15시) — 물건과 둘레도 말하고, 켜신 뒤 곧 앞에 있는 것부터 알림. 장면이 안 들어오면 다시 열고 까닭을 알림. 「보고 있어」에 대답",
+            "★고속버스·시외버스 예매 화면이 열리기도 전에 멈추던 것을 고침",
+            "「대전 국립 현충원 가자」처럼 낱말이 끼거나 차례가 달라도 찾음. 버스 노선이 없는 장소는 그곳을 찾아 가까운 터미널로",
+            "도움말 「카메라 눈」 고침",
+        ]),
         Gochim(pan: "2.511.0", bild: "261220-I131", nal: "2026-12-20", naeyong: [
             "★카메라 눈을 하나로(이사장님 12-20 11시 50분) — 즉석 글자 읽기, 사람 감지, 상품 바코드, 지폐와 색깔, 빛, 한마디 설명, 가리키고 말하기, 안면인식, QR 찾기가 카메라 하나를 함께 씀. 둘러보기 탭의 카메라 눈 안에 모음",
             "카메라 눈을 여시면 글자, 사람, 지폐, 상품을 보는 대로 알려 드림. 함께 보이면 급한 것부터 하나씩. 보고 싶은 것을 모두·글자만·사람만·물건만으로 고름",

@@ -182,6 +182,11 @@ object Kamera {
     @Volatile private var bunseokFn: ((KameraJang) -> Unit)? = null
     @Volatile private var bappeum = false
     @Volatile private var bappeumT = 0L
+    /** 2.512.0 장면이 정말 들어오는지 — 마지막 장면이 온 때와 장면 수 */
+    @Volatile var jangT = 0L
+        private set
+    @Volatile var jangSu = 0
+        private set
     @Volatile private var majimakT = 0L
     @Volatile private var gan = 400L
     @Volatile var noChul: KameraNochul? = null
@@ -438,6 +443,7 @@ object Kamera {
     private fun hanJang(px: ImageProxy) {
         val fn = bunseokFn
         val now = System.currentTimeMillis()
+        jangT = now; jangSu += 1
         if (fn == null || (bappeum && now - bappeumT < 8000) || now - majimakT < gan) { px.close(); return }
         val bm: Bitmap? = try { px.toBitmap() } catch (e: Exception) { null }
         val dolim = px.imageInfo.rotationDegrees

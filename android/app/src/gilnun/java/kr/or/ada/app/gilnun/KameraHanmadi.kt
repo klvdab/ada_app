@@ -33,7 +33,10 @@ object Hanmadi : KameraNunBupum {
     private var galla: ImageLabeler? = null
     private var eolgul: FaceDetector? = null
     // 아래는 화면 줄에서만
-    private var apMal = ""        // 앞 장의 한마디(두 장 잇달아 같아야 알림)
+    private var apL: Set<String> = emptySet()   // 앞 장에서 본 것
+    private var apSu = 0
+    private var apGeul = false
+    private val malL = HashMap<String, Long>()
     private var malHan = ""
     private var malT = 0L
     private var saeT = 0L
@@ -64,7 +67,7 @@ object Hanmadi : KameraNunBupum {
                 .setMinFaceSize(0.08f)
                 .build()
         ).also { eolgul = it }
-        apMal = ""
+        apL = emptySet(); apSu = 0; apGeul = false
         Kamera.sijak(t, this, bogi, 1000L, { jang -> bunseok(gl, eg, jang) }) { ok ->
             if (ok) {
                 kyeojim = true
@@ -114,10 +117,12 @@ object Hanmadi : KameraNunBupum {
                 GeulIlgi.ilgiTeul(img, jang.garo, jang.sero) { jul ->
                     jang.kkeut()
                     val geulItda = jul.size >= 2 || jul.any { it.mal.trim().contains(' ') }
-                    val m = salpyeoBogi(labels, faces.size, geulItda)
-                    // 두 장 잇달아 같은 한마디일 때만(흔들려 헛보인 것 줄이기)
-                    val hwakjeong = if (m == apMal) m else ""
-                    apMal = m
+                    // 2.512.0 두 장에 함께 보인 것만(아이폰과 같음) — 한마디가 통째로 같아야 말하던 것은 거의 말하지 못했음
+                    val ham = BogiNun.kyeojim
+                    val gat = labels.filter { x -> apL.contains(x.text) }
+                    var hwakjeong = salpyeoBogi(gat, if (ham) 0 else minOf(faces.size, apSu), geulItda && apGeul && !ham)
+                    if (ham) hwakjeong = hwakjeong.replace("사람, ", "").replace(", 사람", "").let { if (it.startsWith("사람인 듯") || it.startsWith("어린이인 듯")) "" else it }
+                    apL = labels.map { it.text }.toSet(); apSu = faces.size; apGeul = geulItda
                     if (hwakjeong.isNotEmpty()) allida(hwakjeong)
                 }
             }
@@ -171,7 +176,15 @@ object Hanmadi : KameraNunBupum {
         if (!kyeojim) return
         val now = System.currentTimeMillis()
         // 바뀌었을 때만, 4초에 한 번까지
-        if (m == malHan || now - malT < 4000) return
+        if (m == malHan || now - malT < (if (BogiNun.kyeojim) 7000 else 4000)) return
+        if (BogiNun.kyeojim) {
+            // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
+            val l = m.replace("인 듯합니다", "").split(", ")
+            malL.entries.removeAll { now - it.value >= 30000 }
+            val sae = l.filter { !malL.containsKey(it) }
+            for (x in l) malL[x] = now
+            if (sae.isEmpty()) return
+        }
         malT = now
         saeT = now
         malHan = m

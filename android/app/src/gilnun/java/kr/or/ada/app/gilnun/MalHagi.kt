@@ -1332,11 +1332,26 @@ object MalHagi {
             Girok.namgi("pyo_noseon", mapOf("jong" to pj.jong, "chul" to pj.chulDosi, "dochak" to pj.dochak, "su" to jj.size, "ttan" to ttan.joinToString(",")))
             if (jj.isEmpty()) {
                 var m = ap + "${pj.chulDosi}에서 ${pj.dochak} 가는 ${im}는 " + (if (o.optBoolean("hwaksil")) "없습니다." else "자료에 없습니다.")
-                if (ttan.isEmpty()) { pyoJul = null; dap(m, false); return@json }
-                pj.ttan = ttan
-                val l = ttan.mapNotNull { PYO_IREUM[it] }
-                m += " ${l.joinToString(", ")}는 있습니다. ${if (l.size > 1) "무엇으로 가시겠습니까?" else "${l[0]}로 예매할까요?"}"
-                pyoMutgi(6, m, dap); return@json
+                fun eopda() {
+                    if (ttan.isEmpty()) { pyoJul = null; dap(m, false); return }
+                    pj.ttan = ttan
+                    val l = ttan.mapNotNull { PYO_IREUM[it] }
+                    m += " ${l.joinToString(", ")}는 있습니다. ${if (l.size > 1) "무엇으로 가시겠습니까?" else "${l[0]}로 예매할까요?"}"
+                    pyoMutgi(6, m, dap)
+                }
+                // 2.512.0 (261220, 아이폰과 같음) 도시가 아니라 장소면 그곳을 찾아 가까운 터미널로
+                if (dosiIreum(pj.dochak) != null) { eopda(); return@json }
+                Chatgi.jangso(pj.dochak) { jl ->
+                    val h = jl?.firstOrNull()
+                    if (h == null || pyoJul == null || !meonGotInga(h) || !h.ireum.replace(" ", "").contains(pj.dochak.replace(" ", ""))) { eopda(); return@jangso }
+                    Chatgi.juso(h.lat, h.lon) { ju -> main.post {
+                        pyoJul = null; hwaginBiugi()
+                        chajeunJeokgi(h)
+                        Girok.namgi("pyo_jangso", mapOf("mok" to h.ireum.take(20)))
+                        talgotBaro(h, pj.jong, (if (ju.isNullOrEmpty()) "${h.ireum}에서 " else "${h.ireum}${eun(h.ireum)} ${ju}에 있습니다. ") + "가까운 곳까지 가는 차를 찾습니다. ", dap)
+                    } }
+                }
+                return@json
             }
             pj.jjak = jj.take(6)
             pj.hubo = pj.jjak.map { Pair("${it[1]}에서 ${it[3]}", it[0]) }
@@ -3000,7 +3015,7 @@ object MalHagi {
     /** 나스에서 그곳을 찾아 끝이 그곳 가까이 닿는 점지도(아이폰 Chatgi.jangso + Jeomjido.matneunGil).
      *  2.27.0 역 출구를 말씀하셨으면(yk) 같은 번호 출구를 앞으로, 없으면 그 역의 가까운 다른 출구를 권함(아이폰 2.26.0) */
     private fun naseuChatgi(t: String, q: String, yk: String?, gagiMal: Boolean, dap: (String, Boolean) -> Unit,
-                            w: Jari, r: List<JeomMok>, tg: Talgeot?) {
+                            w: Jari, r: List<JeomMok>, tg: Talgeot?, namu: List<Pair<String, String>> = Chatgi.dasiMal(q) + (if (q.contains("현충사")) listOf(q.replace("현충사", "현충원") to "") else emptyList()), pilyo: String = "") {
         Chatgi.SEOM_IREUM[q.replace(" ", "")]?.let { s -> main.post { naseuGyeolgwa(t, q, gagiMal, dap, w, r, tg, listOf(Pair(Triple(s.ireum, s.lat, s.lon), s.juso))) }; return }
         val jq = mapOf("a" to "jangso", "q" to q.replace("국립묘지", "현충원"),
             "lat" to String.format(Locale.US, "%.6f", w.lat), "lon" to String.format(Locale.US, "%.6f", w.lon))
@@ -3016,6 +3031,12 @@ object MalHagi {
                 val la = Jeomjido.su(rr, "lat") ?: continue
                 val lo = Jeomjido.su(rr, "lon") ?: continue
                 l.add(Pair(Triple(Jeomjido.gul(rr, "ireum").ifEmpty { q }, la, lo), Jeomjido.gul(rr, "juso")))
+            }
+            // 2.512.0 (아이폰과 같음) 낱말이 끼거나 차례가 달라 못 찾았으면 다른 말로 다시
+            if (pilyo.isNotEmpty()) l.removeAll { !(it.first.first + it.second).contains(pilyo) }
+            if (l.isEmpty() && yk == null && namu.isNotEmpty()) {
+                naseuChatgi(t, namu[0].first, yk, gagiMal, dap, w, r, tg, namu.drop(1), namu[0].second)
+                return@json
             }
             val bn = if (yk != null) chulguBeon(yk) else null
             if (yk != null && bn != null) {

@@ -222,7 +222,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu),
                                 "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae"), "goreugi": 1]   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
-        w.evaluateJavaScript("window.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon, completionHandler: nil)
+        // 2.512.0 (261220) 누리집이 아직 열리지 않은 빈 화면에서 대본이 먼저 돌아 「여기부터는 직접 해 주십시오」로 멈추던 것 — 누리집이 열린 뒤에만
+        w.evaluateJavaScript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon + "\n}", completionHandler: nil)
     }
 
     func jariGoreugi(_ n: Int) {
@@ -396,7 +397,10 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             self.dwiIt = dangye == "goreugi" && (o["dwi"] as? Bool) == true
             if dangye == "goreugi" || dangye == "jinhaeng" || dangye == "seungaek_yocheong" { self.nurijipBoim = self.chapyeon?.jong != "hanggong_yb" }
             else if !(dangye == "jikjeop" && mal.isEmpty) { self.nurijipBoim = true }
-            Girok.shared.namgi("yemae_doumi", ["dangye": dangye])
+            Girok.shared.namgi("yemae_doumi", ["dangye": dangye, "gil": String((m.webView?.url?.path ?? "").suffix(40)), "kka": dangye == "jikjeop" ? String(mal.prefix(50)) : ""])   // 2.512.0 어느 화면에서 왜 멈췄는지
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 예매[\(dangye)] \(m.webView?.url?.path ?? "") \(mal.prefix(160)) \((o["gari"] as? [String])?.prefix(6).joined(separator: " / ") ?? "") \(((o["binjari"] as? [Any]) ?? []).prefix(8))")
+            #endif
             var m = deo.isEmpty ? mal : (mal.isEmpty ? deo : mal + " " + deo)
             if !deo.isEmpty { self.allim = m }
             if dangye == "jikjeop", !self.loginTip, mal.contains("로그인") {

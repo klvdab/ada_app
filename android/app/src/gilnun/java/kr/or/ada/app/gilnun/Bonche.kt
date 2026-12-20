@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.511.0"
+    var pan = "2.512.0"
         private set
-    const val bild = "261220-A131"
+    const val bild = "261220-A132"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,12 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.512.0", "261220-A132", "2026-12-20", listOf(
+            "★카메라 눈이 「보겠다」고만 하고 말이 없던 것을 고침 — 물건과 둘레도 말하고, 켜신 뒤 곧 앞에 있는 것부터 알림. 「보고 있어」에 대답(아이폰과 같음)",
+            "★고속버스·시외버스 예매 화면이 열리기도 전에 멈추던 것을 고침",
+            "「대전 국립 현충원 가자」처럼 낱말이 끼거나 차례가 달라도 찾음. 버스 노선이 없는 장소는 그곳을 찾아 가까운 터미널로",
+            "도움말 「카메라 눈」 고침",
+        )),
         Gochim("2.511.0", "261220-A131", "2026-12-20", listOf(
             "★카메라 눈을 하나로(이사장님 12-20 11시 50분) — 글자, 사람, 상품 바코드, 지폐와 색깔, 한마디 설명이 카메라 하나를 함께 씀. 카메라 기능은 둘러보기 탭의 카메라 눈 안에 모음(아이폰과 같음)",
             "카메라 눈을 여시면 글자, 사람, 지폐, 상품을 보는 대로 알려 드림. 함께 보이면 급한 것부터 하나씩. 보고 싶은 것을 모두·글자만·사람만·물건만으로 고름",

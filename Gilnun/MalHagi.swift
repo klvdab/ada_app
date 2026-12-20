@@ -1363,6 +1363,16 @@ final class MalHagi: ObservableObject {
             if jj.isEmpty {
                 let hwaksil = (o["hwaksil"] as? Bool) ?? false   // 자료가 온전해 없다고 잘라 말해도 되는가(배·자료가 늦은 노선은 아님)
                 var m = ap + "\(pj.chulDosi)에서 \(pj.dochak) 가는 \(im)는 " + (hwaksil ? "없습니다." : "자료에 없습니다.")
+                // 2.512.0 (261220, 이사장님 13시 52분 시험 — 「현충사」에 노선이 없다고만 하고 끝나던 일) 도시가 아니라 장소면 그곳을 찾아 가까운 터미널로
+                if MalHagi.dosiIreum(pj.dochak) == nil, let h = await Chatgi.jangso(pj.dochak)?.first, self.pyoJul != nil, self.meonGotInga(h),
+                   h.ireum.replacingOccurrences(of: " ", with: "").contains(pj.dochak.replacingOccurrences(of: " ", with: "")) {
+                    let ju = await Chatgi.juso(h.lat, h.lon) ?? ""
+                    self.pyoJul = nil; self.mureum = .eopseum
+                    self.chajeunJeokgi(h)
+                    Girok.shared.namgi("pyo_jangso", ["mok": String(h.ireum.prefix(20))])
+                    self.talgotBaro(h, pj.jong, (ju.isEmpty ? "\(h.ireum)에서 " : "\(h.ireum)\(MalHagi.eun(h.ireum)) \(ju)에 있습니다. ") + "가까운 곳까지 가는 차를 찾습니다. ", dap)
+                    return
+                }
                 if ttan.isEmpty { self.pyoJul = nil; dap(m, false); return }
                 self.pyoJul?.ttan = ttan
                 let l = ttan.compactMap { MalHagi.PYO_IREUM[$0] }

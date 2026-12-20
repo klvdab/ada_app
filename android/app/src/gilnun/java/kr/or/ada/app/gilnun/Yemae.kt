@@ -236,7 +236,8 @@ object YemaeDoumi {
         if (daebon.isEmpty()) return
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
             .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "").put("goreugi", 1)   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
-        w.evaluateJavascript("window.GILNUN_P = $p;\n$chaeumDaebon\n$daebon", null)
+        // 2.512.0 (아이폰과 같음) 누리집이 열린 뒤에만
+        w.evaluateJavascript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = $p;\n$chaeumDaebon\n$daebon\n}", null)
     }
 
     fun jariGoreugi(n: Int) { gidarimSijak(); web?.evaluateJavascript("window.gilnunJari && window.gilnunJari([$n])", null) }
