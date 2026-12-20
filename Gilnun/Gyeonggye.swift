@@ -35,6 +35,26 @@ final class Gyeonggye {
         }
     }
 
+    /// 「부산」, 「경기도」, 「수원」, 「해남군」 같은 지역 이름 — 그 지역인지 보는 셈과 가운데 자리(찾을 때 기준). 지역 이름이 아니면 빈 목록
+    func ireumChatgi(_ w: String) -> [(la: Double, lo: Double, matna: (Double, Double) -> Bool)] {
+        guard w.count >= 2 else { return [] }
+        func gaun(_ l: [Gu]) -> (Double, Double) {
+            let y = l.map { Double($0.y0 + $0.y1) / 2 }.reduce(0, +) / Double(l.count), x = l.map { Double($0.x0 + $0.x1) / 2 }.reduce(0, +) / Double(l.count)
+            return (y / 1e5, x / 1e5)
+        }
+        var r: [(la: Double, lo: Double, matna: (Double, Double) -> Bool)] = []
+        let sd = JiyeokEngine.byeolching[w] ?? JiyeokEngine.byeolching[w.hasSuffix("시") ? String(w.dropLast()) : w] ?? w
+        let a = deul.filter { $0.sido == sd }
+        if !a.isEmpty { let c = gaun(a); r.append((c.0, c.1, { la, lo in self.chatgi(la, lo)?.sido == sd })) }
+        // 시·군 — 「수원」「수원시」(구는 시·도와 함께 말씀하실 때만이라 뺌). 강원 고성과 경남 고성처럼 같은 이름이 둘이면 둘 다
+        for s in Set(deul.filter { g in let n = g.ireum.components(separatedBy: " ")[0]; return (n.hasSuffix("시") || n.hasSuffix("군")) && (n == w || String(n.dropLast()) == w) }.map { $0.sido }) {
+            let b = deul.filter { g in let n = g.ireum.components(separatedBy: " ")[0]; return g.sido == s && (n == w || ((n.hasSuffix("시") || n.hasSuffix("군")) && String(n.dropLast()) == w)) }
+            let c = gaun(b)
+            r.append((c.0, c.1, { la, lo in guard let g = self.chatgi(la, lo), g.sido == s, let n = g.sigungu.first else { return false }; return n == w || String(n.dropLast()) == w }))
+        }
+        return r
+    }
+
     /// (시·도, [시·군, 구]) — 다리 위나 바닷가처럼 경계 밖이면 5킬로미터 안의 가장 가까운 곳. 우리나라 밖이면 nil
     func chatgi(_ la: Double, _ lo: Double) -> (sido: String, sigungu: [String])? {
         jamulsoe.lock(); defer { jamulsoe.unlock() }

@@ -76,13 +76,28 @@ object Chatgi {
                 if (!l.isNullOrEmpty() || namu.isEmpty()) kkeut(if (l.isNullOrEmpty()) (cheot ?: l) else l) else haebogi(namu.removeAt(0), cheot ?: l)
             }
         }
-        haebogi(mal to "", null)
+        // 2.514.0 (아이폰과 같음) 「서울 용산구청」「부산 중구청」 — 지역 이름을 떼고 그 지역에서 찾아 정말 그 지역에 있는 곳만
+        jangso1(mal) { l0 ->
+            val t0 = mal.split(" ").filter { it.isNotEmpty() }
+            val jd = if (l0.isNullOrEmpty() && t0.size >= 2) ArrayList(Gyeonggye.ireumChatgi(t0[0])) else ArrayList()
+            if (!l0.isNullOrEmpty()) { kkeut(l0); return@jangso1 }
+            fun dara() {
+                if (jd.isEmpty()) { if (namu.isEmpty()) kkeut(l0) else haebogi(namu.removeAt(0), l0); return }
+                val j = jd.removeAt(0)
+                jangso1(t0.drop(1).joinToString(" "), j.la, j.lo) { l ->
+                    val x = l?.filter { j.matna(it.lat, it.lon) }
+                    if (x.isNullOrEmpty()) dara() else { Girok.namgi("jiyeok_chatgi", mapOf("mal" to mal.take(30), "su" to x.size)); kkeut(x) }
+                }
+            }
+            dara()
+        }
     }
-    private fun jangso1(mal: String, kkeut: (List<Jangso>?) -> Unit) {
+    private fun jangso1(mal: String, gLa: Double? = null, gLo: Double? = null, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")
         val jeongsik = sicheongIreum[mal0]
         val q = hashMapOf("a" to "jangso", "q" to (jeongsik ?: mal))
         jari(q)
+        if (gLa != null && gLo != null) { q["lat"] = String.format(java.util.Locale.US, "%.6f", gLa); q["lon"] = String.format(java.util.Locale.US, "%.6f", gLo) }
         Tongsin.json("jeom.php", q) { o ->
             if (o == null) { kkeut(null); return@json }
             val out = ArrayList<Jangso>()

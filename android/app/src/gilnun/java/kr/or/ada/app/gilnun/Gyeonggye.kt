@@ -40,6 +40,25 @@ object Gyeonggye {
         return l
     }
 
+    class Jy(val la: Double, val lo: Double, val matna: (Double, Double) -> Boolean)
+    /** 「부산」「경기도」「수원」「해남군」 같은 지역 이름(아이폰 ireumChatgi와 같음) */
+    fun ireumChatgi(w: String): List<Jy> {
+        chatgi(37.5, 127.0)   // 자료를 읽어 둠
+        val dl = deul ?: return emptyList()
+        if (w.length < 2) return emptyList()
+        fun gaun(l: List<Gu>) = Pair(l.map { (it.y0 + it.y1) / 2.0 }.average() / 1e5, l.map { (it.x0 + it.x1) / 2.0 }.average() / 1e5)
+        val r = ArrayList<Jy>()
+        val sd = KolJiyeok.sidoJeongni(if (w.endsWith("시")) w.dropLast(1) else w, emptyList()).let { if (dl.any { g -> g.sido == it }) it else w }
+        val a = dl.filter { it.sido == sd }
+        if (a.isNotEmpty()) { val c = gaun(a); r.add(Jy(c.first, c.second) { la, lo -> chatgi(la, lo)?.first == sd }) }
+        fun mat(n: String) = (n.endsWith("시") || n.endsWith("군")) && (n == w || n.dropLast(1) == w)
+        for (s in dl.filter { mat(it.ireum.split(" ")[0]) }.map { it.sido }.toSet()) {
+            val c = gaun(dl.filter { it.sido == s && mat(it.ireum.split(" ")[0]) })
+            r.add(Jy(c.first, c.second) { la, lo -> chatgi(la, lo)?.let { g -> g.first == s && g.second.firstOrNull()?.let { n -> mat(n) } == true } == true })
+        }
+        return r
+    }
+
     /** (시·도, [시·군, 구]) — 경계 밖이면 5킬로미터 안의 가장 가까운 곳, 우리나라 밖이면 null */
     @Synchronized
     fun chatgi(la: Double, lo: Double): Pair<String, List<String>>? {

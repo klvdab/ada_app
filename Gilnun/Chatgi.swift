@@ -83,17 +83,30 @@ enum Chatgi {
         if let s = SEOM_IREUM[mal.replacingOccurrences(of: " ", with: "")] { return [s] }
         let l = await jangso1(mal)
         if let l = l, !l.isEmpty { return l }
+        // 2.514.0 (261220 전국 시험) 「서울 용산구청」, 「부산 중구청」, 「수원 장안구청」처럼 지역을 붙이면 못 찾던 일 —
+        //   지역 이름을 떼고 그 지역 가운데에서 찾은 뒤, 정말 그 지역에 있는 곳만 남김
+        let t0 = mal.split(separator: " ").map(String.init)
+        if t0.count >= 2 {
+            for j in Gyeonggye.shared.ireumChatgi(t0[0]) {
+                let nam = t0.dropFirst().joined(separator: " ")
+                if let x = await jangso1(nam, j.la, j.lo)?.filter({ j.matna($0.lat, $0.lon) }), !x.isEmpty {
+                    Girok.shared.namgi("jiyeok_chatgi", ["mal": String(mal.prefix(30)), "su": x.count])
+                    return x
+                }
+            }
+        }
         for (m, p) in dasiMal(mal) {
             if let x = await jangso1(m)?.filter({ p.isEmpty || ($0.ireum + $0.juso).contains(p) }), !x.isEmpty { return x }
         }
         for (a, bs) in DAREUN where mal.contains(a) { for b in bs { if let m = await jangso1(mal.replacingOccurrences(of: a, with: b)), !m.isEmpty { return m } } }
         return l
     }
-    private static func jangso1(_ mal: String) async -> [Jangso]? {
+    private static func jangso1(_ mal: String, _ gLa: Double? = nil, _ gLo: Double? = nil) async -> [Jangso]? {
         let mal0 = mal.replacingOccurrences(of: " ", with: "")
         let jeongsik = sicheongIreum[mal0]
         var q = ["a": "jangso", "q": jeongsik ?? mal]
         jari(&q)
+        if let a = gLa, let b = gLo { q["lat"] = String(format: "%.6f", a); q["lon"] = String(format: "%.6f", b) }
         guard let o = await json("jeom.php", q) else { return nil }
         let rows = (o["rows"] as? [[String: Any]]) ?? []
         var l: [Jangso] = rows.compactMap { r in
