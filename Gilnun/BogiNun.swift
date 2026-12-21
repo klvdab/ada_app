@@ -353,6 +353,8 @@ final class BogiNun: ObservableObject {
     /// 「보는 대로 말해 줘」 — 아이폰이 「오는 대로」로 받아 적은 것도(12-20 17시 47분)
     static func boneunDaero(_ z: String) -> Bool {
         z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘"].contains(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
+            // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
+            || (z.count <= 14 && ["보이는거", "보이는것", "있는대로"].contains(where: { z.contains($0) }) && ["말해", "알려", "얘기", "이야기"].contains(where: { z.contains($0) }))
     }
 
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
