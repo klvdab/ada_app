@@ -354,7 +354,7 @@ final class BogiNun: ObservableObject {
     static func boneunDaero(_ z: String) -> Bool {
         z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘"].contains(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
             // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
-            || (z.count <= 14 && ["보이는거", "보이는것", "있는대로"].contains(where: { z.contains($0) }) && ["말해", "알려", "얘기", "이야기"].contains(where: { z.contains($0) }))
+            || (z.count <= 14 && ["보이는거", "보이는것", "있는대로"].contains(where: { z.contains($0) }) && ["말해", "알려", "얘기", "이야기", "읽어"].contains(where: { z.contains($0) }))   // 「읽어」 261221 빌드 2
     }
 
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
@@ -420,6 +420,9 @@ final class BogiNun: ObservableObject {
 
     /// 말로 시키실 때 — z 는 띄어쓰기를 뺀 말. 카메라 눈의 말이면 참
     func malMyeong(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
+        #if META_ANGYEONG
+        if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
+        #endif
         let kkeum = ["그만", "멈춰", "꺼", "끄기", "감아"].contains { z.contains($0) }
         if z.contains("카메라눈") && !z.contains("말소리") && kkeum {
             let ys = kyeojim

@@ -37,10 +37,12 @@ final class MetaNun: ObservableObject, NunBakkat {
     private var cheotJangmyeon = false
     private var sessionBeon = 0
     private var mouiSseulGeot = false
+    /// 2.515.0 빌드 2 — 「쓸 수 있는 안경이 없다」로 곧바로 실패할 때 다시 해 본 횟수(이사장님 261221 11시 54분 시험에서 두 번 그랬음)
+    private var dasiSu = 0
     private let ciCtx = CIContext()
 
     /// 이사장님 시험 폰인지 — 나스 음악 열쇠는 이사장님 폰 두 대에만 있음
-    static var sihumPon: Bool { !(Yeolsoe.ilgi("eumakTk") ?? "").isEmpty }
+    nonisolated static var sihumPon: Bool { !(Yeolsoe.ilgi("eumakTk") ?? "").isEmpty }
 
     // MARK: 준비
 
@@ -105,6 +107,7 @@ final class MetaNun: ObservableObject, NunBakkat {
             }
         }
         mouiSseulGeot = moui
+        dasiSu = 0
         kkiwojim = true
         Girok.shared.namgi("meta", ["kkiugi": true, "moui": moui])
         Nun.shared.bakkatKkiugi(self)   // 카메라 눈이 보고 있으면 곧바로 kyeogi 가 불림
@@ -112,10 +115,26 @@ final class MetaNun: ObservableObject, NunBakkat {
     }
 
     func ppaegi(malHagi: Bool = true) {
-        guard kkiwojim else { return }
+        guard kkiwojim else { if malHagi { mal("안경 카메라는 쓰고 있지 않습니다.") }; return }
         kkiwojim = false
         Nun.shared.bakkatKkiugi(nil)   // 눈이 kkeugi 를 부르고 폰 카메라로 돌아옴
         if malHagi { mal("안경 카메라를 끄고 폰 카메라로 돌아왔습니다.") }
+    }
+
+    /// 2.515.0 빌드 2 — 말로 안경 켜고 끄기(이사장님 261221 11시 57분 「매탄 안경으로 사용해줘」를 못 알아듣던 일). z 는 띄어쓰기를 뺀 말. 안경 말이면 참
+    nonisolated static func malBatgi(_ z: String) -> Bool {
+        guard z.count <= 18, z.contains("안경") else { return false }
+        let meta = ["메타", "매타", "매탄", "메탄", "멧타", "모의", "모이"].contains { z.contains($0) }
+        let moui = z.contains("모의") || z.contains("모이")
+        let kkeum = ["꺼", "끄", "그만", "빼", "멈춰", "끊", "닫"].contains { z.contains($0) }
+        if kkeum {
+            Task { @MainActor in MetaNun.shared.ppaegi() }
+            return true
+        }
+        guard meta, ["켜", "사용", "써", "쓰", "연결", "보", "이어", "잇", "열"].contains(where: { z.contains($0) }) else { return false }
+        if moui && !sihumPon { Task { @MainActor in SoriEngine.shared.kkokMal("모의 안경은 시험 폰에서만 씁니다.") }; return true }
+        Task { @MainActor in MetaNun.shared.yeongyeol(moui: moui) }
+        return true
     }
 
     // MARK: NunBakkat — 눈이 부름(눈의 줄에서 오므로 메인으로 넘김)
@@ -170,7 +189,8 @@ final class MetaNun: ObservableObject, NunBakkat {
             var n = 0
             while n < 32 {
                 guard let self = self, beon == self.sessionBeon, self.kkiwojim else { return }
-                if let id = MetaNun.goreunAngyeong() { self.sessionMandeulgi(id); return }
+                // 처음 6초는 「연결됨」인 안경만 — 목록에 막 나타난 안경은 아직 잇지 못해 곧바로 실패함
+                if let id = MetaNun.goreunAngyeong(yeongyeolMan: n < 24) { self.sessionMandeulgi(id); return }
                 if n == 8 { self.mal("안경을 찾는 중입니다.") }
                 n += 1
                 try? await Task.sleep(nanoseconds: 250_000_000)
@@ -183,8 +203,9 @@ final class MetaNun: ObservableObject, NunBakkat {
         }
     }
 
-    private static func goreunAngyeong() -> DeviceIdentifier? {
-        let ds = Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0) }
+    private static func goreunAngyeong(yeongyeolMan: Bool = false) -> DeviceIdentifier? {
+        var ds = Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0) }
+        if yeongyeolMan { ds = ds.filter { $0.linkState == .connected } }
         func charye(_ d: MWDATCore.Device) -> Int {
             if d.linkState == .connected && d.donState == .donned { return 0 }
             if d.linkState == .connected { return 1 }
@@ -205,7 +226,21 @@ final class MetaNun: ObservableObject, NunBakkat {
         }.store(in: sessionTok)
         mal("안경과 잇는 중입니다.")
         do { try s.start() }
-        catch { mal(MetaNun.oryuMal(error)); Girok.shared.namgi("meta", ["start_oryu": "\(error)"]); ppaegi(malHagi: false); return }
+        catch {
+            Girok.shared.namgi("meta", ["start_oryu": "\(error)", "dasi": dasiSu])
+            // 안경이 아직 덜 이어져 곧바로 실패하면 1초 쉬고 세 번까지 다시 해 봄
+            if case DeviceSessionError.noEligibleDevice = error, dasiSu < 3 {
+                dasiSu += 1
+                sessionTok.clear(); session = nil
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    guard let self = self, self.kkiwojim, self.session == nil else { return }
+                    self.sessionChatgi()
+                }
+                return
+            }
+            mal(MetaNun.oryuMal(error)); ppaegi(malHagi: false); return
+        }
         // 20초 안에 장면이 오지 않으면 거둠(메타 AI 앱에 허락받으러 가 있는 동안은 세지 않음)
         Task { @MainActor [weak self] in
             var sen = 0
@@ -283,6 +318,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     private func cheotJangmyeonBatgi(_ w: Int, _ h: Int) {
         guard !cheotJangmyeon else { return }
         cheotJangmyeon = true
+        dasiSu = 0
         boneunJung = true
         Girok.shared.namgi("meta", ["cheot_jangmyeon": true, "moui": mouiJung, "w": w, "h": h])
         mal((mouiJung ? "모의 안경" : "메타 안경") + " 카메라로 봅니다.")

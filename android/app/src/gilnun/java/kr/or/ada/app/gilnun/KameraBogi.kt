@@ -416,7 +416,7 @@ object BogiNun : KameraNunBupum {
         z in listOf("앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘") ||
         (listOf("오는대로", "모는대로", "부는대로").any { z.startsWith(it) } && (z.contains("말해") || z.contains("알려"))) ||
         // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
-        (z.length <= 14 && listOf("보이는거", "보이는것", "있는대로").any { z.contains(it) } && listOf("말해", "알려", "얘기", "이야기").any { z.contains(it) })
+        (z.length <= 14 && listOf("보이는거", "보이는것", "있는대로").any { z.contains(it) } && listOf("말해", "알려", "얘기", "이야기", "읽어").any { z.contains(it) })   // 「읽어」 261221
 
     /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
     fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
