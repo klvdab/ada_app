@@ -519,6 +519,9 @@ struct BogiView: View {
                     .padding(.horizontal, 4).frame(minHeight: 60)
                 Text("보는 넓이").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 NunNeolbiGoreum()
+                #if META_ANGYEONG
+                MetaNunDanchu()   // 2.515.0 메타 안경을 눈으로(이사장님 승인 261221 「그래」)
+                #endif
                 Toggle(isOn: $s.kameraMal) { Text("카메라 눈 말소리").font(.title3.weight(.semibold)) }
                     .padding(.horizontal, 4).frame(minHeight: 60)
                 Text("한 가지만 자세히 보기").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)

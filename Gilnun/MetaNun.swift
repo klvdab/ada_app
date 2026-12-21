@@ -1,0 +1,385 @@
+// 길눈 2.515.0 (빌드 261221-I135, 대클) — 메타 안경(레이밴 메타 2세대 등) 카메라를 길눈의 눈으로
+// 이사장님 승인 2026-12-21 11시 29분 「그래」: AI 안경 앱(Aigr/MetaAngyeong.swift, 새방클)의 메타 안경 연결과 모의 안경을 길눈으로 옮김.
+// 길눈의 눈(Nun)에 「폰 밖의 눈」(NunBakkat)으로 끼우므로, 카메라 눈의 모든 일꾼(글자·사람·지폐·바코드·물건)이 고칠 것 없이 안경 장면을 받음.
+// 모의 안경(메타 Mock Device Kit — 폰 뒤 카메라를 안경 카메라처럼)은 이사장님 시험 폰에서만 보임.
+// META_ANGYEONG 표(seolgye_gilnun.yml 의 AdaApp 만)가 있을 때만 지음 — 같은 Gilnun 폴더를 쓰는 자봉 앱에는 들지 않음.
+#if META_ANGYEONG
+import Foundation
+import UIKit
+import SwiftUI
+import CoreMedia
+import CoreImage
+import MWDATCore
+import MWDATCamera
+import MWDATMockDevice
+
+@MainActor
+final class MetaNun: ObservableObject, NunBakkat {
+    static let shared = MetaNun()
+    nonisolated let ireum = "메타 안경"
+
+    /// 안경 카메라 장면이 들어오는 중
+    @Published private(set) var boneunJung = false
+    /// 모의 안경으로 시험 중
+    @Published private(set) var mouiJung = false
+    /// 안경을 끼워 두었음(장면이 아직 안 와도)
+    @Published private(set) var kkiwojim = false
+
+    private var gusong = false
+    private var session: DeviceSession?
+    private var camera: MWDATCamera.Camera?
+    private let sessionTok = ListenerTokenBag()
+    private let streamTok = ListenerTokenBag()
+    private var mouiAngyeong: MockGlasses?
+    private var deungrokGidarim = false
+    private var heorakJung = false
+    private var kkeuneunJung = false
+    private var cheotJangmyeon = false
+    private var sessionBeon = 0
+    private var mouiSseulGeot = false
+    private let ciCtx = CIContext()
+
+    /// 이사장님 시험 폰인지 — 나스 음악 열쇠는 이사장님 폰 두 대에만 있음
+    static var sihumPon: Bool { !(Yeolsoe.ilgi("eumakTk") ?? "").isEmpty }
+
+    // MARK: 준비
+
+    func junbi() {
+        guard !gusong else { return }
+        do { try Wearables.configure(); gusong = true }
+        catch { Girok.shared.namgi("meta", ["junbi_oryu": "\(error)"]) }
+    }
+
+    /// 메타 AI 앱이 등록·허락을 마치고 길눈을 다시 부를 때(gilnun://). 메타가 부른 것이면 참
+    @discardableResult
+    func urlBatgi(_ u: URL) -> Bool {
+        guard let c = URLComponents(url: u, resolvingAgainstBaseURL: false),
+              c.queryItems?.contains(where: { $0.name == "metaWearablesAction" }) == true else { return false }
+        junbi()
+        guard gusong else { mal("메타 안경 도구를 준비하지 못했습니다. 길눈을 껐다 켜 주십시오."); return true }
+        Task {
+            do {
+                _ = try await Wearables.shared.handleUrl(u)
+                if self.deungrokGidarim {
+                    self.deungrokGidarim = false
+                    if Wearables.shared.registrationState == .registered {
+                        Girok.shared.namgi("meta", ["deungrok": "kkeut"])
+                        self.mal("등록을 마쳤습니다. 안경과 연결을 시작합니다.")
+                        self.yeongyeol(moui: false)
+                    } else {
+                        self.mal("메타 AI 앱에서 돌아왔지만 등록이 끝나지 않았습니다. 「메타 안경으로 보기」를 다시 눌러 주십시오.")
+                    }
+                }
+            } catch {
+                self.mal("메타 AI 앱에서 돌아왔지만 연결을 마치지 못했습니다. 다시 눌러 주십시오.")
+                Girok.shared.namgi("meta", ["url_oryu": "\(error)"])
+            }
+        }
+        return true
+    }
+
+    // MARK: 단추에서 — 안경을 눈으로 끼우기·빼기
+
+    /// moui 참: 모의 안경 / 거짓: 진짜 메타 안경
+    func yeongyeol(moui: Bool) {
+        if kkiwojim { mal("이미 안경 카메라로 보고 있습니다."); return }
+        junbi()
+        guard gusong else { mal("메타 안경 도구를 준비하지 못했습니다. 길눈을 껐다 켜 주십시오."); return }
+        if !moui {
+            switch Wearables.shared.registrationState {
+            case .registered: break
+            case .registering:
+                mal("메타 AI 앱에서 등록하는 중입니다. 마치고 돌아오시면 다시 눌러 주십시오."); return
+            default:
+                mal("메타 AI 앱으로 넘어가 길눈을 안경에 등록합니다. 허락을 누르고 돌아와 주십시오. 돌아오시면 저절로 연결합니다.")
+                deungrokGidarim = true
+                Task {
+                    do { try await Wearables.shared.startRegistration() }
+                    catch {
+                        self.deungrokGidarim = false
+                        self.mal("메타 AI 앱을 열지 못했습니다. 메타 AI 앱이 깔려 있는지, 안경이 짝지어져 있는지 확인해 주십시오.")
+                        Girok.shared.namgi("meta", ["deungrok_oryu": "\(error)"])
+                    }
+                }
+                return
+            }
+        }
+        mouiSseulGeot = moui
+        kkiwojim = true
+        Girok.shared.namgi("meta", ["kkiugi": true, "moui": moui])
+        Nun.shared.bakkatKkiugi(self)   // 카메라 눈이 보고 있으면 곧바로 kyeogi 가 불림
+        BogiNun.shared.kyeogi()
+    }
+
+    func ppaegi(malHagi: Bool = true) {
+        guard kkiwojim else { return }
+        kkiwojim = false
+        Nun.shared.bakkatKkiugi(nil)   // 눈이 kkeugi 를 부르고 폰 카메라로 돌아옴
+        if malHagi { mal("안경 카메라를 끄고 폰 카메라로 돌아왔습니다.") }
+    }
+
+    // MARK: NunBakkat — 눈이 부름(눈의 줄에서 오므로 메인으로 넘김)
+
+    nonisolated func kyeogi(_ kkeut: @escaping (Bool) -> Void) {
+        Task { @MainActor in
+            self.sijak()
+            kkeut(true)   // 연결이 늦거나 안 되면 sijak 쪽에서 말하고 폰 카메라로 돌려놓음
+        }
+    }
+
+    nonisolated func kkeugi() {
+        Task { @MainActor in self.dakki() }
+    }
+
+    // MARK: 안에서
+
+    private func sijak() {
+        guard session == nil else { return }
+        mouiJung = mouiSseulGeot
+        if mouiJung {
+            mal("모의 안경을 준비하는 중입니다.")
+            let kit = MockDeviceKit.shared
+            let itdeon = mouiAngyeong
+            Task { @MainActor in
+                do {
+                    let g: any MockGlasses = try await Task.detached(priority: .userInitiated) { () throws -> any MockGlasses in
+                        if !kit.isEnabled { kit.enable() }
+                        let g = try itdeon ?? kit.pairGlasses(model: .rayBanMeta)
+                        g.powerOn(); g.unfold(); g.don()
+                        g.services.camera.setCameraFeed(cameraFacing: .back)   // 폰 뒤 카메라를 안경 카메라처럼
+                        return g
+                    }.value
+                    self.mouiAngyeong = g
+                    self.sessionChatgi()
+                } catch {
+                    self.mal("모의 안경을 만들지 못했습니다. 폰 카메라로 봅니다.")
+                    Girok.shared.namgi("meta", ["moui_oryu": "\(error)"])
+                    self.ppaegi(malHagi: false)
+                }
+            }
+            return
+        }
+        sessionChatgi()
+    }
+
+    /// 안경이 목록에 나타날 때까지 8초 기다린 뒤 그 안경으로 연결(AI 안경 앱 0.4.2 에서 확인한 방법)
+    private func sessionChatgi() {
+        sessionBeon += 1
+        let beon = sessionBeon
+        Task { @MainActor [weak self] in
+            var n = 0
+            while n < 32 {
+                guard let self = self, beon == self.sessionBeon, self.kkiwojim else { return }
+                if let id = MetaNun.goreunAngyeong() { self.sessionMandeulgi(id); return }
+                if n == 8 { self.mal("안경을 찾는 중입니다.") }
+                n += 1
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard let self = self, beon == self.sessionBeon, self.kkiwojim else { return }
+            Girok.shared.namgi("meta", ["session_oryu": "angyeong_eopseum", "moui": self.mouiJung])
+            self.mal(self.mouiJung ? "모의 안경이 나타나지 않습니다. 폰 카메라로 봅니다."
+                                   : "8초 동안 안경을 찾지 못했습니다. 안경을 켜서 쓰고 다리를 편 뒤, 메타 AI 앱에 안경이 짝지어져 있는지 확인해 주십시오. 폰 카메라로 봅니다.")
+            self.ppaegi(malHagi: false)
+        }
+    }
+
+    private static func goreunAngyeong() -> DeviceIdentifier? {
+        let ds = Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0) }
+        func charye(_ d: MWDATCore.Device) -> Int {
+            if d.linkState == .connected && d.donState == .donned { return 0 }
+            if d.linkState == .connected { return 1 }
+            if d.compatibility() == .compatible { return 2 }
+            return 3
+        }
+        return ds.min { charye($0) < charye($1) }?.identifier
+    }
+
+    private func sessionMandeulgi(_ id: DeviceIdentifier) {
+        let s: DeviceSession
+        do { s = try Wearables.shared.createSession(deviceSelector: SpecificDeviceSelector(device: id)) }
+        catch { mal(MetaNun.oryuMal(error)); Girok.shared.namgi("meta", ["session_oryu": "\(error)"]); ppaegi(malHagi: false); return }
+        session = s
+        s.statePublisher.listen { [weak self] st in Task { @MainActor in self?.sessionBakkwim(st) } }.store(in: sessionTok)
+        s.errorPublisher.listen { [weak self] e in
+            Task { @MainActor in self?.mal(MetaNun.oryuMal(e)); Girok.shared.namgi("meta", ["session_e": "\(e)"]) }
+        }.store(in: sessionTok)
+        mal("안경과 잇는 중입니다.")
+        do { try s.start() }
+        catch { mal(MetaNun.oryuMal(error)); Girok.shared.namgi("meta", ["start_oryu": "\(error)"]); ppaegi(malHagi: false); return }
+        // 20초 안에 장면이 오지 않으면 거둠(메타 AI 앱에 허락받으러 가 있는 동안은 세지 않음)
+        Task { @MainActor [weak self] in
+            var sen = 0
+            while sen < 20 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self = self, self.session === s, !self.boneunJung else { return }
+                if !self.heorakJung { sen += 1 }
+            }
+            guard let self = self, self.session === s, !self.boneunJung else { return }
+            self.mal("20초 동안 안경 카메라 장면이 오지 않아 폰 카메라로 돌아옵니다. 안경이 켜져 있는지 확인해 주십시오.")
+            self.ppaegi(malHagi: false)
+        }
+    }
+
+    private func sessionBakkwim(_ st: DeviceSessionState) {
+        guard !kkeuneunJung else { return }
+        if st == .started && camera == nil {
+            Task { await self.kameraSijak() }
+        } else if st == .stopped && boneunJung {
+            mal("안경과 끊어졌습니다. 폰 카메라로 돌아옵니다.")
+            ppaegi(malHagi: false)
+        }
+    }
+
+    private func kameraSijak() async {
+        guard let s = session else { return }
+        do {
+            if try await Wearables.shared.checkPermissionStatus(.camera) != .granted {
+                mal("안경 카메라 허락을 받으러 메타 AI 앱으로 넘어갑니다. 허락을 누르고 돌아와 주십시오.")
+                heorakJung = true
+                let r = try await Wearables.shared.requestPermission(.camera)
+                heorakJung = false
+                guard r == .granted else {
+                    mal("안경 카메라 허락을 받지 못했습니다. 메타 AI 앱 설정에서 길눈의 카메라를 허락해 주십시오. 폰 카메라로 봅니다.")
+                    ppaegi(malHagi: false); return
+                }
+            }
+        } catch {
+            heorakJung = false
+            mal("안경 카메라 허락을 확인하지 못했습니다. 폰 카메라로 봅니다.")
+            Girok.shared.namgi("meta", ["heorak_oryu": "\(error)"])
+            ppaegi(malHagi: false); return
+        }
+        // 글자를 읽어야 하므로 큰 화면, 15장/초(전지·열 아낌)
+        let cfg = StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 15)
+        let cam: MWDATCamera.Camera
+        do {
+            guard let c = try s.addCamera(config: cfg) else { mal("안경 카메라를 열지 못했습니다. 폰 카메라로 봅니다."); ppaegi(malHagi: false); return }
+            cam = c
+        } catch {
+            mal("안경 카메라를 열지 못했습니다. 폰 카메라로 봅니다.")
+            Girok.shared.namgi("meta", ["camera_oryu": "\(error)"])
+            ppaegi(malHagi: false); return
+        }
+        camera = cam
+        cheotJangmyeon = false
+        let st = cam.stream
+        st.statePublisher.listen { [weak self] v in Task { @MainActor in self?.streamBakkwim(v) } }.store(in: streamTok)
+        st.errorPublisher.listen { [weak self] e in Task { @MainActor in self?.streamOryu(e) } }.store(in: streamTok)
+        let ci = ciCtx
+        let sijya: Double = mouiJung ? 63 : 100
+        st.videoFramePublisher.listen { [weak self] frame in
+            // 카메라 눈 일꾼은 BGRA 꼴을 읽으므로 다른 꼴이면 바꿔서 넘김
+            var pb0: CVPixelBuffer? = CMSampleBufferGetImageBuffer(frame.sampleBuffer)
+            if let p = pb0, CVPixelBufferGetPixelFormatType(p) != kCVPixelFormatType_32BGRA { pb0 = MetaNun.bgraRo(p, ci) }
+            if pb0 == nil, let im = frame.makeUIImage() { pb0 = MetaNun.pbMandeulgi(im, ci) }
+            guard let pb = pb0 else { return }
+            let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+            Nun.shared.neoki(pb, bang: w > h ? .right : .up, sijya: sijya)
+            Task { @MainActor in self?.cheotJangmyeonBatgi(w, h) }
+        }.store(in: streamTok)
+        st.start()
+    }
+
+    private func cheotJangmyeonBatgi(_ w: Int, _ h: Int) {
+        guard !cheotJangmyeon else { return }
+        cheotJangmyeon = true
+        boneunJung = true
+        Girok.shared.namgi("meta", ["cheot_jangmyeon": true, "moui": mouiJung, "w": w, "h": h])
+        mal((mouiJung ? "모의 안경" : "메타 안경") + " 카메라로 봅니다.")
+    }
+
+    private func streamBakkwim(_ v: StreamState) {
+        guard !kkeuneunJung else { return }
+        switch v {
+        case .paused: mal("안경 카메라가 잠깐 멈췄습니다. 안경 옆을 한 번 누르면 다시 봅니다.")
+        case .stopped: if boneunJung { mal("안경 카메라가 꺼졌습니다. 폰 카메라로 돌아옵니다."); ppaegi(malHagi: false) }
+        default: break
+        }
+    }
+
+    private func streamOryu(_ e: StreamError) {
+        Girok.shared.namgi("meta", ["stream_e": "\(e)"])
+        switch e {
+        case .permissionDenied: mal("안경 카메라 허락이 없습니다. 메타 AI 앱에서 길눈의 카메라를 허락해 주십시오.")
+        case .deviceNotConnected: mal("안경 카메라와 이어지지 않았습니다. 안경이 켜져 있는지, 폰의 로컬 네트워크 허락이 켜져 있는지 확인해 주십시오.")
+        case .hingesClosed: mal("안경 다리가 접혀 있습니다. 다리를 펴 주십시오.")
+        case .thermalHot: mal("안경이 뜨거워 카메라를 쉽니다. 잠시 뒤 다시 켜 주십시오.")
+        case .batteryLow: mal("안경 전지가 모자랍니다. 충전해 주십시오.")
+        default: mal("안경 카메라에 문제가 생겼습니다. 다시 켜 주십시오.")
+        }
+    }
+
+    /// 눈이 안경을 내려놓을 때(카메라 눈을 끄거나 폰 카메라로 돌아올 때) — 연결을 모두 닫음
+    private func dakki() {
+        kkeuneunJung = true
+        sessionBeon += 1
+        streamTok.clear()
+        camera?.stop(); camera = nil
+        session?.stop()
+        sessionTok.clear(); session = nil
+        boneunJung = false
+        if mouiJung, let g = mouiAngyeong { g.doff(); g.fold(); g.powerOff() }
+        mouiJung = false
+        kkeuneunJung = false
+        Girok.shared.namgi("meta", ["dakki": true])
+    }
+
+    private func mal(_ t: String) { SoriEngine.shared.kkokMal(t) }
+
+    nonisolated static func oryuMal(_ e: any Error) -> String {
+        guard let d = e as? DeviceSessionError else { return "안경과 연결하지 못했습니다. 안경을 켜서 쓰고 다리를 편 뒤 다시 눌러 주십시오." }
+        switch d {
+        case .noEligibleDevice: return "쓸 수 있는 안경을 찾지 못했습니다. 안경을 켜서 쓰고 다리를 편 뒤, 메타 AI 앱에 안경이 짝지어져 있는지 확인해 주십시오."
+        case .notRegistered: return "길눈이 아직 안경에 등록되지 않았습니다. 「메타 안경으로 보기」를 다시 누르시면 메타 AI 앱으로 넘어가 등록합니다."
+        case .datAppOnTheGlassesUpdateRequired: return "안경 소프트웨어를 업데이트해야 합니다. 메타 AI 앱에서 안경 업데이트를 마친 뒤 다시 눌러 주십시오."
+        case .insufficientSDKVersion: return "메타 AI 앱, 안경, 길눈의 판이 서로 맞지 않습니다. 메타 AI 앱과 안경을 업데이트해 주십시오."
+        case .thermalCritical, .thermalEmergency: return "안경이 너무 뜨거워 쉬어야 합니다. 안경을 벗어 식힌 뒤 다시 눌러 주십시오."
+        case .batteryCritical: return "안경 전지가 거의 없습니다. 충전한 뒤 다시 눌러 주십시오."
+        case .peakPowerShutdown: return "안경 전력이 모자라 멈췄습니다. 충전한 뒤 다시 눌러 주십시오."
+        case .dwaUnavailable, .dwaOutOfStuRange: return "안경 쪽 연결 기능을 지금 쓸 수 없습니다. 안경을 껐다 켠 뒤 다시 눌러 주십시오."
+        case .sessionAlreadyExists, .capabilityAlreadyActive: return "이미 안경과 연결하는 중입니다. 잠시 기다려 주십시오."
+        case .sessionAlreadyStopped, .sessionIdle, .capabilityNotFound: return "안경 연결이 끝나 있습니다. 다시 눌러 주십시오."
+        case .unexpectedError: return "안경과 연결하는 중 뜻밖의 문제가 생겼습니다. 안경을 껐다 켠 뒤 다시 눌러 주십시오."
+        @unknown default: return "안경과 연결하지 못했습니다. 안경을 켜서 쓰고 다시 눌러 주십시오."
+        }
+    }
+
+    nonisolated static func bgraRo(_ p: CVPixelBuffer, _ ctx: CIContext) -> CVPixelBuffer? {
+        let w = CVPixelBufferGetWidth(p), h = CVPixelBufferGetHeight(p)
+        var pb: CVPixelBuffer?
+        let at = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary
+        guard CVPixelBufferCreate(kCFAllocatorDefault, w, h, kCVPixelFormatType_32BGRA, at, &pb) == kCVReturnSuccess, let o = pb else { return nil }
+        ctx.render(CIImage(cvPixelBuffer: p), to: o)
+        return o
+    }
+
+    nonisolated static func pbMandeulgi(_ im: UIImage, _ ctx: CIContext) -> CVPixelBuffer? {
+        guard let cg = im.cgImage else { return nil }
+        var pb: CVPixelBuffer?
+        let at = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary
+        guard CVPixelBufferCreate(kCFAllocatorDefault, cg.width, cg.height, kCVPixelFormatType_32BGRA, at, &pb) == kCVReturnSuccess, let p = pb else { return nil }
+        ctx.render(CIImage(cgImage: cg), to: p)
+        return p
+    }
+}
+
+// MARK: - 카메라 눈 화면에 붙는 단추
+
+struct MetaNunDanchu: View {
+    @ObservedObject private var m = MetaNun.shared
+    var body: some View {
+        Text("안경 카메라").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        if m.kkiwojim {
+            Button(m.mouiJung ? "모의 안경 끄기 — 폰 카메라로 돌아가기" : "메타 안경 끄기 — 폰 카메라로 돌아가기") { m.ppaegi() }
+                .buttonStyle(KeunDanchu())
+        } else {
+            Button("메타 안경으로 보기 — 안경 카메라를 눈으로") { m.yeongyeol(moui: false) }
+                .buttonStyle(KeunDanchu())
+            if MetaNun.sihumPon {
+                Button("모의 안경으로 시험 — 폰 뒤 카메라를 안경처럼") { m.yeongyeol(moui: true) }
+                    .buttonStyle(KeunDanchu())
+            }
+        }
+    }
+}
+#endif

@@ -5,6 +5,9 @@ name: AdaApp
 include:
   - seolgye_gongtong.yml
 packages:
+  MetaWearablesDAT:             # 2.515.0 (261221-I135, 이사장님 승인 「그래」, 대클) 메타 안경 카메라를 길눈의 눈으로 — AI 안경 앱(새방클)과 같은 판
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.1.1
   WebRTC:                       # 2.4.0 (260928-5) 길눈 긴급통화서비스의 앱 자체 화상통화 — 구글 WebRTC 공개 부품
     url: https://github.com/stasel/WebRTC
     exactVersion: "153.0.0"
@@ -22,6 +25,13 @@ targets:
       - target: AdaWatch
         embed: true
       - package: WebRTC
+      - package: MetaWearablesDAT   # 2.515.0 메타 안경(길눈만, 자봉에는 넣지 않음)
+        product: MWDATCore
+      - package: MetaWearablesDAT
+        product: MWDATCamera
+      - package: MetaWearablesDAT
+        product: MWDATMockDevice
+    deploymentTarget: "17.2"   # 2.515.0 메타 안경 도구가 iOS 17.2 이상(지금 길눈 이용 아이폰은 모두 iOS 18 이상 — 261221 사용 기록으로 확인)
     info:
       path: Gilnun/Info.plist
       properties:
@@ -33,7 +43,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [location, audio, remote-notification, fetch]   # 2.121.0 (261028-I75, 이사장님 승인 2026-10-28 「1」) 애플 심사 2.5.4 — 화면이 꺼진 동안의 블루투스(bluetooth-central) 신고를 뺌. 블루투스 음향신호기를 실제로 만나 녹화할 수 있게 되면 다시 넣음
+        UIBackgroundModes: [location, audio, remote-notification, fetch, bluetooth-central]   # 2.515.0 메타 안경 블루투스 연결에 메타 도구가 꼭 요구함(이사장님 승인 261221). 2.121.0 (261028-I75, 이사장님 승인 2026-10-28 「1」) 애플 심사 2.5.4 — 화면이 꺼진 동안의 블루투스(bluetooth-central) 신고를 뺌. 블루투스 음향신호기를 실제로 만나 녹화할 수 있게 되면 다시 넣음
         BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.app.gongji, kr.or.ada.app.allimjang]   # 261216-AJ1 알림장 — 앱이 닫혀 있어도 새 판을 살펴 폰 알림(새방클, 이사장님 승인 261216 「1」)
         LSSupportsOpeningDocumentsInPlace: false   # 1.6.9 받은 동영상은 길눈 보관함으로 옮겨 틂
         CFBundleDocumentTypes:   # 1.6.9 카톡·문자·사진에서 공유 → 길눈으로 동영상 받기(길눈은 다른 앱 다음 차례로만 나섬)
@@ -46,7 +56,21 @@ targets:
         NSCameraUsageDescription: 라이브 현장영상해설 방송과 시지각 판독, 사진 읽어 주기와 안면인식, QR 찾기, 문 찾기, 즉석 글자 읽기, 가리키고 말하기, 사람 감지, 상품 바코드 읽기, 지폐와 색깔 알아보기, 빛 알아보기, 한마디 설명, 발 앞 계단·턱 알림(폰 안에서만)에 카메라를 씁니다.
         NSMicrophoneUsageDescription: 길눈을 말로 시키고 목적지·역 이름을 말로 넣는 데, 그리고 라이브 현장영상해설 방송에 마이크를 씁니다.
         NSSpeechRecognitionUsageDescription: 말씀하신 목적지와 명령을 글자로 알아듣는 데 아이폰 받아쓰기를 씁니다. 받아쓰기는 폰 안에서 합니다.
-        NSBluetoothAlwaysUsageDescription: 길가의 음성유도기와 음향신호기를 켜는 데 블루투스를 씁니다.
+        NSBluetoothAlwaysUsageDescription: 길가의 음성유도기와 음향신호기를 켜고, 메타 안경과 이어 안경 카메라로 보는 데 블루투스를 씁니다.
+        NSLocalNetworkUsageDescription: 메타 안경 카메라 장면을 와이파이로 받으려고 안경이 여는 네트워크에 연결합니다.
+        NSBonjourServices: [_bonjour._tcp]
+        # 2.515.0 메타 안경 — 메타 AI 앱이 등록·허락 뒤 gilnun:// 로 길눈을 다시 부름
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: kr.or.ada.app
+            CFBundleURLSchemes: [gilnun]
+        MWDAT:
+          AppLinkURLScheme: "gilnun://"
+          MetaAppID: $(META_APP_ID)
+          ClientToken: $(CLIENT_TOKEN)
+          TeamID: $(DEVELOPMENT_TEAM)
+          Analytics:
+            OptOut: true
         NSCalendarsUsageDescription: 일정을 말로 읽어 드리고, 말씀하신 일정을 캘린더에 넣고 고치는 데 캘린더를 씁니다. 일정 내용은 폰 밖으로 보내지 않습니다.
         NSCalendarsFullAccessUsageDescription: 일정을 말로 읽어 드리고, 말씀하신 일정을 캘린더에 넣고 고치는 데 캘린더를 씁니다. 일정 내용은 폰 밖으로 보내지 않습니다.
         NSMotionUsageDescription: 점지도를 따라 걸을 때 걸음과 몸이 돈 방향을 재어 걸음마다 확신음을 내고 위성이 끊겨도 걸음으로 안내를 이어 가는 데, 되짚어 나가기로 건물 안에서 걸은 길을 기억하는 데, 말로 그린 길에서 걸음을 곧바로 세는 데, 보폭 재기와 폰을 흔들어 긴급통화 열기에 움직임 정보를 씁니다.
@@ -58,11 +82,15 @@ targets:
       path: App/AdaApp.entitlements
       properties:
         aps-environment: production
+        com.apple.developer.networking.HotspotConfiguration: true   # 2.515.0 메타 안경 카메라 장면을 와이파이로 받는 데 메타 도구가 요구함
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: kr.or.ada.app
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "2.514.0"   # 261209-I106 자봉 새 표시 읽기(음향신호기·차 드나드는 곳·볼라드 등). 이전 261207-I105 걷는 중 시 방향은 걸어가는 방향으로·건널목 지난 것 안 말함
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) META_ANGYEONG"   # 2.515.0 메타 안경 코드는 길눈에서만 지음
+        META_APP_ID: "0"      # 개발자 모드·모의 안경은 0 이면 됨. 일반 공개 때 개발자 센터의 값을 넣음(저장소에 열쇠를 두지 않음)
+        CLIENT_TOKEN: ""
+        MARKETING_VERSION: "2.515.0"   # 261221-I135 메타 안경을 눈으로(이사장님 승인 「그래」). 261209-I106 자봉 새 표시 읽기(음향신호기·차 드나드는 곳·볼라드 등). 이전 261207-I105 걷는 중 시 방향은 걸어가는 방향으로·건널목 지난 것 안 말함
         OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]   # 1.6.0 옛 폰에서도 앱이 열리게 약하게 잇기
   JabongApp:
     # 2.0.0 (빌드 261001-7, 2026-10-01 대표님 승인) 자봉 앱도 속까지 앱으로 — 웹을 띄우던 App 폴더 대신
