@@ -41,4 +41,11 @@ jobs:
       - name: 판 상태 묻기
         env:
           MYEOT: ${{ github.event.inputs.myeot || '5' }}
-        run: /tmp/py/bin/python tools/pan_sangtae.py
+        run: /tmp/py/bin/python tools/chungdol_bogi.py
+
+      - name: 충돌 기록 남기기
+        uses: actions/upload-artifact@v4
+        with:
+          name: chungdol
+          path: chungdol/
+          retention-days: 3
