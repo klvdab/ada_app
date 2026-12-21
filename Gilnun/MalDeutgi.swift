@@ -456,6 +456,21 @@ final class MalDeutgi: NSObject {
         }
     }
 
+    /// 2.515.0 빌드 3 (261221-I136) 마이크에 귀를 댐 — 아이폰이 형식 어긋남으로 예외를 던져도 앱을 끄지 않고 false 와 기록만 남김
+    private func tapDalgi(_ inp: AVAudioInputNode, _ fmt: AVAudioFormat, _ dan: String) -> Bool {
+        var kkadak: NSString?
+        let ok = ObjcJapgi.dollyeo({
+            inp.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in self?.tapBatgi(buf) }
+        }, kkadak: &kkadak)
+        if !ok {
+            let s = AVAudioSession.sharedInstance()
+            Girok.shared.namgi("maik_tap_yeoe", ["dan": dan, "kkadak": String((kkadak as String? ?? "").prefix(160)),
+                                                "hz": fmt.sampleRate, "ch": Int(fmt.channelCount), "hwHz": s.sampleRate,
+                                                "ibryeok": s.currentRoute.inputs.first?.portType.rawValue ?? "-"])
+        }
+        return ok
+    }
+
     /// 마이크를 엶 — 이미 열려 있으면 그대로 씀
     private func maikYeolgi(_ b: Bangsik) -> Bool {
         if engine.isRunning && AVAudioSession.sharedInstance().category == .playAndRecord { return true }
@@ -474,6 +489,10 @@ final class MalDeutgi: NSObject {
                 return false
             }
         }
+        // 2.515.0 빌드 3 (261221-I136, 이사장님 승인 「그래」) 소리 길(폰 마이크 ↔ 블루투스·메타 안경 마이크)이 바뀐 뒤 묵은 엔진의
+        //   마이크 형식을 그대로 쓰다 installTap 이 예외를 던져 길눈이 꺼지던 일(12-21 21시 20분, 12-06 9시 19분 충돌) — 열 때마다 엔진을 새로 만들어 지금 마이크의 형식을 받음
+        engine.inputNode.removeTap(onBus: 0)
+        engine = AVAudioEngine()
         var inp = engine.inputNode
         // 2.12.2 걸러 듣기 — 하이 길눈과 "방송 중에도 하이 길눈 듣기"를 켜 두셨을 때
         let geureo = false   // 2.12.3 걸러 듣기를 쓰지 않음(켜져 있던 폰은 여기서 끔)
@@ -516,7 +535,16 @@ final class MalDeutgi: NSObject {
             return false
         }
         inp.removeTap(onBus: 0)
-        inp.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in self?.tapBatgi(buf) }
+        if !tapDalgi(inp, fmt, "cheot") {
+            // 2.515.0 빌드 3 형식이 어긋나면 엔진을 한 번 더 새로 만들어 다시 받은 형식으로
+            engine = AVAudioEngine()
+            inp = engine.inputNode
+            fmt = inp.inputFormat(forBus: 0)
+            guard fmt.sampleRate > 0, fmt.channelCount > 0, tapDalgi(inp, fmt, "dasi") else {
+                Girok.shared.namgi("maldeutgi_mot", ["kkadak": "tap"])
+                return false
+            }
+        }
         engine.prepare()
         do {
             try engine.start()
@@ -538,7 +566,10 @@ final class MalDeutgi: NSObject {
                 return false
             }
             inp2.removeTap(onBus: 0)
-            inp2.installTap(onBus: 0, bufferSize: 1024, format: fmt2) { [weak self] buf, _ in self?.tapBatgi(buf) }
+            guard tapDalgi(inp2, fmt2, "engine") else {   // 2.515.0 빌드 3 예외를 받아 내고 앱은 그대로
+                Girok.shared.namgi("maik_saeengine", ["ok": false, "dan": "tap"])
+                return false
+            }
             engine.prepare()
             do {
                 try engine.start()

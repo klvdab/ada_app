@@ -197,7 +197,9 @@ final class MalHagi: ObservableObject {
             // 이어폰을 꽂거나 빼면 그 마이크로 다시 엶
             MalDeutgi.shared.meomchugi()
             self.bureumDolgo = false
-            self.bureumDasi(0.8)
+            // 2.515.0 빌드 3 (261221-I136) 블루투스·메타 안경 마이크는 붙은 뒤 형식이 자리 잡기까지 조금 걸림 — 0.8초에서 1.5초로 기다렸다 엶
+            Girok.shared.namgi("sori_gil_bakkwim", ["iyu": Int(v), "ibryeok": AVAudioSession.sharedInstance().currentRoute.inputs.first?.portType.rawValue ?? "-"])
+            self.bureumDasi(1.5)
         }
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             if (self?.bureumSilpae ?? 0) >= 3 {   // 2.134.0 쉬던 하이 길눈을 다시 엶 — 남긴 알림은 거둠
