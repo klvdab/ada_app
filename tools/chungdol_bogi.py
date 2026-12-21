@@ -36,3 +36,19 @@ for i, s in enumerate(d.get("data", [])):
     print("::notice::%s %s %s 기록 %d자" % (a.get("createdDate"), a.get("deviceModel"), a.get("osVersion"), len(txt)))
 json.dump(mok, open("chungdol/mok.json", "w"), ensure_ascii=False, indent=1)
 print("모두", len(mok))
+
+# 1.1: 파일 받기 길이 막혀 있어 요점을 알림(annotation) 한 줄 묶음으로 남김
+import re
+for i, s in enumerate(mok[:5]):
+    t = open("chungdol/%02d.txt" % i).read()
+    L = t.splitlines()
+    keep = [l for l in L[:60] if re.match(r"(Hardware Model|OS Version|Version|Exception Type|Exception Codes|Exception Subtype|Termination Reason|Triggered by Thread|Crashed Thread|Exception Note|Application Specific)", l.strip())]
+    # 죽은 실 찾기
+    m = None
+    for j, l in enumerate(L):
+        if re.match(r"Thread \d+ Crashed", l) or ("Crashed:" in l and l.startswith("Thread")):
+            m = j; break
+    fr = L[m:m + 30] if m is not None else L[:40]
+    asp = [l for l in L if "Application Specific" in l or "Fatal error" in l or "fatalError" in l][:5]
+    body = "\n".join(["[%d] %s" % (i, s.get("createdDate"))] + keep + asp + fr)
+    print("::notice::" + body[:6000].replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
