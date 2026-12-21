@@ -49,6 +49,8 @@ final class MalgilEngine: ObservableObject {
     //   ④걷는 중 「엘리베이터」처럼 단계 이름만 말씀하셔도(지금·여기 없이) 지금이나 다음 두 단계 안이면 그 단계로 맞춤
     private let pedo = CMPedometer()
     private var pedoJigeum = 0, pedoGijun = 0
+    /// 2.515.0 (261221, 이사장님 승인 「네」) 엘리베이터에서 내린 때 — 그 뒤 6초 동안 늦게 온 만보기 숫자는 걸음으로 치지 않고 기준으로만 삼음
+    private var elevNaerinTtae: Date?
     private let altm = CMAltimeter()
     private var nopi: Double = 0, nopiGijun: Double?, nopiMaji: Double = 0
     private var nopiByeon = Date.distantPast
@@ -479,11 +481,12 @@ final class MalgilEngine: ObservableObject {
                 if elevGeolGijun == 0 { elevGeolGijun = geol + 1 }   // 멈춘 때의 걸음(+1: 0과 가리려고)
                 if geol - (elevGeolGijun - 1) >= 2 {
                     Girok.shared.namgi("malgil_elev_naerim", ["i": si + 1, "cheung": Int((nopi - (nopiGijun ?? nopi)) / 3.0)])
+                    elevNaerinTtae = Date()
                     daeum(); return
                 }
             } else if cheungBakkwim { elevGeolGijun = 0 }
             // 기압계가 없는 폰은 예전처럼(멈춘 뒤 두 걸음). 기압계가 있으면 층이 바뀐 뒤에만 넘어감 — 엘리베이터에 오르는 두 걸음에 넘어가지 않게
-            if !nopiDoem && S[si].tan && geol >= 2 { daeum(); return }
+            if !nopiDoem && S[si].tan && geol >= 2 { elevNaerinTtae = Date(); daeum(); return }
         }
         // 2.504.0 45초 넘게 나아감이 없으면 먼저 여쭘(한 단계에 세 번까지). 엘리베이터는 탄 뒤 층이 멈추고 25초가 지나야
         let gidarim: TimeInterval = S[si].jong == "elev" ? 25 : 45
@@ -500,6 +503,12 @@ final class MalgilEngine: ObservableObject {
     /// 2.504.0 만보기가 센 걸음이 흔들림 셈보다 둘 넘게 많으면 그만큼 채움
     private func pedoChaeum() {
         guard geotneun, si >= 0, si < S.count else { return }
+        // 2.515.0 엘리베이터에서 내린 뒤 6초 안에 늦게 온 만보기 숫자 — 엘리베이터 안팎에서 센 걸음이므로 새 단계에 채우지 않음(261221 4단계 7걸음이 2초 만에 지나간 일)
+        if let t = elevNaerinTtae, Date().timeIntervalSince(t) < 6 {
+            let p0 = pedoJigeum - pedoGijun
+            if p0 > geol { Girok.shared.namgi("malgil_pedo_gijun_dasi", ["i": si + 1, "beorim": p0 - geol]); pedoGijun = pedoJigeum - geol }
+            return
+        }
         let p = pedoJigeum - pedoGijun
         guard p > geol + 1 else { return }
         let si0 = si, eop = p - geol
