@@ -29,7 +29,7 @@ on:
         default: "true"
 jobs:
   jitgi:
-    runs-on: ${{ github.event.inputs.eoneu == 'aigr' && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ (github.event.inputs.eoneu == 'aigr' || github.event.inputs.eoneu == 'ada') && 'macos-26' || 'macos-15' }}   # 261221 길눈 2.515.0 도 메타 안경 SDK(Swift 6.4)를 쓰므로 새 맥(대클)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
       - name: Xcode 26 고르기
         run: |
           ls -d /Applications/Xcode*.app || true
-          if [ "$SCHEME" = "AigrApp" ]; then
+          if [ "$SCHEME" = "AigrApp" ] || [ "$SCHEME" = "AdaApp" ]; then   # 261221 길눈도 메타 안경 SDK
             # 메타 안경 SDK 1.1.x 는 Swift 6.4 로 만들어져 있어 가장 새 Xcode 가 필요
             X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -viE "beta" | sort -V | tail -n 1)
           else
