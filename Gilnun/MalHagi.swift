@@ -2043,6 +2043,8 @@ final class MalHagi: ObservableObject {
             }
         }
         // 2.504.0 (이사장님 12-12 17시 5분) 「코레일 회원번호 알려 줘」·「코레일 회원번호 1234 적어 줘」 — 적어 둔 회원번호를 말과 글로
+        // 2.515.0 빌드 5 (261222-I141, 이사장님 승인) 「복지카드 보여 줘」 크게 띄우기, 「주민등록번호 알려 줘」·「카드 번호 알려 줘」 확인 뒤 읽기
+        if MalHagi.seoryuChuri(t, z, dap) { return }
         if let hm = MalHagi.hoewonMal(t, z) {
             Girok.shared.namgi("hoewon_mal", [:])
             dap(hm, false)

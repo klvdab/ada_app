@@ -54,6 +54,7 @@ targets:
         NSLocationWhenInUseUsageDescription: 길눈이 걷는 동안 방향과 남은 거리를 안내하려면 위치가 필요합니다.
         NSLocationAlwaysAndWhenInUseUsageDescription: 폰이 주머니에 있어도 갈림길 안내를 이어 가려면 항상 위치가 필요합니다.
         NSCameraUsageDescription: 라이브 현장영상해설 방송과 시지각 판독, 사진 읽어 주기와 안면인식, QR 찾기, 문 찾기, 즉석 글자 읽기, 가리키고 말하기, 사람 감지, 상품 바코드 읽기, 지폐와 색깔 알아보기, 빛 알아보기, 한마디 설명, 발 앞 계단·턱 알림(폰 안에서만)에 카메라를 씁니다.
+        NSFaceIDUsageDescription: 내 서류 보관함에 적어 두신 주민등록번호와 카드 번호를 보거나 읽어 드리기 전에 본인이신지 얼굴로 확인합니다.
         NSMicrophoneUsageDescription: 길눈을 말로 시키고 목적지·역 이름을 말로 넣는 데, 그리고 라이브 현장영상해설 방송에 마이크를 씁니다.
         NSSpeechRecognitionUsageDescription: 말씀하신 목적지와 명령을 글자로 알아듣는 데 아이폰 받아쓰기를 씁니다. 받아쓰기는 폰 안에서 합니다.
         NSBluetoothAlwaysUsageDescription: 길가의 음성유도기와 음향신호기를 켜고, 메타 안경과 이어 안경 카메라로 보는 데 블루투스를 씁니다.
@@ -127,6 +128,7 @@ targets:
         NSLocationWhenInUseUsageDescription: 도움을 청한 분이 계신 곳까지 찾아가는 데 위치가 필요합니다.
         NSLocationAlwaysAndWhenInUseUsageDescription: 봉사 가는 길에 안내를 이어 가려면 항상 위치가 필요합니다.
         NSCameraUsageDescription: 도움을 청한 분과 화상으로 연결해 현장을 살피고, 보폭을 잴 때 걸은 거리를 재며, 지하철역 안을 그리는 동안 걷는 길을 동영상으로 담고 승강장 문 번호 표지를 읽어 그 표지 사진과 함께 점지도에 남기는 데 카메라를 씁니다. 동영상과 사진은 시각장애인 길 안내 점지도 점검에만 씁니다.
+        NSFaceIDUsageDescription: 내 서류 보관함에 적어 두신 주민등록번호와 카드 번호를 보거나 읽어 드리기 전에 본인이신지 얼굴로 확인합니다.
         NSMicrophoneUsageDescription: 도움을 청한 분과 말을 주고받고, 점지도를 그리며 걷는 동안 그리는 분이 하는 말을 녹음해 그 걸음 자리에 남기며, 지하철역 안을 그리는 동영상에 그리는 분의 설명 소리를 담는 데 마이크를 씁니다.
         NSSpeechRecognitionUsageDescription: 말로 하시는 명령을 글자로 알아듣는 데 아이폰 받아쓰기를 씁니다.
         NSMotionUsageDescription: 점지도를 그릴 때 걸음, 몸이 돈 방향, 오르내림과 멈춤을 재는 데 움직임 정보를 씁니다.

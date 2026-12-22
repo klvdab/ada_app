@@ -19,6 +19,8 @@
     <!-- 2.29.0(261009-A17) 차 부르기 — 전화 걸기 허락을 주시면 말이 끝난 뒤·정기 호출 알림을 두드리면 바로 걸림(허락 없으면 전화 화면만 엶),
          정기 호출을 정한 시각에(알람 및 리마인더), 폰을 다시 켜도 정기 호출을 이어 걺 -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- 2.515.0 (261222-A141) 내 서류 보관함 중요 번호를 보거나 읽기 전 지문·얼굴 확인 -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 2.81.0(261027-A69) 일정 — 폰 달력(구글 캘린더)을 말로 듣고 넣고 고치기(이사장님 승인 2026-10-27). 일정 내용은 폰 밖으로 보내지 않음 -->

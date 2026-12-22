@@ -489,7 +489,7 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
 
     /// 복지카드를 그 지역 메일로 보낼지 여쭘
     func meilMutgi(_ a: KolAnnae) {
-        guard !a.meil.isEmpty, Seoryuham.jongryu.contains(where: { Seoryuham.itna($0.0) }) else { return }
+        guard !a.meil.isEmpty, Seoryuham.jongryu.contains(where: { Seoryuham.gaipJong.contains($0.0) && Seoryuham.itna($0.0) }) else { return }
         meilMureumTtae = Date()
         SoriEngine.shared.mal("내 서류 보관함의 복지카드를 지금 메일로 보낼까요? 보내 줘, 또는 아니라고 말씀해 주십시오.")
         SoriEngine.shared.kkeutnamyeon { MalHagi.shared.dudeurim() }
@@ -997,7 +997,7 @@ struct ChaBureugiView: View {
                                 Text("서류 보내는 메일: " + a.meil).font(.body)
                                 Button("복지카드를 이 메일로 보내기 — 내 서류 보관함") {
                                     // 2.83.0 (261016-I37, 이사장님 승인 2026-10-16 「2」) 서류가 없으면 빈 메일 창 대신 알리고 서류 보관함으로(안드로이드와 같음)
-                                    if Seoryuham.jongryu.contains(where: { Seoryuham.itna($0.0) }) { meil = true }
+                                    if Seoryuham.jongryu.contains(where: { Seoryuham.gaipJong.contains($0.0) && Seoryuham.itna($0.0) }) { meil = true }
                                     else { SoriEngine.shared.mal("내 서류 보관함에 담아 둔 서류가 없습니다. 먼저 복지카드를 담아 주십시오."); seoryuGagi = true }
                                 }.buttonStyle(KeunDanchu())
                             }
@@ -1051,7 +1051,7 @@ struct SeoryuMeil: View {
     let jiyeok: String
     let kkeut: () -> Void
 
-    private var pail: [URL] { Seoryuham.jongryu.filter { Seoryuham.itna($0.0) }.map { Seoryuham.pail($0.0) } }
+    private var pail: [URL] { Seoryuham.jongryu.filter { Seoryuham.gaipJong.contains($0.0) && Seoryuham.itna($0.0) }.map { Seoryuham.pail($0.0) } }
 
     var body: some View {
         if MFMailComposeViewController.canSendMail() {

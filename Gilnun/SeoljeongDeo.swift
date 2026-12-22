@@ -410,6 +410,7 @@ struct SeoryuhamView: View {
     @State private var jeok: [String: String] = [:]
     @State private var hoe: [String: String] = [:]
     @State private var jiulGeot: String?
+    @State private var butin = ""
 
     private var kolDeul: [KolBeonho] { MalSajeon.shared.kolDeul() }
 
@@ -437,9 +438,15 @@ struct SeoryuhamView: View {
                 if damgin.isEmpty {
                     Text("아직 담아 둔 서류가 없습니다.").font(.body)
                 } else {
+                    // 2.515.0 빌드 5 (261222-I141) 크게 보여 주기 — 남에게 보여 줄 때 화면 가득, 가장 밝게. 말로는 「복지카드 보여 줘」
+                    Text("남에게 보여 주실 때는 크게 보여 주기를 누르시거나, 길눈에게 복지카드 보여 줘, 주민등록증 보여 줘처럼 말씀하십시오.").font(.body)
+                    ForEach(SeoryuBoyeogi.damgin) { j in
+                        Button("\(j.ireum) 크게 보여 주기") { SeoryuBoyeogi.shared.boyeo(j) }
+                            .buttonStyle(KeunDanchu())
+                    }
                     ForEach(damgin, id: \.0) { x in
-                        ShareLink(item: Seoryuham.pail(x.0), preview: SharePreview(x.1)) {
-                            Text("\(x.1) 보내기")
+                        ShareLink(item: Seoryuham.pail(x.0), preview: SharePreview(Seoryuham.ireum(x.0))) {
+                            Text("\(Seoryuham.ireum(x.0)) 보내기")
                         }
                         .buttonStyle(KeunDanchu())
                         .accessibilityAction(named: "이 서류 빼기") { jiulGeot = x.0 }
@@ -453,9 +460,25 @@ struct SeoryuhamView: View {
                 DisclosureGroup("서류 담기 펼치기 — 사진 찍기, 사진에서 고르기") {
                     VStack(alignment: .leading, spacing: 10) {
                         Picker("어떤 서류입니까", selection: $goreun) {
-                            ForEach(Seoryuham.jongryu, id: \.0) { Text($0.1).tag($0.0) }
+                            ForEach(Seoryuham.jongryu, id: \.0) { x in
+                                let b = Seoryuham.butinIreum(x.0)
+                                Text(x.0.hasPrefix("geubak") && !b.isEmpty ? "\(x.1) — \(b)" : x.1).tag(x.0)
+                            }
                         }
                         .pickerStyle(.menu)
+                        // 2.515.0 빌드 5 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
+                        if goreun.hasPrefix("geubak") {
+                            TextField("이 서류 이름 (예: 국가유공자증, 요양보호사 자격증)", text: $butin)
+                                .textFieldStyle(.roundedBorder).font(.title3)
+                                .onAppear { butin = Seoryuham.butinIreum(goreun) }
+                                .onChange(of: goreun) { _, k in butin = Seoryuham.butinIreum(k) }
+                            Button("이름 붙이기") {
+                                Seoryuham.ireumButigi(goreun, butin.trimmingCharacters(in: .whitespaces))
+                                SoriEngine.shared.mal(butin.isEmpty ? "이름을 지웠습니다." : "\(butin) 이름을 붙였습니다. \(butin) 보여 줘라고 하시면 크게 띄워 드립니다.")
+                                gaeng += 1
+                            }
+                            .buttonStyle(KeunDanchu())
+                        }
                         Button("사진 찍기") {
                             if UIImagePickerController.isSourceTypeAvailable(.camera) { kamera = true }
                             else { SoriEngine.shared.mal("이 기기에서는 카메라를 쓸 수 없습니다.") }
@@ -485,6 +508,7 @@ struct SeoryuhamView: View {
                     }
                 }
                 .font(.title3)
+                JungyoBeonhoKan()   // 2.515.0 빌드 5 주민등록번호·복지카드 번호·결제 카드 — 얼굴 인식이나 폰 암호로 엶
                 // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
                 DisclosureGroup("회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -538,7 +562,7 @@ struct SeoryuhamView: View {
 
     private func damgi(_ img: UIImage?) {
         guard let img = img else { return }
-        let nm = Seoryuham.jongryu.first { $0.0 == goreun }?.1 ?? "서류"
+        let nm = Seoryuham.ireum(goreun)
         if Seoryuham.damgi(goreun, img) {
             SoriEngine.shared.mal("\(nm)\(MalHagi.eul(nm)) 담았습니다. 이 폰 안에만 있습니다.")
             Girok.shared.namgi("seoryu_damgi", [:])

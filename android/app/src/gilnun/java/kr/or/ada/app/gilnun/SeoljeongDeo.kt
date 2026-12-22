@@ -415,8 +415,22 @@ class YeogiJeomgeomHwamyeon : Hwamyeon("여기서 점검") {
 // MARK: 내 서류 보관함 — 복지카드와 신분증, 콜 등록(폰 안에만, 앱 백업에서 뺌)
 
 internal object NnSeoryuham {
-    val jongryu: List<Pair<String, String>> = listOf("bokji_ap" to "복지카드 앞면", "bokji_dwi" to "복지카드 뒷면", "sinbun" to "신분증",
-        "jangae" to "장애정도 결정 통지서", "geubak" to "그 밖의 서류")
+    // 2.515.0 (261222-A141, 이사장님 12-22 승인, 아이폰과 같음) 주민등록증·운전면허증 앞뒷면, 자격증, 증명서, 이름 붙이는 그 밖의 서류 세 칸
+    val jongryu: List<Pair<String, String>> = listOf("bokji_ap" to "복지카드 앞면", "bokji_dwi" to "복지카드 뒷면",
+        "jumin_ap" to "주민등록증 앞면", "jumin_dwi" to "주민등록증 뒷면", "myeonheo_ap" to "운전면허증 앞면", "myeonheo_dwi" to "운전면허증 뒷면",
+        "sinbun" to "신분증", "jangae" to "장애정도 결정 통지서", "jagyeok" to "자격증", "jeungmyeong" to "증명서",
+        "geubak" to "그 밖의 서류 1", "geubak2" to "그 밖의 서류 2", "geubak3" to "그 밖의 서류 3")
+    /** 복지콜 가입 때 보내는 서류 — 자격증·면허증 같은 것은 보내지 않음 */
+    val gaipJong = setOf("bokji_ap", "bokji_dwi", "jumin_ap", "jumin_dwi", "sinbun", "jangae")
+    private fun ireumPail(c: Context) = File(got(c), "ireum.json")
+    /** 그 밖의 서류에 붙인 이름 */
+    fun butinIreum(c: Context, k: String): String = try { val f = ireumPail(c); if (f.exists()) JSONObject(f.readText()).optString(k, "") else "" } catch (e: Exception) { "" }
+    fun ireumButigi(c: Context, k: String, v: String) {
+        val o = try { val f = ireumPail(c); if (f.exists()) JSONObject(f.readText()) else JSONObject() } catch (e: Exception) { JSONObject() }
+        o.put(k, v)
+        try { ireumPail(c).writeText(o.toString()) } catch (e: Exception) {}
+    }
+    fun ireum(c: Context, k: String): String { val b = butinIreum(c, k); return if (k.startsWith("geubak") && b.isNotEmpty()) b else ireum(k) }
     /** 2.504.0 (이사장님 2026-12-12 「1」, 아이폰과 같음) 성별·이메일·장애 정도를 더함 — 예매 때 여쭌 뒤 탑승객 정보 칸에 씀 */
     val jeokgi: List<Pair<String, String>> = listOf("ireum" to "이름", "saengil" to "생년월일 (여덟 자리)", "yeonrak" to "연락처", "juso" to "주소",
         "seongbyeol" to "성별 (남 또는 여)", "imeil" to "이메일", "jangae" to "장애 정도 (심한 장애 또는 심하지 않은 장애)")
@@ -562,10 +576,12 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
     private var hoePyeol = false
     private val hoe = HashMap<String, String>()
     private var cheotBoim = true
+    private val jungyo = JungyoKan()
 
     override fun chaeugi(t: GilnunActivity) {
         if (cheotBoim) {
             cheotBoim = false
+            jungyo.jamgeum()
             NnSeoryuham.bonaegiChiugi(t)
             for ((k, _) in NnSeoryuham.jeokgi) jeok[k] = NnSeoryuham.jeokeun(t, k)
             for ((k, _, _) in NnSeoryuham.hoewon) hoe[k] = NnSeoryuham.hoewonEun(t, k)
@@ -585,7 +601,11 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
         if (damgin.isEmpty()) {
             t.geul("아직 담아 둔 서류가 없습니다.")
         } else {
-            for ((k, nm) in damgin) {
+            // 2.515.0 (261222-A141) 크게 보여 주기 — 남에게 보여 줄 때 화면 가득, 가장 밝게. 말로는 「복지카드 보여 줘」
+            t.geul("남에게 보여 주실 때는 크게 보여 주기를 누르시거나, 길눈에게 복지카드 보여 줘, 주민등록증 보여 줘처럼 말씀하십시오.")
+            for (j in NnSeoryuBoyeogi.damgin(t)) t.danchu("${j.ireum} 크게 보여 주기") { NnSeoryuBoyeogi.boyeo(t, j) }
+            for ((k, _) in damgin) {
+                val nm = NnSeoryuham.ireum(t, k)
                 val b = t.danchu("$nm 보내기") { bonaegi(t, listOf(k)) }
                 nnDongjak(t, b, listOf("이 서류 빼기" to {
                     nnMureum(t, "이 서류를 뺄까요?", "빼기") {
@@ -601,14 +621,26 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
         nnPyeolchigi(t, "서류 담기 펼치기 — 사진 찍기, 사진에서 고르기", "서류 담기 접기", damgiPyeol) { damgiPyeol = !damgiPyeol }
         if (damgiPyeol) {
             val gb = t.danchu("") { }
-            fun goreumGeul() { gb.text = "어떤 서류입니까 — 지금 ${NnSeoryuham.ireum(goreun)} (누르면 바뀝니다)" }
+            fun goreumGeul() { gb.text = "어떤 서류입니까 — 지금 ${NnSeoryuham.ireum(t, goreun)} (누르면 바뀝니다)" }
             goreumGeul()
             gb.setOnClickListener {
                 val l = NnSeoryuham.jongryu
                 val i = l.indexOfFirst { it.first == goreun }
                 goreun = l[(i + 1) % l.size].first
                 goreumGeul()
-                Sori.mal("${NnSeoryuham.ireum(goreun)}${NnTossi.ro(NnSeoryuham.ireum(goreun))} 정했습니다.")
+                Sori.mal("${NnSeoryuham.ireum(t, goreun)}${NnTossi.ro(NnSeoryuham.ireum(t, goreun))} 정했습니다.")
+                if (goreun.startsWith("geubak") || l[i].first.startsWith("geubak")) t.dasiGeurigi()
+            }
+            // 2.515.0 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
+            if (goreun.startsWith("geubak")) {
+                var butin = NnSeoryuham.butinIreum(t, goreun)
+                nnKan(t, "이 서류 이름 (예: 국가유공자증, 요양보호사 자격증)", butin) { butin = it }
+                t.danchu("이름 붙이기") {
+                    val v = butin.trim()
+                    NnSeoryuham.ireumButigi(t, goreun, v)
+                    Sori.mal(if (v.isEmpty()) "이름을 지웠습니다." else "$v 이름을 붙였습니다. $v 보여 줘라고 하시면 크게 띄워 드립니다.")
+                    t.dasiGeurigi()
+                }
             }
             t.danchu("사진 찍기") { jjikgi(t) }
             t.danchu("이미 찍어 둔 사진에서 고르기") { goreugi(t) }
@@ -629,6 +661,7 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
                 }
             }
         }
+        jungyo.geurigi(t, this)   // 2.515.0 주민등록번호·복지카드 번호·결제 카드 — 지문이나 화면 잠금으로 엶
         // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
         nnPyeolchigi(t, "회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선", "회원번호 적어 두기 접기", hoePyeol) { hoePyeol = !hoePyeol }
         if (hoePyeol) {
@@ -726,7 +759,7 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
 
     private fun damgi(t: GilnunActivity, uri: Uri, imsi: File? = null) {
         val k = goreun
-        val nm = NnSeoryuham.ireum(k)
+        val nm = NnSeoryuham.ireum(t, k)
         val ac = t.applicationContext
         val main = Handler(Looper.getMainLooper())
         NanumNas.dwiSil {

@@ -566,7 +566,7 @@ internal object ChaBureugi {
         if (a.wiHwamyeon is ChaBureugiHwamyeon) a.dasiGeurigi() else a.cheotHwamyeonEuro(ChaBureugiHwamyeon())
     }
 
-    fun seoryuItna(c: Context) = NnSeoryuham.jongryu.any { NnSeoryuham.itna(c, it.first) }
+    fun seoryuItna(c: Context) = NnSeoryuham.jongryu.any { it.first in NnSeoryuham.gaipJong && NnSeoryuham.itna(c, it.first) }
 
     /** 2.53.0 (261016-A41, 이사장님 승인 2026-10-16 「2」) 길눈이 하던 말이 끝나면(길어야 20초) 할 일 */
     private fun malKkeutDwi(f: () -> Unit) {
@@ -587,7 +587,7 @@ internal object ChaBureugi {
 
     /** 복지카드와 적어 둔 것을 그 지역 메일 주소를 채워 보내는 창으로 — 이용자가 메일 앱을 고르고 보내기를 누름 */
     fun meilBonaegi(t: GilnunActivity, an: KolAnnae) {
-        val ki = NnSeoryuham.jongryu.map { it.first }.filter { NnSeoryuham.itna(t, it) }
+        val ki = NnSeoryuham.jongryu.map { it.first }.filter { it in NnSeoryuham.gaipJong && NnSeoryuham.itna(t, it) }
         if (ki.isEmpty()) {
             Sori.mal("내 서류 보관함에 담아 둔 서류가 없습니다. 먼저 복지카드를 담아 주십시오.")
             t.yeolgi(SeoryuhamHwamyeon())

@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261222-A135"
+    const val bild = "261222-A141"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,7 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
-        Gochim("2.515.0", "261222-A135", "2026-12-22", listOf(
+        Gochim("2.515.0", "261222-A141", "2026-12-22", listOf(
+            "★「복지카드 보여 줘」, 「주민등록증 보여 줘」처럼 말하면 내 서류 보관함의 서류를 화면 가득, 가장 밝게 띄움 — 앞뒷면 바꾸기, 화면 안 꺼짐, 닫으면 밝기 되돌림(이사장님 12-22 발안·승인)",
+            "내 서류 보관함에 주민등록증·운전면허증 앞뒷면, 자격증, 증명서, 이름 붙이는 그 밖의 서류 세 칸을 더함",
+            "★중요 번호 적어 두기 — 주민등록번호, 복지카드 번호, 결제 카드(이름·번호·유효기간). 폰 안에 잠가서만, 지문이나 화면 잠금을 거쳐 보고 말로 읽음",
             "★서 계신 동안 폰 방향이 흔들린다는 말을 30초마다 되풀이하지 않고 한 번만 — 걸으시면 다시 셈(이사장님 12-22, 창원 정류장에서 12분 동안 20번 되풀이한 일, 아이폰)",
             "★설정 탭 위치 허락이 이미 잘 되어 있으면 누를 때 「바꾸지 않으셔도 됩니다」를 먼저 말하고, 10초 안에 한 번 더 누르실 때만 폰 설정을 엶. 다녀오신 뒤 위치를 쓸 수 없게 되었으면 무엇이 안 되는지와 다시 켜는 차례를 말함(이사장님 12-22, 천안 첫 이용자가 허락을 꺼 버린 일)",
         )),

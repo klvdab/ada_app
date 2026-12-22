@@ -538,8 +538,24 @@ final class Heundeul {
 // MARK: 내 서류 보관함 — 폰 안에만, 아이클라우드 백업에서도 뺌
 
 enum Seoryuham {
-    static let jongryu: [(String, String)] = [("bokji_ap", "복지카드 앞면"), ("bokji_dwi", "복지카드 뒷면"), ("sinbun", "신분증"),
-                                             ("jangae", "장애정도 결정 통지서"), ("geubak", "그 밖의 서류")]
+    // 2.515.0 빌드 5 (261222-I141, 이사장님 12-22 13시 23분 「복지카드 보여 줘, 주민등록증 보여 줘」) 주민등록증·운전면허증 앞뒷면, 자격증, 증명서,
+    //   이름을 붙이는 그 밖의 서류 세 칸을 더함. 앞의 다섯 열쇠는 그대로(담아 두신 사진이 그대로 남음)
+    static let jongryu: [(String, String)] = [("bokji_ap", "복지카드 앞면"), ("bokji_dwi", "복지카드 뒷면"),
+                                             ("jumin_ap", "주민등록증 앞면"), ("jumin_dwi", "주민등록증 뒷면"),
+                                             ("myeonheo_ap", "운전면허증 앞면"), ("myeonheo_dwi", "운전면허증 뒷면"),
+                                             ("sinbun", "신분증"), ("jangae", "장애정도 결정 통지서"),
+                                             ("jagyeok", "자격증"), ("jeungmyeong", "증명서"),
+                                             ("geubak", "그 밖의 서류 1"), ("geubak2", "그 밖의 서류 2"), ("geubak3", "그 밖의 서류 3")]
+    /// 복지콜 가입 때 보내는 서류 — 자격증·면허증 같은 것은 보내지 않음
+    static let gaipJong: Set<String> = ["bokji_ap", "bokji_dwi", "jumin_ap", "jumin_dwi", "sinbun", "jangae"]
+    /// 그 밖의 서류에 붙인 이름(예: 국가유공자증) — 이름이 있으면 그 이름으로 부름
+    static func butinIreum(_ k: String) -> String { Yeolsoe.ilgi("seoryu_ireum_" + k) ?? "" }
+    static func ireumButigi(_ k: String, _ v: String) { Yeolsoe.sseugi("seoryu_ireum_" + k, v) }
+    static func ireum(_ k: String) -> String {
+        let b = butinIreum(k)
+        if k.hasPrefix("geubak"), !b.isEmpty { return b }
+        return jongryu.first { $0.0 == k }?.1 ?? "서류"
+    }
 
     static var got: URL {
         var u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
