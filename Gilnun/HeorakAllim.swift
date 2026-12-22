@@ -153,6 +153,7 @@ final class HeorakAllim: ObservableObject {
         }
     }
 
+    private var hangsangMalTtae = Date.distantPast   // 2.515.0 빌드 4 「잘 되어 있습니다」를 말한 때
     private func wichiSeoljeongJeonghagi(_ jari: String) {
         Girok.shared.namgi("heorak_seoljeong", ["jong": "wichi", "jigeum": wichiMal])
         // 2.111.0 위치 서비스가 꺼져 있으면 길눈 화면을 열어도 위치 줄이 없음 — 켜는 차례를 알려 드림
@@ -167,6 +168,19 @@ final class HeorakAllim: ObservableObject {
         // 2.111.0 허락 상태를 새로 읽고, 아직 한 번도 여쭙지 못했으면(위치 서비스가 꺼진 채 열렸던 때) 아이폰의 허락 창을 먼저 띄움
         WichiEngine.shared.heorakSaero()
         if WichiEngine.shared.heorak == "아직 묻지 않음" { return }
+        // 2.515.0 빌드 4 (261222-I137, 이사장님 승인 「그래」) 12-22 천안 첫 이용자가 이미 「항상 허락」인데 이 단추로 설정에 들어가 「안 함」으로 바꾸고
+        //   위치를 잃은 일 — 이미 항상 허락이면 먼저 「잘 되어 있습니다」라고 말하고, 10초 안에 한 번 더 누르실 때만 설정을 엶
+        if WichiEngine.shared.heorak == "항상 허락" && Date().timeIntervalSince(hangsangMalTtae) > 10 {
+            hangsangMalTtae = Date()
+            Girok.shared.namgi("heorak_jalDoem", ["jong": "wichi"])
+            let m = "위치 허락은 지금 항상 허락으로 잘 되어 있습니다. 바꾸지 않으셔도 됩니다. 그래도 아이폰 설정을 여시려면 10초 안에 한 번 더 누르십시오."
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: m)
+            } else {
+                SoriEngine.shared.mal(m)
+            }
+            return
+        }
         if wichiSeobiseu, WichiEngine.shared.heorak == "앱을 쓰는 동안만 허락", !UserDefaults.standard.bool(forKey: "gn.hangsangCheongHam") {
             UserDefaults.standard.set(true, forKey: "gn.hangsangCheongHam")
             WichiEngine.shared.hangsangHeorakCheong()

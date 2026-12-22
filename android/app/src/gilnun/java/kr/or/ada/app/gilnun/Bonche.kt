@@ -24,9 +24,9 @@ import java.util.concurrent.Executors
 /** 판번호와 고친 기록 — 고칠 때마다 맨 위에 더함 */
 object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
-    var pan = "2.514.0"
+    var pan = "2.515.0"
         private set
-    const val bild = "261220-A134"
+    const val bild = "261222-A135"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.515.0", "261222-A135", "2026-12-22", listOf(
+            "★서 계신 동안 폰 방향이 흔들린다는 말을 30초마다 되풀이하지 않고 한 번만 — 걸으시면 다시 셈(이사장님 12-22, 창원 정류장에서 12분 동안 20번 되풀이한 일, 아이폰)",
+            "★설정 탭 위치 허락이 이미 잘 되어 있으면 누를 때 「바꾸지 않으셔도 됩니다」를 먼저 말하고, 10초 안에 한 번 더 누르실 때만 폰 설정을 엶. 다녀오신 뒤 위치를 쓸 수 없게 되었으면 무엇이 안 되는지와 다시 켜는 차례를 말함(이사장님 12-22, 천안 첫 이용자가 허락을 꺼 버린 일)",
+        )),
         Gochim("2.514.0", "261220-A134", "2026-12-20", listOf(
             "★이용자 등록과 우수 이용자(이사장님 12-21) — 이름과 휴대전화 번호를 등록하시면 협회가 확인하고, 뽑히신 분께만 음악 전체 같은 기능을 엶. 협회가 정한 날부터 보임. 도움말 「이용자 등록과 우수 이용자」 새로 넣음",
             "「앞에 보자」, 「뭐가 보이니」라고 하셔도 카메라 눈을 바로 켬. 말벗은 자주 물으시는 말에 곧바로 대답. 음성유도기가 자료에 없는 역은 자료에 없다고 말함",

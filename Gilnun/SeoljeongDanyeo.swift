@@ -237,8 +237,15 @@ final class SeoljeongDanyeo: ObservableObject {
                 let s = self.sangtae(n.jong)
                 var m = "\(self.aeIreum)\(Allimjang.eulReul(self.aeIreum) == "을" ? "으로" : "로") 돌아왔습니다."
                 if !s.isEmpty { m += s == n.jeon ? " \(n.jong.ireum)은 그대로입니다. 지금은 \(s)입니다." : " \(n.jong.ireum)이 바뀌었습니다. 지금은 \(s)입니다." }
+                // 2.515.0 빌드 4 (261222-I137, 이사장님 승인 「그래」) 다녀오신 뒤 위치 허락이 「항상」이 아니게 되었으면, 무엇이 안 되는지와 바로잡는 차례를 말함
+                //   (12-22 천안 첫 이용자가 「항상」에서 「안 함」으로 바꾼 뒤 「위치를 잡을 수 없습니다」만 듣고 멈춘 일)
+                if n.jong == .wichi && s != "항상 허락" && !s.isEmpty {
+                    m += s == "앱을 쓰는 동안만 허락"
+                        ? " 이대로는 폰이 잠기면 길 안내가 멈춥니다. 설정 탭의 위치 허락 단추를 다시 누르고, 위치를 누른 뒤 항상을 두 번 두드려 주십시오."
+                        : " 이대로는 길눈이 지금 계신 곳을 알 수 없어 길 안내를 하지 못합니다. 설정 탭의 위치 허락 단추를 다시 누르고, 위치를 누른 뒤 항상을 두 번 두드려 주십시오."
+                }
                 Girok.shared.namgi("seoljeong_danyeo", ["il": "doraom", "jong": n.jong.rawValue, "jari": n.jari, "jeon": n.jeon, "hu": s, "kkeojim": cha])
-                self.malhagi(m, jiyeon: 0.9, cho: 9) {
+                self.malhagi(m, jiyeon: 0.9, cho: m.count > 60 ? 20 : 9) {
                     guard !n.jari.isEmpty else { return }
                     self.doraon = n.jari
                     self.doraonBeon += 1

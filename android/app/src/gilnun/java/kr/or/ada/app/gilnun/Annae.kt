@@ -1449,12 +1449,16 @@ object AnnaeEngine {
 
     /** 2.503.0 (261207 서울시의회 별관 앞, 서 계신 4분 동안 폰 방향이 뒤집혀 「7시」「11시」가 번갈아 나온 일)
      *  서 계시고 방향 센서가 흔들려 시 방향을 셀 수 없으면 엉뚱한 방향 대신 이것을 30초에 한 번 말함 */
+    // 2.515.0 (261222, 이사장님 승인 「그래」) 12-22 창원에서 서 계신 12분 동안 30초마다 20번 되풀이한 일(아이폰) — 서 계신 동안에는 한 번만, 걸으시면 다시 셈
     private var heundeullimMalTtae = 0L
+    private var heundeullimHanbeon = false
     private fun bangHeundeullimMal(w: Jari, s: Int): Boolean {
+        if (w.umjik) heundeullimHanbeon = false
         if (s != 0 || w.umjik || Wichi.nachimban < 0 || Wichi.nachimbanMideum) return false
-        Girok.namgi("bang_heundeullim", mapOf("nc" to Wichi.nachimban.toInt()))
+        Girok.namgi("bang_heundeullim", mapOf("nc" to Wichi.nachimban.toInt(), "malham" to !heundeullimHanbeon))
         val now = System.currentTimeMillis()
-        if (now - heundeullimMalTtae >= 30000) {
+        if (!heundeullimHanbeon && now - heundeullimMalTtae >= 30000) {
+            heundeullimHanbeon = true
             heundeullimMalTtae = now
             malHagi("폰 방향이 흔들려 시 방향을 잡지 못하고 있습니다. 폰을 몸 앞에 똑바로 드시고 잠시 서 계시거나, 길을 따라 몇 걸음 걸으시면 다시 알려 드리겠습니다.")
         }

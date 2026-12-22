@@ -106,8 +106,17 @@ object HeorakAllim {
             a.wichiHeorakCheong()
             return
         }
+        // 2.515.0 (261222, 이사장님 승인 「그래」) 12-22 천안 첫 이용자(아이폰)가 이미 허락된 위치를 설정에 들어가 꺼 버린 일 —
+        //   이미 허락됨이면 먼저 「잘 되어 있습니다」라고 말하고, 10초 안에 한 번 더 누르실 때만 설정을 엶
+        if (m == "허락됨" && System.currentTimeMillis() - jalDoemTtae > 10000) {
+            jalDoemTtae = System.currentTimeMillis()
+            Girok.namgi("heorak_jalDoem", mapOf("jong" to "wichi"))
+            Sori.mal("위치 허락은 지금 잘 되어 있습니다. 바꾸지 않으셔도 됩니다. 그래도 폰 설정을 여시려면 10초 안에 한 번 더 누르십시오.")
+            return
+        }
         SeoljeongDanyeo.yeolgi(a, if (m == "폰 위치 꺼짐") SeoljeongDanyeo.Jong.PONWICHI else SeoljeongDanyeo.Jong.WICHI, jari)   // 2.507.0 마치면 하시던 자리로
     }
+    private var jalDoemTtae = 0L
 
     fun maikSeoljeongYeolgi(a: GilnunActivity) {
         Girok.namgi("heorak_seoljeong", mapOf("jong" to "maik", "jigeum" to maikMal(a)))

@@ -160,7 +160,9 @@ object SeoljeongDanyeo {
             saero(jari)
             val ir = aeIreum(a)
             val m = (if (ir.endsWith("눈")) "${ir}으로" else "${ir}로") + " 돌아왔습니다. " +
-                (if (s == jeon) "${j.ireum}${if (j == Jong.PONWICHI) "는" else "은"} 그대로입니다." else "${j.ireum}${if (j == Jong.PONWICHI) "가" else "이"} 바뀌었습니다.") + " 지금은 $s 입니다."
+                (if (s == jeon) "${j.ireum}${if (j == Jong.PONWICHI) "는" else "은"} 그대로입니다." else "${j.ireum}${if (j == Jong.PONWICHI) "가" else "이"} 바뀌었습니다.") + " 지금은 $s 입니다." +
+                // 2.515.0 (261222, 이사장님 승인 「그래」) 다녀오신 뒤 위치를 쓸 수 없게 되었으면 무엇이 안 되는지와 바로잡는 차례를 말함
+                (if (j == Jong.WICHI && s != "허락됨") " 이대로는 길눈이 지금 계신 곳을 알 수 없어 길 안내를 하지 못합니다. 설정 탭의 위치 허락 단추를 다시 누르고, 권한, 위치에서 앱 사용 중에만 허용을 골라 주십시오." else "")
             Sori.mal(m.replace(" 입니다", "입니다"))
             if (jari.isNotEmpty()) main.postDelayed({ if (!a.isFinishing) chatgi(a.window.decorView, jari)?.let(chojeom) }, minOf(9000L, 1000L + m.length * 115L))
         }, 900)

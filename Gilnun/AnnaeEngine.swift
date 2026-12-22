@@ -1465,11 +1465,16 @@ final class AnnaeEngine: ObservableObject {
 
     /// 2.503.0 (261207 서울시의회 별관 앞, 서 계신 4분 동안 폰 나침반이 90도↔310도로 뒤집혀 「7시」「11시」가 번갈아 나온 일)
     ///   서 계시고 나침반이 흔들려 시 방향을 셀 수 없으면 엉뚱한 방향 대신 이것을 30초에 한 번 말함
+    /// 2.515.0 빌드 4 (261222-I137, 이사장님 승인 「그래」) 12-22 창원에서 정류장 근처에 12분 서 계신 동안 30초마다 20번 되풀이한 일 —
+    ///   서 계신 동안에는 한 번만 말하고, 걷기 시작하시면 다시 셈
     private var heundeullimMalTtae = Date.distantPast
+    private var heundeullimHanbeon = false
     private func bangHeundeullimMal(_ w: Wichi, _ s: Int) -> Bool {
+        if w.umjik { heundeullimHanbeon = false }
         guard s == 0, !w.umjik, WichiEngine.shared.nachimban >= 0, !WichiEngine.shared.nachimbanMideum else { return false }
-        Girok.shared.namgi("bang_heundeullim", ["nc": Int(WichiEngine.shared.nachimban)])
-        if Date().timeIntervalSince(heundeullimMalTtae) >= 30 {
+        Girok.shared.namgi("bang_heundeullim", ["nc": Int(WichiEngine.shared.nachimban), "malham": !heundeullimHanbeon])
+        if !heundeullimHanbeon && Date().timeIntervalSince(heundeullimMalTtae) >= 30 {
+            heundeullimHanbeon = true
             heundeullimMalTtae = Date()
             malHagi("폰 방향이 흔들려 시 방향을 잡지 못하고 있습니다. 폰을 몸 앞에 똑바로 드시고 잠시 서 계시거나, 길을 따라 몇 걸음 걸으시면 다시 알려 드리겠습니다.")
         }
