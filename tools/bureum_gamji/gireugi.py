@@ -136,7 +136,7 @@ def heullyeo_bogi(model, mn, sd, x, kijun, yeonsok=2):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('dirs', nargs='+'); a.add_argument('--nae', default='gamji.json')
-    a.add_argument('--doldae', type=int, default=30); a.add_argument('--neullim', type=int, default=12)
+    a.add_argument('--doldae', type=int, default=40); a.add_argument('--neullim', type=int, default=2)
     a.add_argument('--gajja', action='store_true', help='가짜 녹음으로 기른 시험 감지기(폰은 대조만 하고 듣지 않음)')
     a.add_argument('--kijun', type=float, default=0.85); a.add_argument('--ssi', type=int, default=7)
     o = a.parse_args()
@@ -154,25 +154,31 @@ def main():
         ps = [p for p, kk in l if kk == k]; random.shuffle(ps)
         sihum |= set(ps[: max(1, len(ps) // 5)] if len(ps) >= 3 else [])
     gi = [(p, k) for p, k in l if p not in sihum]
-    X, Y = [], []
-    for p, k in gi:
-        for r in range(o.neullim if k in ('hai', 'gilnuna') else max(2, o.neullim // 2)):
-            xx = sori[p] if r == 0 else neullim(sori[p], badak, rng)
-            a_, b_ = chang_mandeulgi(xx, k, rng, badak); X += a_; Y += b_
-    X = np.stack(X).astype(np.float32); Y = np.array(Y)
+    # 261222 진단: 늘린 창을 한꺼번에 담다가 메모리가 모자라 꺼짐(--neullim 14) → 돌림마다 새로 흔들어 만듦(메모리도 적고, 볼 때마다 다른 소리라 더 튼튼)
+    def mandeulgi(beon):
+        X, Y = [], []
+        for p, k in gi:
+            for r in range(beon if k in ('hai', 'gilnuna') else max(1, beon // 2)):
+                xx = sori[p] if (r == 0 and rng.random() < 0.3) else neullim(sori[p], badak, rng)
+                a_, b_ = chang_mandeulgi(xx, k, rng, badak); X += a_; Y += b_
+        return np.stack(X).astype(np.float32), np.array(Y)
+    X, Y = mandeulgi(2)
     mn = X.reshape(-1, T.MEL).mean(0).astype(np.float32); sd = (X.reshape(-1, T.MEL).std(0) + 1e-3).astype(np.float32)
-    Xn = torch.from_numpy(((X - mn) / sd).transpose(0, 2, 1).copy()); Yt = torch.from_numpy(Y)
-    print('창:', len(Y), '갈래별', np.bincount(Y, minlength=3).tolist())
+    print('한 돌림 창:', len(Y), '갈래별', np.bincount(Y, minlength=3).tolist(), f'· 돌림 {o.doldae}번 × 흔들기 {o.neullim}번씩')
     m = Gamji()
-    w = torch.tensor([1.0 / max(1, (Y == i).sum()) for i in range(3)], dtype=torch.float32); w = w / w.sum() * 3
     opt = torch.optim.Adam(m.parameters(), 2e-3, weight_decay=1e-4)
-    lf = nn.CrossEntropyLoss(weight=w)
+    sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, o.doldae)
     t0 = time.time()
     for ep in range(o.doldae):
+        if ep > 0: X, Y = mandeulgi(o.neullim)
+        w = torch.tensor([1.0 / max(1, (Y == i).sum()) for i in range(3)], dtype=torch.float32); w = w / w.sum() * 3
+        lf = nn.CrossEntropyLoss(weight=w)
+        Xn = torch.from_numpy(((X - mn) / sd).transpose(0, 2, 1).copy()); Yt = torch.from_numpy(Y); del X
         m.train(); perm = torch.randperm(len(Yt)); tot = 0
         for i in range(0, len(perm), 256):
             b = perm[i:i + 256]
             opt.zero_grad(); loss = lf(m(Xn[b]), Yt[b]); loss.backward(); opt.step(); tot += loss.item() * len(b)
+        sch.step(); del Xn
         if ep % 5 == 4 or ep == o.doldae - 1: print(f'돌림 {ep + 1} 잃음 {tot / len(Yt):.4f} ({time.time() - t0:.0f}초)')
     m.eval()
     # 시험: 떼어 둔 녹음을 폰처럼 흘려 봄

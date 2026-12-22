@@ -26,8 +26,13 @@ def mandeul(eum):
         out.append(G0.eumjeol(f0 * rng.uniform(.95, 1.05), [Fi * rng.uniform(.95, 1.05) for Fi in F], d * rng.uniform(.85, 1.15)))
         out.append(np.zeros(int(16000 * rng.uniform(.01, .04))))
     return np.concatenate(out)
+JONG = sys.argv[3] if len(sys.argv) > 3 else 'wungseong'   # wungseong: 헷갈리는 말로 웅성거림(가장 어려움) / jabeum: 차·지하철 같은 넓은 잡음
 def sikkeureom(n):
-    # 왁자지껄(가짜 말 여럿을 겹침) + 넓은 잡음 — 지하철·길 대신
+    if JONG == 'jabeum':
+        x = rng.normal(0, 1, n)
+        if rng.random() < 0.6: x = np.cumsum(x) * 0.05; x -= np.convolve(x, np.ones(400) / 400, 'same')   # 낮은 소리 많은 잡음(차·지하철)
+        return (x * (1 + 0.5 * np.sin(np.arange(n) / 16000 * 2 * np.pi * rng.uniform(.2, 2)))).astype(np.float32)
+    # 왁자지껄(가짜 말 여럿을 겹침) + 넓은 잡음
     x = rng.normal(0, 1, n) * 0.3
     for _ in range(4):
         k = list(MOK.values())[rng.integers(2, len(MOK))][0]; m = mandeul(k); o = rng.integers(0, max(1, n - len(m)))
@@ -38,7 +43,7 @@ ck = torch.load(sys.argv[1], weights_only=False); m = G.Gamji(); m.load_state_di
 mn, sd = ck['mn'], ck['sd']; kijun = float(sys.argv[2]) if len(sys.argv) > 2 else 0.85
 N = 30
 for snr in (None, 10, 5, 0):
-    print(f'== 둘레 소리 {"조용함" if snr is None else f"말보다 {snr}dB 작음"}')
+    print(f'== [{JONG}] 둘레 소리 {"조용함" if snr is None else f"말보다 {snr}dB 작음"}')
     for ireum, (eum, gidae) in MOK.items():
         bu, teul, ppa = 0, 0, []
         for _ in range(N):
