@@ -30,8 +30,9 @@ def ssugi(p, x):
     with wave.open(str(p), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype('<i2').tobytes())
 d = pathlib.Path(sys.argv[1]); d.mkdir(parents=True, exist_ok=True)
-for i in range(30): ssugi(d / f'hai_{i:03d}_0.wav', mal('hai'))
-for i in range(30): ssugi(d / f'gilnuna_{i:03d}_0.wav', mal('gilnuna'))
-for i in range(20): ssugi(d / f'dareun_{i:03d}_0.wav', mal(['d1', 'd2', 'd3'][i % 3]))
-for i in range(10): ssugi(d / f'joyong_{i:03d}_0.wav', np.zeros(1))
-print('가짜 녹음 90개')
+B = int(sys.argv[2]) if len(sys.argv) > 2 else 1   # 몇 배로
+for i in range(30 * B): ssugi(d / f'hai_{i:03d}_0.wav', mal('hai'))
+for i in range(30 * B): ssugi(d / f'gilnuna_{i:03d}_0.wav', mal('gilnuna'))
+for i in range(20 * B): ssugi(d / f'dareun_{i:03d}_0.wav', mal(['d1', 'd2', 'd3'][i % 3]))
+for i in range(10 * B): ssugi(d / f'joyong_{i:03d}_0.wav', np.zeros(1))
+print(f'가짜 녹음 {90 * B}개')

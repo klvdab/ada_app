@@ -16,6 +16,7 @@ DWI_KAN = 20             # 말이 끝난 뒤 이만큼(0.2초) 안에 끝나는 
 AP_BIUM = 25             # 말 끝 25칸(0.25초) 앞부터 말 끝까지는 가르치지 않음(어느 쪽도 아님)
 
 torch.set_num_threads(2)
+torch.set_flush_denormal(True)   # 아주 작은 수 셈이 느려져 돌림마다 길어지던 것(261222 진단)
 
 class Gamji(nn.Module):
     """1차원 합성곱 셋(넓어지는 간격) → 시간 전체에서 가장 큰 값 → 셋 가름. 폰 BureumGamji.swift 와 같은 모양"""
@@ -34,13 +35,23 @@ def gallae(p):
     return k if k in ('hai', 'gilnuna', 'dareun', 'joyong') else None
 
 def mal_jari(f):
-    """로그 멜에서 말소리 칸의 처음·끝 — 클립 안 조용한 바닥보다 뚜렷이 큰 곳"""
+    """로그 멜에서 말소리 칸의 처음·끝 — 녹음 자체(덧붙인 앞뒤 없이)의 조용한 바닥보다 뚜렷이 큰 곳.
+    261222 진단: 앞뒤에 0(완전 무음)을 붙인 채 찾아 바닥이 너무 낮게 잡혀, 녹음 전체가 말로 잡히던 것(모든 녹음이 49~249칸)을 고침"""
     e = f.mean(axis=1)
-    badak = np.percentile(e, 10)
-    keun = e > badak + 0.45 * (np.percentile(e, 98) - badak)
+    badak = np.percentile(e, 20)
+    keun = e > badak + max(1.0, 0.35 * (np.percentile(e, 98) - badak))
     i = np.where(keun)[0]
     if len(i) == 0: return None
     return int(i[0]), int(i[-1])
+
+def dulle(n, sori_badak, x, rng):
+    """덧붙일 둘레 소리 n개 — 폰 마이크는 완전 무음을 주지 않으므로 0 대신 둘레 소리 녹음(없으면 이 녹음의 조용한 크기의 잡음)"""
+    if sori_badak:
+        b = sori_badak[rng.integers(len(sori_badak))]
+        b = np.tile(b, n // len(b) + 1); o = rng.integers(0, len(b) - n + 1)
+        return b[o:o + n].astype(np.float32)
+    q = np.percentile(np.abs(x), 20) + 1e-4
+    return rng.normal(0, q, n).astype(np.float32)
 
 def neullim(x, sori_badak, rng):
     """크기·빠르기를 흔들고 둘레 소리를 섞음"""
@@ -57,17 +68,17 @@ def neullim(x, sori_badak, rng):
         x = x + b * np.sqrt(pp / pb / (10 ** (snr / 10)))
     return np.clip(x, -1, 1).astype(np.float32)
 
-def chang_mandeulgi(x, k, rng):
-    """한 녹음에서 (창, 갈래) 들"""
-    pad = np.zeros(int(T.SR * rng.uniform(0.3, 0.9)), np.float32)
-    x = np.concatenate([pad, x, pad[: len(pad) // 2]])
+def chang_mandeulgi(x, k, rng, sori_badak=None):
+    """한 녹음에서 (창, 갈래) 들 — 말 자리는 덧붙이기 전 녹음에서 찾고 칸을 밀어 맞춤"""
+    j0 = mal_jari(T.teukjing(x)) if k in ('hai', 'gilnuna') else None
+    ap = T.GEOREUM * int(rng.uniform(0.3, 0.9) * T.SR / T.GEOREUM)   # 칸 크기의 배수 — 칸이 꼭 맞게 밀림
+    x = np.concatenate([dulle(ap, sori_badak, x, rng), x, dulle(ap // 2, sori_badak, x, rng)])
     f = T.teukjing(x)
     X, Y = [], []
     if len(f) < T.KAN: return X, Y
     if k in ('hai', 'gilnuna'):
-        j = mal_jari(f)
-        if j is None: return X, Y
-        s, e = j
+        if j0 is None: return X, Y
+        s, e = j0[0] + ap // T.GEOREUM, j0[1] + ap // T.GEOREUM
         g = GALLAE.index(k)
         for end in range(T.KAN, len(f) + 1, 2):
             last = end - 1
@@ -95,6 +106,7 @@ def heullyeo_bogi(model, mn, sd, x, kijun, yeonsok=2):
     with torch.no_grad():
         p = torch.softmax(model(torch.from_numpy(W)), dim=1).numpy()
     n = 0; last = 0
+    heullyeo_bogi.choedae = float(p[:, 1:].max()), GALLAE[int(p[:, 1:].max(0).argmax()) + 1]
     for i, e in enumerate(ends):
         g = int(p[i, 1:].argmax()) + 1
         if p[i, g] >= kijun and (n == 0 or g == last): n += 1; last = g
@@ -125,7 +137,7 @@ def main():
     for p, k in gi:
         for r in range(o.neullim if k in ('hai', 'gilnuna') else max(2, o.neullim // 2)):
             xx = sori[p] if r == 0 else neullim(sori[p], badak, rng)
-            a_, b_ = chang_mandeulgi(xx, k, rng); X += a_; Y += b_
+            a_, b_ = chang_mandeulgi(xx, k, rng, badak); X += a_; Y += b_
     X = np.stack(X).astype(np.float32); Y = np.array(Y)
     mn = X.reshape(-1, T.MEL).mean(0).astype(np.float32); sd = (X.reshape(-1, T.MEL).std(0) + 1e-3).astype(np.float32)
     Xn = torch.from_numpy(((X - mn) / sd).transpose(0, 2, 1).copy()); Yt = torch.from_numpy(Y)
@@ -137,22 +149,30 @@ def main():
     t0 = time.time()
     for ep in range(o.doldae):
         m.train(); perm = torch.randperm(len(Yt)); tot = 0
-        for i in range(0, len(perm), 128):
-            b = perm[i:i + 128]
+        for i in range(0, len(perm), 256):
+            b = perm[i:i + 256]
             opt.zero_grad(); loss = lf(m(Xn[b]), Yt[b]); loss.backward(); opt.step(); tot += loss.item() * len(b)
         if ep % 5 == 4 or ep == o.doldae - 1: print(f'돌림 {ep + 1} 잃음 {tot / len(Yt):.4f} ({time.time() - t0:.0f}초)')
     m.eval()
     # 시험: 떼어 둔 녹음을 폰처럼 흘려 봄
     ppa, mot, teul, jal = [], 0, 0, 0
+    jinDan = []
     for p in sorted(sihum):
-        k = gallae(p); x = np.concatenate([np.zeros(8000, np.float32), sori[p], np.zeros(8000, np.float32)])
+        k = gallae(p); j0 = mal_jari(T.teukjing(sori[p]))
+        x = np.concatenate([dulle(8000, badak, sori[p], rng), sori[p], dulle(8000, badak, sori[p], rng)])
         at, g = heullyeo_bogi(m, mn, sd, x, o.kijun)
+        cd, cg = heullyeo_bogi.choedae
+        j = (j0[0] + 50, j0[1] + 50) if j0 else (0, 0)
         if k in ('hai', 'gilnuna'):
-            j = mal_jari(T.teukjing(x))
-            if at is None: mot += 1
-            elif g != k: teul += 1
-            else: ppa.append((at - j[1]) * 10)
-        elif at is not None: jal += 1
+            if at is None: mot += 1; gyeol = '못 알아들음'
+            elif g != k: teul += 1; gyeol = f'갈래 틀림({g})'
+            else: ppa.append((at - j[1]) * 10); gyeol = f'{(at - j[1]) * 10}ms'
+        else:
+            gyeol = f'잘못 부름({g})' if at is not None else '바르게 안 부름'
+            if at is not None: jal += 1
+        jinDan.append(f'  {p.name}: {gyeol} · 가장 높은 값 {cd:.2f}({cg}) · 말 자리 {j}')
+    print('진단(시험 녹음 하나하나):'); print('\n'.join(jinDan))
+    torch.save({'m': m.state_dict(), 'mn': mn, 'sd': sd}, str(pathlib.Path(o.nae).with_suffix('.pt')))
     so = {k: sum(1 for p in sihum if gallae(p) == k) for k in su}
     print('시험 녹음:', so)
     if ppa: print(f'빠르기(말 끝 → 알아들음): 가운데 {int(np.median(ppa))}ms · 가장 느림 {int(max(ppa))}ms · 가장 빠름 {int(min(ppa))}ms')
