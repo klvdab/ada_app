@@ -323,6 +323,24 @@ internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit)
             return true
         }
     }
+    // 2.515.0 (이사장님 12-22 13시 44분·46분) 보내기 — 문자·카카오톡·메일. 팩스는 따로 요금이 드는 업체가 있어야 해서 넣지 않음
+    val bonae = listOf("보내", "전송", "공유", "넘겨").any { z.contains(it) }
+    if (bonae && z.length <= 40 && !z.contains("회원번호")) {
+        val (j, eopneun) = b.chatgi(c, z)
+        if (z.contains("팩스") && (j != null || eopneun != null || z.contains("서류"))) {
+            dap("팩스는 따로 요금을 내는 팩스 업체를 거쳐야 해서 길눈에서는 보내지 않습니다. 문자, 카카오톡, 메일로는 보내 드립니다. 복지카드 문자로 보내 줘, 복지카드 카톡으로 보내 줘처럼 말씀하십시오.", false)
+            return true
+        }
+        if (j != null) {
+            if (a == null || a.isFinishing) { dap("길눈 화면을 연 뒤 다시 말씀해 주십시오.", false); return true }
+            a.runOnUiThread { seoryuBonaegi(a, j, z, dap) }
+            return true
+        }
+        if (eopneun != null) {
+            dap("$eopneun${NnTossi.eul(eopneun)} 담아 두지 않았습니다. 설정의 내 서류 보관함, 서류 담기에서 사진을 찍어 담아 두시면 $eopneun 보내 줘라고 하실 때 보내 드립니다.", false)
+            return true
+        }
+    }
     val boyeo = listOf("보여", "띄워", "크게", "꺼내").any { z.contains(it) }
     if (!boyeo || z.length > 30) return false
     if (z.contains("서류") && !b.mukkeumMal(z)) {
@@ -386,5 +404,54 @@ internal class JungyoKan {
             Sori.mal(if (ok) "담았습니다. 길눈에게 주민등록번호 알려 줘, 카드 번호 알려 줘라고 하시면 확인을 거쳐 읽어 드립니다." else "이 폰의 안전 보관함을 쓸 수 없어 담지 못했습니다.")
         }
         t.danchu("잠그기") { jamgeum(); Sori.mal("잠갔습니다."); t.dasiGeurigi() }
+    }
+}
+
+/** 서류 보내기 — 문자(받는 분을 채워), 카카오톡, 메일, 또는 공유 창. 마지막 보내기는 이용자가 누름 */
+internal fun seoryuBonaegi(a: GilnunActivity, j: BoyeoJul, z: String, dap: (String, Boolean) -> Unit) {
+    try {
+        val ki = listOfNotNull(j.ap, j.dwi)
+        val u = ki.map { NnSeoryuham.bonaelUri(a, it) }
+        val i = if (u.size == 1) android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg").putExtra(android.content.Intent.EXTRA_STREAM, u[0])
+        else android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, ArrayList(u))
+        val cd = android.content.ClipData.newRawUri(j.ireum, u[0])
+        for (x in u.drop(1)) cd.addItem(android.content.ClipData.Item(x))
+        i.clipData = cd
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        Girok.namgi("seoryu_bonaegi_mal", mapOf("ireum" to j.ireum))
+        when {
+            z.contains("문자") || z.contains("메시지") || z.contains("메세지") -> {
+                // 받는 분 — 가족·지인 명단 이름이 말에 그대로 들어 있을 때만, 또는 말한 전화번호
+                val sutja = z.filter { it.isDigit() }
+                var bun: Pair<String, String>? = if (sutja.length >= 9 && sutja.startsWith("0")) sutja to sutja else null
+                if (bun == null) {
+                    val mat = Jiin.malChatgi(z).filter { m -> z.contains(MalSajeon.ttuk(m.saram.name)) || (m.byeol?.let { z.contains(MalSajeon.ttuk(it)) } ?: false) }
+                    if (mat.size == 1) { val tel = Jiin.tel(mat[0].saram.id); if (tel.isNotEmpty()) bun = mat[0].saram.name to tel }
+                }
+                bun?.let { i.putExtra("address", it.second) }
+                val sms = android.provider.Telephony.Sms.getDefaultSmsPackage(a)
+                if (sms != null) i.setPackage(sms)
+                try { a.startActivity(i) } catch (e: Exception) { i.setPackage(null); a.startActivity(android.content.Intent.createChooser(i, "${j.ireum} 보내기")) }
+                dap("${j.ireum}${NnTossi.eul(j.ireum)} 붙인 문자 창을 열었습니다. " + (if (bun != null) "받는 분은 ${bun.first} 님으로 채웠습니다. 받는 칸이 비어 있으면 넣어 주십시오. " else "받는 분을 넣으신 뒤 ") + "보내기를 누르십시오.", false)
+            }
+            z.contains("카톡") || z.contains("카카오") -> {
+                i.setPackage("com.kakao.talk")
+                try {
+                    a.startActivity(i)
+                    dap("${j.ireum}${NnTossi.eul(j.ireum)} 카카오톡으로 넘겼습니다. 받는 분을 고르시고 보내기를 누르십시오.", false)
+                } catch (e: Exception) {
+                    i.setPackage(null)
+                    a.startActivity(android.content.Intent.createChooser(i, "${j.ireum} 보내기"))
+                    dap("이 폰에 카카오톡이 없어 보내기 창을 열었습니다. 보낼 앱을 고르십시오.", false)
+                }
+            }
+            else -> {
+                a.startActivity(android.content.Intent.createChooser(i, "${j.ireum} 보내기"))
+                dap("${j.ireum} 보내기 창을 열었습니다. " + (if (z.contains("메일")) "메일 앱을 고르신 뒤 받는 분 주소를 넣고 보내기를 누르십시오." else "카카오톡, 문자, 메일 가운데 고르신 뒤 받는 분을 고르십시오."), false)
+            }
+        }
+    } catch (e: Exception) {
+        Girok.namgi("seoryu_bonaegi_oryu", mapOf("e" to (e.message ?: "").take(80)))
+        dap("보내는 창을 열지 못했습니다.", false)
     }
 }

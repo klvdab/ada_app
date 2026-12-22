@@ -4,6 +4,7 @@
 //      카드 뒷면 세 자리(CVC)와 비밀번호는 받지 않음
 import SwiftUI
 import LocalAuthentication
+import MessageUI
 
 // MARK: - 크게 보여 주기
 
@@ -111,7 +112,7 @@ struct SeoryuKeugeView: View {
             .contentShape(Rectangle())
             .onTapGesture { if jul.dwi != nil { dwijipgi() } }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(jul.ireum)\(myeon)을 화면에 크게 띄워 두었습니다.")
+            .accessibilityLabel("\(jul.ireum)\(myeon)\(MalHagi.eul(jul.ireum + myeon)) 화면에 크게 띄워 두었습니다.")
             .accessibilityHint(jul.dwi != nil ? "두 번 두드리면 \(b.dwiMyeon ? "앞면" : "뒷면")으로 바꿉니다." : "")
             .accessibilityAddTraits(.isImage)
             .accessibilityAction { if jul.dwi != nil { dwijipgi() } }
@@ -301,6 +302,23 @@ extension MalHagi {
                 return true
             }
         }
+        // 2.515.0 빌드 5 (이사장님 12-22 13시 44분·46분) 보내기 — 문자·카카오톡·메일. 팩스는 따로 요금이 드는 업체가 있어야 해서 넣지 않음
+        let bonae = ["보내", "전송", "공유", "넘겨"].contains { z.contains($0) }
+        if bonae, z.count <= 40, !z.contains("회원번호") {
+            let (j, eopneun) = SeoryuBoyeogi.chatgi(z)
+            if z.contains("팩스") && (j != nil || eopneun != nil || z.contains("서류")) {
+                dap("팩스는 따로 요금을 내는 팩스 업체를 거쳐야 해서 길눈에서는 보내지 않습니다. 문자, 카카오톡, 메일로는 보내 드립니다. 복지카드 문자로 보내 줘, 복지카드 카톡으로 보내 줘처럼 말씀하십시오.", false)
+                return true
+            }
+            if let j = j {
+                SeoryuBonaegi.shared.bonaegi(j, t, z, dap)
+                return true
+            }
+            if let e = eopneun {
+                dap("\(e)\(MalHagi.eul(e)) 담아 두지 않았습니다. 설정의 내 서류 보관함, 서류 담기에서 사진을 찍어 담아 두시면 \(e) 보내 줘라고 하실 때 보내 드립니다.", false)
+                return true
+            }
+        }
         // 보여 주기
         let boyeo = ["보여", "띄워", "크게", "꺼내"].contains { z.contains($0) }
         guard boyeo, z.count <= 30 else { return false }
@@ -321,5 +339,80 @@ extension MalHagi {
             return true
         }
         return false
+    }
+}
+
+// MARK: - 보내기 (문자·카카오톡·메일)
+
+final class SeoryuBonaegi: NSObject, MFMessageComposeViewControllerDelegate, MFMailComposeViewControllerDelegate {
+    static let shared = SeoryuBonaegi()
+
+    private static var wiVC: UIViewController? {
+        let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        var v = w?.rootViewController
+        while let p = v?.presentedViewController { v = p }
+        return v
+    }
+
+    /// 말에서 받는 분 — 가족·지인 명단 이름이 말에 그대로 들어 있을 때만(잘못 보내지 않게), 또는 말한 전화번호
+    private func batneunBun(_ t: String, _ z: String) -> (String, String)? {
+        let sutja = t.filter { $0.isNumber }
+        if sutja.count >= 9, sutja.hasPrefix("0") { return (sutja, sutja) }
+        let mat = Jiin.shared.malChatgi(t).filter { m in
+            z.contains(MalSajeon.ttuk(m.saram.name)) || (m.byeol.map { z.contains(MalSajeon.ttuk($0)) } ?? false)
+        }
+        guard mat.count == 1 else { return nil }
+        let tel = Jiin.shared.tel(mat[0].saram.id)
+        return tel.isEmpty ? nil : (mat[0].saram.name, tel)
+    }
+
+    func bonaegi(_ j: BoyeoJul, _ t: String, _ z: String, _ dap: @escaping (String, Bool) -> Void) {
+        let urls = [j.ap, j.dwi].compactMap { $0 }.map { Seoryuham.pail($0) }
+        guard let vc = Self.wiVC else { dap("보내는 창을 열지 못했습니다. 길눈 화면을 연 뒤 다시 말씀해 주십시오.", false); return }
+        Girok.shared.namgi("seoryu_bonaegi_mal", ["ireum": j.ireum])
+        if z.contains("문자") || z.contains("메시지") || z.contains("메세지") {
+            guard MFMessageComposeViewController.canSendText(), MFMessageComposeViewController.canSendAttachments() else {
+                dap("이 폰에서는 문자에 사진을 붙여 보낼 수 없습니다. 카카오톡이나 메일로 보내 드릴까요? 복지카드 카톡으로 보내 줘처럼 말씀하십시오.", false); return
+            }
+            let m = MFMessageComposeViewController()
+            m.messageComposeDelegate = self
+            let bun = batneunBun(t, z)
+            if let b = bun { m.recipients = [b.1] }
+            for (i, u) in urls.enumerated() { m.addAttachmentURL(u, withAlternateFilename: j.ireum + (urls.count > 1 ? (i == 0 ? " 앞면" : " 뒷면") : "") + ".jpg") }
+            vc.present(m, animated: true)
+            dap("\(j.ireum)\(MalHagi.eul(j.ireum)) 붙인 문자 창을 열었습니다. " + (bun != nil ? "받는 분은 \(bun!.0) 님으로 채웠습니다. " : "받는 분을 넣으신 뒤 ") + "보내기를 누르십시오.", false)
+            return
+        }
+        if z.contains("메일") || z.contains("이메일") {
+            guard MFMailComposeViewController.canSendMail() else {
+                dap("이 폰에 메일 계정이 없어 메일 창을 열 수 없습니다. 문자나 카카오톡으로 보내 드릴 수 있습니다.", false); return
+            }
+            let m = MFMailComposeViewController()
+            m.mailComposeDelegate = self
+            m.setSubject(j.ireum)
+            for (i, u) in urls.enumerated() {
+                if let d = try? Data(contentsOf: u) { m.addAttachmentData(d, mimeType: "image/jpeg", fileName: j.ireum + (urls.count > 1 ? (i == 0 ? " 앞면" : " 뒷면") : "") + ".jpg") }
+            }
+            vc.present(m, animated: true)
+            dap("\(j.ireum)\(MalHagi.eul(j.ireum)) 붙인 메일 창을 열었습니다. 받는 분 주소를 넣으신 뒤 보내기를 누르십시오.", false)
+            return
+        }
+        // 카카오톡이나 말하지 않으셨으면 — 공유 창(카카오톡, 문자, 메일 등이 다 있음)
+        let a = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        a.popoverPresentationController?.sourceView = vc.view
+        a.completionWithItemsHandler = { _, ok, _, _ in Girok.shared.namgi("seoryu_bonaegi_kkeut", ["ok": ok ? "1" : "0"]) }
+        vc.present(a, animated: true)
+        let kakao = z.contains("카톡") || z.contains("카카오")
+        dap("\(j.ireum) 보내기 창을 열었습니다. " + (kakao ? "카카오톡을 고르신 뒤 받는 분을 고르고 보내기를 누르십시오." : "카카오톡, 메시지, 메일 가운데 고르신 뒤 받는 분을 고르십시오."), false)
+    }
+
+    func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
+        controller.dismiss(animated: true)
+        SoriEngine.shared.mal(result == .sent ? "문자를 보냈습니다." : (result == .cancelled ? "문자 보내기를 그만두었습니다." : "문자를 보내지 못했습니다."))
+    }
+
+    func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
+        controller.dismiss(animated: true)
+        SoriEngine.shared.mal(result == .sent ? "메일을 보냈습니다." : (result == .cancelled ? "메일 보내기를 그만두었습니다." : "메일을 보내지 못했습니다."))
     }
 }
