@@ -64,6 +64,8 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     static let shared = GinGeup()
 
     enum Sangtae { case eopseum, yocheong, yeongyeol, tonghwa }
+    /// 2.515.0 빌드 5 — 현장영상해설사와 이어지는 중(요청부터 통화까지)
+    var tonghwaJung: Bool { sangtae != .eopseum }
 
     @Published private(set) var sangtae: Sangtae = .eopseum {
         didSet {   // 2.514.0 거는 동안에만 음악
@@ -112,6 +114,11 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     private var targetEopTtae: Double?
     private var pc: RTCPeerConnection?
     private var capturer: RTCCameraVideoCapturer?
+    /// 2.515.0 빌드 5 (이사장님 261222 승인 「그래」) 메타 안경 카메라 장면을 영상으로 보낼 때의 자리(폰 카메라 대신)
+    private var angyeongCap: RTCVideoCapturer?
+    private var angyeongGwanchal: NSObjectProtocol?
+    /// 안경 장면이 끊겨 폰 카메라로 돌아온 뒤에는 이 통화에서 다시 안경으로 가지 않음(사람이 다시 켜실 때만)
+    private var angyeongAnSseum = false
     /// 2.104.0 (261024-I58, 이사장님 지시 2026-10-24) 카메라 영상이 실제로 나가는지 지킴 — 2026-10-24 새벽 신국 님 통화에서 말소리는 이어졌는데 영상이 가지 않았던 일.
     ///   그때까지는 카메라 허락·켜짐·찍힌 장 수를 아무도 살피지 않아, 카메라가 켜지지 못해도 말없이 말소리만 이어졌음.
     private var segi: KameraSegi?
@@ -491,6 +498,9 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         kameraGwanchalHaeje()
         capturer?.stopCapture()
         capturer = nil
+        angyeongKkeugi()
+        angyeongAnSseum = false
+        if let o = angyeongGwanchal { NotificationCenter.default.removeObserver(o); angyeongGwanchal = nil }
         segi = nil
         naeVSrc = nil
         naeVTrack = nil
@@ -646,6 +656,10 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     /// 0: 뒤 카메라 가로 1280 / 1: 뒤 카메라 가로 640 / 2: 앞 카메라. 켜지 못하거나 4초 동안 한 장도 찍히지 않으면 다음 차례로
     private func kameraKyeogi(_ chasu: Int) {
         guard pc != nil, segi != nil else { return }
+        angyeongGwanchalDalgi()
+        // 2.515.0 빌드 5 메타 안경을 켜 두셨으면 현장영상해설사가 안경 눈(대표님 눈높이)으로 보게 함 — 손을 쓰지 않고
+        if chasu == 0, !angyeongAnSseum, angyeongKyeogi() { return }
+        angyeongKkeugi()
         kameraChasu = chasu
         kameraJikim?.invalidate()
         kameraJikim = nil
@@ -796,6 +810,81 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     private func kameraGwanchalHaeje() {
         for o in kameraGwanchalja { NotificationCenter.default.removeObserver(o) }
         kameraGwanchalja = []
+    }
+
+    // MARK: 2.515.0 빌드 5 메타 안경 눈으로 통화 (이사장님 261222 18시 49분 승인)
+
+    /// 통화 중에 안경을 켜거나 끄시면 영상을 바꿈
+    private func angyeongGwanchalDalgi() {
+        #if META_ANGYEONG
+        guard angyeongGwanchal == nil else { return }
+        angyeongGwanchal = NotificationCenter.default.addObserver(forName: MetaNun.bakkwimAllim, object: nil, queue: .main) { [weak self] _ in
+            guard let self = self, self.pc != nil else { return }
+            let kyeojim = MainActor.assumeIsolated { MetaNun.shared.kkiwojim }
+            if kyeojim && self.angyeongCap == nil { self.angyeongAnSseum = false; self.kameraKyeogi(0) }
+            else if !kyeojim && self.angyeongCap != nil { self.angyeongKkeugi(); self.kameraKyeogi(0) }
+        }
+        #endif
+    }
+
+    /// 안경 장면을 영상 자리로 — 안경을 켜 두지 않았으면 false
+    private func angyeongKyeogi() -> Bool {
+        #if META_ANGYEONG
+        guard let seg = segi else { return false }
+        if angyeongCap != nil { return true }
+        if let old = capturer { capturer = nil; kameraGwanchalHaeje(); old.stopCapture() }
+        let cap = RTCVideoCapturer(delegate: seg)
+        let ok = MainActor.assumeIsolated { MetaNun.shared.tonghwaKyeogi({ [weak seg] pb in
+            guard let seg = seg else { return }
+            let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+            let buf = RTCCVPixelBuffer(pixelBuffer: pb)
+            let ns = Int64(CACurrentMediaTime() * 1_000_000_000)
+            let f = RTCVideoFrame(buffer: buf, rotation: w > h ? ._90 : ._0, timeStampNs: ns)
+            seg.capturer(cap, didCapture: f)
+        }, silpae: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self, self.angyeongCap === cap else { return }
+                Girok.shared.namgi("gingeup_kamera", ["dan": "angyeong_kkeunkim"])
+                self.angyeongCap = nil
+                self.angyeongAnSseum = true
+                self.kameraKyeogi(0)
+            }
+        }) }
+        guard ok else { return false }
+        angyeongCap = cap
+        kameraChasu = 0
+        kameraSangtae = "메타 안경 카메라를 켜는 중입니다."
+        Girok.shared.namgi("gingeup_kamera", ["dan": "angyeong_kyeogi"])
+        // 25초 안에 안경 장면이 한 장도 가지 않으면 폰 카메라로(안경을 찾고 잇는 데 시간이 걸림)
+        let su0 = seg.su
+        kameraJikim?.invalidate()
+        kameraJikim = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in
+            guard let self = self, self.angyeongCap === cap, let sg = self.segi else { return }
+            let n = sg.su - su0
+            if n > 0 {
+                self.kameraSangtae = "메타 안경 카메라 영상이 가고 있습니다. 해설사가 보시는 쪽을 함께 봅니다."
+                Girok.shared.namgi("gingeup_kamera", ["dan": "angyeong_doem", "jang": n])
+                let mal = "메타 안경 카메라로 비추고 있습니다. 보시는 쪽을 해설사가 함께 봅니다."
+                if self.sangtae == .tonghwa { self.kameraAllim(mal) } else { self.kameraJunbiMal = mal }
+            } else {
+                Girok.shared.namgi("gingeup_kamera", ["dan": "angyeong_jang_eopseum"])
+                self.angyeongKkeugi()
+                self.angyeongAnSseum = true
+                self.kameraKyeogi(0)
+            }
+        }
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    private func angyeongKkeugi() {
+        #if META_ANGYEONG
+        guard angyeongCap != nil else { return }
+        angyeongCap = nil
+        MainActor.assumeIsolated { MetaNun.shared.tonghwaKkeugi() }
+        #endif
     }
 
     /// 통화가 이어진 뒤 실제로 나간 영상 장 수·크기를 기록에 남김(받는 쪽 자봉 앱도 받은 장 수를 남김)
