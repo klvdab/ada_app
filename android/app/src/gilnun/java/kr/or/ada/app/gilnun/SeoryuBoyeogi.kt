@@ -3,7 +3,8 @@ package kr.or.ada.app.gilnun
 // 2.515.0 (261222-A141, 이사장님 12-22 13시 23분 발안·승인 「그래 그렇게 넣도록해야하고」, 13시 31분 「좋아」) — 아이폰 SeoryuBoyeogi.swift 와 같음
 //   ① 「복지카드 보여 줘」·「주민등록증 보여 줘」 — 담아 둔 서류를 화면 가득, 가장 밝게, 화면 꺼짐 없이. 앞뒷면 바꾸기, 닫으면 밝기 되돌림
 //   ② 중요 번호 적어 두기 — 주민등록번호, 복지카드 번호, 결제 카드(이름·번호·유효기간). 키스토어 AES로 잠가 폰 안(백업 밖)에만.
-//      보거나 읽기 전에 지문·얼굴·화면 잠금 확인. 카드 뒷면 세 자리(CVC)와 비밀번호는 받지 않음
+//      보거나 읽기 전에 지문·얼굴·화면 잠금 확인. (13시 51분 이사장님 「할 수는 있게해 줘야 복지지」) 카드 뒷면 세 자리·비밀번호·메모 칸도 둠 —
+//      찾아 들을 때만 쓰고 예매 채우기·보내기·기록 같은 자동 진행에는 절대 넣지 않음. 말로 읽을 때마다 본인 확인
 
 import android.app.Activity
 import android.app.Dialog
@@ -169,10 +170,10 @@ internal object NnSeoryuBoyeogi {
 
 // MARK: 중요 번호
 
-internal class GyeoljeKadeu(var ireum: String = "", var beonho: String = "", var yuhyo: String = "")
+internal class GyeoljeKadeu(var ireum: String = "", var beonho: String = "", var yuhyo: String = "", var cvc: String = "", var bimil: String = "", var memo: String = "")
 
 internal object NnJungyo {
-    val jeokgi = listOf("jumin" to "주민등록번호", "bokji" to "복지카드 번호 (장애인 등록번호)")
+    val jeokgi = listOf("jumin" to "주민등록번호", "bokji" to "복지카드 번호 (장애인 등록번호)", "memo" to "그 밖에 적어 둘 것 (회원증 번호, 비밀 메모 등)")
     private const val IREUM = "gilnun_seoryu_jungyo"
 
     private fun pail(c: Context) = File(NnSeoryuham.got(c), "jungyo.bin")
@@ -216,14 +217,15 @@ internal object NnJungyo {
 
     fun kadeu(c: Context): List<GyeoljeKadeu> {
         val a = ilgi(c).optJSONArray("kadeu") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { GyeoljeKadeu(it.optString("ireum"), it.optString("beonho"), it.optString("yuhyo")) } }
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { GyeoljeKadeu(it.optString("ireum"), it.optString("beonho"), it.optString("yuhyo"), it.optString("cvc"), it.optString("bimil"), it.optString("memo")) } }
     }
 
     fun damgi(c: Context, beon: Map<String, String>, kd: List<GyeoljeKadeu>): Boolean {
         val o = JSONObject()
         for ((k, v) in beon) o.put(k, v)
         val a = JSONArray()
-        for (x in kd) if (x.ireum.isNotBlank() || x.beonho.isNotBlank()) a.put(JSONObject().put("ireum", x.ireum.trim()).put("beonho", x.beonho.trim()).put("yuhyo", x.yuhyo.trim()))
+        for (x in kd) if (x.ireum.isNotBlank() || x.beonho.isNotBlank()) a.put(JSONObject().put("ireum", x.ireum.trim()).put("beonho", x.beonho.trim()).put("yuhyo", x.yuhyo.trim())
+            .put("cvc", x.cvc.trim()).put("bimil", x.bimil.trim()).put("memo", x.memo.trim()))
         o.put("kadeu", a)
         return sseugi(c, o)
     }
@@ -271,7 +273,7 @@ internal object NnJungyo {
 
 /** 말로 부르기 — 맡았으면 true (아이폰 MalHagi.seoryuChuri 와 같음) */
 internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit): Boolean {
-    val z = z0.replace(" ", "")
+    val z = z0.replace(" ", "").lowercase()
     val b = NnSeoryuBoyeogi
     if (b.itda && z.length <= 12) {
         if (z.contains("뒷면") || z.contains("뒤집") || z.contains("뒤쪽")) {
@@ -289,18 +291,42 @@ internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit)
         val k = when {
             z.contains("주민등록번호") || z.contains("주민번호") -> "jumin"
             (z.contains("복지카드") || z.contains("장애인등록")) && z.contains("번호") -> "bokji"
+            (z.contains("메모") || z.contains("적어둔것") || z.contains("적어놓은것")) && !z.contains("카드") -> "memo"
             else -> null
         }
         if (k != null) {
-            val nm = if (k == "jumin") "주민등록번호" else "복지카드 번호"
+            val nm = if (k == "jumin") "주민등록번호" else if (k == "bokji") "복지카드 번호" else "적어 두신 메모"
             val v = NnJungyo.eun(c, k)
             if (v.isEmpty()) { dap("${nm}가 적혀 있지 않습니다. 설정의 내 서류 보관함, 중요 번호 적어 두기에 적어 주십시오.", false); return true }
             if (a == null) { dap("길눈 화면을 연 뒤 다시 말씀해 주십시오. 확인을 거쳐야 읽어 드립니다.", false); return true }
             NnJungyo.hwagin(a, "${nm}를 읽으려면 확인이 필요합니다.") { ok ->
                 if (!ok) { dap("확인되지 않아 읽지 않았습니다.", false); return@hwagin }
                 Girok.namgi("jungyo_beonho_ilgi", mapOf("jong" to k, "jeonbu" to if (jeonbuMal) "1" else "0"))
-                if (jeonbuMal) dap("${nm}는 ${NnJungyo.jeonbu(k, v)}입니다.", false)
+                if (k == "memo") dap("${nm}는 ${v}입니다.", false)
+                else if (jeonbuMal) dap("${nm}는 ${NnJungyo.jeonbu(k, v)}입니다.", false)
                 else dap("$nm 뒤 네 자리는 ${NnJungyo.dwiNe(v)}입니다. 전부 들으시려면 $nm 전부 읽어 줘라고 하십시오.", false)
+            }
+            return true
+        }
+        // 뒷면 세 자리·비밀번호·카드 메모 — 찾아 들으실 때만. 읽을 때마다 본인 확인
+        val cvcMal = listOf("cvc", "씨브이씨", "시브이시", "뒷면세자리", "뒤세자리", "뒷자리세개", "보안코드").any { z.contains(it) }
+        val bimilMal = z.contains("카드") && z.contains("비밀번호")
+        val memoMal = z.contains("카드") && z.contains("메모")
+        if (cvcMal || bimilMal || memoMal) {
+            val kd = NnJungyo.kadeu(c)
+            val goreun = kd.filter { it.ireum.isNotEmpty() && z.contains(it.ireum.replace(" ", "").lowercase()) }
+            val dae = goreun.ifEmpty { kd }
+            val mok = if (cvcMal) "뒷면 세 자리" else if (bimilMal) "비밀번호" else "메모"
+            val gap = { x: GyeoljeKadeu -> if (cvcMal) x.cvc else if (bimilMal) x.bimil else x.memo }
+            val it2 = dae.filter { gap(it).isNotEmpty() }
+            if (it2.isEmpty()) { dap("적어 두신 카드 ${mok}가 없습니다. 설정의 내 서류 보관함, 중요 번호 적어 두기에 적어 주십시오.", false); return true }
+            if (it2.size > 1) { dap("카드 ${mok}가 ${it2.size}장에 적혀 있습니다. " + it2.joinToString(", ") { it.ireum.ifEmpty { "이름 없는 카드" } } + ". 신한카드 $mok 알려 줘처럼 카드 이름을 함께 말씀해 주십시오.", false); return true }
+            if (a == null) { dap("길눈 화면을 연 뒤 다시 말씀해 주십시오. 확인을 거쳐야 읽어 드립니다.", false); return true }
+            NnJungyo.hwagin(a, "카드 ${mok}를 읽으려면 확인이 필요합니다.") { ok ->
+                if (!ok) { dap("확인되지 않아 읽지 않았습니다.", false); return@hwagin }
+                Girok.namgi("jungyo_kadeu_bimil_ilgi", mapOf("mok" to if (cvcMal) "cvc" else if (bimilMal) "bimil" else "memo"))   // 값은 남기지 않음
+                val x = it2[0]; val nm = x.ireum.ifEmpty { "카드" }
+                dap("$nm ${mok}는 ${if (memoMal) x.memo else NnJungyo.sutjaIlkgi(gap(x))}입니다.", false)
             }
             return true
         }
@@ -375,7 +401,7 @@ internal class JungyoKan {
     fun geurigi(t: GilnunActivity, hw: Hwamyeon) {
         nnPyeolchigi(t, "중요 번호 적어 두기 펼치기 — 주민등록번호, 복지카드 번호, 결제 카드", "중요 번호 적어 두기 접기", pyeol) { pyeol = !pyeol; if (!pyeol) jamgeum() }
         if (!pyeol) return
-        t.geul("이 폰 안에 잠가서만 담깁니다. 서버로 올라가지 않고 폰 백업에도 들어가지 않습니다. 보거나 읽으려면 지문, 얼굴, 화면 잠금 가운데 하나로 확인합니다. 카드 뒷면 세 자리와 카드 비밀번호는 적지 마십시오.")
+        t.geul("이 폰 안에 잠가서만 담깁니다. 서버로 올라가지 않고 폰 백업에도 들어가지 않습니다. 보거나 읽으려면 지문, 얼굴, 화면 잠금 가운데 하나로 확인합니다. 카드 뒷면 세 자리와 비밀번호는 찾아 들으실 때만 쓰고, 예매 채우기나 보내기에는 절대 쓰지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.")
         if (!yeollim) {
             t.danchu("지문이나 화면 잠금으로 열기") {
                 NnJungyo.hwagin(t, "중요 번호를 보려면 확인이 필요합니다.") { ok ->
@@ -390,12 +416,15 @@ internal class JungyoKan {
             }
             return
         }
-        for ((k, nm) in NnJungyo.jeokgi) nnKan(t, nm, beon[k] ?: "", sutja = true) { beon[k] = it }
+        for ((k, nm) in NnJungyo.jeokgi) nnKan(t, nm, beon[k] ?: "", sutja = k != "memo", yeoreoJul = k == "memo") { beon[k] = it }
         nnMeori(t, "결제 카드")
         kadeu.forEachIndexed { i, x ->
             nnKan(t, "카드 ${i + 1} 이름 (예: 신한카드)", x.ireum) { x.ireum = it }
             nnKan(t, "카드 ${i + 1} 번호", x.beonho, sutja = true) { x.beonho = it }
             nnKan(t, "카드 ${i + 1} 유효기간 (월 두 자리, 년 두 자리)", x.yuhyo, sutja = true) { x.yuhyo = it }
+            nnKan(t, "카드 ${i + 1} 뒷면 세 자리 (CVC)", x.cvc, sutja = true) { x.cvc = it }
+            nnKan(t, "카드 ${i + 1} 비밀번호", x.bimil, sutja = true) { x.bimil = it }
+            nnKan(t, "카드 ${i + 1} 메모", x.memo) { x.memo = it }
         }
         if (kadeu.size < 6) t.danchu("카드 칸 하나 더") { kadeu.add(GyeoljeKadeu()); t.dasiGeurigi() }
         t.danchu("중요 번호 담기") {

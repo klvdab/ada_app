@@ -1,7 +1,8 @@
 // 2.515.0 빌드 5 (261222-I141, 이사장님 12-22 13시 23분 승인 「그래 그렇게 넣도록해야하고」·13시 31분 「좋아」)
 //   ① 「복지카드 보여 줘」·「주민등록증 보여 줘」처럼 말로 부르면 담아 둔 서류를 화면 가득, 가장 밝게 띄움 — 남에게 보여 줄 때
 //   ② 중요 번호 적어 두기 — 주민등록번호, 복지카드 번호, 결제 카드(카드 이름·번호·유효기간). 키체인(폰 안)에만, 얼굴 인식이나 폰 암호를 거쳐야 보고 읽음
-//      카드 뒷면 세 자리(CVC)와 비밀번호는 받지 않음
+//      (13시 51분 이사장님 「책임을 질 수는 없지만 할 수는 있게해 줘야 복지지」) 카드 뒷면 세 자리·비밀번호·메모 칸도 둠 —
+//      이용자가 찾아 들을 때만 쓰고, 예매 채우기·보내기·기록 같은 자동 진행에는 절대 넣지 않음. 말로 읽을 때마다 본인 확인
 import SwiftUI
 import LocalAuthentication
 import MessageUI
@@ -150,10 +151,24 @@ struct GyeoljeKadeu: Codable, Equatable {
     var ireum: String = ""    // 신한카드 등
     var beonho: String = ""
     var yuhyo: String = ""    // 유효기간 월/년
+    var cvc: String = ""      // 뒷면 세 자리 — 찾아 듣기만
+    var bimil: String = ""    // 카드 비밀번호 — 찾아 듣기만
+    var memo: String = ""
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        ireum = try c.decodeIfPresent(String.self, forKey: .ireum) ?? ""
+        beonho = try c.decodeIfPresent(String.self, forKey: .beonho) ?? ""
+        yuhyo = try c.decodeIfPresent(String.self, forKey: .yuhyo) ?? ""
+        cvc = try c.decodeIfPresent(String.self, forKey: .cvc) ?? ""
+        bimil = try c.decodeIfPresent(String.self, forKey: .bimil) ?? ""
+        memo = try c.decodeIfPresent(String.self, forKey: .memo) ?? ""
+    }
 }
 
 enum JungyoBeonho {
-    static let jeokgi: [(String, String)] = [("jumin", "주민등록번호"), ("bokji", "복지카드 번호 (장애인 등록번호)")]
+    static let jeokgi: [(String, String)] = [("jumin", "주민등록번호"), ("bokji", "복지카드 번호 (장애인 등록번호)"),
+                                            ("memo", "그 밖에 적어 둘 것 (회원증 번호, 비밀 메모 등)")]
     static func eun(_ k: String) -> String { Yeolsoe.ilgi("seoryu_beonho_" + k) ?? "" }
     static func jeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("seoryu_beonho_" + k, v) }
 
@@ -199,7 +214,7 @@ struct JungyoBeonhoKan: View {
     var body: some View {
         DisclosureGroup("중요 번호 적어 두기 펼치기 — 주민등록번호, 복지카드 번호, 결제 카드") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("이 폰 안 금고에만 담깁니다. 서버로 올라가지 않고 백업에도 들어가지 않습니다. 보거나 읽으려면 얼굴 인식이나 폰 암호를 거칩니다. 카드 뒷면 세 자리와 카드 비밀번호는 적지 마십시오.").font(.body)
+                Text("이 폰 안 금고에만 담깁니다. 서버로 올라가지 않고 백업에도 들어가지 않습니다. 보거나 읽으려면 얼굴 인식이나 폰 암호를 거칩니다. 카드 뒷면 세 자리와 비밀번호는 찾아 들으실 때만 쓰고, 예매 채우기나 보내기에는 절대 쓰지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.").font(.body)
                 if !yeollim {
                     Button("얼굴 인식이나 폰 암호로 열기") {
                         JungyoBeonho.hwagin("중요 번호를 보려면 확인이 필요합니다.") { ok in
@@ -216,7 +231,7 @@ struct JungyoBeonhoKan: View {
                 } else {
                     ForEach(JungyoBeonho.jeokgi, id: \.0) { x in
                         TextField(x.1, text: Binding(get: { beon[x.0] ?? "" }, set: { beon[x.0] = $0 }))
-                            .textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numbersAndPunctuation)
+                            .textFieldStyle(.roundedBorder).font(.title3).keyboardType(x.0 == "memo" ? .default : .numbersAndPunctuation)
                     }
                     Text("결제 카드").font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
                     ForEach(kadeu.indices, id: \.self) { i in
@@ -224,6 +239,9 @@ struct JungyoBeonhoKan: View {
                         TextField("카드 \(i + 1) 이름 (예: 신한카드)", text: $kadeu[i].ireum).textFieldStyle(.roundedBorder).font(.title3)
                         TextField("카드 \(i + 1) 번호", text: $kadeu[i].beonho).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numberPad)
                         TextField("카드 \(i + 1) 유효기간 (월 두 자리, 년 두 자리)", text: $kadeu[i].yuhyo).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numberPad)
+                        TextField("카드 \(i + 1) 뒷면 세 자리 (CVC)", text: $kadeu[i].cvc).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numberPad)
+                        TextField("카드 \(i + 1) 비밀번호", text: $kadeu[i].bimil).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numberPad)
+                        TextField("카드 \(i + 1) 메모", text: $kadeu[i].memo).textFieldStyle(.roundedBorder).font(.title3)
                     }
                     if kadeu.count < 6 {
                         Button("카드 칸 하나 더") { kadeu.append(GyeoljeKadeu()) }.buttonStyle(KeunDanchu())
@@ -249,7 +267,7 @@ struct JungyoBeonhoKan: View {
 extension MalHagi {
     /// 서류 보여 주기·중요 번호 읽기. 맡았으면 true
     static func seoryuChuri(_ t: String, _ z0: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
-        let z = z0.replacingOccurrences(of: " ", with: "")
+        let z = z0.replacingOccurrences(of: " ", with: "").lowercased()
         let b = SeoryuBoyeogi.shared
         // 크게 띄운 동안 — 뒷면·앞면·닫기
         if let j = b.jul, z.count <= 12 {
@@ -269,15 +287,38 @@ extension MalHagi {
             var k: String? = nil
             if z.contains("주민등록번호") || z.contains("주민번호") { k = "jumin" }
             else if (z.contains("복지카드") || z.contains("장애인등록")) && z.contains("번호") { k = "bokji" }
+            if k == nil, (z.contains("메모") || z.contains("적어둔것") || z.contains("적어놓은것")) && !z.contains("카드") { k = "memo" }
             if let k = k {
                 let v = JungyoBeonho.eun(k)
-                let nm = k == "jumin" ? "주민등록번호" : "복지카드 번호"
+                let nm = k == "jumin" ? "주민등록번호" : (k == "bokji" ? "복지카드 번호" : "적어 두신 메모")
                 if v.isEmpty { dap("\(nm)가 적혀 있지 않습니다. 설정의 내 서류 보관함, 중요 번호 적어 두기에 적어 주십시오.", false); return true }
                 JungyoBeonho.hwagin("\(nm)를 읽으려면 확인이 필요합니다.") { ok in
                     guard ok else { dap("확인되지 않아 읽지 않았습니다.", false); return }
                     Girok.shared.namgi("jungyo_beonho_ilgi", ["jong": k, "jeonbu": jeonbuMal ? "1" : "0"])
-                    if jeonbuMal { dap("\(nm)는 \(JungyoBeonho.jeonbu(k, v))입니다.", false) }
+                    if k == "memo" { dap("\(nm)는 \(v)입니다.", false) }
+                    else if jeonbuMal { dap("\(nm)는 \(JungyoBeonho.jeonbu(k, v))입니다.", false) }
                     else { dap("\(nm) 뒤 네 자리는 \(JungyoBeonho.dwiNe(v))입니다. 전부 들으시려면 \(nm) 전부 읽어 줘라고 하십시오.", false) }
+                }
+                return true
+            }
+            // 뒷면 세 자리·비밀번호·카드 메모 — 찾아 들으실 때만. 읽을 때마다 본인 확인
+            let cvcMal = z.contains("cvc") || z.contains("씨브이씨") || z.contains("시브이시") || z.contains("뒷면세자리") || z.contains("뒤세자리") || z.contains("뒷자리세개") || z.contains("보안코드")
+            let bimilMal = z.contains("카드") && z.contains("비밀번호")
+            let memoMal = z.contains("카드") && z.contains("메모")
+            if cvcMal || bimilMal || memoMal {
+                let a = JungyoBeonho.kadeu
+                let goreun = a.filter { !$0.ireum.isEmpty && z.contains($0.ireum.replacingOccurrences(of: " ", with: "")) }
+                let dae = goreun.isEmpty ? a : goreun
+                let mok = cvcMal ? "뒷면 세 자리" : (bimilMal ? "비밀번호" : "메모")
+                let gap: (GyeoljeKadeu) -> String = { cvcMal ? $0.cvc : (bimilMal ? $0.bimil : $0.memo) }
+                let it = dae.filter { !gap($0).isEmpty }
+                if it.isEmpty { dap("적어 두신 카드 \(mok)가 없습니다. 설정의 내 서류 보관함, 중요 번호 적어 두기에 적어 주십시오.", false); return true }
+                if it.count > 1 { dap("카드 \(mok)가 \(it.count)장에 적혀 있습니다. " + it.map { $0.ireum.isEmpty ? "이름 없는 카드" : $0.ireum }.joined(separator: ", ") + ". 신한카드 \(mok) 알려 줘처럼 카드 이름을 함께 말씀해 주십시오.", false); return true }
+                JungyoBeonho.hwagin("카드 \(mok)를 읽으려면 확인이 필요합니다.") { ok in
+                    guard ok else { dap("확인되지 않아 읽지 않았습니다.", false); return }
+                    Girok.shared.namgi("jungyo_kadeu_bimil_ilgi", ["mok": cvcMal ? "cvc" : (bimilMal ? "bimil" : "memo")])   // 값은 남기지 않음
+                    let c = it[0], nm = c.ireum.isEmpty ? "카드" : c.ireum
+                    dap("\(nm) \(mok)는 \(memoMal ? c.memo : JungyoBeonho.sutjaIlkgi(gap(c)))입니다.", false)
                 }
                 return true
             }
