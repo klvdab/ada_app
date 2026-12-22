@@ -1,0 +1,6 @@
+길눈 부름말 감지기 기르기 (2.515.0 빌드 5, 261222 대클)
+1. 폰 「부름말 녹음」에서 보낸 zip 을 한 폴더에 풂
+2. python3 gireugi.py <폴더> --nae gamji.json   (torch 필요, 2코어에서 약 6분)
+3. 끝에 시험 결과가 나옴 — 빠르기(말 끝 → 알아들음 밀리초), 못 알아들음, 다른 말에 잘못 부름
+4. gamji.json 을 길눈(Gilnun/BureumGamji.json)에 넣음 — 폰 셈은 teukjing.py 와 한 줄 한 줄 같아야 함
+gajja_nokeum.py 는 틀 시험용 가짜 녹음(사람 목소리 아님)
