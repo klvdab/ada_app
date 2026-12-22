@@ -31,6 +31,10 @@ targets:
         product: MWDATCamera
       - package: MetaWearablesDAT
         product: MWDATMockDevice
+      - package: MetaWearablesDAT   # 2.515.0 빌드 5 (이사장님 261222 승인) 안경 단추(시험 기능)
+        product: MWDATInputs
+      - package: MetaWearablesDAT   # 2.515.0 빌드 5 안경 머리 방향(시험 기능)
+        product: MWDATMotion
     deploymentTarget: "17.2"   # 2.515.0 메타 안경 도구가 iOS 17.2 이상(지금 길눈 이용 아이폰은 모두 iOS 18 이상 — 261221 사용 기록으로 확인)
     info:
       path: Gilnun/Info.plist

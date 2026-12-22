@@ -1135,7 +1135,12 @@ final class JeomEngine: ObservableObject {
             mal(bm, .gyeonggo)
             Girok.shared.namgi("jeom_barojapgi", ["m": String(bm.prefix(40)), "jin": Int(t.jari), "pok": Int(t.pok)])
         }
-        if ttaraGak.utf8.count < 600 { ttaraGak += "\(Int(gk))" + (jase ? "! " : " ") }
+        // 2.515.0 빌드 5 메타 안경을 쓰셨으면 안경 머리 방향도 함께 남김(「폰각/머리각」) — 실제 걸음으로 둘을 견주어 점지도 걷기에 쓸 방법을 정함
+        var meori = ""
+        #if META_ANGYEONG
+        if let m = MetaNun.meoriGori.jigeum { meori = "/\(Int(m))" }
+        #endif
+        if ttaraGak.utf8.count < (meori.isEmpty ? 600 : 1200) { ttaraGak += "\(Int(gk))" + meori + (jase ? "! " : " ") }
         bangGijun = -t.eogeut
         S.yeop = 0; S.jumeoni = false; S.dolrim = 0; S.gyeol = "baro"; S.gamyeon = true; S.sinho = now
         guard t.geonneun else { return }   // 출발 자리에서 서성이시는 동안

@@ -12,6 +12,8 @@ import CoreImage
 import MWDATCore
 import MWDATCamera
 import MWDATMockDevice
+import MWDATInputs
+import MWDATMotion
 
 @MainActor
 final class MetaNun: ObservableObject, NunBakkat {
@@ -44,6 +46,14 @@ final class MetaNun: ObservableObject, NunBakkat {
     private var nunSseum = false
     private var tonghwaSilpae: (() -> Void)?
     nonisolated static let tonghwaGori = TonghwaGori()
+    /// 2.515.0 빌드 5 (이사장님 261222 승인, 시험 기능 — 개발자 모드 폰에서만) 안경 단추와 머리 방향
+    private var inputs: Inputs?
+    private var inputTask: Task<Void, Never>?
+    private var motion: Motion?
+    private var motionTask: Task<Void, Never>?
+    private let danchuTok = ListenerTokenBag()
+    /// 안경이 본 머리 방향(도, 위에서 내려다볼 때 오른쪽 +) — 점지도 걷기 기록에 함께 남겨 폰 방향과 견줌
+    nonisolated static let meoriGori = MeoriGori()
     /// 안경 연결이 켜지거나 꺼질 때(통화가 카메라를 바꾸게)
     nonisolated static let bakkwimAllim = Notification.Name("gilnun.metaNun.bakkwim")
 
@@ -310,6 +320,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     private func sessionBakkwim(_ st: DeviceSessionState) {
         guard !kkeuneunJung else { return }
         if st == .started && camera == nil {
+            if let s = session { danchuDalgi(s); meoriDalgi(s) }
             Task { await self.kameraSijak() }
         } else if st == .stopped && boneunJung {
             mal("안경과 끊어졌습니다. 폰 카메라로 돌아옵니다.")
@@ -402,6 +413,14 @@ final class MetaNun: ObservableObject, NunBakkat {
     private func dakki() {
         kkeuneunJung = true
         sessionBeon += 1
+        inputTask?.cancel(); inputTask = nil
+        motionTask?.cancel(); motionTask = nil
+        danchuTok.clear()
+        motion?.stop()
+        if inputs != nil { try? session?.removeInputs() }
+        if motion != nil { try? session?.removeMotion() }
+        inputs = nil; motion = nil
+        MetaNun.meoriGori.noki(nil)
         streamTok.clear()
         camera?.stop(); camera = nil
         session?.stop()
@@ -414,6 +433,78 @@ final class MetaNun: ObservableObject, NunBakkat {
     }
 
     private func mal(_ t: String) { SoriEngine.shared.kkokMal(t) }
+
+    // MARK: 2.515.0 빌드 5 안경 단추 — 찍기 단추 짧게: 보이는 거 읽기, 두 번: 지금 어디, 길게: 영상통화(현장영상해설사)
+
+    private func danchuDalgi(_ s: DeviceSession) {
+        guard inputs == nil else { return }
+        do {
+            // 옆면 두드리기는 메타가 카메라 멈춤·다시 보기로 쓰므로 받지 않고, 찍기 단추와 동작 단추만 받음
+            guard let i = try s.addInputs(configuration: InputsConfiguration(sources: [.captureButton, .actionButton], consumeBack: false)) else {
+                Girok.shared.namgi("meta", ["danchu": "eopseum"]); return
+            }
+            inputs = i
+            i.errorPublisher.listen { e in Task { @MainActor in Girok.shared.namgi("meta", ["danchu_oryu": "\(e)"]) } }.store(in: danchuTok)
+            let ev = i.events
+            inputTask = Task { @MainActor [weak self] in
+                for await e in ev { self?.danchuBatgi(e) }
+            }
+            Girok.shared.namgi("meta", ["danchu": "dalm"])
+        } catch {
+            // 시험 기능 허락이 없는 폰(일반 출시판)에서는 조용히 넘어감
+            Girok.shared.namgi("meta", ["danchu_oryu": "\(error)"])
+        }
+    }
+
+    private func danchuBatgi(_ e: InputEvent) {
+        var mal: String?
+        switch e {
+        case .capture(let p, _, _):
+            switch p {
+            case .shortPress: mal = "보이는 거 읽어 줘"
+            case .doublePress: mal = "지금 여기 어디야"
+            case .hold: mal = "영상통화 해 줘"
+            }
+        case .button(_, _, _): mal = "보이는 거 읽어 줘"
+        default: break
+        }
+        Girok.shared.namgi("meta", ["danchu_nurum": String("\(e)".prefix(40))])
+        guard let m = mal else { return }
+        SoriEngine.shared.sori(.deutgi)
+        MalHagi.shared.bakkatCheori(m) { _ in }
+    }
+
+    // MARK: 2.515.0 빌드 5 머리 방향 — 우선 기록에 남겨 폰 방향과 견주고(실제 걸음으로 맞춘 뒤 점지도 걷기에 씀)
+
+    private func meoriDalgi(_ s: DeviceSession) {
+        guard motion == nil else { return }
+        do {
+            guard let m = try s.addMotion(configuration: MotionConfiguration(samplingRate: .hz10)) else {
+                Girok.shared.namgi("meta", ["meori": "eopseum"]); return
+            }
+            motion = m
+            m.errorPublisher.listen { e in Task { @MainActor in Girok.shared.namgi("meta", ["meori_oryu": "\(e)"]) } }.store(in: danchuTok)
+            let smp = m.samples
+            motionTask = Task.detached(priority: .utility) {
+                var cheot = true
+                for await x in smp {
+                    guard x.source == .glasses, let q = x.orientation else { continue }
+                    let (w, qx, qy, qz) = (Double(q.w), Double(q.x), Double(q.y), Double(q.z))
+                    let yaw = atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)) * 180 / .pi
+                    MetaNun.meoriGori.noki(-yaw)
+                    if cheot {
+                        cheot = false
+                        let r = "\(Int(w * 100)),\(Int(qx * 100)),\(Int(qy * 100)),\(Int(qz * 100))"
+                        Task { @MainActor in Girok.shared.namgi("meta", ["meori_cheot": r, "yaw": Int(yaw)]) }
+                    }
+                }
+            }
+            m.start()
+            Girok.shared.namgi("meta", ["meori": "dalm"])
+        } catch {
+            Girok.shared.namgi("meta", ["meori_oryu": "\(error)"])
+        }
+    }
 
     /// 2.515.0 빌드 5 — 안경이 지금 어떤지 한 번에
     func sangtaeMal() -> String {
@@ -428,6 +519,7 @@ final class MetaNun: ObservableObject, NunBakkat {
         if ds.isEmpty { m.append("짝지어진 메타 안경이 보이지 않습니다.") }
         else if ds.contains(where: { $0.linkState == .connected && $0.donState == .donned }) { m.append("안경이 폰과 이어져 있고, 쓰고 계십니다.") }
         else if ds.contains(where: { $0.linkState == .connected }) { m.append("안경이 폰과 이어져 있지만, 쓰고 계시지 않거나 다리가 접혀 있습니다.") }
+        if let b = ds.first(where: { $0.linkState == .connected })?.batteryLevel { m.append("안경 전지는 \(b)퍼센트 남았습니다.") }
         else { m.append("안경이 폰과 이어져 있지 않습니다. 안경을 켜서 써 주십시오.") }
         if boneunJung { m.append((mouiJung ? "모의 안경" : "안경") + " 카메라로 보고 있습니다.") }
         else if kkiwojim { m.append("안경 카메라를 켜는 중입니다.") }
@@ -500,5 +592,14 @@ final class TonghwaGori: @unchecked Sendable {
     var itda: Bool { jamgeum.lock(); defer { jamgeum.unlock() }; return batgi != nil }
     func noki(_ b: ((CVPixelBuffer) -> Void)?) { jamgeum.lock(); batgi = b; jamgeum.unlock() }
     func bonaegi(_ pb: CVPixelBuffer) { jamgeum.lock(); let b = batgi; jamgeum.unlock(); b?(pb) }
+}
+/// 안경 머리 방향을 다른 줄(점지도 걷기)에서 읽게 하는 자리
+final class MeoriGori: @unchecked Sendable {
+    private let jamgeum = NSLock()
+    private var gak: Double?
+    private var ttae = Date.distantPast
+    func noki(_ g: Double?) { jamgeum.lock(); gak = g; ttae = Date(); jamgeum.unlock() }
+    /// 2초 안의 값만
+    var jigeum: Double? { jamgeum.lock(); defer { jamgeum.unlock() }; return Date().timeIntervalSince(ttae) < 2 ? gak : nil }
 }
 #endif
