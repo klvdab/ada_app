@@ -17,7 +17,7 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, NAERIM, BUJEO0, BUJEO1, BUJEO2, BUJEO3, BUJEO4 }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
+enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, TTINGTTING, TTAENGTTAENG, NAERIM, BUJEO0, BUJEO1, BUJEO2, BUJEO3, BUJEO4 }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
 
 object Eum {
     private const val SR = 22050
@@ -41,6 +41,9 @@ object Eum {
         EumJong.DORAOM -> listOf(880.0 to 0.08, 0.0 to 0.04, 1320.0 to 0.1)
         EumJong.DINGDONG -> listOf(1318.5 to 0.14, 0.0 to 0.03, 1046.5 to 0.3)
         EumJong.TTAENG -> listOf(1320.0 to 0.2)
+        // 2.515.0 (이사장님 12-22 14시 20분) 점지도에서 9시 쪽으로 비켜나면 띵띵(높고 짧은 두 소리), 3시 쪽으로 비켜나면 땡땡(낮은 두 소리) — 아이폰과 같은 값
+        EumJong.TTINGTTING -> listOf(1568.0 to 0.07, 0.0 to 0.06, 1568.0 to 0.07)
+        EumJong.TTAENGTTAENG -> listOf(784.0 to 0.1, 0.0 to 0.06, 784.0 to 0.1)
         EumJong.NAERIM -> listOf(880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.15, 0.0 to 0.12, 880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.25)   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(아이폰 naerimAllam 과 같은 값)
     }
 

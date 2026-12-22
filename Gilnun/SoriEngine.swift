@@ -25,6 +25,8 @@ enum SoriJong: Equatable {
     case bikyeo    // 반 걸음 비켜남 — 가운데 소리
     case beoseo    // 한 걸음 벗어남 — 낮은 두 소리
     case doraom    // 점지도 위로 돌아옴 — 오르는 두 소리
+    case ttingTting    // 2.515.0 (이사장님 12-22 14시 20분) 점지도에서 9시 쪽으로 비켜남 — 높고 짧은 두 소리
+    case ttaengTtaeng  // 2.515.0 점지도에서 3시 쪽으로 비켜남 — 낮은 두 소리
     // 2.504.0 (261213-I110, 이사장님 12-13 15시 4분 「1」) 비행기 빈자리 찾기 진행 음향 — 항공사 하나 끝날 때마다 한 단계 높게, 늦으면 같은 음을 1초마다
     case josaDan(Int)  // 0~7 단계(도·레·미·파·솔·라·시·높은 도)
     case josaKkeut     // 다 찾음 — 오르는 세 음
@@ -774,6 +776,8 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         case .bikyeo: data = SoriEngine.wav([(700, 0.12)]); gil = 0.15
         case .beoseo: data = SoriEngine.wav([(330, 0.2), (0, 0.07), (247, 0.26)]); gil = 0.55
         case .doraom: data = SoriEngine.wav([(880, 0.08), (0, 0.04), (1320, 0.1)]); gil = 0.25
+        case .ttingTting: data = SoriEngine.wav([(1568, 0.07), (0, 0.06), (1568, 0.07)]); gil = 0.22
+        case .ttaengTtaeng: data = SoriEngine.wav([(784, 0.1), (0, 0.06), (784, 0.1)]); gil = 0.28
         case .josaDan(let d):
             let gyeong: [Double] = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5]
             data = SoriEngine.wav([(gyeong[max(0, min(7, d))], 0.12)]); gil = 0.15
@@ -785,7 +789,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             var buj = false; if case .bujeo = j { buj = true }
             if self.myeongryeongDeutneunJung && !buj && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong && j != .naerimAllam { return }
             // 2.12.0 짧은 확신음은 하이 길눈 듣기를 닫지 않고, 듣는 중이면 소리 자리도 건드리지 않음
-            var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin)
+            var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin || j == .ttingTting || j == .ttaengTtaeng)
             // 2.504.0 (261213-I117, 이사장님 20시 48분 「지금의 음향소리 볼륨을 반으로」) 찾기·기다림 음은 다른 소리의 절반(0.8 → 0.4)
             var jjalbeunBol: Float = 0.8
             if case .josaDan = j { jjalbeunBol = 0.4 }

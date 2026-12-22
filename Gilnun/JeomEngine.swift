@@ -943,6 +943,11 @@ final class JeomEngine: ObservableObject {
         }
         tikT = now
         garikiAllim(now)
+        // 2.515.0 (이사장님 12-22 14시 20분) 점지도를 따라 걷는 동안 3초에 한 번 — 바르게 가면 고른 비프, 9시 쪽으로 비켜나면 띵띵, 3시 쪽이면 땡땡
+        if let bj = baro, ttara?.geonneun == true, now.timeIntervalSince(S.stepT) < 2.5, !munOn, tagiJung == nil, now.timeIntervalSince(baroSoriT) >= 3 {
+            baroSoriT = now
+            eum(bj.jjok < 0 ? .ttingTting : (bj.jjok > 0 ? .ttaengTtaeng : .jeomOk))
+        }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 시속 15킬로미터 넘게 10초 넘게 움직이는 중(차를 타신 듯)에는 벗어남·확인 어려움 경고를 되풀이하지 않음
         if chaBareum { return }
         // 위성이 6초 넘게 끊기면 걸음으로 점지도 위를 나아감(georeum_iego.js)
@@ -1104,11 +1109,13 @@ final class JeomEngine: ObservableObject {
 
     // MARK: 2.509.0 점지도 따라가기 새 셈 (261219, 12-19 제기동 첫 점검 뒤 이사장님 승인 21시 23분) — 안드로이드와 똑같이 고칠 것
     private var ttara: JeomTtara?
+    private var baro: JeomBarojapgi?   // 2.515.0 (261222 이사장님) 점지도 바로잡기 — 걷던 방향 기준으로 되돌아올 길을 짧게
+    private var baroSoriT = Date.distantPast
     private var ttaraGak = ""   // 걸음마다의 몸 각도(다음 점검 때 그대로 다시 돌려 볼 수 있게 기록에 남김)
 
     /// 걸음 좌표 길에서 s 미터 자리부터 새 셈을 세움
     private func ttaraSeda(_ s: Double, _ bo: Double?) {
-        ttara = nil; ttaraGak = ""
+        ttara = nil; baro = nil; ttaraGak = ""
         guard gil?.georeumJwa == true, pts.count >= 3, nu.count == pts.count, momGak() != nil else { return }
         let la0 = pts[0].lat, lo0 = pts[0].lon, c = cos(la0 * RAD)
         var xs: [Double] = [], ys: [Double] = []
@@ -1116,12 +1123,18 @@ final class JeomEngine: ObservableObject {
         let bp = JeomTtara.bangPyo(nu: nu, x: xs, y: ys)
         guard bp.count >= 10 else { return }
         ttara = JeomTtara(bang: bp, jaenBopok: bo, sijak: s)
+        baro = JeomBarojapgi(bang: bp)
     }
 
     private func ttaraGeorum(_ t: JeomTtara, _ gk: Double, _ now: Date) {
         let jt = MomSensor.shared.jaseT
         let jase = jt > 0 && ProcessInfo.processInfo.systemUptime - jt < 2.5
         t.georeum(gk, jase: jase)
+        // 2.515.0 점지도 바로잡기 — 틀린 경고를 막아 두었던 것을 되돌려, 확실한 것만 짧게(이사장님 12-22 14시 13분)
+        if let bm = baro?.georeum(gk, jase: jase, jari: t.jari, pok: t.pok, dwiro: t.dwiro, bopok: t.bopok, geonneun: t.geonneun, now: now.timeIntervalSince1970 * 1000) {
+            mal(bm, .gyeonggo)
+            Girok.shared.namgi("jeom_barojapgi", ["m": String(bm.prefix(40)), "jin": Int(t.jari), "pok": Int(t.pok)])
+        }
         if ttaraGak.utf8.count < 600 { ttaraGak += "\(Int(gk))" + (jase ? "! " : " ") }
         bangGijun = -t.eogeut
         S.yeop = 0; S.jumeoni = false; S.dolrim = 0; S.gyeol = "baro"; S.gamyeon = true; S.sinho = now
@@ -1129,10 +1142,14 @@ final class JeomEngine: ObservableObject {
         let jeon = S.jin ?? 0, jeonI = idx
         if t.dwiro != dwiro {
             dwiro = t.dwiro; dwiroMalT = now
-            let rest = max(0, (nu.last ?? 0) - t.jari)
-            if dwiro { mal("돌아서셨습니다. 지금은 출발 쪽으로 가고 계십니다. 목적지까지 \(self.georeum(rest))입니다.") }
-            else { mal("다시 목적지 쪽으로 걸으십니다. 목적지까지 \(self.georeum(rest))입니다.") }
-            Girok.shared.namgi("jeom_dwiro", ["on": dwiro, "jin": Int(t.jari)])
+            if now.timeIntervalSince1970 * 1000 < (baro?.dwiroSwimKkaji ?? 0) {   // 지나친 꺾는 곳으로 돌아가시는 동안은 「돌아서셨습니다」를 하지 않음
+                Girok.shared.namgi("jeom_dwiro", ["on": dwiro, "jin": Int(t.jari), "swim": true])
+            } else {
+                let rest = max(0, (nu.last ?? 0) - t.jari)
+                if dwiro { mal("돌아서셨습니다. 지금은 출발 쪽으로 가고 계십니다. 목적지까지 \(self.georeum(rest))입니다.") }
+                else { mal("다시 목적지 쪽으로 걸으십니다. 목적지까지 \(self.georeum(rest))입니다.") }
+                Girok.shared.namgi("jeom_dwiro", ["on": dwiro, "jin": Int(t.jari)])
+            }
         }
         var nj = t.jari
         if !dwiro && nj < jeon && jeon - nj < 8 { nj = jeon }   // 조금 뒤로 고쳐지는 것은 그 자리에서 기다림(앞뒤로 오가며 말하지 않게)
@@ -1389,6 +1406,7 @@ final class JeomEngine: ObservableObject {
         pyo[n].said = true; pyo[n].near = true; pyo[n].said30 = true
         if nm == "엘리베이터 내림" || nm == "에스컬레이터 내림" { rideTaT = nil; rideBalSu = 0; rideMeom = false }
         ttara?.yeogi(s)   // 2.509.0
+        baro?.saero()
         idx = k; S.jin = s; S.yeop = 0; S.gyeolgwa = []; hdJul = []; majchumSu = 0; S.dallaSu = 0; S.majaSu = 0
         S.kijun = nil; S.malKijun = nil; dolgiMok = nil
         if S.gyeol == "beoseo" || S.gyeol == "heundeul" { S.gyeol = "" }

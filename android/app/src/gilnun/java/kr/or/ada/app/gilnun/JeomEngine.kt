@@ -1009,6 +1009,12 @@ object JeomEngine {
         }
         tikT = now
         garikiAllim(now)   // 2.5.0
+        // 2.515.0 (이사장님 12-22 14시 20분) 점지도를 따라 걷는 동안 3초에 한 번 — 바르게 가면 고른 비프, 9시 쪽으로 비켜나면 띵띵, 3시 쪽이면 땡땡
+        val bj = baro
+        if (bj != null && ttara?.geonneun == true && now - S.stepT < 2500 && !munOn && tagiJung == null && now - baroSoriT >= 3000) {
+            baroSoriT = now
+            eum(when (bj.jjok) { -1 -> EumJong.TTINGTTING; 1 -> EumJong.TTAENGTTAENG; else -> EumJong.JEOMOK })
+        }
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 시속 15킬로미터 넘게 10초 넘게 움직이는 중(차를 타신 듯)에는 벗어남·확인 어려움 경고를 되풀이하지 않음(아이폰과 같음)
         if (chaBareum) return
         jariGirok(now)
@@ -1158,21 +1164,29 @@ object JeomEngine {
 
     // MARK: 2.509.0 점지도 따라가기 새 셈 (261219, 12-19 제기동 첫 점검 뒤 이사장님 승인 21시 23분) — 아이폰과 똑같이 고칠 것
     private var ttara: JeomTtara? = null
+    private var baro: JeomBarojapgi? = null   // 2.515.0 (261222 이사장님) 점지도 바로잡기 — 걷던 방향 기준으로 되돌아올 길을 짧게
+    private var baroSoriT = 0L
     private val ttaraGak = StringBuilder()   // 걸음마다의 몸 각도(다음 점검 때 그대로 다시 돌려 볼 수 있게 기록에 남김)
 
     /** 걸음 좌표 길에서 s 미터 자리부터 새 셈을 세움 */
     private fun ttaraSeda(s: Double, bo: Double?) {
-        ttara = null; ttaraGak.setLength(0)
+        ttara = null; baro = null; ttaraGak.setLength(0)
         if (gil?.georeumJwa != true || pts.size < 3 || nu.size != pts.size || momGak() == null) return
         val la0 = pts[0].lat; val lo0 = pts[0].lon; val c = cos(la0 * RAD)
         val bp = JeomTtara.bangPyo(nu.toList(), pts.map { (it.lon - lo0) * 111320.0 * c }, pts.map { (it.lat - la0) * 111320.0 })
         if (bp.size < 10) return
         ttara = JeomTtara(bp, bo, s)
+        baro = JeomBarojapgi(bp)
     }
 
     private fun ttaraGeorum(t: JeomTtara, gk: Double, now: Long) {
         val jase = MomSensor.jaseT > 0 && android.os.SystemClock.elapsedRealtime() - MomSensor.jaseT < 2500
         t.georeum(gk, jase)
+        // 2.515.0 점지도 바로잡기 — 틀린 경고를 막아 두었던 것을 되돌려, 확실한 것만 짧게(이사장님 12-22 14시 13분)
+        baro?.georeum(gk, jase, t.jari, t.pok, t.dwiro, t.bopok, t.geonneun, now)?.let { bm ->
+            mal(bm, MalGeup.GYEONGGO)
+            Girok.namgi("jeom_barojapgi", mapOf("m" to bm.take(40), "jin" to t.jari.toInt(), "pok" to t.pok.toInt()))
+        }
         if (ttaraGak.length < 600) ttaraGak.append(gk.toInt()).append(if (jase) "! " else " ")
         bangGijun = -t.eogeut
         S.yeop = 0.0; S.jumeoni = false; S.dolrim = 0.0; S.gyeol = "baro"; S.gamyeon = true; S.sinho = now
@@ -1180,10 +1194,12 @@ object JeomEngine {
         val jeon = S.jin ?: 0.0; val jeonI = idx
         if (t.dwiro != dwiro) {
             dwiro = t.dwiro; dwiroMalT = now
+            if (now < (baro?.dwiroSwimKkaji ?: 0L)) { Girok.namgi("jeom_dwiro", mapOf("on" to dwiro, "jin" to t.jari.toInt(), "swim" to true)) } else {
             val rest = max(0.0, (nu.lastOrNull() ?: 0.0) - t.jari)
             if (dwiro) mal("돌아서셨습니다. 지금은 출발 쪽으로 가고 계십니다. 목적지까지 ${georeum(rest)}입니다.")
             else mal("다시 목적지 쪽으로 걸으십니다. 목적지까지 ${georeum(rest)}입니다.")
             Girok.namgi("jeom_dwiro", mapOf("on" to dwiro, "jin" to t.jari.toInt()))
+            }   // 지나친 꺾는 곳으로 돌아가시는 동안은 「돌아서셨습니다」를 하지 않음
         }
         var nj = t.jari
         if (!dwiro && nj < jeon && jeon - nj < 8) nj = jeon   // 조금 뒤로 고쳐지는 것은 그 자리에서 기다림(앞뒤로 오가며 말하지 않게)
@@ -1441,6 +1457,7 @@ object JeomEngine {
         t.said = true; t.near = true; t.said30 = true
         if (nm == "엘리베이터 내림" || nm == "에스컬레이터 내림") { rideTaT = 0L; rideBalSu = 0; rideMeom = false }
         ttara?.yeogi(s)   // 2.509.0
+        baro?.saero()
         idx = k; S.jin = s; S.yeop = 0.0; S.gyeolgwa.clear(); hdJul.clear(); majchumSu = 0; S.dallaSu = 0; S.majaSu = 0
         S.kijun = null; S.malKijun = null; dolgiMok = null
         if (S.gyeol == "beoseo" || S.gyeol == "heundeul") S.gyeol = ""
