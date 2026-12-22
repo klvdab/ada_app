@@ -34,7 +34,7 @@ class Gamji(nn.Module):
 
 def gallae(p):
     k = p.name.split('_')[0]
-    return k if k in ('hai', 'gilnuna', 'dareun', 'joyong') else None
+    return k if k in ('hai', 'gilnuna', 'dareun', 'joyong', 'malsori') else None   # malsori: 여러 사람의 보통 말(제로스 한국어 등, 부르는 말 아님)
 
 def mal_jari(f):
     """로그 멜에서 말소리 칸의 처음·끝 — 녹음 자체(덧붙인 앞뒤 없이)의 조용한 바닥보다 뚜렷이 큰 곳.
@@ -103,6 +103,11 @@ def chang_mandeulgi(x, k, rng, sori_badak=None):
             last = end - 1
             if e + DWI_SIJAK <= last <= e + DWI_KAN: X.append(f[end - T.KAN:end]); Y.append(g)
             elif last < e + AP_BIUM or last > e + T.KAN - 10: X.append(f[end - T.KAN:end]); Y.append(0)
+    elif k == 'malsori':
+        # 긴 문장은 한 번에 3초쯤만 떼어 씀(돌림마다 다른 곳) — 창이 너무 많아지지 않게
+        n = min(len(f), 300); o = int(rng.integers(0, len(f) - n + 1))
+        for end in range(o + T.KAN, o + n + 1, 4):
+            X.append(f[end - T.KAN:end]); Y.append(0)
     else:
         for end in range(T.KAN, len(f) + 1, 4):
             X.append(f[end - T.KAN:end]); Y.append(0)
@@ -142,12 +147,14 @@ def main():
     o = a.parse_args()
     rng = np.random.default_rng(o.ssi); random.seed(o.ssi); torch.manual_seed(o.ssi)
     l = mojip(o.dirs)
-    su = {k: sum(1 for _, kk in l if kk == k) for k in ('hai', 'gilnuna', 'dareun', 'joyong')}
+    su = {k: sum(1 for _, kk in l if kk == k) for k in ('hai', 'gilnuna', 'dareun', 'joyong', 'malsori')}
     print('녹음:', su)
     if su['hai'] + su['gilnuna'] == 0: sys.exit('부름말 녹음이 없습니다.')
     sori = {p: T.wav_ilgi(p) for p, _ in l}
     badak = [sori[p] for p, k in l if k == 'joyong']
-    WUNGSEONG[:] = [sori[p] for p, k in l if k in ('dareun', 'hai', 'gilnuna')]
+    jinjja = [sori[p] for p, k in l if k == 'malsori']
+    # 웅성거림은 진짜 사람 말이 있으면 그것으로(261222 — 가짜 목소리로만 웅성거림을 만들면 부름말과 너무 닮아 시험이 엉뚱해짐)
+    WUNGSEONG[:] = jinjja if jinjja else [sori[p] for p, k in l if k in ('dareun', 'hai', 'gilnuna')]
     # 녹음 다섯에 하나는 시험용으로 떼어 둠(갈래마다)
     sihum = set()
     for k in su:
@@ -183,6 +190,7 @@ def main():
     m.eval()
     # 시험: 떼어 둔 녹음을 폰처럼 흘려 봄
     ppa, mot, teul, jal = [], 0, 0, 0
+    malsoriJal, malsoriCho = 0, 0.0
     jinDan = []
     for p in sorted(sihum):
         k = gallae(p); j0 = mal_jari(T.teukjing(sori[p]))
@@ -194,6 +202,17 @@ def main():
             if at is None: mot += 1; gyeol = '못 알아들음'
             elif g != k: teul += 1; gyeol = f'갈래 틀림({g})'
             else: ppa.append((at - j[1]) * 10); gyeol = f'{(at - j[1]) * 10}ms'
+        elif k == 'malsori':
+            # 긴 보통 말 — 한 번 부르고 끝내지 않고 끝까지 흘려 몇 번 잘못 부르는지 셈
+            ss, nb = sori[p], 0
+            while True:
+                at2, g2 = heullyeo_bogi(m, mn, sd, ss, o.kijun)
+                if at2 is None: break
+                nb += 1; ss = ss[(at2 + 150) * T.GEOREUM:]
+                if len(ss) < T.SR: break
+            malsoriJal += nb; malsoriCho += len(sori[p]) / T.SR
+            if nb: jinDan.append(f"  {p.name}: 보통 말에 잘못 부름 {nb}번")
+            continue
         else:
             gyeol = f'잘못 부름({g})' if at is not None else '바르게 안 부름'
             if at is not None: jal += 1
@@ -204,11 +223,13 @@ def main():
     print('시험 녹음:', so)
     if ppa: print(f'빠르기(말 끝 → 알아들음): 가운데 {int(np.median(ppa))}ms · 가장 느림 {int(max(ppa))}ms · 가장 빠름 {int(min(ppa))}ms')
     print(f'못 알아들음 {mot} · 갈래 틀림 {teul} · 다른 말·둘레 소리에 잘못 부름 {jal}')
+    if malsoriCho: print(f'보통 말 {malsoriCho / 60:.1f}분 동안 잘못 부름 {malsoriJal}번 — 한 시간에 {malsoriJal / malsoriCho * 3600:.1f}번 꼴')
     sd_ = {k: v.detach().numpy().astype(float).round(6).tolist() for k, v in m.state_dict().items()}
     out = {'pan': '1.0.0', 'mandeun': time.strftime('%Y-%m-%d %H:%M'), 'gallae': GALLAE,
            'teukjing': {'sr': T.SR, 'chang': T.CHANG, 'georeum': T.GEOREUM, 'nfft': T.NFFT, 'mel': T.MEL, 'fmin': T.FMIN, 'fmax': T.FMAX, 'kan': T.KAN},
            'mn': mn.round(6).tolist(), 'sd': sd.round(6).tolist(), 'kijun': o.kijun, 'yeonsok': 2, 'georeum_pan': GEOREUM_PAN,
-           'muge': sd_, 'nokeum': su, 'sihum': {'ppareugi_ms': ppa, 'mot': mot, 'teul': teul, 'jalmot_bureum': jal}}
+           'muge': sd_, 'nokeum': su, 'sihum': {'ppareugi_ms': ppa, 'mot': mot, 'teul': teul, 'jalmot_bureum': jal,
+                                                 'malsori_bun': round(malsoriCho / 60, 1), 'malsori_jal': malsoriJal}}
     # 폰에 넣을 모양으로 — 멜 판과 폰이 켤 때 스스로 대조할 시험 소리(시험 녹음 가운데 부름말 하나)를 붙임
     import pon_heullim as P
     sp = next((p for p in sorted(sihum) if gallae(p) in ('hai', 'gilnuna')), None)

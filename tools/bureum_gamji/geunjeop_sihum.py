@@ -27,7 +27,15 @@ def mandeul(eum):
         out.append(np.zeros(int(16000 * rng.uniform(.01, .04))))
     return np.concatenate(out)
 JONG = sys.argv[3] if len(sys.argv) > 3 else 'wungseong'   # wungseong: 헷갈리는 말로 웅성거림(가장 어려움) / jabeum: 차·지하철 같은 넓은 잡음
+import os, pathlib
+JINJJA = [T.wav_ilgi(p) for p in sorted(pathlib.Path(os.environ.get('MALSORI', '/home/claude/data_zeroth/sihum')).glob('*.wav'))] if JONG == 'jinjja' else []
 def sikkeureom(n):
+    if JONG == 'jinjja':   # 진짜 사람 말 여럿(기를 때 쓰지 않은 사람·문장)으로 웅성거림
+        x = np.zeros(n, np.float32)
+        for _ in range(rng.integers(3, 6)):
+            w = JINJJA[rng.integers(len(JINJJA))]; o = rng.integers(0, max(1, len(w) - n)); w = w[o:o + n]
+            x[:len(w)] += w * rng.uniform(0.5, 1)
+        return x
     if JONG == 'jabeum':
         x = rng.normal(0, 1, n)
         if rng.random() < 0.6: x = np.cumsum(x) * 0.05; x -= np.convolve(x, np.ones(400) / 400, 'same')   # 낮은 소리 많은 잡음(차·지하철)
