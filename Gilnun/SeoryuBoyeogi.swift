@@ -16,9 +16,23 @@ struct BoyeoJul: Identifiable {
     let dwi: String?       // 뒷면 열쇠(있으면)
 }
 
+/// 2.515.0 빌드 5 (이사장님 12-22 13시 54분) 번호를 화면에 크게 — 보이스오버로 한 글자씩 읽거나 네 자리씩
+struct BeonhoJul: Identifiable {
+    let id = UUID()
+    let jemok: String    // 신한카드 번호
+    let gap: String      // 번호
+    var deo: String = "" // 유효기간 등 한 줄 더
+}
+
 final class SeoryuBoyeogi: ObservableObject {
     static let shared = SeoryuBoyeogi()
     @Published var jul: BoyeoJul?
+    @Published var beonho: BeonhoJul?
+
+    func beonhoBoyeo(_ b: BeonhoJul) {
+        if beonho != nil { beonho = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.beonho = b } } else { beonho = b }
+        Girok.shared.namgi("beonho_boyeo", [:])   // 번호 값은 남기지 않음
+    }
     @Published var dwiMyeon = false
 
     /// 묶음 — (부르는 이름, 앞 열쇠, 뒤 열쇠, 부르는 말)
@@ -246,6 +260,15 @@ struct JungyoBeonhoKan: View {
                     if kadeu.count < 6 {
                         Button("카드 칸 하나 더") { kadeu.append(GyeoljeKadeu()) }.buttonStyle(KeunDanchu())
                     }
+                    ForEach(JungyoBeonho.jeokgi.filter { !(beon[$0.0] ?? "").isEmpty }, id: \.0) { x in
+                        Button("\(x.1.components(separatedBy: " (").first ?? x.1) 크게 띄우기") { SeoryuBoyeogi.shared.beonhoBoyeo(BeonhoJul(jemok: x.1.components(separatedBy: " (").first ?? x.1, gap: beon[x.0] ?? "")) }
+                            .buttonStyle(KeunDanchu())
+                    }
+                    ForEach(kadeu.indices.filter { !kadeu[$0].beonho.isEmpty }, id: \.self) { i in
+                        let nm = kadeu[i].ireum.isEmpty ? "카드 \(i + 1)" : kadeu[i].ireum
+                        Button("\(nm) 번호 크게 띄우기") { SeoryuBoyeogi.shared.beonhoBoyeo(BeonhoJul(jemok: "\(nm) 번호", gap: kadeu[i].beonho, deo: kadeu[i].yuhyo.isEmpty ? "" : "유효기간 \(kadeu[i].yuhyo)")) }
+                            .buttonStyle(KeunDanchu())
+                    }
                     Button("중요 번호 담기") {
                         for (k, _) in JungyoBeonho.jeokgi { JungyoBeonho.jeokgi(k, (beon[k] ?? "").trimmingCharacters(in: .whitespaces)) }
                         JungyoBeonho.kadeuDamgi(kadeu)
@@ -281,8 +304,16 @@ extension MalHagi {
         }
         // 중요 번호 — 번호 말이 먼저(「복지카드 번호」는 보여 주기가 아님)
         let jeonbuMal = ["전부", "다읽", "모두", "전체", "끝까지"].contains { z.contains($0) }
-        let ilgiMal = ["알려", "읽어", "불러", "말해", "뭐야", "뭐지", "몇번"].contains { z.contains($0) } || jeonbuMal
-            || (z.contains("번호") && ["보여", "띄워"].contains { z.contains($0) })
+        // 번호를 화면에 — 「카드 번호 화면에 띄워 줘」, 「코레일 회원번호 보여 줘」
+        let hwamyeonMal = z.contains("번호") && ["보여", "띄워", "화면"].contains { z.contains($0) }
+        if hwamyeonMal, z.count <= 30, z.contains("회원번호") || z.contains("스카이패스") || z.contains("아이디") {
+            if let k = Seoryuham.hoewon.first(where: { h in h.2.contains { z.contains($0) } }) {
+                let v = Seoryuham.hoewonEun(k.0)
+                if v.isEmpty { dap("\(k.1)가 적혀 있지 않습니다.", false) } else { b.beonhoBoyeo(BeonhoJul(jemok: k.1, gap: v)); dap("", false) }
+            } else { dap("어느 회원번호인지 함께 말씀해 주십시오. 코레일 회원번호 화면에 띄워 줘처럼요.", false) }
+            return true
+        }
+        let ilgiMal = ["알려", "읽어", "불러", "말해", "뭐야", "뭐지", "몇번"].contains { z.contains($0) } || jeonbuMal || hwamyeonMal
         if z.count <= 30, ilgiMal {
             var k: String? = nil
             if z.contains("주민등록번호") || z.contains("주민번호") { k = "jumin" }
@@ -295,7 +326,8 @@ extension MalHagi {
                 JungyoBeonho.hwagin("\(nm)를 읽으려면 확인이 필요합니다.") { ok in
                     guard ok else { dap("확인되지 않아 읽지 않았습니다.", false); return }
                     Girok.shared.namgi("jungyo_beonho_ilgi", ["jong": k, "jeonbu": jeonbuMal ? "1" : "0"])
-                    if k == "memo" { dap("\(nm)는 \(v)입니다.", false) }
+                    if hwamyeonMal { b.beonhoBoyeo(BeonhoJul(jemok: nm, gap: v)); dap("", false) }
+                    else if k == "memo" { dap("\(nm)는 \(v)입니다.", false) }
                     else if jeonbuMal { dap("\(nm)는 \(JungyoBeonho.jeonbu(k, v))입니다.", false) }
                     else { dap("\(nm) 뒤 네 자리는 \(JungyoBeonho.dwiNe(v))입니다. 전부 들으시려면 \(nm) 전부 읽어 줘라고 하십시오.", false) }
                 }
@@ -331,10 +363,14 @@ extension MalHagi {
                     guard ok else { dap("확인되지 않아 읽지 않았습니다.", false); return }
                     Girok.shared.namgi("jungyo_kadeu_ilgi", ["su": "\(dae.count)", "jeonbu": jeonbuMal ? "1" : "0"])
                     let nmOf: (GyeoljeKadeu, Int) -> String = { c, i in c.ireum.isEmpty ? "카드 \(i + 1)" : c.ireum }
-                    if jeonbuMal && dae.count == 1 {
+                    if hwamyeonMal && dae.count == 1 {
+                        let c = dae[0]
+                        b.beonhoBoyeo(BeonhoJul(jemok: "\(nmOf(c, 0)) 번호", gap: c.beonho, deo: c.yuhyo.isEmpty ? "" : "유효기간 \(c.yuhyo)"))
+                        dap("", false)
+                    } else if jeonbuMal && dae.count == 1 {
                         let c = dae[0]
                         dap("\(nmOf(c, 0)) 번호는 \(JungyoBeonho.kadeuJeonbu(c.beonho))입니다." + (c.yuhyo.isEmpty ? "" : " 유효기간은 \(JungyoBeonho.sutjaIlkgi(c.yuhyo))입니다."), false)
-                    } else if jeonbuMal {
+                    } else if jeonbuMal || hwamyeonMal {
                         dap("카드가 \(dae.count)장입니다. " + dae.enumerated().map { "\(nmOf($0.element, $0.offset))" }.joined(separator: ", ") + ". 어느 카드인지 함께 말씀해 주십시오. 신한카드 번호 전부 읽어 줘처럼요.", false)
                     } else {
                         dap(dae.enumerated().map { "\(nmOf($0.element, $0.offset)) 뒤 네 자리 \(JungyoBeonho.dwiNe($0.element.beonho))" }.joined(separator: ". ") + ". 전부 들으시려면 카드 이름과 함께 번호 전부 읽어 줘라고 하십시오.", false)
@@ -455,5 +491,58 @@ final class SeoryuBonaegi: NSObject, MFMessageComposeViewControllerDelegate, MFM
     func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
         controller.dismiss(animated: true)
         SoriEngine.shared.mal(result == .sent ? "메일을 보냈습니다." : (result == .cancelled ? "메일 보내기를 그만두었습니다." : "메일을 보내지 못했습니다."))
+    }
+}
+
+// MARK: - 번호 크게 띄우기
+
+struct BeonhoKeugeView: View {
+    let jul: BeonhoJul
+    @State private var yetJam = false
+
+    /// 숫자면 네 자리씩 묶음, 아니면 통째로
+    private var mukkeum: [String] {
+        let sut = jul.gap.filter { $0.isNumber }
+        guard !sut.isEmpty, jul.gap.allSatisfy({ $0.isNumber || $0 == "-" || $0 == " " }) else { return [jul.gap] }
+        let a = Array(sut)
+        return stride(from: 0, to: a.count, by: 4).map { String(a[$0..<min($0 + 4, a.count)]) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Button("닫기") { SeoryuBoyeogi.shared.beonho = nil; SoriEngine.shared.mal("닫았습니다.") }
+                    .font(.title3.weight(.bold)).foregroundColor(.white)
+                    .frame(minWidth: 88, minHeight: 48).background(Color.gray.opacity(0.45)).cornerRadius(10)
+                Spacer()
+            }
+            Text(jul.jemok).font(.title.weight(.bold)).foregroundColor(.white).accessibilityAddTraits(.isHeader)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // 네 자리씩 한 줄 — 보이스오버로 한 줄씩 넘기면 네 자리씩, 글자 단위로 넘기면 한 글자씩
+                    ForEach(Array(mukkeum.enumerated()), id: \.offset) { _, g in
+                        Text(g)
+                            .font(.system(size: 64, weight: .bold, design: .monospaced))
+                            .foregroundColor(.white).minimumScaleFactor(0.4).lineLimit(1)
+                            .speechSpellsOutCharacters()
+                    }
+                    if !jul.deo.isEmpty {
+                        Text(jul.deo).font(.system(size: 40, weight: .bold, design: .monospaced)).foregroundColor(.white)
+                    }
+                    Text("전체 " + jul.gap).font(.title3).foregroundColor(.white).speechSpellsOutCharacters()
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.black.ignoresSafeArea())
+        .accessibilityAction(.escape) { SeoryuBoyeogi.shared.beonho = nil }
+        .onAppear {
+            yetJam = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+            let ilk = Seoryuham.hoewonIlkgi(jul.gap)
+            SoriEngine.shared.mal("\(jul.jemok)를 화면에 띄웠습니다. \(ilk). 보이스오버로 한 줄씩 넘기시면 네 자리씩 읽습니다.")
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = yetJam }
     }
 }

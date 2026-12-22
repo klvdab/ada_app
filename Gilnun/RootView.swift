@@ -48,6 +48,7 @@ struct RootView: View {
         // 2.502.0 (261205, 이사장님 발안·승인 「1」) 「음향신호기 사용법 알려 줘」처럼 말로 청하신 사용법 동영상
         .fullScreenCover(item: $gangjwa.malTeul) { p in GangjwaJaesaengView(cheot: p) }
         .fullScreenCover(item: $seoryu.jul) { j in SeoryuKeugeView(jul: j) }
+        .fullScreenCover(item: $seoryu.beonho) { j in BeonhoKeugeView(jul: j) }
         // 2.110.0 (261025-I64, 이사장님 승인 2026-10-25) 위치 허락이 모자라면 처음과 나빠졌을 때 한 번 알리고 설정을 바로 여는 단추
         .alert("위치 허락", isPresented: Binding(get: { heorak.allimGeul != nil }, set: { if !$0 { heorak.allimGeul = nil } })) {
             // 2.111.0 아이폰 위치 서비스가 꺼졌을 때는 길눈 화면을 열어도 소용없어 「알겠습니다」 하나만

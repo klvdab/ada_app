@@ -284,8 +284,21 @@ internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit)
         if (listOf("닫아", "닫기", "그만", "치워", "꺼줘", "됐어").any { z.contains(it) }) { b.datgi(false); dap("닫았습니다.", false); return true }
     }
     val jeonbuMal = listOf("전부", "다읽", "모두", "전체", "끝까지").any { z.contains(it) }
-    val ilgiMal = listOf("알려", "읽어", "불러", "말해", "뭐야", "뭐지", "몇번").any { z.contains(it) } || jeonbuMal ||
-        (z.contains("번호") && listOf("보여", "띄워").any { z.contains(it) })
+    // 번호를 화면에 — 「카드 번호 화면에 띄워 줘」, 「코레일 회원번호 보여 줘」
+    val hwamyeonMal = z.contains("번호") && listOf("보여", "띄워", "화면").any { z.contains(it) }
+    val a0 = MalHagi.hwalseong?.get()
+    if (hwamyeonMal && z.length <= 30 && (z.contains("회원번호") || z.contains("스카이패스") || z.contains("아이디"))) {
+        val h = NnSeoryuham.hoewon.firstOrNull { x -> x.third.any { z.contains(it) } }
+        if (h == null) dap("어느 회원번호인지 함께 말씀해 주십시오. 코레일 회원번호 화면에 띄워 줘처럼요.", false)
+        else {
+            val v = NnSeoryuham.hoewonEun(c, h.first)
+            if (v.isEmpty()) dap("${h.second}가 적혀 있지 않습니다.", false)
+            else if (a0 == null) dap("길눈 화면을 연 뒤 다시 말씀해 주십시오.", false)
+            else { dap("", false); a0.runOnUiThread { NnBeonhoBogi.boyeo(a0, h.second, v) } }
+        }
+        return true
+    }
+    val ilgiMal = listOf("알려", "읽어", "불러", "말해", "뭐야", "뭐지", "몇번").any { z.contains(it) } || jeonbuMal || hwamyeonMal
     val a = MalHagi.hwalseong?.get()
     if (z.length <= 30 && ilgiMal) {
         val k = when {
@@ -302,7 +315,8 @@ internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit)
             NnJungyo.hwagin(a, "${nm}를 읽으려면 확인이 필요합니다.") { ok ->
                 if (!ok) { dap("확인되지 않아 읽지 않았습니다.", false); return@hwagin }
                 Girok.namgi("jungyo_beonho_ilgi", mapOf("jong" to k, "jeonbu" to if (jeonbuMal) "1" else "0"))
-                if (k == "memo") dap("${nm}는 ${v}입니다.", false)
+                if (hwamyeonMal) { dap("", false); NnBeonhoBogi.boyeo(a, nm, v) }
+                else if (k == "memo") dap("${nm}는 ${v}입니다.", false)
                 else if (jeonbuMal) dap("${nm}는 ${NnJungyo.jeonbu(k, v)}입니다.", false)
                 else dap("$nm 뒤 네 자리는 ${NnJungyo.dwiNe(v)}입니다. 전부 들으시려면 $nm 전부 읽어 줘라고 하십시오.", false)
             }
@@ -341,8 +355,9 @@ internal fun seoryuChuri(c: Context, z0: String, dap: (String, Boolean) -> Unit)
                 if (!ok) { dap("확인되지 않아 읽지 않았습니다.", false); return@hwagin }
                 Girok.namgi("jungyo_kadeu_ilgi", mapOf("su" to "${dae.size}", "jeonbu" to if (jeonbuMal) "1" else "0"))
                 when {
+                    hwamyeonMal && dae.size == 1 -> { val x = dae[0]; dap("", false); NnBeonhoBogi.boyeo(a, "${nmOf(x, 0)} 번호", x.beonho, if (x.yuhyo.isEmpty()) "" else "유효기간 ${x.yuhyo}") }
                     jeonbuMal && dae.size == 1 -> { val x = dae[0]; dap("${nmOf(x, 0)} 번호는 ${NnJungyo.kadeuJeonbu(x.beonho)}입니다." + (if (x.yuhyo.isEmpty()) "" else " 유효기간은 ${NnJungyo.sutjaIlkgi(x.yuhyo)}입니다."), false) }
-                    jeonbuMal -> dap("카드가 ${dae.size}장입니다. " + dae.mapIndexed { i, x -> nmOf(x, i) }.joinToString(", ") + ". 어느 카드인지 함께 말씀해 주십시오. 신한카드 번호 전부 읽어 줘처럼요.", false)
+                    jeonbuMal || hwamyeonMal -> dap("카드가 ${dae.size}장입니다. " + dae.mapIndexed { i, x -> nmOf(x, i) }.joinToString(", ") + ". 어느 카드인지 함께 말씀해 주십시오. 신한카드 번호 전부 읽어 줘처럼요.", false)
                     else -> dap(dae.mapIndexed { i, x -> "${nmOf(x, i)} 뒤 네 자리 ${NnJungyo.dwiNe(x.beonho)}" }.joinToString(". ") + ". 전부 들으시려면 카드 이름과 함께 번호 전부 읽어 줘라고 하십시오.", false)
                 }
             }
@@ -427,6 +442,8 @@ internal class JungyoKan {
             nnKan(t, "카드 ${i + 1} 메모", x.memo) { x.memo = it }
         }
         if (kadeu.size < 6) t.danchu("카드 칸 하나 더") { kadeu.add(GyeoljeKadeu()); t.dasiGeurigi() }
+        for ((k, nm) in NnJungyo.jeokgi) { val v = beon[k] ?: ""; if (v.isNotEmpty()) { val n = nm.substringBefore(" ("); t.danchu("$n 크게 띄우기") { NnBeonhoBogi.boyeo(t, n, v) } } }
+        kadeu.forEachIndexed { i, x -> if (x.beonho.isNotEmpty()) { val n = x.ireum.ifEmpty { "카드 ${i + 1}" }; t.danchu("$n 번호 크게 띄우기") { NnBeonhoBogi.boyeo(t, "$n 번호", x.beonho, if (x.yuhyo.isEmpty()) "" else "유효기간 ${x.yuhyo}") } } }
         t.danchu("중요 번호 담기") {
             val ok = NnJungyo.damgi(t, NnJungyo.jeokgi.associate { (k, _) -> k to (beon[k] ?: "").trim() }, kadeu)
             Girok.namgi("jungyo_beonho_damgi", mapOf("ok" to if (ok) "1" else "0"))
@@ -482,5 +499,40 @@ internal fun seoryuBonaegi(a: GilnunActivity, j: BoyeoJul, z: String, dap: (Stri
     } catch (e: Exception) {
         Girok.namgi("seoryu_bonaegi_oryu", mapOf("e" to (e.message ?: "").take(80)))
         dap("보내는 창을 열지 못했습니다.", false)
+    }
+}
+
+/** 2.515.0 (이사장님 12-22 13시 54분, 아이폰 BeonhoKeugeView 와 같음) 번호를 화면에 크게 — 톡백으로 한 글자씩, 네 자리씩 한 줄 */
+internal object NnBeonhoBogi {
+    private var chang: Dialog? = null
+
+    fun boyeo(a: Activity, jemok: String, gap: String, deo: String = "") {
+        try { chang?.dismiss() } catch (e: Exception) {}
+        val d = Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), a.resources.displayMetrics).toInt() }
+        val bon = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(dp(16), dp(10), dp(16), dp(10)) }
+        bon.addView(Button(a).apply {
+            text = "닫기"; textSize = 22f; setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(80, 80, 80)); isAllCaps = false
+            setOnClickListener { try { d.dismiss() } catch (e: Exception) {}; Sori.mal("닫았습니다.") }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)))
+        fun jul(g: String, k: Float, gulgi: Boolean = true) = TextView(a).apply {
+            text = g; textSize = k; setTextColor(Color.WHITE); typeface = if (gulgi) android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        bon.addView(jul(jemok, 28f, false).apply { isFocusable = true; if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
+        val sut = gap.filter { it.isDigit() }
+        val mukkeum = if (sut.isNotEmpty() && gap.all { it.isDigit() || it == '-' || it == ' ' }) sut.chunked(4) else listOf(gap)
+        val nae = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        for (g in mukkeum) nae.addView(jul(g, 56f).apply { isFocusable = true })   // 톡백이 한 줄씩 네 자리, 글자 단위로 넘기면 한 글자씩
+        if (deo.isNotEmpty()) nae.addView(jul(deo, 34f).apply { isFocusable = true })
+        nae.addView(jul("전체 $gap", 22f, false).apply { isFocusable = true })
+        bon.addView(android.widget.ScrollView(a).apply { addView(nae) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        d.setContentView(bon)
+        d.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        d.setOnDismissListener { if (chang === d) chang = null }
+        chang = d
+        d.show()
+        Sori.mal("$jemok${NnTossi.eul(jemok)} 화면에 띄웠습니다. ${NnSeoryuham.hoewonIlkgi(gap)}. 톡백으로 한 줄씩 넘기시면 네 자리씩 읽습니다.")
+        Girok.namgi("beonho_boyeo")   // 번호 값은 남기지 않음
     }
 }

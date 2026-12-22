@@ -617,7 +617,10 @@ enum Seoryuham {
     static func hoewonJeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("hoewon_" + k, v) }
     /// 말로 읽기 좋게 — 숫자는 한 자씩 띄움
     static func hoewonIlkgi(_ v: String) -> String {
-        v.allSatisfy({ $0.isNumber || $0 == "-" || $0 == " " }) ? v.filter { $0.isNumber }.map(String.init).joined(separator: " ") : v
+        // 2.515.0 빌드 5 (이사장님 12-22 13시 54분) 숫자는 네 자리씩 끊어 읽음
+        guard v.allSatisfy({ $0.isNumber || $0 == "-" || $0 == " " }) else { return v }
+        let s = Array(v.filter { $0.isNumber })
+        return stride(from: 0, to: s.count, by: 4).map { s[$0..<min($0 + 4, s.count)].map(String.init).joined(separator: " ") }.joined(separator: ", ")
     }
 
     static var jeokeunGeul: String {

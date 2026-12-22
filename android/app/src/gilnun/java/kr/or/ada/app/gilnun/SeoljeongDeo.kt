@@ -510,8 +510,8 @@ internal object NnSeoryuham {
         try { hoewonPail(c).writeText(o.toString()) } catch (e: Exception) {}
     }
     /** 말로 읽기 좋게 — 숫자는 한 자씩 띄움 */
-    fun hoewonIlkgi(v: String): String =
-        if (v.all { it.isDigit() || it == '-' || it == ' ' }) v.filter { it.isDigit() }.toList().joinToString(" ") else v
+    fun hoewonIlkgi(v: String): String =   // 2.515.0 (이사장님 12-22 13시 54분) 숫자는 네 자리씩 끊어 읽음
+        if (v.all { it.isDigit() || it == '-' || it == ' ' }) v.filter { it.isDigit() }.chunked(4).joinToString(", ") { g -> g.toList().joinToString(" ") } else v
 
     fun jeokeun(c: Context, k: String): String = try {
         val f = jeokgiPail(c)
@@ -667,6 +667,8 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
         if (hoePyeol) {
             t.geul("한 번 가입하신 회원번호를 적어 두시면, 길눈에게 「코레일 회원번호 알려 줘」라고 하실 때 말과 글로 알려 드립니다. 전화 예매 때 상담원에게 불러 주실 수 있습니다. 이 폰 안에만 있습니다.")
             for ((k, nm, _) in NnSeoryuham.hoewon) nnKan(t, nm, hoe[k] ?: "", sutja = false) { hoe[k] = it }
+            // 2.515.0 회원번호 크게 띄우기 — 톡백으로 한 글자씩, 네 자리씩
+            for ((k, nm, _) in NnSeoryuham.hoewon) { val v = NnSeoryuham.hoewonEun(t, k); if (v.isNotEmpty()) t.danchu("$nm 크게 띄우기") { NnBeonhoBogi.boyeo(t, nm, v) } }
             t.danchu("회원번호 담기") {
                 for ((k, _, _) in NnSeoryuham.hoewon) NnSeoryuham.hoewonJeokgi(t, k, (hoe[k] ?: "").trim())
                 Sori.mal("회원번호를 담았습니다. 이 폰 안에만 있습니다.")

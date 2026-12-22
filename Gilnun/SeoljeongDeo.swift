@@ -518,6 +518,11 @@ struct SeoryuhamView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .font(.title3)
                         }
+                        // 2.515.0 빌드 5 회원번호 크게 띄우기 — 보이스오버로 한 글자씩, 네 자리씩
+                        ForEach(Seoryuham.hoewon.filter { !Seoryuham.hoewonEun($0.0).isEmpty }, id: \.0) { x in
+                            Button("\(x.1) 크게 띄우기") { SeoryuBoyeogi.shared.beonhoBoyeo(BeonhoJul(jemok: x.1, gap: Seoryuham.hoewonEun(x.0))) }
+                                .buttonStyle(KeunDanchu())
+                        }
                         Button("회원번호 담기") {
                             for (k, _, _) in Seoryuham.hoewon { Seoryuham.hoewonJeokgi(k, (hoe[k] ?? "").trimmingCharacters(in: .whitespaces)) }
                             SoriEngine.shared.mal("회원번호를 담았습니다. 이 폰 안에만 있습니다.")
