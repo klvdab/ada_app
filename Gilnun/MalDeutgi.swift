@@ -55,6 +55,8 @@ final class MalDeutgi: NSObject {
     // 마이크 소리를 지금의 알아듣기에 넘기는 자리 — 소리 줄(오디오 스레드)과 함께 쓰므로 잠금
     private let jamgeum = NSLock()
     private var _tapReq: SFSpeechAudioBufferRecognitionRequest?
+    /// 2.515.0 빌드 5 귀를 갈아 끼우는 1.5초 동안 옛 귀에도 소리를 넣음
+    private var _tapReqYet: SFSpeechAudioBufferRecognitionRequest?
     private var tapReq: SFSpeechAudioBufferRecognitionRequest? {
         get { jamgeum.lock(); defer { jamgeum.unlock() }; return _tapReq }
         set { jamgeum.lock(); _tapReq = newValue; jamgeum.unlock() }
@@ -92,6 +94,7 @@ final class MalDeutgi: NSObject {
         jamgeum.lock()
         _beopeoSu &+= 1
         let q = _tapReq
+        let qYet = _tapReqYet
         let nb = _nokeumBatgi
         let sg = _gwiDatim ? nil : _saeGeup
         if !_gwiDatim && (q != nil || sg != nil) {
@@ -100,6 +103,7 @@ final class MalDeutgi: NSObject {
         }
         jamgeum.unlock()
         q?.append(buf)
+        qYet?.append(buf)
         sg?(buf)
         nb?(buf)
     }
@@ -319,8 +323,7 @@ final class MalDeutgi: NSObject {
         // 한 번 듣기가 너무 길어지지 않게 50초마다 알아듣기만 새로 엶(마이크는 그대로)
         handoSigye = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in
             guard let s = self, s.bangsik == .bureum, s.aradeutneun else { return }
-            s.swigi()
-            s.bureumKkeunkim?()
+            s.gwiGaraKkiugi()   // 2.515.0 빌드 5 틈 없이 갈아 끼움
         }
         return true
     }
@@ -333,7 +336,7 @@ final class MalDeutgi: NSObject {
         handoSigye?.invalidate()
         handoSigye = nil
         tapReq = nil
-        jamgeum.lock(); _saeGeup = nil; _gwiDatim = false; jamgeum.unlock()
+        jamgeum.lock(); _saeGeup = nil; _gwiDatim = false; _tapReqYet = nil; jamgeum.unlock()
         saeIeum = false
         saeModu = ""
         saeKijun = 0
@@ -475,6 +478,17 @@ final class MalDeutgi: NSObject {
     private func maikYeolgi(_ b: Bangsik) -> Bool {
         if engine.isRunning && AVAudioSession.sharedInstance().category == .playAndRecord { return true }
         if engine.isRunning { engine.stop() }
+        // 2.515.0 빌드 5 (261222-I141, 이사장님 승인 「그래」 — 「하이 길눈·길눈아 반응이 너무 늦다」) 12-22 하루 하이 길눈 귀 열기 실패 105번·「듣지 못함」 178번이
+        //   모두 길눈이 뒤에 있을 때였고, 대부분 아이폰이 「다른 소리를 끊고 들어갈 수 없다」(!int)며 거절한 것. 소리 방식이 이미 「듣고 말하기」인데도
+        //   부름 기다리기(섞기)와 명령 듣기(낮추기)의 선택을 바꿔 다시 세우려다 뒤에서는 막힌 것 — 뒤에 있을 때는 소리 방식을 건드리지 않고 엔진만 다시 켜 봄
+        if !MalDeutgi.apIda, AVAudioSession.sharedInstance().category == .playAndRecord {
+            if enginManKyeogi() {
+                Girok.shared.namgi("maik_enginman", ["ok": true, "bangsik": b == .bureum ? "bureum" : "myeongryeong"])
+                yeollyeoya = true
+                return true
+            }
+            Girok.shared.namgi("maik_enginman", ["ok": false])
+        }
         do {
             try sesyeon(b)
         } catch {
@@ -584,6 +598,24 @@ final class MalDeutgi: NSObject {
         return true
     }
 
+    /// 2.515.0 빌드 5 — 소리 방식(세션)은 그대로 두고 엔진만 새로 세워 마이크에 귀를 댐. 뒤에 있어도 아이폰이 거절하지 않는 길
+    private func enginManKyeogi() -> Bool {
+        engine.inputNode.removeTap(onBus: 0)
+        engine = AVAudioEngine()
+        let inp = engine.inputNode
+        let fmt = inp.inputFormat(forBus: 0)
+        guard fmt.sampleRate > 0, fmt.channelCount > 0 else { return false }
+        inp.removeTap(onBus: 0)
+        guard tapDalgi(inp, fmt, "enginman") else { return false }
+        engine.prepare()
+        do { try engine.start() } catch {
+            inp.removeTap(onBus: 0)
+            Girok.shared.namgi("maldeutgi_mot", ["kkadak": "enginman", "code": (error as NSError).code])
+            return false
+        }
+        return true
+    }
+
     /// 2.12.4 마이크가 켜진 것으로 되어 있는데 소리가 들어오지 않으면 닫았다 다시 엶
     private func maikSalpigi() {
         guard yeollyeoya, engine.isRunning else { jijeomSu = -1; return }
@@ -634,29 +666,9 @@ final class MalDeutgi: NSObject {
         if b == .bureum, saeSseulSuItda, MalDeutgi.heorakItda {
             guard maikYeolgi(b) else { return false }
             if #available(iOS 26.0, *) {
-                let s = SaeDeutgi()
-                sae = s
                 beon += 1
-                let b0 = beon
-                s.sijak(ttui: { [weak self] t in
-                    DispatchQueue.main.async {
-                        guard let self = self, b0 == self.beon else { return }
-                        self.saeSilpae = 0
-                        self.saeModu = t
-                        // 부름을 기다릴 때는 끝부분만 봄(오래 쌓인 말에 걸리지 않게)
-                        // 2.30.0 하이 길눈에 이어 듣는 명령은 하이 길눈 뒤의 말만
-                        let tt = self.bangsik == .bureum ? String(t.suffix(30)) : (self.saeIeum ? self.myeongMal(t) : t)
-                        self.gyeolgwa(b0, tt.isEmpty ? [] : [tt], false, false)
-                    }
-                }, oryu: { [weak self] in
-                    DispatchQueue.main.async {
-                        guard let self = self, b0 == self.beon else { return }
-                        self.saeSilpae += 1
-                        Girok.shared.namgi("sae_deutgi", ["oryu": self.saeSilpae])
-                        self.saeIeum = false   // 2.30.0 막힌 귀는 이어 쓰지 않음
-                        self.gyeolgwa(b0, [], true, true)
-                    }
-                })
+                let s = saeMandeulgi(beon)
+                sae = s
                 jamgeum.lock(); _saeGeup = { [weak s] buf in s?.neoki(buf) }; jamgeum.unlock()
                 aradeutneun = true
                 return true
@@ -685,6 +697,82 @@ final class MalDeutgi: NSObject {
         }
         aradeutneun = true
         return true
+    }
+
+    /// 2.515.0 빌드 5 새 알아듣기 부품 하나를 세움 — 처음 켤 때와 50초마다 갈아 끼울 때 함께 씀
+    @available(iOS 26.0, *)
+    private func saeMandeulgi(_ b0: Int) -> SaeDeutgi {
+        let s = SaeDeutgi()
+        s.sijak(ttui: { [weak self] t in
+            DispatchQueue.main.async {
+                guard let self = self, b0 == self.beon else { return }
+                self.saeSilpae = 0
+                self.saeModu = t
+                // 부름을 기다릴 때는 끝부분만 봄(오래 쌓인 말에 걸리지 않게)
+                // 2.30.0 하이 길눈에 이어 듣는 명령은 하이 길눈 뒤의 말만
+                let tt = self.bangsik == .bureum ? String(t.suffix(30)) : (self.saeIeum ? self.myeongMal(t) : t)
+                self.gyeolgwa(b0, tt.isEmpty ? [] : [tt], false, false)
+            }
+        }, oryu: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self, b0 == self.beon else { return }
+                self.saeSilpae += 1
+                Girok.shared.namgi("sae_deutgi", ["oryu": self.saeSilpae])
+                self.saeIeum = false   // 2.30.0 막힌 귀는 이어 쓰지 않음
+                self.gyeolgwa(b0, [], true, true)
+            }
+        })
+        return s
+    }
+
+    /// 2.515.0 빌드 5 (261222-I141, 이사장님 승인 「그래」 — 「하이 길눈 반응이 너무 늦다」) 50초마다 알아듣기를 새로 열 때 틈을 없앰 —
+    ///   전에는 귀를 닫고 0.3초 뒤 새로 열어, 그 틈과 새 귀가 깨어나는 동안 하신 「하이 길눈」을 놓쳤음(12-22 하루 511번 갈아 끼움).
+    ///   이제는 새 귀를 먼저 열어 1.5초 동안 두 귀에 함께 소리를 넣은 뒤 옛 귀를 닫음. 마이크는 그대로
+    private func gwiGaraKkiugi() {
+        guard bangsik == .bureum, aradeutneun else { return }
+        if #available(iOS 26.0, *), let yet = sae as? SaeDeutgi {
+            beon += 1
+            let s2 = saeMandeulgi(beon)
+            sae = s2
+            saeModu = ""
+            jamgeum.lock(); _saeGeup = { [weak yet, weak s2] buf in yet?.neoki(buf); s2?.neoki(buf) }; jamgeum.unlock()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak s2] in
+                guard let self = self else { yet.kkeut(); return }
+                self.jamgeum.lock()
+                if self.sae === s2 { self._saeGeup = { [weak s2] buf in s2?.neoki(buf) } }
+                self.jamgeum.unlock()
+                yet.kkeut()
+            }
+        } else if let r = recog, r.isAvailable, let yetReq = req {
+            let yetTask = task
+            let q = SFSpeechAudioBufferRecognitionRequest()
+            q.shouldReportPartialResults = true
+            if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
+            q.addsPunctuation = false
+            q.contextualStrings = ["하이 길눈", "길눈아", "길눈"]
+            beon += 1
+            let b0 = beon
+            req = q
+            task = r.recognitionTask(with: q) { [weak self] res, err in
+                let ls: [String] = res.map { Array($0.transcriptions.prefix(3)).map { $0.formattedString } } ?? []
+                let final = res?.isFinal ?? false
+                let oryu = (err != nil)
+                DispatchQueue.main.async { self?.gyeolgwa(b0, ls, final, oryu) }
+            }
+            jamgeum.lock(); _tapReqYet = yetReq; _tapReq = q; jamgeum.unlock()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                if let self = self { self.jamgeum.lock(); if self._tapReqYet === yetReq { self._tapReqYet = nil }; self.jamgeum.unlock() }
+                yetReq.endAudio()
+                yetTask?.cancel()
+            }
+        } else {
+            swigi()
+            bureumKkeunkim?()
+            return
+        }
+        Girok.shared.namgi("gwi_garakkium", ["sae": sae != nil])
+        handoSigye?.invalidate()
+        handoSigye = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.gwiGaraKkiugi() }
     }
 
     private func gyeolgwa(_ b0: Int, _ ls: [String], _ final: Bool, _ oryu: Bool) {
