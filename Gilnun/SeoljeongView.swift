@@ -38,6 +38,9 @@ struct SeoljeongView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink { MalHagiSeoljeongView() } label: { Text("말로 하기 설정 — 하이 길눈, 호칭").accessibilityInputLabels(["말로 하기 설정"]) }
                     .buttonStyle(KeunDanchu())
+                // 2.515.0 빌드 5 (261222-I141) 부름말 감지기를 기를 녹음
+                NavigationLink { BureumNokeumView() } label: { Text("부름말 녹음 — 하이 길눈을 더 빨리 알아듣게").accessibilityInputLabels(["부름말 녹음"]) }
+                    .buttonStyle(KeunDanchu())
                 // 2.505.0 (이사장님 12-18) 나만의 길 — 기본 단추는 설정 탭에
                 NavigationLink { NaeGilView() } label: { Text("나만의 길 — 혼자 걸어서 그려 두는 길, 본인만 봄").accessibilityInputLabels(["나만의 길"]) }
                     .buttonStyle(KeunDanchu())

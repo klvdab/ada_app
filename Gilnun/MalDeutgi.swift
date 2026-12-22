@@ -71,6 +71,10 @@ final class MalDeutgi: NSObject {
     private var _gwiDatim = false
     // 2.66.0 소리 크기 — 귀가 열려 있는 동안 들어온 가장 큰 소리(0~1)와 말소리 크기를 넘은 길이(초)
     private var _choedae: Float = 0
+    /// 2.515.0 빌드 5 (261222-I141) 부름 빠르기 재기 — 부름을 기다리는 동안 말소리가 마지막으로 들린 때(초, 폰 시계)
+    private var _malKkeutT: Double = 0
+    /// 2.515.0 빌드 5 부름말 녹음(BureumNokeum) 중 — 「하이 길눈」을 들어도 부르지 않음
+    static var nokeumJung = false
     private var _malCho: Double = 0
     /// 2.505.0 (261218) 점지도 앱이 걷는 동안 하는 말을 모두 녹음할 때 — 들어오는 소리 조각을 함께 받음(소리 줄에서 부름)
     private var _nokeumBatgi: ((AVAudioPCMBuffer) -> Void)?
@@ -99,7 +103,7 @@ final class MalDeutgi: NSObject {
         let sg = _gwiDatim ? nil : _saeGeup
         if !_gwiDatim && (q != nil || sg != nil) {
             if rms > _choedae { _choedae = rms }
-            if rms > MalDeutgi.malKeugi { _malCho += cho }
+            if rms > MalDeutgi.malKeugi { _malCho += cho; _malKkeutT = CACurrentMediaTime() }
         }
         jamgeum.unlock()
         q?.append(buf)
@@ -893,8 +897,14 @@ final class MalDeutgi: NSObject {
 
     /// 부름을 알아들음 — 무엇으로 불렀는지(hai·gilnuna·gilnun) 남김. 버린 부름 뒤 8초 안이면 「다시 부름」(놓친 부름)으로도 남김
     private func bureumBadeum(_ kind: String) {
+        if MalDeutgi.nokeumJung { return }   // 2.515.0 빌드 5 부름말 녹음 중에는 부르지 않음
         swimSigye?.invalidate(); swimSigye = nil
         var g: [String: Any] = ["mal": kind]
+        // 2.515.0 빌드 5 (261222-I141, 이사장님 「메타보다 더 빠르게 0.1초로」) 말소리가 마지막으로 들린 때부터 알아들은 때까지(밀리초)
+        //   — 지금 받아쓰기와 새 감지기를 숫자로 견주려고. 3초가 넘으면 말소리를 못 잰 것이라 적지 않음
+        jamgeum.lock(); let mk = _malKkeutT; jamgeum.unlock()
+        let ms = (CACurrentMediaTime() - mk) * 1000
+        if mk > 0 && ms >= 0 && ms < 3000 { g["ppareugi_ms"] = Int(ms) }
         if Date().timeIntervalSince(beorimT) < 8 { g["dasi"] = true; Girok.shared.namgi("bureum_nochim", ["mal": beorimMal]) }
         beorimT = .distantPast
         if MalDeutgi.gwiHana && sae != nil {
