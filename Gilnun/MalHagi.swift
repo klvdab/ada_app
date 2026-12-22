@@ -93,6 +93,7 @@ final class MalHagi: ObservableObject {
     private var araboYeolrim = false
     private var bureumYeyak = false
     private var bureumSilpae = 0   // 2.12.0 뒤에서 부름 기다리기를 거듭 못 열면 앱으로 돌아올 때까지 쉼
+    private var swimAllimHam = false   // 2.515.0 빌드 4 하이 길눈이 쉰다는 알림을 이번에 이미 남겼는지(길눈을 열면 다시 남길 수 있음)
     private var ijeonMal = ""
     /// 2.30.0 「다시 한번 말씀해 주세요」를 이미 했음(한 번만)
     private var dasiHanbeon = false
@@ -205,6 +206,11 @@ final class MalHagi: ObservableObject {
             if (self?.bureumSilpae ?? 0) >= 3 {   // 2.134.0 쉬던 하이 길눈을 다시 엶 — 남긴 알림은 거둠
                 UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["bureum-swim"])
                 Girok.shared.namgi("bureum_kkaeum", ["silpae": self?.bureumSilpae ?? 0])
+            }
+            if self?.swimAllimHam == true {   // 2.515.0 빌드 4 알림을 보고 여셨으면 쉬던 것을 거두고 다시 듣는다고 한마디
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["bureum-swim"])
+                self?.swimAllimHam = false
+                SoriEngine.shared.mal("하이 길눈을 다시 듣습니다.", .annae)
             }
             self?.bureumSilpae = 0
             self?.bureumDasi(1.0)
@@ -1656,21 +1662,30 @@ final class MalHagi: ObservableObject {
             })
             self.bureumDolgo = ok
             Girok.shared.namgi("bureum_yeolgi", ["ok": ok])
-            if ok { self.bureumSilpae = 0; return }
+            if ok { self.bureumSilpae = 0; self.swimAllimHam = false; return }
             self.bureumSilpae += 1
             // 2.134.0 (261123) 통화를 마친 뒤 앱이 뒤에 있으면 마이크가 열리지 않아 하이 길눈이 다섯 시간 가까이 쉬던 일(11-23 9시 27분~) —
             //   세 번 못 열면 쉬지 않고 1분·2분·5분 간격으로 계속 다시 열어 보고, 처음 쉴 때 한 번 「길눈을 한 번 열어 주십시오」 알림을 남김
-            if UIApplication.shared.applicationState == .background && self.bureumSilpae >= 3 {
-                if self.bureumSilpae == 3 {
-                    Girok.shared.namgi("bureum_swim", [:])
+            // 2.515.0 빌드 4 (261222-I137, 이사장님 승인 「그래」) 12-22 9시 29분 통화를 마친 뒤 길눈이 뒤에 있어 아이폰이 마이크를 내주지 않아(!int)
+            //   하이 길눈이 1시간 반 동안 54번 헛시도만 하던 일 — 소리 없는 알림이라 이사장님이 알 길이 없었음.
+            //   통화를 막 마친 뒤(2분 안)에는 첫 실패에 곧바로, 그 밖에는 세 번째 실패에 「소리 나는」 알림을 한 번 남김(보이스오버가 읽음)
+            let tonghwaDwi = Date().timeIntervalSince(JeonhwaGamsi.shared.kkeutT) < 120
+            if UIApplication.shared.applicationState == .background && (self.bureumSilpae >= 3 || tonghwaDwi) {
+                if !self.swimAllimHam {
+                    self.swimAllimHam = true
+                    Girok.shared.namgi("bureum_swim", ["tonghwaDwi": tonghwaDwi, "silpae": self.bureumSilpae])
                     let c = UNMutableNotificationContent()
                     c.title = "하이 길눈이 쉬고 있습니다"
-                    c.body = "길눈이 뒤에 있는 동안 마이크를 다시 열지 못했습니다. 이 알림을 두드리거나 길눈을 한 번 열어 주시면 바로 다시 듣습니다."
+                    c.body = tonghwaDwi
+                        ? "통화가 끝났습니다. 아이폰이 뒤에 있는 길눈에게 마이크를 다시 내주지 않습니다. 하이 길눈을 다시 쓰시려면 이 알림을 두드리거나 길눈을 한 번 열어 주십시오."
+                        : "길눈이 뒤에 있는 동안 마이크를 다시 열지 못했습니다. 이 알림을 두드리거나 길눈을 한 번 열어 주시면 바로 다시 듣습니다."
+                    c.sound = .default
+                    c.interruptionLevel = .timeSensitive
                     c.threadIdentifier = "bureum-swim"
                     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "bureum-swim", content: c,
                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)), withCompletionHandler: nil)
                 }
-                self.bureumDasi(self.bureumSilpae < 6 ? 60 : (self.bureumSilpae < 9 ? 120 : 300))
+                self.bureumDasi(self.bureumSilpae < 3 ? 60 : (self.bureumSilpae < 6 ? 120 : 300))
                 return
             }
             self.bureumDasi(10)

@@ -20,6 +20,9 @@ final class JeonhwaGamsi: NSObject, ObservableObject, CXCallObserverDelegate {
     /// 지금 전화 중(벨·걸기·통화)
     @Published private(set) var jeonhwaJung = false
 
+    /// 2.515.0 빌드 4 마지막으로 통화가 끝난 때(하이 길눈이 쉰다는 알림을 곧바로 낼지 가름)
+    private(set) var kkeutT = Date.distantPast
+
     private let gwanchal = CXCallObserver()
     private var dolgo = false
 
@@ -45,6 +48,7 @@ final class JeonhwaGamsi: NSObject, ObservableObject, CXCallObserverDelegate {
         } else {
             // 2.66.0 (261013-I20, 이사장님 승인 2026-10-13) 전화가 끝나면 다음 말로 하기 때 알아듣는 엔진을 새로 세움
             //   (10월 12일 전화를 끊고 20초 안에 두 번씩 잇달아 말을 못 알아듣던 일)
+            kkeutT = Date()
             MalDeutgi.shared.jeonhwaKkeut()
         }
         BangsongEngine.shared.jeonhwa(j)
