@@ -84,6 +84,12 @@ final class MalDeutgi: NSObject {
     }
     /// 2.505.0 알아듣기 없이 마이크만 엶(녹음용)
     func maikManYeolgi() -> Bool { maikYeolgi(.myeongryeong) }
+    /// 2.515.0 빌드 5 말소리가 마지막으로 들린 뒤 지난 밀리초(3초 넘으면 nil) — 감지기 기록용
+    func malKkeutMs() -> Int? {
+        jamgeum.lock(); let mk = _malKkeutT; jamgeum.unlock()
+        let ms = (CACurrentMediaTime() - mk) * 1000
+        return mk > 0 && ms >= 0 && ms < 3000 ? Int(ms) : nil
+    }
     private func tapBatgi(_ buf: AVAudioPCMBuffer) {
         var rms: Float = 0
         if let ch = buf.floatChannelData, buf.frameLength > 0 {
@@ -108,6 +114,7 @@ final class MalDeutgi: NSObject {
         jamgeum.unlock()
         q?.append(buf)
         qYet?.append(buf)
+        BureumGamji.shared.neoki(buf)   // 2.515.0 빌드 5 길눈 전용 부름말 감지기(지금은 기록만)
         sg?(buf)
         nb?(buf)
     }
@@ -665,6 +672,7 @@ final class MalDeutgi: NSObject {
     }
 
     private func sijak(_ b: Bangsik) -> Bool {
+        BureumGamji.shared.junbiHagi()   // 2.515.0 빌드 5 처음 한 번 감지기를 읽고 스스로 대조
         // 2.27.0 새 알아듣기 부품 — 준비된 iOS 26 폰에서
         // 2.31.0 새 부품은 하이 길눈 부르기에만 씀 — 명령은 옛 받아쓰기가 곧바로 알아들음(10월 1일 기록)
         if b == .bureum, saeSseulSuItda, MalDeutgi.heorakItda {
@@ -905,6 +913,13 @@ final class MalDeutgi: NSObject {
         jamgeum.lock(); let mk = _malKkeutT; jamgeum.unlock()
         let ms = (CACurrentMediaTime() - mk) * 1000
         if mk > 0 && ms >= 0 && ms < 3000 { g["ppareugi_ms"] = Int(ms) }
+        // 2.515.0 빌드 5 길눈 전용 감지기와 견줌 — 감지기가 3초 안에 먼저 알아들었으면 몇 밀리초 먼저였는지
+        if BureumGamji.shared.deutneunda {
+            g["gamji"] = true
+            if let m = BureumGamji.shared.majimak, CACurrentMediaTime() - m.t < 3 {
+                g["gamji_ap_ms"] = Int((CACurrentMediaTime() - m.t) * 1000); g["gamji_mal"] = m.mal
+            }
+        }
         if Date().timeIntervalSince(beorimT) < 8 { g["dasi"] = true; Girok.shared.namgi("bureum_nochim", ["mal": beorimMal]) }
         beorimT = .distantPast
         if MalDeutgi.gwiHana && sae != nil {

@@ -118,6 +118,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('dirs', nargs='+'); a.add_argument('--nae', default='gamji.json')
     a.add_argument('--doldae', type=int, default=30); a.add_argument('--neullim', type=int, default=12)
+    a.add_argument('--gajja', action='store_true', help='가짜 녹음으로 기른 시험 감지기(폰은 대조만 하고 듣지 않음)')
     a.add_argument('--kijun', type=float, default=0.85); a.add_argument('--ssi', type=int, default=7)
     o = a.parse_args()
     rng = np.random.default_rng(o.ssi); random.seed(o.ssi); torch.manual_seed(o.ssi)
@@ -182,7 +183,12 @@ def main():
            'teukjing': {'sr': T.SR, 'chang': T.CHANG, 'georeum': T.GEOREUM, 'nfft': T.NFFT, 'mel': T.MEL, 'fmin': T.FMIN, 'fmax': T.FMAX, 'kan': T.KAN},
            'mn': mn.round(6).tolist(), 'sd': sd.round(6).tolist(), 'kijun': o.kijun, 'yeonsok': 2, 'georeum_pan': GEOREUM_PAN,
            'muge': sd_, 'nokeum': su, 'sihum': {'ppareugi_ms': ppa, 'mot': mot, 'teul': teul, 'jalmot_bureum': jal}}
-    pathlib.Path(o.nae).write_text(json.dumps(out, ensure_ascii=False))
+    # 폰에 넣을 모양으로 — 멜 판과 폰이 켤 때 스스로 대조할 시험 소리(시험 녹음 가운데 부름말 하나)를 붙임
+    import pon_heullim as P
+    sp = next((p for p in sorted(sihum) if gallae(p) in ('hai', 'gilnuna')), None)
+    xs = np.concatenate([dulle(4000, badak, sori[sp], rng), sori[sp]])[:24000] if sp else np.zeros(16000, np.float32)
+    out = P.pon_json(out, xs, gajja=bool(o.gajja))
+    pathlib.Path(o.nae).write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
     print('냄:', o.nae, f'{pathlib.Path(o.nae).stat().st_size // 1024}KB')
 
 if __name__ == '__main__':
