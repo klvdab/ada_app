@@ -14,13 +14,14 @@ final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControlle
     static let mokrok: [Mok] = [
         Mok(k: "hai", ireum: "하이 길눈", su: 30, annae: "삐 소리가 나면 하이 길눈, 하고 평소처럼 말씀해 주십시오."),
         Mok(k: "gilnuna", ireum: "길눈아", su: 30, annae: "삐 소리가 나면 길눈아, 하고 평소처럼 말씀해 주십시오."),
-        Mok(k: "dareun", ireum: "비슷한 다른 말", su: 20, annae: "삐 소리 앞에 들려 드리는 말을 따라 말씀해 주십시오."),
+        Mok(k: "dareun", ireum: "비슷한 다른 말", su: 25, annae: "삐 소리 앞에 들려 드리는 말을 따라 말씀해 주십시오."),
         Mok(k: "joyong", ireum: "둘레 소리", su: 10, annae: "삐 소리가 나면 아무 말씀 하지 마시고 2초 동안 기다려 주십시오. 둘레 소리를 담습니다.")
     ]
     /// 비슷하지만 부르는 말이 아닌 것 — 감지기가 헷갈리지 않게
-    static let dareunMal = ["하이 기린", "길이 넓네", "길 눈이 와요", "하이마트", "기름 넣어", "길은 어디야", "아이 길어",
-                            "길눈이 좋아", "그 눈 아니야", "하늘 맑네", "길동아", "기린아", "하이 킥", "길 건너", "눈 와",
-                            "하나 둘", "길눈 설정", "이 길로", "하이 파이브", "길이 막혀"]
+    /// 261222 헷갈리는 말 시험 뒤 — 부름말과 앞은 같고 끝만 다른 말(길눈이·길눈·하이 길·하이 길눈이)을 꼭 담음
+    static let dareunMal = ["하이 기린", "길눈이", "길이 넓네", "하이 길", "길 눈이 와요", "길눈", "하이마트", "하이 길눈이",
+                            "기름 넣어", "길눈이 좋아", "길은 어디야", "길눈에", "아이 길어", "그 눈 아니야", "하늘 맑네",
+                            "길동아", "기린아", "하이 킥", "길 건너", "눈 와", "하나 둘", "길눈 설정", "이 길로", "하이 파이브", "길이 막혀"]
 
     @Published private(set) var dolda = false
     @Published private(set) var jigeum = ""

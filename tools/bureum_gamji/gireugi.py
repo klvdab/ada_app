@@ -12,8 +12,10 @@ import teukjing as T
 
 GALLAE = ['eopseum', 'hai', 'gilnuna']
 GEOREUM_PAN = 3          # 폰은 3칸(0.03초)마다 감지기를 돌림
-DWI_KAN = 20             # 말이 끝난 뒤 이만큼(0.2초) 안에 끝나는 창까지 「부름」
-AP_BIUM = 25             # 말 끝 25칸(0.25초) 앞부터 말 끝까지는 가르치지 않음(어느 쪽도 아님)
+DWI_KAN = 25             # 말이 끝난 뒤 이만큼(0.25초) 안에 끝나는 창까지 「부름」
+DWI_SIJAK = 5            # 261222 헷갈리는 말 시험 뒤: 말 끝 0.05초 뒤부터 「부름」 — 말이 끝났음(조용해짐)을 보고 부르게.
+                         #   전에는 말이 끝나기 전에도 불러 「길눈이」·「하이 길눈이」·끝만 다른 말에 거의 다 잘못 불렀음
+AP_BIUM = 3              # 말 끝 3칸 뒤~5칸 앞은 가르치지 않음. 말 끝+2칸까지는 「없음」(말 중간에 부르지 않게)
 
 torch.set_num_threads(2)
 torch.set_flush_denormal(True)   # 아주 작은 수 셈이 느려져 돌림마다 길어지던 것(261222 진단)
@@ -59,14 +61,31 @@ def neullim(x, sori_badak, rng):
         r = rng.uniform(0.92, 1.08)
         n = int(len(x) / r); x = np.interp(np.arange(n) * r, np.arange(len(x)), x).astype(np.float32)
     x = x * rng.uniform(0.3, 2.0)
-    if sori_badak and rng.random() < 0.8:
-        b = sori_badak[rng.integers(len(sori_badak))]
-        if len(b) < len(x): b = np.tile(b, len(x) // len(b) + 1)
-        o = rng.integers(0, len(b) - len(x) + 1); b = b[o:o + len(x)]
-        snr = rng.uniform(3, 30)
+    if rng.random() < 0.85:
+        if sori_badak and rng.random() < 0.5:
+            b = sori_badak[rng.integers(len(sori_badak))]
+            if len(b) < len(x): b = np.tile(b, len(x) // len(b) + 1)
+            o = rng.integers(0, len(b) - len(x) + 1); b = b[o:o + len(x)]
+        else:
+            b = sikkeureom(len(x), rng)   # 261222 시끄러운 곳(넓은 잡음·웅성거림) — 조용한 둘레 소리만으로는 0~10dB 에서 많이 틀렸음
+        snr = rng.uniform(0, 30)
         pp = np.mean(x ** 2) + 1e-9; pb = np.mean(b ** 2) + 1e-9
         x = x + b * np.sqrt(pp / pb / (10 ** (snr / 10)))
     return np.clip(x, -1, 1).astype(np.float32)
+
+WUNGSEONG = []   # 웅성거림 재료 — 다른 말·부름말 녹음을 겹쳐 씀(main 에서 채움)
+
+def sikkeureom(n, rng):
+    """넓은 잡음(높낮이를 흔든) 또는 웅성거림(녹음 여럿 겹침)"""
+    if WUNGSEONG and rng.random() < 0.6:
+        x = np.zeros(n, np.float32)
+        for _ in range(rng.integers(3, 7)):
+            w = WUNGSEONG[rng.integers(len(WUNGSEONG))]; o = rng.integers(-len(w) // 2, n)
+            a0, b0 = max(0, o), min(n, o + len(w)); x[a0:b0] += w[a0 - o:b0 - o] * rng.uniform(0.3, 1)
+        return x
+    x = rng.normal(0, 1, n).astype(np.float32)
+    if rng.random() < 0.5: x = np.cumsum(x) * 0.05; x -= np.convolve(x, np.ones(400) / 400, 'same')   # 낮은 소리 많은 잡음
+    return x.astype(np.float32)
 
 def chang_mandeulgi(x, k, rng, sori_badak=None):
     """한 녹음에서 (창, 갈래) 들 — 말 자리는 덧붙이기 전 녹음에서 찾고 칸을 밀어 맞춤"""
@@ -82,8 +101,8 @@ def chang_mandeulgi(x, k, rng, sori_badak=None):
         g = GALLAE.index(k)
         for end in range(T.KAN, len(f) + 1, 2):
             last = end - 1
-            if e <= last <= e + DWI_KAN: X.append(f[end - T.KAN:end]); Y.append(g)
-            elif last < e - AP_BIUM or last > e + T.KAN - 10: X.append(f[end - T.KAN:end]); Y.append(0)
+            if e + DWI_SIJAK <= last <= e + DWI_KAN: X.append(f[end - T.KAN:end]); Y.append(g)
+            elif last < e + AP_BIUM or last > e + T.KAN - 10: X.append(f[end - T.KAN:end]); Y.append(0)
     else:
         for end in range(T.KAN, len(f) + 1, 4):
             X.append(f[end - T.KAN:end]); Y.append(0)
@@ -128,6 +147,7 @@ def main():
     if su['hai'] + su['gilnuna'] == 0: sys.exit('부름말 녹음이 없습니다.')
     sori = {p: T.wav_ilgi(p) for p, _ in l}
     badak = [sori[p] for p, k in l if k == 'joyong']
+    WUNGSEONG[:] = [sori[p] for p, k in l if k in ('dareun', 'hai', 'gilnuna')]
     # 녹음 다섯에 하나는 시험용으로 떼어 둠(갈래마다)
     sihum = set()
     for k in su:
