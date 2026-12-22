@@ -123,8 +123,10 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// 2.515.0 빌드 2 — 말로 안경 켜고 끄기(이사장님 261221 11시 57분 「매탄 안경으로 사용해줘」를 못 알아듣던 일). z 는 띄어쓰기를 뺀 말. 안경 말이면 참
     nonisolated static func malBatgi(_ z: String) -> Bool {
-        guard z.count <= 18, z.contains("안경") else { return false }
+        // 2.515.0 빌드 5 (이사장님 261222 18시 36분 「매타 연결해」가 안경 말이 아니라 말벗으로 가서 엉뚱한 대답) 「안경」이 없어도 「메타」와 켜는 말이면 안경 말로 받음
         let meta = ["메타", "매타", "매탄", "메탄", "멧타", "모의", "모이"].contains { z.contains($0) }
+        let metaMal = ["메타", "매타", "매탄", "메탄", "멧타"].contains { z.contains($0) }   // 「모의고사」 같은 말이 안경으로 가지 않게 「모의」는 안경과 함께일 때만
+        guard z.count <= 18, z.contains("안경") || metaMal else { return false }
         let moui = z.contains("모의") || z.contains("모이")
         let kkeum = ["꺼", "끄", "그만", "빼", "멈춰", "끊", "닫"].contains { z.contains($0) }
         if kkeum {
