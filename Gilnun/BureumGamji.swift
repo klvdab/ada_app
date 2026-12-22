@@ -65,7 +65,7 @@ final class BureumGamji {
               let d = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let mu = j["muge"] as? [String: Any] else {
-            Girok.shared.namgi("gamji_eopseum", [:])
+            Self.girok("gamji_eopseum", [:])
             return
         }
         func pyeol(_ a: Any?) -> [Float] {
@@ -87,7 +87,7 @@ final class BureumGamji {
         let C = Self.C, M = Self.MEL
         guard W1.count == C * M * 5, W2.count == C * C * 5, W3.count == C * C * 5, B1.count == C, B2.count == C, B3.count == C,
               D.count == 3 * C, DB.count == 3, mn.count == M, sd.count == M, melw.count == M * Self.BIN else {
-            Girok.shared.namgi("gamji_mot", ["kkadak": "muge_keugi"])
+            Self.girok("gamji_mot", ["kkadak": "muge_keugi"])
             return
         }
         // 창(한)을 미리 곱한 실수·허수 판 — 본보기 COS·SIN 과 같음
@@ -104,7 +104,7 @@ final class BureumGamji {
         // 스스로 대조
         guard let js = j["jachegeomsa"] as? [String: Any], let b64 = js["sori_b64"] as? String, let sd16 = Data(base64Encoded: b64),
               let kanG = js["kan"] as? [NSNumber], let hw = js["hwakryul"] as? [[NSNumber]] else {
-            Girok.shared.namgi("gamji_mot", ["kkadak": "jachegeomsa_eopseum"])
+            Self.girok("gamji_mot", ["kkadak": "jachegeomsa_eopseum"])
             return
         }
         let jogak = (js["jogak"] as? NSNumber)?.intValue ?? 777
@@ -127,9 +127,12 @@ final class BureumGamji {
         let ok = gateum && cha <= heoyong
         churiChoGihwa()
         junbi = ok
-        Girok.shared.namgi("gamji_jachegeomsa", ["ok": ok, "pandan": nae.count, "gidae": kanG.count, "cha": Double(cha),
+        Self.girok("gamji_jachegeomsa", ["ok": ok, "pandan": nae.count, "gidae": kanG.count, "cha": Double(cha),
                                                  "ms": Int(ms), "sori_cho": Double(x.count) / 16000, "gajja": gajja, "pan": pan])
     }
+
+    /// 기록은 늘 큰 줄에서(감지기 줄에서 바로 쓰지 않음)
+    private static func girok(_ e: String, _ g: [String: Any]) { DispatchQueue.main.async { Girok.shared.namgi(e, g) } }
 
     private func churiChoGihwa() {
         sori = []; f = []; h1 = []; h2 = []; h3 = []; kan = 0; yeonsok = 0; last = 0; swimKkaji = 0
@@ -261,7 +264,7 @@ final class BureumGamji {
         jamgeum.lock(); _majimak = (t, mal); jamgeum.unlock()
         let malKkeut = MalDeutgi.shared.malKkeutMs()
         DispatchQueue.main.async {
-            Girok.shared.namgi("gamji_bureum", ["mal": mal, "hwakryul": Double(pr[g]), "malkkeut_ms": malKkeut ?? -1, "bangsik": "girokman"])
+            Self.girok("gamji_bureum", ["mal": mal, "hwakryul": Double(pr[g]), "malkkeut_ms": malKkeut ?? -1, "bangsik": "girokman"])
         }
     }
 }
