@@ -26,6 +26,11 @@ object HaiGilnun {
     private var dolgo = false
     private var dasiTtae = 0L          // 다시 열어도 되는 때(잦은 다시 열기 막기)
     private var silpae = 0
+    /** 2.515.0 (261223-A142) 부름말 녹음 중 — 하이 길눈 받아쓰기를 쉼(마이크를 녹음에 내줌) */
+    @Volatile var nokeumJung = false
+    /** 2.515.0 부름 빠르기 재기 — 받아쓰기가 알려 주는 소리 크기(rmsdB)가 말소리로 보인 마지막 때와 그때까지의 가장 큰 값 */
+    private var malKkeutT = 0L
+    private var rmsChoedae = -100f
 
     /** 이 폰에서 쓸 수 있는가 — 안드로이드 12 이상, 폰 안 받아쓰기가 있어야 함 */
     fun sseulSuItda(c: Context): Boolean =
@@ -33,6 +38,7 @@ object HaiGilnun {
 
     fun sijak(c: Context) {
         ctx = c.applicationContext
+        BureumGamji.junbiHagi(c)   // 2.515.0 길눈 전용 부름말 감지기 — 처음 한 번 읽고 스스로 대조
         if (dolgo) return
         dolgo = true
         main.postDelayed(salpim, 1500)
@@ -185,6 +191,10 @@ object HaiGilnun {
         swimR?.let { main.removeCallbacks(it) }; swimR = null
         val g = HashMap<String, Any>()
         g["mal"] = kind
+        // 2.515.0 (261223-A142, 아이폰과 같음) 말소리가 그친 뒤 몇 밀리초 만에 알아들었는지 — 길눈 전용 감지기와 견주려고
+        val ms = System.currentTimeMillis() - malKkeutT
+        if (malKkeutT > 0 && ms in 0..2999) g["ppareugi_ms"] = ms
+        g["rms_choedae"] = rmsChoedae.toDouble(); rmsChoedae = -100f
         if (System.currentTimeMillis() - beorimT < 8000) { g["dasi"] = true; Girok.namgi("bureum_nochim", mapOf("mal" to beorimMal)) }
         beorimT = 0L
         datgi()
@@ -209,7 +219,8 @@ object HaiGilnun {
             !Sori.deutneunJung && (MalHagi.sangtae == MalSangtae.SWIM || MalHagi.gidarimJung) &&   // 2.105.0 대답을 기다리는 중에도 들음(아이폰 2.140.0과 같음)
             GinGeup.sangtae == GinGeupSangtae.EOPSEUM && !MalDeutgi.dolgoItda &&
             !JeonhwaGamsi.jeonhwaJung &&   // 2.30.0 전화 중에는 듣지 않음(통화 말을 명령으로 알아듣지 않게)
-            !MalHagi.pyeonjipJung          // 2.31.0 길 찾기 편집창에 글자를 넣으시는 중에는 듣지 않음
+            !MalHagi.pyeonjipJung &&       // 2.31.0 길 찾기 편집창에 글자를 넣으시는 중에는 듣지 않음
+            !nokeumJung                     // 2.515.0 부름말 녹음 중에는 쉼
         if (!deureoya) { datgi(); return }
         if (sr == null && System.currentTimeMillis() >= dasiTtae) yeolgi(c)
     }
@@ -223,7 +234,8 @@ object HaiGilnun {
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { silpae = 0 }
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            // 2.515.0 (261223-A142, 아이폰 ppareugi_ms 와 같은 뜻) 말소리가 마지막으로 들린 때 — 소리 크기 잣대(3dB)는 실제 기록으로 맞출 것
+            override fun onRmsChanged(rmsdB: Float) { if (rmsdB > rmsChoedae) rmsChoedae = rmsdB; if (rmsdB > 3f) malKkeutT = System.currentTimeMillis() }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}

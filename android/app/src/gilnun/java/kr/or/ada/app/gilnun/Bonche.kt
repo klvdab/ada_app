@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261222-A141"
+    const val bild = "261223-A142"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.515.0", "261223-A142", "2026-12-23", listOf(
+            "부름말 녹음(아이폰과 같음) — 설정 탭 「부름말 녹음」에서 하이 길눈 30·길눈아 30·비슷한 다른 말 25(길눈이·길눈·하이 길·하이 길눈이 포함)·둘레 소리 10번을 2초씩 16kHz wav 로 담아 폰에만 두고, 보내기를 누르실 때만 zip 하나로 보내기 창(받는 곳 a2015pkj@gmail.com)에. 녹음 중에는 하이 길눈 받아쓰기를 쉼(이사장님 12-22 「메타보다 더 빠르게 0.1초로」)",
+            "길눈 전용 부름말 감지기(시험 중) — 아이폰과 같은 감지기 파일과 같은 셈(BureumGamjiSem, 작업 공간에서 파이썬 본보기와 대조해 차이 0.0000007). 켤 때 스스로 대조(gamji_jachegeomsa)만 함 — 받아쓰기가 마이크를 쥐고 있어 함께 들을 수 없음",
+            "하이 길눈을 알아들을 때 말소리가 그친 뒤 몇 밀리초 만이었는지(ppareugi_ms, 소리 크기 3dB 잣대)와 가장 큰 소리 크기를 기록",
+        )),
         Gochim("2.515.0", "261222-A141", "2026-12-22", listOf(
             "★점지도 바로잡기 — 걷던 방향을 기준으로 3초마다 고른 비프, 9시 쪽 비켜남 띵띵·3시 쪽 땡땡, 두 걸음쯤이면 「3시 방향으로 두 걸음 옮기십시오. 몸은 돌리지 마십시오」, 폰이 뒤집혀도 방향 바뀜으로 보지 않음, 꺾는 곳을 지나치면 돌아올 걸음과 방향, 꺾지 않을 곳에서 몸을 돌리면 돌아올 방향(이사장님 12-22 「그냥 하지 않는건 못된짓」)",
             "★「복지카드 보여 줘」, 「주민등록증 보여 줘」처럼 말하면 내 서류 보관함의 서류를 화면 가득, 가장 밝게 띄움 — 앞뒷면 바꾸기, 화면 안 꺼짐, 닫으면 밝기 되돌림(이사장님 12-22 발안·승인)",

@@ -1,0 +1,185 @@
+// 안드로이드 길눈 2.515.0 (빌드 261223-A142, 대클, 이사장님 승인 「그래」·「1」·「그래. 애써보자」 — 아이폰 BureumNokeum.swift 와 같음) 부름말 녹음
+//   길눈 전용 부름말 감지기를 기르려고 「하이 길눈」 30·「길눈아」 30·비슷한 다른 말 25·둘레 소리 10번을 2초씩 16kHz wav 로 담음.
+//   담은 것은 폰 안에만 두고, 「녹음한 것 보내기」를 누르실 때만 zip 하나로 묶어 메일 창(a2015pkj@gmail.com)이나 공유 창에 붙임 — 보내기는 이용자가 누름.
+//   녹음하는 동안은 하이 길눈 받아쓰기를 쉬게 함(HaiGilnun.nokeumJung) — 마이크를 함께 쓸 수 없고, 「하이 길눈」에 대답하면 안 되므로.
+package kr.or.ada.app.gilnun
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+object BureumNokeum {
+    class Mok(val k: String, val ireum: String, val su: Int, val annae: String)
+    val mokrok = listOf(
+        Mok("hai", "하이 길눈", 30, "삐 소리가 나면 하이 길눈, 하고 평소처럼 말씀해 주십시오."),
+        Mok("gilnuna", "길눈아", 30, "삐 소리가 나면 길눈아, 하고 평소처럼 말씀해 주십시오."),
+        Mok("dareun", "비슷한 다른 말", 25, "삐 소리 앞에 들려 드리는 말을 따라 말씀해 주십시오."),
+        Mok("joyong", "둘레 소리", 10, "삐 소리가 나면 아무 말씀 하지 마시고 2초 동안 기다려 주십시오. 둘레 소리를 담습니다."))
+    /** 아이폰과 같은 목록 — 부름말과 앞은 같고 끝만 다른 말(길눈이·길눈·하이 길·하이 길눈이)을 꼭 담음 */
+    val dareunMal = listOf("하이 기린", "길눈이", "길이 넓네", "하이 길", "길 눈이 와요", "길눈", "하이마트", "하이 길눈이",
+        "기름 넣어", "길눈이 좋아", "길은 어디야", "길눈에", "아이 길어", "그 눈 아니야", "하늘 맑네",
+        "길동아", "기린아", "하이 킥", "길 건너", "눈 와", "하나 둘", "길눈 설정", "이 길로", "하이 파이브", "길이 막혀")
+
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile var dolda = false; private set
+    @Volatile private var meomchum = false
+    @Volatile var jigeum = ""; private set
+    var bakkwim: (() -> Unit)? = null
+
+    fun jari(c: Context): File = File(c.filesDir, "bureum_nokeum").apply { mkdirs() }
+    fun su(c: Context, k: String): Int = jari(c).listFiles()?.count { it.name.startsWith(k + "_") && it.name.endsWith(".wav") } ?: 0
+    fun moduSu(c: Context): Int = mokrok.sumOf { su(c, it.k) }
+
+    private fun malGidarim(t: String) {
+        val l = CountDownLatch(1)
+        Sori.mal(t) { l.countDown() }
+        l.await(20, TimeUnit.SECONDS)
+        Thread.sleep(250)
+    }
+
+    fun meomchugi() { meomchum = true }
+
+    @SuppressLint("MissingPermission")
+    fun sijak(c: Context, m: Mok) {
+        if (dolda) return
+        if (ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Sori.mal("마이크를 쓸 수 없습니다. 설정 탭의 마이크 허락을 눌러 길눈의 마이크를 켜 주십시오."); return
+        }
+        val ac = c.applicationContext
+        dolda = true; meomchum = false
+        HaiGilnun.nokeumJung = true; HaiGilnun.datgi()
+        main.post { bakkwim?.invoke() }
+        val n0 = su(ac, m.k)
+        Girok.namgi("bureum_nokeum", mapOf("k" to m.k, "itdeon" to n0))
+        Thread {
+            var n = n0
+            var ar: AudioRecord? = null
+            try {
+                Thread.sleep(400)   // 받아쓰기가 마이크를 놓을 틈
+                val bs = maxOf(AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 3200)
+                ar = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bs * 2)
+                if (ar.state != AudioRecord.STATE_INITIALIZED) { Sori.mal("마이크를 열지 못했습니다. 잠시 뒤 다시 눌러 주십시오."); return@Thread }
+                malGidarim(m.annae + " 멈추시려면 멈추기 단추를 누르십시오.")
+                ar.startRecording()
+                val bu = ShortArray(1600)
+                while (n < n0 + m.su && !meomchum) {
+                    val ttara = if (m.k == "dareun") dareunMal[n % dareunMal.size] else null
+                    if (ttara != null) malGidarim(ttara)
+                    jigeum = "${m.ireum} ${n - n0 + 1}번째"; main.post { bakkwim?.invoke() }
+                    Eum.naegi(EumJong.HWAKSIN)
+                    // 삐 소리가 담기지 않게 0.25초 버림, 그 뒤 2초 담기
+                    var beorim = 4000
+                    while (beorim > 0) { val r = ar.read(bu, 0, minOf(bu.size, beorim)); if (r <= 0) break; beorim -= r }
+                    val damgi = ShortArray(32000); var o = 0
+                    while (o < damgi.size && !meomchum) { val r = ar.read(damgi, o, minOf(1600, damgi.size - o)); if (r <= 0) break; o += r }
+                    if (meomchum) break
+                    if (o >= 24000 && wavSseugi(ac, damgi.copyOf(o), m.k, n, ttara)) n += 1
+                    if ((n - n0) % 10 == 0 && n > n0 && n < n0 + m.su) malGidarim("${n - n0}번 담았습니다.")
+                    // 기다리는 동안 쌓인 소리는 버림
+                    Thread.sleep(400)
+                    while (ar.read(bu, 0, bu.size, AudioRecord.READ_NON_BLOCKING) > 0) {}
+                }
+            } catch (e: Exception) {
+                Girok.namgi("bureum_nokeum_oryu", mapOf("e" to (e.message ?: e.javaClass.simpleName).take(100)))
+            } finally {
+                try { ar?.stop() } catch (_: Exception) {}
+                ar?.release()
+                HaiGilnun.nokeumJung = false
+                dolda = false; jigeum = ""
+                val modu = moduSu(ac)
+                Sori.mal("${m.ireum} ${n - n0}번을 담았습니다. 모두 ${modu}개입니다.")
+                Girok.namgi("bureum_nokeum_kkeut", mapOf("k" to m.k, "damum" to n - n0, "modu" to modu))
+                main.post { bakkwim?.invoke() }
+            }
+        }.start()
+    }
+
+    private fun wavSseugi(c: Context, a: ShortArray, k: String, n: Int, mal: String?): Boolean = try {
+        val ireum = "${k}_${"%03d".format(n)}_${System.currentTimeMillis() / 1000}.wav"
+        val bytes = a.size * 2
+        FileOutputStream(File(jari(c), ireum)).use { f ->
+            fun u32(v: Int) { f.write(v and 0xff); f.write((v shr 8) and 0xff); f.write((v shr 16) and 0xff); f.write((v shr 24) and 0xff) }
+            fun u16(v: Int) { f.write(v and 0xff); f.write((v shr 8) and 0xff) }
+            f.write("RIFF".toByteArray()); u32(36 + bytes); f.write("WAVEfmt ".toByteArray())
+            u32(16); u16(1); u16(1); u32(16000); u32(32000); u16(2); u16(16)
+            f.write("data".toByteArray()); u32(bytes)
+            val b = ByteArray(bytes); for (i in a.indices) { b[2 * i] = (a[i].toInt() and 0xff).toByte(); b[2 * i + 1] = ((a[i].toInt() shr 8) and 0xff).toByte() }
+            f.write(b)
+        }
+        if (mal != null) File(jari(c), "$ireum.txt").writeText(mal)
+        true
+    } catch (e: Exception) { false }
+
+    /** 담은 것을 zip 하나로 묶어 메일 창에(받는 곳 채움), 메일 앱이 없으면 공유 창 */
+    fun bonaegi(a: GilnunActivity) {
+        val modu = moduSu(a)
+        if (modu == 0) { Sori.mal("아직 담은 녹음이 없습니다."); return }
+        try {
+            val d = File(a.cacheDir, NnSeoryuham.BONAEGI).apply { mkdirs() }
+            val z = File(d, "gilnun_bureum_${System.currentTimeMillis() / 1000}.zip")
+            ZipOutputStream(FileOutputStream(z)).use { zo ->
+                jari(a).listFiles()?.sortedBy { it.name }?.forEach { f -> zo.putNextEntry(ZipEntry("bureum_nokeum/" + f.name)); f.inputStream().use { it.copyTo(zo) }; zo.closeEntry() }
+            }
+            val u = FileProvider.getUriForFile(a, NnSeoryuham.gwonhan(a), z)
+            val gyeol = "하이 길눈 ${su(a, "hai")}, 길눈아 ${su(a, "gilnuna")}, 다른 말 ${su(a, "dareun")}, 둘레 소리 ${su(a, "joyong")}"
+            val i = Intent(Intent.ACTION_SEND).setType("application/zip")
+                .putExtra(Intent.EXTRA_EMAIL, arrayOf("a2015pkj@gmail.com"))
+                .putExtra(Intent.EXTRA_SUBJECT, "길눈 부름말 녹음 ${modu}개")
+                .putExtra(Intent.EXTRA_TEXT, "길눈 부름말 감지기를 기를 녹음입니다. $gyeol.")
+                .putExtra(Intent.EXTRA_STREAM, u)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            i.clipData = android.content.ClipData.newRawUri("녹음", u)
+            Girok.namgi("bureum_nokeum_bonaegi", mapOf("modu" to modu))
+            a.startActivity(Intent.createChooser(i, "녹음 보내기"))
+            Sori.mal("녹음 묶음을 붙인 보내기 창을 열었습니다. 지메일 같은 메일 앱을 고르시면 받는 곳이 협회 메일로 채워져 있습니다. 보내기를 누르십시오.")
+        } catch (e: Exception) {
+            Girok.namgi("bureum_nokeum_bonaegi_mot", mapOf("e" to (e.message ?: "").take(100)))
+            Sori.mal("녹음 묶음을 만들지 못했습니다.")
+        }
+    }
+
+    fun jiugi(c: Context) {
+        jari(c).deleteRecursively()
+        Girok.namgi("bureum_nokeum_jiugi")
+        Sori.mal("담은 녹음을 모두 지웠습니다.")
+    }
+}
+
+class BureumNokeumHwamyeon : Hwamyeon("부름말 녹음") {
+    private var jiulkka = false
+    override fun chaeugi(t: GilnunActivity) {
+        BureumNokeum.bakkwim = { t.dasiGeurigi() }
+        t.geul("하이 길눈과 길눈아를 더 빨리 알아듣는 길눈 전용 감지기를 기르려고 목소리를 담습니다. 갈래 단추를 누르시면 길눈이 안내하고, 삐 소리마다 2초씩 담습니다. 담은 것은 이 폰에만 있다가 「녹음한 것 보내기」를 누르실 때만 협회로 갑니다.")
+        for (m in BureumNokeum.mokrok) {
+            val b = t.danchu("${m.ireum} 담기 — ${m.su}번, 지금까지 ${BureumNokeum.su(t, m.k)}개") { t.maikHeorak { ok -> if (ok) BureumNokeum.sijak(t, m) else Sori.mal("마이크 허락이 없어 담지 못합니다.") } }
+            b.isEnabled = !BureumNokeum.dolda
+        }
+        if (BureumNokeum.dolda) {
+            t.geul(BureumNokeum.jigeum, keuge = true)
+            t.danchu("멈추기") { BureumNokeum.meomchugi() }
+        }
+        val modu = BureumNokeum.moduSu(t)
+        t.danchu("녹음한 것 보내기 — 모두 ${modu}개") { BureumNokeum.bonaegi(t) }.isEnabled = !BureumNokeum.dolda
+        if (!jiulkka) {
+            t.danchu("녹음한 것 모두 지우기") { jiulkka = true; t.dasiGeurigi(); Sori.mal("담은 녹음 ${modu}개를 모두 지울까요? 되살릴 수 없습니다. 지우기 또는 그만두기를 누르십시오.") }.isEnabled = !BureumNokeum.dolda && modu > 0
+        } else {
+            t.danchu("지우기 — 담은 녹음 ${modu}개를 모두 지움") { jiulkka = false; BureumNokeum.jiugi(t); t.dasiGeurigi() }
+            t.danchu("그만두기") { jiulkka = false; t.dasiGeurigi() }
+        }
+    }
+}
