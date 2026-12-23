@@ -43,6 +43,7 @@ final class JeonhwaGamsi: NSObject, ObservableObject, CXCallObserverDelegate {
         Girok.shared.namgi("jeonhwa", ["on": j])
         SoriEngine.shared.jeonhwaJung = j
         if j {
+            TonghwaDwi.shared.sijak()   // 2.515.0 빌드 7 (이사장님 12-23 18시 46분) 통화 뒤 카메라 눈으로 돌아가게
             SoriEngine.shared.jeonhwaMeomchum()   // 하던 말을 곧바로 끊음(경고 진동은 그대로)
             TomakDeutgi.shared.meomchugi()        // 목소리 토막
         } else {
@@ -50,6 +51,7 @@ final class JeonhwaGamsi: NSObject, ObservableObject, CXCallObserverDelegate {
             //   (10월 12일 전화를 끊고 20초 안에 두 번씩 잇달아 말을 못 알아듣던 일)
             kkeutT = Date()
             MalDeutgi.shared.jeonhwaKkeut()
+            TonghwaDwi.shared.kkeut()
         }
         BangsongEngine.shared.jeonhwa(j)
     }

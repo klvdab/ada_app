@@ -643,6 +643,7 @@ object GinGeup {
         bakkum(GinGeupSangtae.EOPSEUM)
         if (!malEopsi) Sori.mal(mal)
         Girok.namgi("gingeup_kkeut")
+        TonghwaDwi.kkeut()
     }
 
     /** 카메라·통화·소리 자리를 모두 치움 — 화면 줄에서만 부름(WebRTC 의 알림 줄에서 부르면 멈춰 섬) */
@@ -761,6 +762,7 @@ object GinGeup {
     private fun kameraKyeogi(c: Context, v0: VideoSource) {
         // 2.72.0 길눈의 다른 카메라 눈(문 찾기·글자 읽기·사람 감지·계단·턱 알림 등)이 카메라를 쥐고 있으면 통화 영상이 막힘 — 통화 전에 모두 멈춤(아이폰과 같음)
         val kkeun = try { Kamera.juin?.ireum ?: "" } catch (x: Throwable) { "" }
+        TonghwaDwi.sijak()   // 2.515.0 (261223-A144) 통화 뒤 카메라 눈으로 — 감기 전에
         try { Kamera.modukkeugi(false) } catch (x: Throwable) {}
         Girok.namgi("gingeup_kamera", mapOf("dan" to "dareun_meomchum", "kkeun" to kkeun))
         kameraSijak(c, v0, 0)

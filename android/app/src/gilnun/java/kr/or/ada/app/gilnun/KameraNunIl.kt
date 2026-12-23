@@ -13,6 +13,7 @@ object KameraNunIl {
     /** 켜진 카메라 눈을 말없이 끄고, 알릴 한 마디를 돌려줌(켜진 것이 없으면 null) */
     fun kkeugi(): String? {
         val n = kyeojinIreum() ?: return null
+        TonghwaDwi.gamgim()   // 2.515.0 (261223-A144) 「복지콜에 전화」로 감긴 것이면 통화 뒤 다시 뜸
         var b = Kamera.dareunIlKkeulBupum()
         var k = 0
         while (b != null && k < 12) { b.kkeugi(false); b = Kamera.dareunIlKkeulBupum(); k++ }

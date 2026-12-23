@@ -43,6 +43,9 @@ struct RootView: View {
             #endif
             Dongyeong.shared.batda(u)
         }
+        #if META_ANGYEONG
+        .modifier(MetaJjakChang())   // 2.515.0 빌드 7 안경과 처음 한 번 짝 맞추는 숫자
+        #endif
         .danyeoMureum()   // 2.507.0 (이사장님 12-18) 카메라 허락이 꺼져 있으면 바로 켜러 가는 단추
         .fullScreenCover(item: $dongyeong.ponJaesaeng) { g in DongyeongJaesaengView(url: g.url) }
         // 2.502.0 (261205, 이사장님 발안·승인 「1」) 「음향신호기 사용법 알려 줘」처럼 말로 청하신 사용법 동영상

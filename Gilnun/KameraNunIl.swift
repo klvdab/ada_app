@@ -26,6 +26,7 @@ enum KameraNunIl {
     @discardableResult
     static func kkeugi() -> String? {
         guard let n = kyeojinIreum() else { return nil }
+        TonghwaDwi.shared.gamgim()   // 2.515.0 빌드 7 「복지콜에 전화」로 감긴 것이면 통화 뒤 다시 뜸
         jariBiugi("teok")   // 발 앞 계단·턱 알림은 그대로 둠
         Girok.shared.namgi("kameranun_dareunil", ["ireum": n])
         return "\(n)\(MalHagi.eul(n)) 껐습니다."

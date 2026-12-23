@@ -696,7 +696,7 @@ final class MalDeutgi: NSObject {
         if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
         q.addsPunctuation = false
         // 2.12.1 "하이 길눈"을 바르게 알아듣도록 받아쓰기에 미리 알려 줌
-        q.contextualStrings = b == .myeongryeong ? (["하이 길눈"] + doumMal) : ["하이 길눈", "길눈아", "길눈"]
+        q.contextualStrings = b == .myeongryeong ? (["하이 길눈", "메타 안경 연결해 줘", "메타 안경 켜 줘", "안경 꺼 줘"] + doumMal) : ["하이 길눈", "길눈아", "길눈"]
         req = q
         tapReq = q
         beon += 1

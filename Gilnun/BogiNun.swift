@@ -128,6 +128,7 @@ final class HolloJikim {
 
     private func boda() {
         guard !nuga.isEmpty, !BogiNun.shared.kyeojim else { sigye?.invalidate(); sigye = nil; nuga = ""; return }
+        if BogiNun.angyeongYeonJung { sijakT = Date(); malT = Date(); dasi = false; return }   // 2.515.0 빌드 7 안경에 연결하는 중
         cho += 1
         let t = cho, n = nuga
         Nun.shared.sangtae { su, jinan, iyu in
@@ -173,6 +174,15 @@ final class BogiNun: ObservableObject {
     @Published private(set) var chaek = false
     /// 함께 볼 기능들을 켜고 끄는 사이 — 이때는 기능끼리 서로 끄지 않음
     private(set) var yeoneunJung = false
+    private var angyeongDaegi = false
+    /// 메타 안경에 연결하는 중이거나 안경이 잠깐 멈춤
+    static var angyeongYeonJung: Bool {
+        #if META_ANGYEONG
+        return MetaNun.sang.yeonJung
+        #else
+        return false
+        #endif
+    }
     private var sijakJung = false
     private var saeT = Date()
     private var sijakT = Date()
@@ -207,6 +217,9 @@ final class BogiNun: ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("bogi")
         sijakJung = true
+        #if META_ANGYEONG
+        MainActor.assumeIsolated { MetaNun.shared.jadong() }   // 2.515.0 빌드 7 써 보신 안경을 쓰고 계시면 저절로 안경으로
+        #endif
         NunMal.shared.biugi()
         // 밝기를 지키는 일꾼이 먼저 눈을 뜨고, 뜨면 나머지를 켬
         Nun.shared.deul("bogi", gan: 2, jul: jul, jang: { [weak self] j in
@@ -222,13 +235,14 @@ final class BogiNun: ObservableObject {
             let kkeojyeo = !Seoljeong.shared.kameraMal
             if kkeojyeo { Seoljeong.shared.kameraMal = true }
             self.sijakT = Date(); self.joyongAllim = false; self.dasiYeon = false; self.bolSu = 0
-            SoriEngine.shared.kkokMal("카메라 눈을 떴습니다. " + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
+            SoriEngine.shared.kkokMal((BogiNun.angyeongYeonJung ? "" : "카메라 눈을 떴습니다. ") + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
             Girok.shared.namgi("nun_malsori", ["kkeojyeo": kkeojyeo])
             self.jikim?.invalidate()
             self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
             Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
+            if BogiNun.angyeongYeonJung { return }   // 2.515.0 빌드 7 안경 장면이 오면 그때 시작(jikigi)
             if JeoncheIlgi.shared.yeyak { self.bolSu = 1; JeoncheIlgi.shared.sijak() }
             else if GongganBogi.shared.yeyak { self.bolSu = 1; GongganBogi.shared.sijak() }
         }
@@ -299,6 +313,21 @@ final class BogiNun: ObservableObject {
     /// 2.512.0 (261220, 이사장님 「카메라눈은 보겠다고만하고 함흥차사였어」) 1초마다 — 장면이 들어오는지 보고, 켠 뒤 곧 첫 대답을 드리고, 말없이 두지 않음
     private func jikigi() {
         guard kyeojim else { return }
+        // 2.515.0 빌드 7 (이사장님 12-23 17시 57분) 안경에 연결하는 동안에는 「장면이 들어오지 않습니다」 하지 않음 — 안경 지킴이가 맡고, 장면이 오면 처음부터
+        if BogiNun.angyeongYeonJung {
+            sijakT = Date(); bolSu = 0; dasiYeon = false; joyongAllim = false; angyeongDaegi = true
+            if JeoncheIlgi.shared.yeyak { JeoncheIlgi.shared.yeyak = true }
+            if GongganBogi.shared.yeyak { GongganBogi.shared.yeyak = true }
+            return
+        }
+        if angyeongDaegi {
+            angyeongDaegi = false
+            if JeoncheIlgi.shared.yeyak { bolSu = 1; JeoncheIlgi.shared.sijak() }
+            else if GongganBogi.shared.yeyak { bolSu = 1; GongganBogi.shared.sijak() }
+        }
+        #if META_ANGYEONG
+        MainActor.assumeIsolated { MetaNun.shared.jadong() }   // 카메라 눈을 켠 채 안경을 쓰시면 저절로
+        #endif
         let gan = Date().timeIntervalSince(sijakT)
         Nun.shared.sangtae { su, jinan, iyu in
             guard self.kyeojim else { return }
@@ -352,10 +381,15 @@ final class BogiNun: ObservableObject {
 
     /// 「보는 대로 말해 줘」 — 아이폰이 「오는 대로」로 받아 적은 것도(12-20 17시 47분)
     static func boneunDaero(_ z: String) -> Bool {
-        z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘"].contains(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
+        z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘", "앞에보여줘", "앞을보여줘", "앞에좀보여줘", "앞에봐", "앞을봐"].contains(z) || nunTteoMal(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
             // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
             || (z.count <= 14 && ["보이는거", "보이는것", "있는대로"].contains(where: { z.contains($0) }) && ["말해", "알려", "얘기", "이야기", "읽어"].contains(where: { z.contains($0) }))   // 「읽어」 261221 빌드 2
     }
+
+    /// 2.515.0 빌드 7 (이사장님 12-23 18시 44분 「눈뜨자」, 18시 41분 「앞에 보여줘」를 못 알아듣던 일) 「눈 떠 줘」「길눈 떠」
+    static func nunTteoMal(_ z: String) -> Bool { z.count <= 8 && ["눈뜨자", "눈떠", "눈을떠", "눈뜨", "눈을뜨", "눈좀떠"].contains(where: { z.contains($0) }) }
+    /// 「눈 감아」「눈 감자」
+    static func nunGamaMal(_ z: String) -> Bool { z.count <= 8 && ["눈감", "눈을감"].contains(where: { z.contains($0) }) }
 
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
     static func ilgiMal(_ z: String) -> Bool {
@@ -424,8 +458,9 @@ final class BogiNun: ObservableObject {
         if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
         #endif
         let kkeum = ["그만", "멈춰", "꺼", "끄기", "감아"].contains { z.contains($0) }
-        if z.contains("카메라눈") && !z.contains("말소리") && kkeum {
+        if (z.contains("카메라눈") && !z.contains("말소리") && kkeum) || BogiNun.nunGamaMal(z) {
             let ys = kyeojim
+            TonghwaDwi.shared.chwiso()   // 직접 끄셨으면 통화 뒤에도 켜지 않음
             kkeugi(malHagi: false)
             dap(ys ? "카메라 눈을 감았습니다." : "카메라 눈은 꺼져 있습니다.", false); return true
         }
@@ -532,7 +567,7 @@ struct BogiView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { b.kkeugi() } else { b.kyeogi() } }
+                Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { TonghwaDwi.shared.chwiso(); b.kkeugi() } else { b.kyeogi() } }
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 Button("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { SoriEngine.shared.kkokMal($0) } }
