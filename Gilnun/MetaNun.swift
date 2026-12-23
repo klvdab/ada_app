@@ -142,6 +142,13 @@ final class MetaNun: ObservableObject, NunBakkat {
     /// moui 참: 모의 안경 / 거짓: 진짜 메타 안경
     func yeongyeol(moui: Bool) {
         if kkiwojim {
+            // 12-23 18시 47분 통화로 카메라 눈이 감겼는데 「이미 안경 카메라로 보고 있습니다」 하고 아무것도 하지 않던 일 — 카메라 눈부터 뜸
+            if !nunSseum, !MetaNun.tonghwaGori.itda, !BogiNun.shared.kyeojim {
+                jadongMak = false; kkiunT = Date(); jikim = MetaJikim()
+                mal("안경에 연결합니다.")
+                BogiNun.shared.kyeogi()
+                return
+            }
             if boneunJung, !meomchum, MetaNun.sang.jinan < 3 { mal("이미 안경 카메라로 보고 있습니다."); return }
             if !boneunJung { mal("안경에 연결하는 중입니다. 잠시만 기다려 주십시오."); return }
             // 2.515.0 빌드 7 장면이 멎어 있는데 「이미 보고 있습니다」 하고 말던 것 — 곧바로 다시 연결
