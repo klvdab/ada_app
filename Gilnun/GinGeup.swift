@@ -615,6 +615,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         BogiNun.shared.kkeugi(malHagi: false)   // 2.511.0
         MunChatgi.shared.kkeugi(malHagi: false)
         TeokAllim.shared.kkeugi(malHagi: false)
+        ApGeori.shared.kkeugi(malHagi: false)   // 2.515.0 빌드 8 앞 거리 재기
         JipyeSaek.shared.kkeugi(malHagi: false)
         Hanmadi.shared.kkeugi(malHagi: false)
         SaramGamji.shared.kkeugi(malHagi: false)

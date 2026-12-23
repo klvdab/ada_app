@@ -27,6 +27,7 @@ enum DulreoHwamyeon: Hashable {
     case bit          // 2.22.0 빛 알아보기(카메라 눈)
     case nun          // 2.511.0 카메라 눈 — 한 자리에 모음
     case hanmadi      // 2.23.0 인터넷 없이 한마디 설명(카메라 눈)
+    case apgeori      // 2.515.0 빌드 8 앞 거리 재기(카메라 눈, 두 렌즈)
 }
 
 /// 목록을 어디서 받아 오는가
@@ -186,6 +187,7 @@ struct DulreoTab: View {
                     case .jipye: JipyeSaekView()
                     case .bit: BitAlgiView()
                     case .hanmadi: HanmadiView()
+                    case .apgeori: ApGeoriView()
                     case .nun: BogiView()
                     }
                 }

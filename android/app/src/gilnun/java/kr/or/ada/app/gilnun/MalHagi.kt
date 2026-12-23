@@ -2859,6 +2859,12 @@ object MalHagi {
             ha?.let { KameraNun.dulreoYeolgi(it, BitAlgiHwamyeon()) }
             return true
         }
+        // 2.515.0 (261224-A145, 이사장님 승인 2026-12-24, 아이폰과 같음) 앞 거리 재기 — "앞에 얼마나 남았어", "앞 거리 재 줘"
+        if (z.contains("앞에얼마나") || z.contains("앞거리") || z.contains("앞에거리") || (z.contains("거리재") && !z.contains("남은"))) {
+            dap("앞 거리 재기를 엽니다.", false)
+            ha?.let { KameraNun.dulreoYeolgi(it, ApGeoriHwamyeon()) }
+            return true
+        }
         if (z.contains("사람있") || z.contains("사람감지") || z.contains("앞에사람") || z.contains("사람찾")) {
             dap("사람 감지를 엽니다.", false)
             ha?.let { KameraNun.dulreoYeolgi(it, SaramGamjiHwamyeon()) }
