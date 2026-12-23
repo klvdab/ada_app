@@ -128,6 +128,7 @@ final class HolloJikim {
 
     private func boda() {
         guard !nuga.isEmpty, !BogiNun.shared.kyeojim else { sigye?.invalidate(); sigye = nil; nuga = ""; return }
+        if BogiNun.angyeongYeonJung { sijakT = Date(); malT = Date(); dasi = false; return }   // 2.515.0 빌드 7 안경에 연결하는 중
         cho += 1
         let t = cho, n = nuga
         Nun.shared.sangtae { su, jinan, iyu in
@@ -173,6 +174,15 @@ final class BogiNun: ObservableObject {
     @Published private(set) var chaek = false
     /// 함께 볼 기능들을 켜고 끄는 사이 — 이때는 기능끼리 서로 끄지 않음
     private(set) var yeoneunJung = false
+    private var angyeongDaegi = false
+    /// 메타 안경에 연결하는 중이거나 안경이 잠깐 멈춤
+    static var angyeongYeonJung: Bool {
+        #if META_ANGYEONG
+        return MetaNun.sang.yeonJung
+        #else
+        return false
+        #endif
+    }
     private var sijakJung = false
     private var saeT = Date()
     private var sijakT = Date()
@@ -207,6 +217,9 @@ final class BogiNun: ObservableObject {
     private func sijak() {
         KameraNunIl.jariBiugi("bogi")
         sijakJung = true
+        #if META_ANGYEONG
+        MainActor.assumeIsolated { MetaNun.shared.jadong() }   // 2.515.0 빌드 7 써 보신 안경을 쓰고 계시면 저절로 안경으로
+        #endif
         NunMal.shared.biugi()
         // 밝기를 지키는 일꾼이 먼저 눈을 뜨고, 뜨면 나머지를 켬
         Nun.shared.deul("bogi", gan: 2, jul: jul, jang: { [weak self] j in
@@ -222,13 +235,14 @@ final class BogiNun: ObservableObject {
             let kkeojyeo = !Seoljeong.shared.kameraMal
             if kkeojyeo { Seoljeong.shared.kameraMal = true }
             self.sijakT = Date(); self.joyongAllim = false; self.dasiYeon = false; self.bolSu = 0
-            SoriEngine.shared.kkokMal("카메라 눈을 떴습니다. " + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
+            SoriEngine.shared.kkokMal((BogiNun.angyeongYeonJung ? "" : "카메라 눈을 떴습니다. ") + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
             Girok.shared.namgi("nun_malsori", ["kkeojyeo": kkeojyeo])
             self.jikim?.invalidate()
             self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
             Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
+            if BogiNun.angyeongYeonJung { return }   // 2.515.0 빌드 7 안경 장면이 오면 그때 시작(jikigi)
             if JeoncheIlgi.shared.yeyak { self.bolSu = 1; JeoncheIlgi.shared.sijak() }
             else if GongganBogi.shared.yeyak { self.bolSu = 1; GongganBogi.shared.sijak() }
         }
@@ -299,6 +313,21 @@ final class BogiNun: ObservableObject {
     /// 2.512.0 (261220, 이사장님 「카메라눈은 보겠다고만하고 함흥차사였어」) 1초마다 — 장면이 들어오는지 보고, 켠 뒤 곧 첫 대답을 드리고, 말없이 두지 않음
     private func jikigi() {
         guard kyeojim else { return }
+        // 2.515.0 빌드 7 (이사장님 12-23 17시 57분) 안경에 연결하는 동안에는 「장면이 들어오지 않습니다」 하지 않음 — 안경 지킴이가 맡고, 장면이 오면 처음부터
+        if BogiNun.angyeongYeonJung {
+            sijakT = Date(); bolSu = 0; dasiYeon = false; joyongAllim = false; angyeongDaegi = true
+            if JeoncheIlgi.shared.yeyak { JeoncheIlgi.shared.yeyak = true }
+            if GongganBogi.shared.yeyak { GongganBogi.shared.yeyak = true }
+            return
+        }
+        if angyeongDaegi {
+            angyeongDaegi = false
+            if JeoncheIlgi.shared.yeyak { bolSu = 1; JeoncheIlgi.shared.sijak() }
+            else if GongganBogi.shared.yeyak { bolSu = 1; GongganBogi.shared.sijak() }
+        }
+        #if META_ANGYEONG
+        MainActor.assumeIsolated { MetaNun.shared.jadong() }   // 카메라 눈을 켠 채 안경을 쓰시면 저절로
+        #endif
         let gan = Date().timeIntervalSince(sijakT)
         Nun.shared.sangtae { su, jinan, iyu in
             guard self.kyeojim else { return }

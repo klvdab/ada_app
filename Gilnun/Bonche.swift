@@ -15,6 +15,9 @@ final class Bonche {
         Girok.shared.sijak()
         Seongneung.shared.sijak()   // 2.504.0 (이사장님 승인 2026-12-09) 성능 재기 — 폰 버벅거림 숫자로
         Tongsin.shared.sijak()
+        #if META_ANGYEONG
+        Task { @MainActor in MetaNun.shared.miriJunbi() }   // 2.515.0 빌드 7 안경을 써 보신 분만 — 카메라 눈을 여실 때 바로 안경으로
+        #endif
         SeoljeongDanyeo.shared.sijak()   // 2.507.0 (이사장님 12-18) 아이폰 설정에 다녀오기 — 마치면 하시던 자리로
         Jiin.shared.cheongSalpigi()  // 2.506.0 (261218, 이사장님 승인 12-18 11시 37분) 영상통화 등록 청을 알림
         YeojeongEngine.shared.bureogi()

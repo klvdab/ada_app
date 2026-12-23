@@ -7,7 +7,7 @@ include:
 packages:
   MetaWearablesDAT:             # 2.515.0 (261221-I135, 이사장님 승인 「그래」, 대클) 메타 안경 카메라를 길눈의 눈으로 — AI 안경 앱(새방클)과 같은 판
     url: https://github.com/meta/meta-wearables-dat-ios
-    exactVersion: 1.1.1
+    exactVersion: 1.2.0   # 261223-I144 새 와이파이 방식(폰이 안경 와이파이로 옮겨 가지 않음)
   WebRTC:                       # 2.4.0 (260928-5) 길눈 긴급통화서비스의 앱 자체 화상통화 — 구글 WebRTC 공개 부품
     url: https://github.com/stasel/WebRTC
     exactVersion: "153.0.0"
@@ -64,6 +64,11 @@ targets:
         NSBluetoothAlwaysUsageDescription: 길가의 음성유도기와 음향신호기를 켜고, 메타 안경과 이어 안경 카메라로 보는 데 블루투스를 씁니다.
         NSLocalNetworkUsageDescription: 메타 안경 카메라 장면을 와이파이로 받으려고 안경이 여는 네트워크에 연결합니다.
         NSBonjourServices: [_bonjour._tcp]
+        # 2.515.0 빌드 7 (261223-I144) 메타 새 와이파이 방식 — ★시험 기능이라 시험판에만. 메타가 정식으로 풀기 전에 일반 출시할 때는 이 두 가지와 아래 wifi-aware 자격을 뺄 것(빼면 예전 방식으로 저절로 연결)
+        NSAccessorySetupKitSupports: [WiFi]
+        WiFiAwareServices:
+          _meta-datax._tcp:
+            Subscribable: {}
         # 2.515.0 메타 안경 — 메타 AI 앱이 등록·허락 뒤 gilnun:// 로 길눈을 다시 부름
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
@@ -87,6 +92,8 @@ targets:
       path: App/AdaApp.entitlements
       properties:
         aps-environment: production
+        com.apple.developer.networking.wifi-info: true   # 2.515.0 빌드 7 메타 견본과 같게
+        com.apple.developer.wifi-aware: [Subscribe]      # 2.515.0 빌드 7 메타 새 와이파이 방식(시험판에만)
         com.apple.developer.networking.HotspotConfiguration: true   # 2.515.0 메타 안경 카메라 장면을 와이파이로 받는 데 메타 도구가 요구함
     settings:
       base:
