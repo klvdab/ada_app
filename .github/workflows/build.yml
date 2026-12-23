@@ -29,7 +29,7 @@ on:
         default: "true"
 jobs:
   jitgi:
-    runs-on: ${{ (github.event.inputs.eoneu == 'aigr' || github.event.inputs.eoneu == 'ada') && 'macos-26' || 'macos-15' }}   # 261221 길눈 2.515.0 도 메타 안경 SDK(Swift 6.4)를 쓰므로 새 맥(대클)
+    runs-on: ${{ (github.event.inputs.eoneu == 'aigr' || github.event.inputs.eoneu == 'ada') && 'macos-26-intel' || 'macos-15' }}   # 261221 길눈 2.515.0 도 메타 안경 SDK(Swift 6.4)를 쓰므로 새 맥(대클)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
