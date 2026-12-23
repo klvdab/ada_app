@@ -40,6 +40,7 @@ final class GeonuiEngine {
 
     /// 건의를 시작할 때 — 대답할 말과 이어 들을지
     func sijak(_ z: String) -> (String, Bool) {
+        if !GineungPan.shared.kyeojim("geonui") { return (GineungPan.kkeojinMal("geonui"), false) }   // 2.515.0 빌드 8
         chogihwa()
         sanghwang = GeonuiEngine.sanghwangMoeugi()
         majimakTtae = Date()

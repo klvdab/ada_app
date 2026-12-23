@@ -2331,7 +2331,7 @@ final class MalHagi: ObservableObject {
                 mureum = .eopseum
                 dap("", false)
                 // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작
-                if tk == .cha && z.contains("택시") && Seoljeong.shared.deuraibing { TaxiMiteo.shared.sijak() }
+                if tk == .cha && z.contains("택시") && Seoljeong.shared.deuraibingDoem { TaxiMiteo.shared.sijak() }
                 AnnaeEngine.shared.talgeotBarojapgi(tk)
                 return
             }
@@ -3323,6 +3323,7 @@ final class MalHagi: ObservableObject {
         // 2.502.0 (261206, 이사장님 승인 2026-12-06 「1」) 역무원·공항·여객선터미널에 전화 — 「역무원에게 전화해 줘」「약수역에 전화해 줘」
         //   「김포공항에 전화해 줘」「목포 여객선터미널에 전화해 줘」. 묻고 답하기 4번(12-06 역무원에게 전화 걸기가 안 됩니다)
         if YeokJeonhwa.malInga(z) {
+            guard GineungPan.shared.kyeojim("yeokmuwon") else { dap(GineungPan.kkeojinMal("yeokmuwon"), false); return true }   // 2.515.0 빌드 8
             let w = WichiEngine.shared.jigeum
             switch YeokJeonhwa.shared.chatgi(z, w.map { ($0.lat, $0.lon) }) {
             case .geolgi(let k, let mal):
@@ -3809,7 +3810,7 @@ final class MalHagi: ObservableObject {
             let beoseuMal = !jihaMal && z.contains("버스") && !z.contains("고속버스")
             let chaMal = !jihaMal && !beoseuMal && (z.contains("차") || z.contains("택시"))
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(시간거리병산제·심야 할증)
-            if chaMal && z.contains("택시") && Seoljeong.shared.deuraibing { TaxiMiteo.shared.sijak() }
+            if chaMal && z.contains("택시") && Seoljeong.shared.deuraibingDoem { TaxiMiteo.shared.sijak() }
             if let yy = y {
                 dap("", false)
                 if jihaMal {
@@ -3836,6 +3837,7 @@ final class MalHagi: ObservableObject {
         // 2.504.0 (261212, 이사장님 승인 「1」) 12-12 19시 37분 「드라이빙 모드」·「드라이빙 모드로 가자」를 알아듣지 못하고 곳 이름으로 찾던 일 —
         //   「켜」·「꺼」가 없어도 드라이빙 모드 말이면 켬. 「켜져 있어?」처럼 물으시면 지금 켜졌는지 꺼졌는지 말씀드림
         if (z.contains("드라이빙") || z.contains("드라이브모드")) && z.count <= 16 {
+            guard GineungPan.shared.kyeojim("deuraibing") else { dap(GineungPan.kkeojinMal("deuraibing"), false); return true }   // 2.515.0 빌드 8
             if z.contains("켜져") || z.contains("꺼져") || z.contains("켜졌") || z.contains("꺼졌") || z.contains("상태") {
                 let jigeum = Seoljeong.shared.deuraibing
                 Girok.shared.namgi("deuraibing_mureum", ["on": jigeum])
@@ -3859,6 +3861,7 @@ final class MalHagi: ObservableObject {
             return true
         }
         if Deuraibing.taxiSijakMal(z) {
+            guard GineungPan.shared.kyeojim("deuraibing") else { dap(GineungPan.kkeojinMal("deuraibing"), false); return true }   // 2.515.0 빌드 8
             TaxiMiteo.shared.sijak()
             dap("택시 요금을 세기 시작합니다. 택시비 얼마야라고 물으시면 지금까지 요금을, 택시 내렸어라고 하시면 다 센 요금을 말씀드립니다.", false)
             return true
@@ -5242,6 +5245,7 @@ final class MalHagi: ObservableObject {
         }
         if hwagin {
             // 2.49.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
+            guard GineungPan.shared.kyeojim("malbeot") else { mureum = .eopseum; dap(GineungPan.kkeojinMal("malbeot"), false); return }   // 2.515.0 빌드 8
             malbeotMutgi(t) { [weak self] d in
                 guard let self = self else { return }
                 if let d = d {

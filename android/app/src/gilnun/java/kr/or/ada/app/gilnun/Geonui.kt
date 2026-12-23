@@ -44,6 +44,7 @@ object GeonuiEngine {
     }
 
     fun sijak(): Pair<String, Boolean> {
+        if (!GineungPan.kyeojim("geonui")) return GineungPan.kkeojinMal("geonui") to false   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         chogihwa()
         sanghwang = sanghwangMoeugi()
         majimakTtae = System.currentTimeMillis()

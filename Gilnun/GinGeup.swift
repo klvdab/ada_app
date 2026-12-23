@@ -151,6 +151,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
     /// 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) byeol — 말로 하기에서 별명으로 부르셨으면 「큰딸, 홍길동 님께 화상통화를 요청합니다.」
     func yocheong(_ g: GinGeupGalrae, _ s: JiinSaram? = nil, byeol: String? = nil) {
         guard sangtae == .eopseum else { return }
+        guard GineungPan.shared.doena("yeongsang") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걸지 않음(자봉 앱은 늘 켜짐)
         IceJuso.gaengsin()
         neomgilkka = false
         jungganMal = false

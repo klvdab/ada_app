@@ -42,6 +42,7 @@ object GanpanAllim {
 
     /** 차 안 안내가 자리를 받을 때마다 부름(화면 줄) */
     fun chaAn(w: Jari) {
+        if (!GineungPan.kyeojim("ganpan")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         val st = AnnaeSeoljeong
         val now = System.currentTimeMillis()
         // ② 서 있거나 천천히 — 창밖 간판 읽기(카메라)

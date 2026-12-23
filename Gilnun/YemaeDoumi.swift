@@ -161,6 +161,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func sijak(_ c: YemaeChapyeon) {
+        guard GineungPan.shared.doena("yemae") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
         pan = nil; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도

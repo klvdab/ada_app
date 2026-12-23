@@ -105,6 +105,15 @@ internal fun nnJeonhwa(t: GilnunActivity, beonho: String) {
 
 class NanumCheotHwamyeon : Hwamyeon("나눔") {
     override fun chaeugi(t: GilnunActivity) {
+        // 2.515.0 빌드 8 (이사장님 승인 2026-12-23) 협회가 길눈 관리 화면에서 새로 연 것 — 앱을 새로 내지 않아도 여기에 보임
+        GineungPan.bakkwim = { if (t.wiHwamyeon === this) t.dasiGeurigi() }
+        if (GineungPan.saero.isNotEmpty()) {
+            t.jemok("협회 소식과 새로 연 것")
+            for (x in GineungPan.saero) {
+                val dwi = when (x.jong) { "juso" -> " — 웹 페이지를 엽니다"; "jeonhwa" -> " — 전화를 겁니다"; else -> "" }
+                t.danchu(x.ireum + dwi) { GineungPan.saeroNureugi(t, x) }
+            }
+        }
         t.danchu("나눔 마당 — 쓰지 않는 물건 주고받기") { t.yeolgi(NnMulnanumHwamyeon()) }
         t.danchu("걸음 나눔과 게시판") { t.yeolgi(NnGeoreumNanumHwamyeon()) }
         t.danchu("길 부탁하기 — 그려 주었으면 하는 길 남기기") { t.yeolgi(NnButakHwamyeon()) }

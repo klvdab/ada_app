@@ -236,6 +236,8 @@ internal object ChaBureugi {
 
     /** 상담원께 말할 것을 들려 드린 뒤 전화를 겁니다. 말로 하기에서 부르면 dap 으로 말로 하기를 마침 */
     fun geolgi(k: NnKol.Kol, jeonggi: Boolean = false, dap: ((String, Boolean) -> Unit)? = null) {
+        val gk = if (YeokJeonhwa.geolgiInga(k)) "yeokmuwon" else "chabureugi"   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걸지 않음
+        if (!GineungPan.kyeojim(gk)) { if (dap != null) dap(GineungPan.kkeojinMal(gk), false) else GineungPan.doena(gk); return }
         // 2.502.0 (261206, 이사장님 승인 2026-12-06) 역무원·공항·터미널 번호는 차 부르기 기록에 넣지 않고 따로 겁니다
         if (YeokJeonhwa.geolgiInga(k)) { yeokGeolgi(k, dap); return }
         val j = KolJiyeok.jiyeok(NnKol.jaryo)

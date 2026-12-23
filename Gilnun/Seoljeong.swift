@@ -58,6 +58,8 @@ final class Seoljeong: ObservableObject {
     @Published var jidoOn: Bool { didSet { d.set(jidoOn, forKey: "gn.jidoOn") } }
     /// 2.132.0 (261121-I86, 이사장님 승인 2026-11-21 「1,2,3」) 드라이빙 모드 — 차로 가는 길 안내가 시작될 때 갈 길과 다른 길을 한 번 들려 드림(처음은 꺼짐)
     @Published var deuraibing: Bool { didSet { d.set(deuraibing, forKey: "gn.deuraibing") } }
+    /// 2.515.0 빌드 8 이용자가 켰고 길눈 관리에서도 쉬게 하지 않았을 때만 드라이빙 모드가 움직임
+    var deuraibingDoem: Bool { deuraibing && GineungPan.shared.kyeojim("deuraibing") }
     /// 2.123.0 걸을 때 지도 알림(시험 중) — 계단·육교·지하도·경사로·보도 없는 길·횡단보도·엘리베이터·출입구·화장실·정류장
     @Published var jidoGeotOn: Bool { didSet { d.set(jidoGeotOn, forKey: "gn.jidoGeotOn") } }
     /// 2.123.0 (261102, 이사장님 승인 「1」) 차 안에서 지나는 교차로 이름 — 국토교통부 표준노드링크 공식 이름, 「○○를 지났습니다. 다음은 ○○입니다」

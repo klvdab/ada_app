@@ -408,6 +408,7 @@ final class JeomEngine: ObservableObject {
 
     /// 점지도를 불러 따라 걷기 시작
     func bulleoGeotgi(_ id: String, dwit dw: Bool, mok: Jangso? = nil, ieumYuji: Bool = false) {
+        guard GineungPan.shared.doena("jeomjido") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걷지 않음
         muleumJiugi()
         let sd = sedae
         bulleoneun = true
@@ -435,6 +436,7 @@ final class JeomEngine: ObservableObject {
     }
 
     func sijak(_ g0: JeomGil, dwit dw: Bool, mok: Jangso? = nil, ieumYuji: Bool = false) {
+        guard GineungPan.shared.doena("jeomjido") else { return }   // 2.515.0 빌드 8
         muleumJiugi()
         chaMalHam = false; bareunSijak = nil   // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 걷기마다 새로
         let sd = sedae
