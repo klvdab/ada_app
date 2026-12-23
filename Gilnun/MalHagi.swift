@@ -2513,6 +2513,7 @@ final class MalHagi: ObservableObject {
             MalgilEngine.shared.geuman()   // 2.14.0 말로 그린 길 안내도 그만
             MunChatgi.shared.kkeugi()      // 2.15.0 문 찾기도 그만
             MunIkkeulgi.shared.meomchugi() // 2.66.0 문까지 이끌기도 그만
+            TonghwaDwi.shared.chwiso()
             BogiNun.shared.kkeugi()        // 2.511.0 카메라 눈(함께 보기)도 그만
             GeulIlgi.shared.kkeugi()       // 2.16.0 즉석 글자 읽기도 그만
             GarikiIlgi.shared.kkeugi()     // 2.17.0 가리키고 말하기도 그만

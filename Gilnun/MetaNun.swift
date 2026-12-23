@@ -245,7 +245,7 @@ final class MetaNun: ObservableObject, NunBakkat {
         let hal = jikim.cho(jang: boneunJung ? MetaNun.sang.jinan : nil,
                             beoseum: !mouiJung && d?.donState == .doffed,
                             meomchum: meomchum,
-                            apAnim: UIApplication.shared.applicationState != .active,
+                            apAnim: MetaNun.swieoya,
                             jjak: jjak != nil)
         switch hal {
         case .eopseum: break
@@ -254,6 +254,9 @@ final class MetaNun: ObservableObject, NunBakkat {
         case .dasi, .pogi: halIl(hal, boneunJung ? (meomchum ? "meomchum" : "jang_kkeunkim") : "neujeum")
         }
     }
+
+    /// 전화 중이거나 길눈이 앞에 있지 않음 — 이동안은 다시 연결을 세지 않음
+    private static var swieoya: Bool { UIApplication.shared.applicationState != .active || JeonhwaGamsi.shared.jeonhwaJung }
 
     /// 연결이 안 됐거나 끊긴 것을 안 자리에서 곧바로 부름
     private func dasiHagi(_ iyu: String) {
@@ -272,6 +275,8 @@ final class MetaNun: ObservableObject, NunBakkat {
             let beon = sessionBeon
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(swim) * 1_000_000_000)
+                // 전화 중이거나 길눈이 뒤에 있으면 돌아오실 때까지 기다렸다가
+                while MetaNun.swieoya, self?.kkiwojim == true, beon == self?.sessionBeon { try? await Task.sleep(nanoseconds: 1_000_000_000) }
                 guard let self = self, self.kkiwojim, beon == self.sessionBeon else { return }
                 self.dasiDaegi = false
                 if self.session == nil, self.nunSseum || MetaNun.tonghwaGori.itda { self.sijak() }
@@ -308,6 +313,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     /// 이용자가 끄실 때 — 다음에 저절로 연결하지 않음
     func kkeuda() {
         swimTask?.cancel(); swimTask = nil
+        TonghwaDwi.shared.chwiso()
         neul = false
         ppaegi()
     }
@@ -389,7 +395,15 @@ final class MetaNun: ObservableObject, NunBakkat {
         MetaNun.tonghwaGori.noki(nil)
         tonghwaSilpae = nil
         Girok.shared.namgi("meta", ["tonghwa": "kkeugi"])
-        if !nunSseum { dakki() }
+        guard !nunSseum else { return }
+        // 2.515.0 빌드 7 통화 뒤 카메라 눈으로 돌아갈 것이면, 안경 연결을 20초 동안 그대로 두어 곧바로 이어 봄
+        guard TonghwaDwi.shared.doraol, boneunJung else { dakki(); return }
+        let beon = sessionBeon
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            guard let self = self, beon == self.sessionBeon, !self.nunSseum, !MetaNun.tonghwaGori.itda else { return }
+            self.dakki()
+        }
     }
 
     // MARK: 안에서

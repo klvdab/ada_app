@@ -381,10 +381,15 @@ final class BogiNun: ObservableObject {
 
     /// 「보는 대로 말해 줘」 — 아이폰이 「오는 대로」로 받아 적은 것도(12-20 17시 47분)
     static func boneunDaero(_ z: String) -> Bool {
-        z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘"].contains(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
+        z.contains("보는대로") || z.contains("보이는대로") || ["앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘", "앞에보여줘", "앞을보여줘", "앞에좀보여줘", "앞에봐", "앞을봐"].contains(z) || nunTteoMal(z) || (["오는대로", "모는대로", "부는대로"].contains(where: { z.hasPrefix($0) }) && (z.contains("말해") || z.contains("알려")))
             // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
             || (z.count <= 14 && ["보이는거", "보이는것", "있는대로"].contains(where: { z.contains($0) }) && ["말해", "알려", "얘기", "이야기", "읽어"].contains(where: { z.contains($0) }))   // 「읽어」 261221 빌드 2
     }
+
+    /// 2.515.0 빌드 7 (이사장님 12-23 18시 44분 「눈뜨자」, 18시 41분 「앞에 보여줘」를 못 알아듣던 일) 「눈 떠 줘」「길눈 떠」
+    static func nunTteoMal(_ z: String) -> Bool { z.count <= 8 && ["눈뜨자", "눈떠", "눈을떠", "눈뜨", "눈을뜨", "눈좀떠"].contains(where: { z.contains($0) }) }
+    /// 「눈 감아」「눈 감자」
+    static func nunGamaMal(_ z: String) -> Bool { z.count <= 8 && ["눈감", "눈을감"].contains(where: { z.contains($0) }) }
 
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
     static func ilgiMal(_ z: String) -> Bool {
@@ -453,8 +458,9 @@ final class BogiNun: ObservableObject {
         if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
         #endif
         let kkeum = ["그만", "멈춰", "꺼", "끄기", "감아"].contains { z.contains($0) }
-        if z.contains("카메라눈") && !z.contains("말소리") && kkeum {
+        if (z.contains("카메라눈") && !z.contains("말소리") && kkeum) || BogiNun.nunGamaMal(z) {
             let ys = kyeojim
+            TonghwaDwi.shared.chwiso()   // 직접 끄셨으면 통화 뒤에도 켜지 않음
             kkeugi(malHagi: false)
             dap(ys ? "카메라 눈을 감았습니다." : "카메라 눈은 꺼져 있습니다.", false); return true
         }
@@ -561,7 +567,7 @@ struct BogiView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { b.kkeugi() } else { b.kyeogi() } }
+                Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { TonghwaDwi.shared.chwiso(); b.kkeugi() } else { b.kyeogi() } }
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 Button("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { SoriEngine.shared.kkokMal($0) } }

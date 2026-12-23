@@ -60,10 +60,12 @@ object JeonhwaGamsi {
         Girok.namgi("jeonhwa", mapOf("on" to j, "mode" to m))
         Sori.jeonhwaJung = j
         if (j) {
+            TonghwaDwi.sijak()   // 2.515.0 (261223-A144, 이사장님 12-23 18시 46분, 아이폰과 같음) 통화 뒤 카메라 눈으로 돌아가게
             Sori.meomchugi()          // 하던 말을 곧바로 끊음
             TomakDeutgi.meomchugi()   // 목소리 토막
             if (MalHagi.sangtae != MalSangtae.SWIM) MalHagi.meomchum()   // 묻던 말(마이크)을 닫음
         } else {
+            TonghwaDwi.kkeut()
             MalDeutgi.jeonhwaKkeut()   // 2.38.0 (261013-A26) 전화가 끝나면 다음 말로 하기 때 받아쓰기를 새로 세움(아이폰 2.66.0과 같음)
         }
         Bangsong.jeonhwa(j)

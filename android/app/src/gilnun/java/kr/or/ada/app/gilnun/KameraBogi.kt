@@ -412,10 +412,14 @@ object BogiNun : KameraNunBupum {
 
     /** 「보는 대로 말해 줘」 — 「오는 대로」로 받아 적은 것도(아이폰과 같음) */
     fun boneunDaero(z: String) = z.contains("보는대로") || z.contains("보이는대로") ||
-        z in listOf("앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘") ||
+        z in listOf("앞에보자", "앞을보자", "앞에좀보자", "앞을좀보자", "앞에봐줘", "앞을봐줘", "앞에좀봐줘", "앞을좀봐줘", "앞에보여줘", "앞을보여줘", "앞에좀보여줘", "앞에봐", "앞을봐") || nunTteoMal(z) ||
         (listOf("오는대로", "모는대로", "부는대로").any { z.startsWith(it) } && (z.contains("말해") || z.contains("알려"))) ||
         // 2.515.0 (261221, 이사장님 승인 「그래」) 「보이는 거 말해 줘」「뭐 있는 대로 얘기해 줘」가 말벗으로 가던 일
         (z.length <= 14 && listOf("보이는거", "보이는것", "있는대로").any { z.contains(it) } && listOf("말해", "알려", "얘기", "이야기", "읽어").any { z.contains(it) })   // 「읽어」 261221
+
+    /** 2.515.0 (261223-A144, 이사장님 12-23 18시 44분 「눈뜨자」, 아이폰과 같음) */
+    fun nunTteoMal(z: String) = z.length <= 8 && listOf("눈뜨자", "눈떠", "눈을떠", "눈뜨", "눈을뜨", "눈좀떠").any { z.contains(it) }
+    fun nunGamaMal(z: String) = z.length <= 8 && listOf("눈감", "눈을감").any { z.contains(it) }
 
     /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
     fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
@@ -473,8 +477,9 @@ object BogiNun : KameraNunBupum {
     fun malMyeong(a: GilnunActivity?, z: String, dap: (String, Boolean) -> Unit): Boolean {
         val kkeum = listOf("그만", "멈춰", "꺼", "끄기", "감아").any { z.contains(it) }
         val nun = z.contains("카메라눈") && !z.contains("말소리")
-        if (nun && kkeum) {
+        if ((nun && kkeum) || nunGamaMal(z)) {
             val ys = kyeojim
+            TonghwaDwi.chwiso()
             kkeugi(false)
             dap(if (ys) "카메라 눈을 감았습니다." else "카메라 눈은 꺼져 있습니다.", false); return true
         }

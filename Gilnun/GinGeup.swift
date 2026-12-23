@@ -528,6 +528,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         geul = mal
         SoriEngine.shared.mal(mal)
         Girok.shared.namgi("gingeup_kkeut", [:])
+        if tonghwaYeollim { TonghwaDwi.shared.kkeut() }
     }
 
     // MARK: 화상통화
@@ -609,6 +610,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         if MunChatgi.shared.kyeojim { kkeun.append("mun") }
         if TeokAllim.shared.kyeojim { kkeun.append("teok") }
         if SaramGamji.shared.kyeojim { kkeun.append("saram") }
+        TonghwaDwi.shared.sijak()   // 2.515.0 빌드 7 (이사장님 12-23 18시 46분) 통화 뒤 카메라 눈으로 돌아가게 — 감기 전에
         BogiNun.shared.kkeugi(malHagi: false)   // 2.511.0
         MunChatgi.shared.kkeugi(malHagi: false)
         TeokAllim.shared.kkeugi(malHagi: false)
