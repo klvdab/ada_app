@@ -89,8 +89,16 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     func junbi() {
         guard !gusong else { return }
+        // 2.515.0 빌드 9 (12-24 1시 50분·53분 아이폰 12에서 새 판이 켜지자마자 멈춘 일 — 아이폰 XR은 멀쩡, 안경을 쓰는 폰만) 메타 도구 준비가
+        //   새로 깔린 판에서 메타 AI 앱을 기다리며 화면을 붙잡을 수 있음 — 들어가기 전과 나온 뒤를 적어 두어, 지난번에 여기서 멈췄으면 앱을 켤 때는 건너뜀
+        let d = UserDefaults.standard
+        d.set(true, forKey: "gn.metaJunbiJung")
+        Girok.shared.namgi("meta", ["junbi": "sijak"])
+        let t0 = Date()
         do { try Wearables.configure(); gusong = true }
-        catch { Girok.shared.namgi("meta", ["junbi_oryu": "\(error)"]); return }
+        catch { d.set(false, forKey: "gn.metaJunbiJung"); Girok.shared.namgi("meta", ["junbi_oryu": "\(error)"]); return }
+        d.set(false, forKey: "gn.metaJunbiJung")
+        Girok.shared.namgi("meta", ["junbi": "kkeut", "ms": Int(Date().timeIntervalSince(t0) * 1000)])
         // 2.515.0 빌드 7 메타 도구 1.2.0 의 새 와이파이 방식(시험 기능) — 안경마다 처음 한 번 숫자로 짝을 맞춤
         jjakTask = Task { @MainActor [weak self] in
             for await st in Wearables.shared.wiFiAwarePairingUpdates {
@@ -231,7 +239,16 @@ final class MetaNun: ObservableObject, NunBakkat {
     }
 
     /// 앱이 켜질 때 — 안경을 써 보신 분만 미리 준비해 두어, 카메라 눈을 여실 때 안경 목록이 벌써 와 있게
-    func miriJunbi() { if neul { junbi() } }
+    func miriJunbi() {
+        guard neul else { return }
+        // 2.515.0 빌드 9 지난번 앱을 켤 때 메타 도구 준비에서 멈췄으면, 앱을 켤 때는 건너뛰고 카메라 눈을 여실 때 준비함
+        if UserDefaults.standard.bool(forKey: "gn.metaJunbiJung") {
+            UserDefaults.standard.set(false, forKey: "gn.metaJunbiJung")
+            Girok.shared.namgi("meta", ["junbi": "geonneom"])
+            return
+        }
+        junbi()
+    }
 
     /// 카메라 눈을 여실 때와 여신 동안 1초마다 — 써 보신 안경을 쓰고 계시면 저절로 안경으로
     func jadong() {

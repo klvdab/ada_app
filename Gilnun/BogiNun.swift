@@ -604,6 +604,8 @@ struct BogiView: View {
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: DulreoHwamyeon.saram) { Text("사람 감지 — 앞의 사람을 방향과 걸음 수로 알려 드립니다") }   // 2.18.0
                     .buttonStyle(KeunDanchu())
+                NavigationLink(value: DulreoHwamyeon.apgeori) { Text("앞 거리 재기 — 두 렌즈로 앞의 물건까지 몇 걸음인지 알려 드립니다") }   // 2.515.0 빌드 8
+                    .buttonStyle(KeunDanchu())
                 NavigationLink(value: DulreoHwamyeon.sangpum) { Text("상품 바코드 읽기 — 상품을 카메라에 돌려 대면 이름을 읽어 드립니다") }   // 2.20.0
                     .buttonStyle(KeunDanchu())
                 NavigationLink(value: DulreoHwamyeon.jipye) { Text("지폐와 색깔 알아보기 — 옷과 물건의 색, 지폐가 얼마짜리인지 알려 드립니다") }   // 2.21.0

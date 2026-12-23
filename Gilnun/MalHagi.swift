@@ -860,7 +860,7 @@ final class MalHagi: ObservableObject {
         if DoeEngine.shared.sangtae == .annae || MalgilEngine.shared.geotneun || SinhogiEngine.shared.chatneunJung { return true }
         if BogiNun.shared.kyeojim { return true }
         if MunChatgi.shared.kyeojim || GeulIlgi.shared.kyeojim || GarikiIlgi.shared.kyeojim || SaramGamji.shared.kyeojim { return true }
-        if SangpumIlgi.shared.kyeojim || JipyeSaek.shared.kyeojim || BitAlgi.shared.kyeojim || Hanmadi.shared.kyeojim || TeokAllim.shared.kyeojim { return true }
+        if SangpumIlgi.shared.kyeojim || JipyeSaek.shared.kyeojim || BitAlgi.shared.kyeojim || Hanmadi.shared.kyeojim || TeokAllim.shared.kyeojim || ApGeori.shared.kyeojim { return true }
         return false
     }
 
@@ -2523,6 +2523,7 @@ final class MalHagi: ObservableObject {
             BitAlgi.shared.kkeugi()        // 2.22.0 빛 알아보기도 그만
             Hanmadi.shared.kkeugi()        // 2.23.0 한마디 설명도 그만
             TeokAllim.shared.kkeugi()      // 2.24.0 발 앞 계단·턱 알림도 그만
+            ApGeori.shared.kkeugi()   // 2.515.0 빌드 8 앞 거리 재기도 그만
             dap("", false)
             return
         }
@@ -3416,6 +3417,14 @@ final class MalHagi: ObservableObject {
             TabGil.shared.tab = 1
             DulreoGil.shared.path = NavigationPath()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { DulreoGil.shared.path.append(DulreoHwamyeon.hanmadi) }
+            return true
+        }
+        // 2.515.0 빌드 8 (이사장님 승인 2026-12-24) 앞 거리 재기(카메라 눈, 두 렌즈) — "앞에 얼마나 남았어", "앞 거리 재 줘"
+        if z.contains("앞에얼마나") || z.contains("앞거리") || z.contains("앞에거리") || (z.contains("거리재") && !z.contains("남은")) {
+            dap("앞 거리 재기를 엽니다.", false)
+            TabGil.shared.tab = 1
+            DulreoGil.shared.path = NavigationPath()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { DulreoGil.shared.path.append(DulreoHwamyeon.apgeori) }
             return true
         }
         // 2.18.0 사람 감지(카메라 눈) — "사람 있어", "사람 감지", "앞에 사람"

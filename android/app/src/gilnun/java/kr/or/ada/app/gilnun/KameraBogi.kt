@@ -593,6 +593,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
         t.danchu("즉석 글자 읽기 — 카메라를 대면 글자를 곧바로 읽어 드립니다") { t.yeolgi(GeulIlgiHwamyeon()) }
         t.danchu("가리키고 말하기 — 손가락으로 가리킨 단추의 글자를 읽어 드립니다") { t.yeolgi(GarikiHwamyeon()) }
         t.danchu("사람 감지 — 앞의 사람을 방향과 걸음 수로 알려 드립니다") { t.yeolgi(SaramGamjiHwamyeon()) }
+        t.danchu("앞 거리 재기 — 앞의 물건까지 몇 걸음인지 알려 드립니다") { t.yeolgi(ApGeoriHwamyeon()) }   // 2.515.0 (261224-A145)
         t.danchu("상품 바코드 읽기 — 상품을 카메라에 돌려 대면 이름을 읽어 드립니다") { t.yeolgi(SangpumHwamyeon()) }
         t.danchu("지폐와 색깔 알아보기 — 옷과 물건의 색, 지폐가 얼마짜리인지 알려 드립니다") { t.yeolgi(JipyeSaekHwamyeon()) }
         t.danchu("빛 알아보기 — 불이 켜졌는지, 창이 어느 쪽인지 소리 높낮이로 알려 드립니다") { t.yeolgi(BitAlgiHwamyeon()) }
