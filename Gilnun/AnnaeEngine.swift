@@ -86,6 +86,7 @@ final class AnnaeEngine: ObservableObject {
     private var malHanNeagori: [String: Date] = [:]
     private var neurinSijak: Date?
     private var neurinGeoreum = 0
+    private var naerimPandan = NaerimPandan()
     private var hwaksinTtae = Date.distantPast
     private var naonGijun: Int?
     private var gilMalTtae = Date.distantPast
@@ -256,6 +257,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 버스에 탔습니다
     func beoseuTatda() {
+        mokBaro()
         guard yj.jigeum != nil else { return }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 지하철 안내·열차 탐 살피기를 멈춤(버스 흔들림을 "열차가 움직이는 것 같습니다"로 보지 않게)
         JihacheolEngine.shared.meomchugi()
@@ -268,6 +270,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 탈것 바로잡기 — 바로잡은 것이 가장 앞섬
     func talgeotBarojapgi(_ t: Talgeot) {
+        if t != .georeum { mokBaro() }
         guard let y0 = yj.jigeum else { return }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 찾던 지하철 길이 늦게 돌아와 바로잡으신 것을 덮지 않게 세대 번호를 올림
         JihacheolEngine.shared.sedaeOllim()
@@ -381,6 +384,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) barojabeum: 이용자가 차라고 하셨는가 — 지하철 짐작이 빗나가 차 안 안내로 넘어갈 때는 false
     func chaTatda(mal: String? = nil, barojabeum: Bool = true) {
+        mokBaro()
         guard yj.jigeum != nil else { return }
         // 2.64.0 (261011-I18, 이사장님 승인 2026-10-11 「1」) 기차·배 안에서 목적지를 바꾸시거나 「타고 가는 중」으로 이어질 때 차로 덮지 않음
         if let jt = yj.jikimTalgeot, mal == nil {
@@ -400,7 +404,33 @@ final class AnnaeEngine: ObservableObject {
         if barojabeum { gichaYeokMutgi() }   // 2.90.0
     }
 
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 점지도 시작점으로 가던 중이면 여정을 마지막 목적지로 되돌림(탈것을 타시거나 내리실 때, 목적지가 더 가까워졌을 때)
+    @discardableResult
+    private func mokBaro() -> Bool {
+        guard let k = jeomKkeutMok else { return false }
+        let sj = jeomSijakMok
+        jeomKkeutMok = nil; jeomSijakMok = nil
+        // 그사이 다른 곳으로 새로 정하셨으면 묵은 목적지로 되돌리지 않음
+        guard let y = yj.jigeum, let s = sj, WichiEngine.geori(y.mokjeok.lat, y.mokjeok.lon, s.lat, s.lon) < 1 else { return false }
+        yj.jeonghagi(Mokjeok(ireum: k.ireum, lat: k.lat, lon: k.lon, juso: k.juso))
+        Girok.shared.namgi("jeom_mok_baro", ["mok": String(k.ireum.prefix(20))])
+        return true
+    }
+
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 시작점으로 걷는 중인데 마지막 목적지 100미터 안에 드셨고 시작점보다 가까우면 목적지로 바로
+    private func sijakBodaMok(_ w: Wichi, _ y: Yeojeong) -> Bool {
+        guard let k = jeomKkeutMok, y.danggye == .namEunGil, !w.georeumChu, w.ochae <= 30 else { return false }
+        let kd = WichiEngine.geori(w.lat, w.lon, k.lat, k.lon)
+        guard kd <= 100, kd < WichiEngine.geori(w.lat, w.lon, y.mokjeok.lat, y.mokjeok.lon), mokBaro() else { return false }
+        yj.talgeotJeonghagi(.georeum, barojabeum: false)
+        yj.danggyeBakkugi(.namEunGil)
+        dasiSijak()
+        malHagi("\(k.ireum)에 더 가까이 오셨습니다. 점지도 시작점으로 가지 않고 \(k.ireum) 쪽으로 바로 안내합니다.")
+        return true
+    }
+
     func naeryeotda(jadong: Bool = false, mal: String? = nil) {
+        mokBaro()
         guard yj.jigeum != nil else { return }
         JihacheolEngine.shared.meomchugi()
         GanpanAllim.shared.kkeut()   // 2.25.0 창밖 간판 읽기 카메라 끔
@@ -430,6 +460,16 @@ final class AnnaeEngine: ObservableObject {
         let mok = Jangso(ireum: y.mokjeok.ireum, juso: y.mokjeok.juso, lat: y.mokjeok.lat, lon: y.mokjeok.lon)
         Task {
             let m = await Jeomjido.matneunGil(w, mok)
+            // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 바로 걸을 점지도가 없어도, 들를 만한 시작점이 있으면 그곳부터 점지도로
+            if m == nil, let x = await Jeomjido.mokjeokJeomGil(w, mok), Jeomjido.deulreolManhan(w.lat, w.lon, mok, x.sijak) {
+                await MainActor.run {
+                    guard sd == self.jeomBoSedae, self.jeomBoneun else { return }
+                    self.jeomBoneun = false
+                    Girok.shared.namgi("naerim_jeom", ["iss": true, "sijak": true])
+                    JeomEngine.shared.sijakKkaji(x.sijak, mok)
+                }
+                return
+            }
             await MainActor.run { self.jeomBoKkeut(sd, mok, m) }
         }
         // 10초 안에 답이 없으면 방향으로
@@ -999,6 +1039,7 @@ final class AnnaeEngine: ObservableObject {
         gotMal = false
         chaGeori = []
         neurinSijak = nil
+        naerimPandan.biugi()
         naonGijun = nil
         majimakMal = .distantPast
         hwaksinTtae = Date()
@@ -1066,7 +1107,9 @@ final class AnnaeEngine: ObservableObject {
                 return
             }
             guard y.danggye == .namEunGil || y.danggye == .eotteoke || (y.danggye == .taneunJung && y.talgeot != .beoseu) else { return }
-            let mok = Jangso(ireum: y.mokjeok.ireum, juso: y.mokjeok.juso, lat: y.mokjeok.lat, lon: y.mokjeok.lon)
+            mokBaro()   // 2.515.0 빌드 6 점지도 시작점으로 가던 중이면 마지막 목적지까지로
+            let ym = (yj.jigeum ?? y).mokjeok
+            let mok = Jangso(ireum: ym.ireum, juso: ym.juso, lat: ym.lat, lon: ym.lon)
             // 2.60.0 (261009-I14, 이사장님 승인 2026-10-09 남산) 짐작은 단정하지 않고 바로잡는 말을 함께,
             //   지하철 길을 못 찾으면 말만 하지 않고 실제로 차 안 안내로 넘어감
             yj.talgeotMokrokPyeolgi(jadong: true)   // 2.90.0
@@ -1086,6 +1129,7 @@ final class AnnaeEngine: ObservableObject {
         if t == .beoseu {
             guard y.beoseu == nil, y.jiha == nil, !y.barojabeum || y.talgeot == .cha else { return }
             guard y.danggye == .namEunGil || y.danggye == .eotteoke || y.danggye == .taneunJung else { return }
+            mokBaro()   // 2.515.0 빌드 6
             yj.talgeotJeonghagi(.beoseu, barojabeum: false)
             yj.danggyeBakkugi(.taneunJung)
             dasiSijak()
@@ -1111,12 +1155,13 @@ final class AnnaeEngine: ObservableObject {
         JihacheolEngine.shared.meomchugi()
         yj.jihaNoki(nil)
         yj.beoseuNoki(nil)
+        mokBaro()   // 2.515.0 빌드 6
         yj.talgeotJeonghagi(t, barojabeum: false)
         yj.danggyeBakkugi(.taneunJung)
         dasiSijak()
         // 2.60.0 (이사장님 승인) 앱으로 부른 콜이면 그 이름으로 — "복지콜에 타신 것으로 보고 ○○까지 차 안 안내를 합니다"
         if t == .cha, let h = ChaBureugi.shared.choegeun {
-            malHagi("\(h.ireum)에 타신 것으로 보고 \(y.mokjeok.ireum)까지 차 안 안내를 합니다.")
+            malHagi("\(h.ireum)에 타신 것으로 보고 \((yj.jigeum ?? y).mokjeok.ireum)까지 차 안 안내를 합니다.")
         } else {
             yj.talgeotMokrokPyeolgi(jadong: true)   // 2.90.0
             malHagi("빠르게 움직이고 계십니다. \(t == .gicha ? "기차" : "차") 안 안내로 바꿉니다. 아니면 바로 아래 탈것 목록에서 바로잡으십시오.")
@@ -1229,6 +1274,7 @@ final class AnnaeEngine: ObservableObject {
             // 2.91.0 (261017-I45, 이사장님 승인 2026-10-17) 기차 안에서는 역·터널·도착 예정 안내를 함께(웹 길눈에서 옮김)
             if yj.talgeot == .gicha { GichaAnnae.shared.wichi(w, y) } else { GichaAnnae.shared.kkeut() }
         case .namEunGil:
+            if sijakBodaMok(w, y) { return }
             let t = bgJari(w, y.mokjeok.lat, y.mokjeok.lon, y.mokjeok.ireum)   // 2.48.0 볼거리 자리
             georeumAnnae(w, ireum: y.mokjeok.ireum, lat: t.0, lon: t.1, jungan: false, y)
         default: break
@@ -1723,6 +1769,7 @@ final class AnnaeEngine: ObservableObject {
     var jeomGeojeolMok: String?
     /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 점지도 시작점까지만 위성으로 갈 때의 마지막 목적지 — 시작점 50미터 안에 드시면 점지도로 바꿈
     var jeomKkeutMok: Jangso?
+    var jeomSijakMok: Jangso?   // 2.515.0 빌드 6 그때 가던 점지도 시작점
 
     private func jeomDasiChatgi(_ w: Wichi, _ y: Yeojeong) {
         let now = Date()
@@ -1924,7 +1971,15 @@ final class AnnaeEngine: ObservableObject {
             malHagi("\(mok)까지 \(Annae.geoMal(d)) 남았습니다.", .jeongbo)
         }
         // 내림 알아채기 — 목적지 800미터 안에서 40초 넘게 멈추고, 그사이 열다섯 걸음 넘게 걸으셨으면
-        if !w.georeumChu && w.sokdo < 2 && d < 800 {
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 12-23 10시 40분 겸재교 — 곧은 거리는 280미터쯤인데 차 길로는 1킬로미터가 남아, 걸어서 다리를 건너시는 5분 동안
+        //   차 안 안내를 하던 일. 차 길과 곧은 거리 가운데 짧은 것으로 봄. 3킬로미터 안이면 1분 동안 꾸준히 걸으신 것으로도 내리신 것으로 봄
+        if (y.talgeot == .cha || y.talgeot == .beoseu) && d0 <= 3000 && !w.georeumChu && w.ochae <= 30,
+           naerimPandan.neoki(now.timeIntervalSince1970, w.lat, w.lon, w.sokdo, WichiEngine.shared.oneulGeoreum, TalgeotGamji.shared.georeum15cho) {
+            Girok.shared.namgi("naerim_georeum", ["d": Int(d), "jik": Int(d0)])
+            naeryeotda(jadong: true)
+            return
+        }
+        if !w.georeumChu && w.sokdo < 2 && min(d, d0) < 800 {
             if neurinSijak == nil {
                 neurinSijak = now
                 neurinGeoreum = WichiEngine.shared.oneulGeoreum

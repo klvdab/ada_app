@@ -370,11 +370,17 @@ object JeomEngine {
                                 byeonhwa?.invoke()
                                 return@post
                             }
+                            // 2.515.0 (261223-A143, 이사장님 12-23 승인 「그래. 급해」, 아이폰과 같음) 시작점이 멀거나 돌아가는 길이면 목적지를 바꾸지 않음
+                            if (!Jeomjido.deulreolManhan(w.lat, w.lon, j, x.sijak)) {
+                                Girok.namgi("jeom_an_deulleum", mapOf("m" to eo.toInt(), "id" to x.id))
+                                mal(Jeomjido.andeulleumMal(w.lat, w.lon, j, x.sijak))
+                                mutgi(null)
+                                wiseongGeotgi?.invoke(j)
+                                return@post
+                            }
                             // 시작점까지만 위성, 시작점부터는 점지도 — 걷는 중 시작점 50미터 안에 드시면 저절로 점지도로 바꿈
-                            mal("점지도는 ${x.sijak.ireum}에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, ${x.sijak.ireum}부터는 점지도로 안내합니다.")
                             mutgi(null)
-                            wiseongGeotgi?.invoke(x.sijak)
-                            AnnaeEngine.jeomKkeutMok = j
+                            sijakKkaji(x.sijak, j)
                             return@post
                         }
                         if (hb == null) {
@@ -387,6 +393,14 @@ object JeomEngine {
                 }
             }
         }
+    }
+
+    /** 2.515.0 (261223-A143, 이사장님 12-23 승인 「그래. 급해」, 아이폰과 같음) 점지도 시작점까지 위성으로, 그곳부터 점지도로(차에서 내리신 뒤에도 씀) */
+    fun sijakKkaji(sijak: JeomMokjeok, j: JeomMokjeok) {
+        mal("점지도는 ${sijak.ireum}에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, ${sijak.ireum}부터는 점지도로 안내합니다.")
+        wiseongGeotgi?.invoke(sijak)
+        AnnaeEngine.jeomKkeutMok = j
+        AnnaeEngine.jeomSijakMok = sijak
     }
 
     /** 2.109.0 위성으로 걷는 중에 점지도를 찾았을 때 — 여정은 그대로 두고 여쭘 */

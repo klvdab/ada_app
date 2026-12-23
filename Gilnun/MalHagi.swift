@@ -474,6 +474,10 @@ final class MalHagi: ObservableObject {
         return (su[w] ?? w) + "호선"
     }
 
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 엘리베이터·에스컬레이터 말인가(z 는 띄어쓰기를 뺀 말)
+    static func seunggangiMal(_ z: String) -> Bool {
+        ["엘리베이터", "엘레베이터", "엘리베이타", "엘레베이타", "엘베", "앨베", "승강기", "에스컬레이터", "에스컬레이타", "에스컬", "에스칼", "무빙워크", "리프트"].contains { z.contains($0) }
+    }
     /// 「약수역에서 탔어」「6호선 약수에서 탔어」「약수역에서 탈 거야」 → "약수"
     static func tanYeokMal(_ z: String) -> String? {
         gureum(z, "^(?:\(hoseonPat))?(.+?)(?:역)?에서(?:\(hoseonPat))?(?:탔|탈거|탈게|탈께|탈래|탑니다|타요|타고|타)")
@@ -3747,6 +3751,11 @@ final class MalHagi: ObservableObject {
             kolHwaginMutgi(jong: nil, k: k, bureum: MalHagi.kolBureumMal(alts), dap)
             return true
         }
+        // 2.515.0 빌드 6 (261223-I143) 「엘베 내렸어」도 같음 — 걷는 안내나 역으로 가는 안내를 끊지 않음
+        if s.itda(alts, "naerim"), MalHagi.seunggangiMal(z), !MalHagi.mureumMal(z), y?.danggye != .taneunJung {
+            dap(y == nil ? "네, 알겠습니다." : "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
+            return true
+        }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(그 말로 4.9킬로미터 걷기가 시작된 일)
         if !MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts)) {
@@ -3773,6 +3782,18 @@ final class MalHagi: ObservableObject {
                 dap("탈것 목록을 펼쳤습니다. 지금은 \(al) 알고 있습니다. 첫 화면 맨 위 단추 아래에서 고르시거나, 기차 탔어처럼 말씀해 주십시오.", false)
             } else {
                 dap("지금 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다.", false)
+            }
+            return true
+        }
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 12-23 10시 46분 「엘베 탔어」를 차에 타신 것으로 알고 걷는 안내를 차 안 안내로 바꾼 일 —
+        //   엘리베이터·에스컬레이터는 걷는 길의 하나. 차·버스 안내 중에 말씀하시면 이미 내려 걸으시는 것으로 봄
+        if s.itda(alts, "tatda"), MalHagi.seunggangiMal(z), !MalHagi.mureumMal(z) {
+            Girok.shared.namgi("seunggangi_tatda", ["danggye": y == nil ? "eopseum" : "\(y!.danggye)"])
+            if let yy = y, yy.danggye == .taneunJung, yy.talgeot == .cha || yy.talgeot == .beoseu {
+                dap("", false)
+                AnnaeEngine.shared.naeryeotda(mal: "차에서 내려 걸으시는 것으로 알겠습니다. 점지도가 있는지 확인해 드리겠습니다.")
+            } else {
+                dap(y == nil ? "네, 알겠습니다." : "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
             }
             return true
         }
@@ -4310,6 +4331,9 @@ final class MalHagi: ObservableObject {
                         g.addTask {
                             if let hb = await Jeomjido.matneunGilDeul(w, h), let c = hb.first { return " \(c.mal)\(MalHagi.eun(c.mal) == "은" ? "이" : "가") 있습니다. 점지도로 안내합니다." }
                             if let x = await Jeomjido.mokjeokJeomGil(w, h) {
+                                if !Jeomjido.deulreolManhan(w.lat, w.lon, h, x.sijak) && WichiEngine.geori(w.lat, w.lon, x.sijak.lat, x.sijak.lon) > 80 {
+                                    return " " + Jeomjido.andeulleumMal(w.lat, w.lon, h, x.sijak)   // 2.515.0 빌드 6
+                                }
                                 return " 점지도는 \(x.sijak.ireum)에서 시작합니다. 그곳까지는 위성으로, 그곳부터는 점지도로 안내합니다."
                             }
                             return " 이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다."

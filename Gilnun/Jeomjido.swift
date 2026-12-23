@@ -535,6 +535,18 @@ enum Jeomjido {
     /// 2.504.0 (261210-I107, 이사장님 승인 「1」 — 점지도는 불변의 원칙) 목적지까지 닿는 점지도 — 내가 시작점에서 멀리 있어도 찾음.
     ///   끝이 목적지 80미터 안이면 그대로, 시작이 목적지 80미터 안이면 되돌아가는 길로. 등급 높은 것, 같으면 시작점이 나에게 가까운 것
     struct MokjeokJeom { let id: String; let dwit: Bool; let sijak: Jangso; let mal: String; let deunggeup: String }
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 점지도 시작점에 들를 만한가 — 12-23 13시 10분, 센터 59미터 앞에 내리셨는데 점지도 시작점(제기동역 2번출구)까지
+    ///   640미터를 되돌아가라 한 일. 시작점이 1킬로미터 안이고, 목적지보다 가까우며, 들러 가도 많이 돌지 않을 때만 들름
+    static func deulreolManhan(_ la: Double, _ lo: Double, _ mok: Jangso, _ sijak: Jangso) -> Bool {
+        let eo = WichiEngine.geori(la, lo, sijak.lat, sijak.lon), jik = WichiEngine.geori(la, lo, mok.lat, mok.lon)
+        return eo <= 1000 && eo < jik && eo + WichiEngine.geori(sijak.lat, sijak.lon, mok.lat, mok.lon) <= jik * 1.8 + 100
+    }
+    /// 들르지 않을 때 드리는 말
+    static func andeulleumMal(_ la: Double, _ lo: Double, _ mok: Jangso, _ sijak: Jangso) -> String {
+        let gakka = WichiEngine.geori(la, lo, mok.lat, mok.lon) <= WichiEngine.geori(la, lo, sijak.lat, sijak.lon) || WichiEngine.geori(la, lo, sijak.lat, sijak.lon) <= 1000
+        return "점지도는 \(sijak.ireum)에서 시작합니다. " + (gakka ? "그곳으로 돌아가지 않고 \(mok.ireum) 쪽으로 바로 안내합니다."
+            : "지금은 그곳에서 멀어 \(mok.ireum) 쪽으로 바로 안내하고, 점지도 시작점 가까이에 가시면 점지도로 안내합니다.")
+    }
     static func mokjeokJeomGil(_ me: Wichi?, _ mok: Jangso) async -> MokjeokJeom? {
         guard let r = await gakkaun(mok.lat, mok.lon) else { return nil }
         func sun(_ d: String) -> Int { let u = d.uppercased(); return u == "A" ? 0 : (u == "B" ? 1 : (u == "C" ? 2 : 3)) }

@@ -298,11 +298,17 @@ final class JeomEngine: ObservableObject {
                         self.ieumGeotgi([JeomGugan(id: x.id, dwit: x.dwit)], mok: j)
                         return
                     }
+                    // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 시작점이 멀거나 돌아가는 길이면 목적지를 바꾸지 않음
+                    guard Jeomjido.deulreolManhan(w.lat, w.lon, j, x.sijak) else {
+                        Girok.shared.namgi("jeom_an_deulleum", ["m": Int(eo), "id": x.id])
+                        self.mal(Jeomjido.andeulleumMal(w.lat, w.lon, j, x.sijak), .annae)
+                        mutgi(nil)
+                        AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
+                        return
+                    }
                     // 시작점까지만 위성, 시작점부터는 점지도 — 걷는 중 시작점 50미터 안에 드시면 저절로 점지도로 바꿈
-                    self.mal("점지도는 \(x.sijak.ireum)에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, \(x.sijak.ireum)부터는 점지도로 안내합니다.", .annae)
                     mutgi(nil)
-                    AnnaeEngine.shared.georeoGagi(x.sijak, jeomHwakin: true)
-                    AnnaeEngine.shared.jeomKkeutMok = j
+                    self.sijakKkaji(x.sijak, j)
                     return
                 }
                 if m == nil {
@@ -316,6 +322,14 @@ final class JeomEngine: ObservableObject {
                 AnnaeEngine.shared.georeoGagi(j, jeomHwakin: true)
             }
         }
+    }
+
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 승인 「그래. 급해」) 점지도 시작점까지 위성으로, 그곳부터 점지도로(차에서 내리신 뒤에도 씀)
+    func sijakKkaji(_ sijak: Jangso, _ j: Jangso) {
+        mal("점지도는 \(sijak.ireum)에서 시작합니다. 그곳까지는 점지도가 없어 위성으로 안내하고, \(sijak.ireum)부터는 점지도로 안내합니다.", .annae)
+        AnnaeEngine.shared.georeoGagi(sijak, jeomHwakin: true)
+        AnnaeEngine.shared.jeomKkeutMok = j
+        AnnaeEngine.shared.jeomSijakMok = sijak
     }
 
     /// 2.143.0 위성으로 걷는 중에 점지도를 찾았을 때 — 여정은 그대로 두고 여쭘

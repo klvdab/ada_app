@@ -189,6 +189,10 @@ object YeojeongMal {
         return false
     }
 
+    /** 2.515.0 (261223-A143, 이사장님 12-23 승인 「그래. 급해」, 아이폰과 같음) 엘리베이터·에스컬레이터 말인가(z 는 띄어쓰기를 뺀 말) */
+    fun seunggangiMal(z: String): Boolean =
+        listOf("엘리베이터", "엘레베이터", "엘리베이타", "엘레베이타", "엘베", "앨베", "승강기", "에스컬레이터", "에스컬레이타", "에스컬", "에스칼", "무빙워크", "리프트").any { z.contains(it) }
+
     /** 여정 명령 — 하면 참 */
     fun myeongryeong(alts: List<String>, z: String, dap: (String, Boolean) -> Unit): Boolean {
         val s = MalSajeon
@@ -199,6 +203,11 @@ object YeojeongMal {
         if (mureum == Mureum.BANGSIK && m0 != null && tg != null && z.length <= 10) {
             mureum = Mureum.EOPSEUM
             gagi(m0, tg, dap)
+            return true
+        }
+        // 2.515.0 (261223-A143, 아이폰과 같음) 「엘베 내렸어」도 같음 — 걷는 안내나 역으로 가는 안내를 끊지 않음
+        if (s.itda(alts, "naerim") && seunggangiMal(z) && !MalHagi.mureumMal(z) && y?.danggye != Danggye.TANEUN_JUNG) {
+            dap(if (y == null) "네, 알겠습니다." else "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
             return true
         }
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님, 아이폰과 같음)
@@ -227,6 +236,15 @@ object YeojeongMal {
             } else {
                 dap("지금 가시는 여정이 없습니다. 가실 곳을 말씀해 주시면 안내하겠습니다.", false)
             }
+            return true
+        }
+        // 2.515.0 (261223-A143, 이사장님 12-23 승인 「그래. 급해」, 아이폰과 같음) 12-23 「엘베 탔어」를 차에 타신 것으로 알던 일 — 엘리베이터·에스컬레이터는 걷는 길의 하나
+        if (s.itda(alts, "tatda") && seunggangiMal(z) && !MalHagi.mureumMal(z)) {
+            Girok.namgi("seunggangi_tatda", mapOf("danggye" to (y?.danggye?.toString() ?: "eopseum")))
+            if (y != null && y.danggye == Danggye.TANEUN_JUNG && (y.talgeot == Talgeot.CHA || y.talgeot == Talgeot.BEOSEU)) {
+                dap("", false)
+                AnnaeEngine.naeryeotda(mal = "차에서 내려 걸으시는 것으로 알겠습니다. 점지도가 있는지 확인해 드리겠습니다.")
+            } else dap(if (y == null) "네, 알겠습니다." else "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
             return true
         }
         if (s.itda(alts, "tatda")) {

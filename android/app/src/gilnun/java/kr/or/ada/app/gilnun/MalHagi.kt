@@ -4083,7 +4083,9 @@ object MalHagi {
                 main.post { malHagi(" ${c.mal}$ga 있습니다. 점지도로 안내합니다.") }
             } else Jeomjido.mokjeokJeomGil(w.lat, w.lon, jmok) { x ->
                 main.post {
-                    malHagi(if (x != null) " 점지도는 ${x.sijak.ireum}에서 시작합니다. 그곳까지는 위성으로, 그곳부터는 점지도로 안내합니다."
+                    if (x != null && !Jeomjido.deulreolManhan(w.lat, w.lon, jmok, x.sijak) && Wichi.geori(w.lat, w.lon, x.sijak.lat, x.sijak.lon) > 80) {
+                        malHagi(" " + Jeomjido.andeulleumMal(w.lat, w.lon, jmok, x.sijak))   // 2.515.0 (261223-A143)
+                    } else malHagi(if (x != null) " 점지도는 ${x.sijak.ireum}에서 시작합니다. 그곳까지는 위성으로, 그곳부터는 점지도로 안내합니다."
                             else " 이곳까지 가는 점지도가 없어 위성으로 안내해 드립니다.")
                 }
             }

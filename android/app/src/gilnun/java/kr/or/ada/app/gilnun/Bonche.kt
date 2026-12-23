@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261223-A142"
+    const val bild = "261223-A143"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.515.0", "261223-A143", "2026-12-23", listOf(
+            "★점지도 시작점이 멀거나 돌아가는 길이면 목적지를 시작점으로 바꾸지 않음 — 12-23 센터 앞에 내리셨는데 제기동역 2번출구로 되돌아가라 한 일. 타실 때·내리실 때 마지막 목적지로 되돌리고, 내리신 자리에서 다시 견줌(이사장님 12-23 승인 「그래. 급해」)(아이폰과 같음)",
+            "★「엘베 탔어」·엘리베이터·승강기·에스컬레이터 탔어를 차에 타신 것으로 보지 않음 — 걷는 안내를 그대로, 차 안 안내 중이면 내리신 것으로(아이폰과 같음)",
+            "★차로 정하신 뒤 내려 걸으시면 1분 만에 걷는 안내로 — 걸음 50걸음, 옮겨 간 거리, 빠르기, 움직임 감지기를 함께 봄(12-23 겸재교를 5분 걸으시는 동안 차 안 안내를 하던 일)(아이폰과 같음)",
+        )),
         Gochim("2.515.0", "261223-A142", "2026-12-23", listOf(
             "부름말 녹음(아이폰과 같음) — 설정 탭 「부름말 녹음」에서 하이 길눈 30·길눈아 30·비슷한 다른 말 25(길눈이·길눈·하이 길·하이 길눈이 포함)·둘레 소리 10번을 2초씩 16kHz wav 로 담아 폰에만 두고, 보내기를 누르실 때만 zip 하나로 보내기 창(받는 곳 a2015pkj@gmail.com)에. 녹음 중에는 하이 길눈 받아쓰기를 쉼(이사장님 12-22 「메타보다 더 빠르게 0.1초로」)",
             "길눈 전용 부름말 감지기(시험 중) — 아이폰과 같은 감지기 파일과 같은 셈(BureumGamjiSem, 작업 공간에서 파이썬 본보기와 대조해 차이 0.0000007). 켤 때 스스로 대조(gamji_jachegeomsa)만 함 — 받아쓰기가 마이크를 쥐고 있어 함께 들을 수 없음",

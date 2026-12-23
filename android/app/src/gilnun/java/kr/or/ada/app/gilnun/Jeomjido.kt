@@ -582,6 +582,18 @@ object Jeomjido {
     /** 2.504.0 (261210-A108, 이사장님 승인 「1」 — 점지도는 불변의 원칙, 아이폰 mokjeokJeomGil 과 같음) 목적지까지 닿는 점지도 — 내가 시작점에서 멀리 있어도 찾음.
      *  끝이 목적지 80미터 안이면 그대로, 시작이 목적지 80미터 안이면 되돌아가는 길로. 등급 높은 것, 같으면 시작점이 나에게 가까운 것 */
     class MokjeokJeom(val id: String, val dwit: Boolean, val sijak: JeomMokjeok, val mal: String, val deunggeup: String)
+    /** 2.515.0 (261223-A143, 이사장님 12-23 승인 「그래. 급해」, 아이폰과 같음) 점지도 시작점에 들를 만한가 — 시작점이 1킬로미터 안이고, 목적지보다 가까우며, 들러 가도 많이 돌지 않을 때만 */
+    fun deulreolManhan(la: Double, lo: Double, mok: JeomMokjeok, sijak: JeomMokjeok): Boolean {
+        val eo = Wichi.geori(la, lo, sijak.lat, sijak.lon); val jik = Wichi.geori(la, lo, mok.lat, mok.lon)
+        return eo <= 1000 && eo < jik && eo + Wichi.geori(sijak.lat, sijak.lon, mok.lat, mok.lon) <= jik * 1.8 + 100
+    }
+    /** 들르지 않을 때 드리는 말 */
+    fun andeulleumMal(la: Double, lo: Double, mok: JeomMokjeok, sijak: JeomMokjeok): String {
+        val eo = Wichi.geori(la, lo, sijak.lat, sijak.lon)
+        val gakka = Wichi.geori(la, lo, mok.lat, mok.lon) <= eo || eo <= 1000
+        return "점지도는 ${sijak.ireum}에서 시작합니다. " + (if (gakka) "그곳으로 돌아가지 않고 ${mok.ireum} 쪽으로 바로 안내합니다."
+            else "지금은 그곳에서 멀어 ${mok.ireum} 쪽으로 바로 안내하고, 점지도 시작점 가까이에 가시면 점지도로 안내합니다.")
+    }
     fun mokjeokJeomGil(meLa: Double?, meLo: Double?, mok: JeomMokjeok, kkeut: (MokjeokJeom?) -> Unit) {
         gakkaun(mok.lat, mok.lon) { r ->
             if (r == null) { kkeut(null); return@gakkaun }
