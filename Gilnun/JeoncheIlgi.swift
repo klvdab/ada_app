@@ -73,7 +73,7 @@ final class JeoncheIlgi: ObservableObject {
         guard moeuneun else { sigye?.invalidate(); sigye = nil; return }
         let now = Date()
         #if META_ANGYEONG
-        if now.timeIntervalSince(sajinT) > 3 { sajinT = now; MetaNun.shared.sajinJjikgi() }
+        if now.timeIntervalSince(sajinT) > 3 { sajinT = now; Task { @MainActor in MetaNun.shared.sajinJjikgi() } }
         #endif
         if now.timeIntervalSince(sijakT) > 120 { kkeutnaegi(); return }
         guard now.timeIntervalSince(sijakT) > 12, !SoriEngine.shared.malhaneunJung else { return }
