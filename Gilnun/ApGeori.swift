@@ -18,10 +18,11 @@ final class ApGeori: NSObject, ObservableObject, AVCaptureDepthDataOutputDelegat
     /// 어떤 눈으로 재는가 — 라이다, 두 렌즈
     @Published private(set) var nunIreum = ""
 
-    private let session = AVCaptureSession()
+    // 카메라 준비물은 앞 거리 재기를 실제로 켤 때 jul 에서 처음 만듦 — 앱이 켜질 때나 다른 카메라 눈이 이것을 끌 때 카메라를 건드리지 않게
+    private lazy var session = AVCaptureSession()
     private let jul = DispatchQueue(label: "gilnun.apgeori")
-    private let depthOut = AVCaptureDepthDataOutput()
-    private let videoOut = AVCaptureVideoDataOutput()
+    private lazy var depthOut = AVCaptureDepthDataOutput()
+    private lazy var videoOut = AVCaptureVideoDataOutput()
     private var junbiDoem = false
     // 아래는 jul 에서만
     private var boT = Date.distantPast
