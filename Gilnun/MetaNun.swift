@@ -56,6 +56,8 @@ final class MetaNun: ObservableObject, NunBakkat {
     private let danchuTok = ListenerTokenBag()
     /// 안경이 본 머리 방향(도, 위에서 내려다볼 때 오른쪽 +) — 점지도 걷기 기록에 함께 남겨 폰 방향과 견줌
     nonisolated static let meoriGori = MeoriGori()
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 고개를 들고 내림, 몸을 돌림
+    nonisolated static let meoriSem = MeoriSem()
     /// 안경 연결이 켜지거나 꺼질 때(통화가 카메라를 바꾸게)
     nonisolated static let bakkwimAllim = Notification.Name("gilnun.metaNun.bakkwim")
 
@@ -320,7 +322,7 @@ final class MetaNun: ObservableObject, NunBakkat {
         session = s
         s.statePublisher.listen { [weak self] st in Task { @MainActor in self?.sessionBakkwim(st) } }.store(in: sessionTok)
         s.errorPublisher.listen { [weak self] e in
-            Task { @MainActor in self?.mal(MetaNun.oryuMal(e)); Girok.shared.namgi("meta", ["session_e": "\(e)"]) }
+            Task { @MainActor in if self?.boneunJung != true { self?.mal(MetaNun.oryuMal(e)) }; Girok.shared.namgi("meta", ["session_e": "\(e)"]) }
         }.store(in: sessionTok)
         mal("안경과 잇는 중입니다.")
         do { try s.start() }
@@ -360,6 +362,7 @@ final class MetaNun: ObservableObject, NunBakkat {
             if let s = session { danchuDalgi(s); meoriDalgi(s) }
             Task { await self.kameraSijak() }
         } else if st == .stopped && boneunJung {
+            if jeojeolloDasi("stopped") { return }   // 2.515.0 빌드 6 14시 44분 안경이 스스로 연결을 끝낸 일
             mal("안경과 끊어졌습니다. 폰 카메라로 돌아옵니다.")
             ppaegi(malHagi: false)
         }
@@ -477,6 +480,8 @@ final class MetaNun: ObservableObject, NunBakkat {
         if motion != nil { try? session?.removeMotion() }
         inputs = nil; motion = nil
         MetaNun.meoriGori.noki(nil)
+        MetaNun.meoriSem.biugi()
+        if !Nun.shared.meolliGojeong { Nun.shared.meolliPulgi() }
         streamTok.clear()
         camera?.stop(); camera = nil
         session?.stop()
@@ -489,6 +494,14 @@ final class MetaNun: ObservableObject, NunBakkat {
     }
 
     private func mal(_ t: String) { SoriEngine.shared.kkokMal(t) }
+
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 고개를 드시면 멀리, 내리시면 가까이(카메라 눈 화면에서 끌 수 있음)
+    nonisolated static let meoriKey = "gn.meoriMeolli"
+    private func meoriBakkwim(_ deulda: Bool) {
+        guard boneunJung, UserDefaults.standard.object(forKey: MetaNun.meoriKey) as? Bool ?? true,
+              !JeoncheIlgi.shared.jongyong, !GongganBogi.shared.jongyong else { return }
+        Nun.shared.meoriro(deulda)
+    }
 
     // MARK: 2.515.0 빌드 5 안경 단추 — 찍기 단추 짧게: 보이는 거 읽기, 두 번: 지금 어디, 길게: 영상통화(현장영상해설사)
 
@@ -543,7 +556,21 @@ final class MetaNun: ObservableObject, NunBakkat {
             let smp = m.samples
             motionTask = Task.detached(priority: .utility) {
                 var cheot = true
+                var nal = true
                 for await x in smp {
+                    // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 12-23 14시 9분 진짜 안경은 합친 방향(orientation)이 오지 않은 것으로 보임 — 가속도와 회전만으로 고개와 몸 돌림을 잼
+                    if nal {
+                        nal = false
+                        let a0 = x.accelerometer.map { "\(Int($0.x * 10)),\(Int($0.y * 10)),\(Int($0.z * 10))" } ?? "eopseum"
+                        let r0 = "\(x.source)", h0 = x.gyroscope != nil, b0 = x.orientation != nil
+                        Task { @MainActor in Girok.shared.namgi("meta", ["meori_nal": a0, "source": r0, "hoejeon": h0, "banghyang": b0]) }
+                    }
+                    if x.source == .glasses, let a = x.accelerometer {
+                        let g = x.gyroscope.map { (Double($0.x), Double($0.y), Double($0.z)) }
+                        if let d = MetaNun.meoriSem.neoki((Double(a.x), Double(a.y), Double(a.z)), g, Double(x.timestampNs) / 1e9) {
+                            Task { @MainActor in MetaNun.shared.meoriBakkwim(d) }
+                        }
+                    }
                     guard x.source == .glasses, let q = x.orientation else { continue }
                     let (w, qx, qy, qz) = (Double(q.w), Double(q.x), Double(q.y), Double(q.z))
                     let yaw = atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)) * 180 / .pi
@@ -626,8 +653,11 @@ final class MetaNun: ObservableObject, NunBakkat {
 
 struct MetaNunDanchu: View {
     @ObservedObject private var m = MetaNun.shared
+    @AppStorage(MetaNun.meoriKey) private var meoriMeolli = true
     var body: some View {
         Text("안경 카메라").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        Toggle(isOn: $meoriMeolli) { Text("고개를 들면 멀리, 내리면 가까이 보기").font(.title3.weight(.semibold)) }
+            .padding(.horizontal, 4).frame(minHeight: 60)
         if m.kkiwojim {
             Button(m.mouiJung ? "모의 안경 끄기 — 폰 카메라로 돌아가기" : "메타 안경 끄기 — 폰 카메라로 돌아가기") { m.ppaegi() }
                 .buttonStyle(KeunDanchu())
@@ -639,6 +669,50 @@ struct MetaNunDanchu: View {
                     .buttonStyle(KeunDanchu())
             }
         }
+    }
+}
+/// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 안경의 가속도와 회전으로 고개와 몸 돌림을 잼. 축은 메타 견본 앱이 쓰고 잰 것 — X 하늘 쪽, Y 3시 쪽, Z 앞쪽
+final class MeoriSem: @unchecked Sendable {
+    private let jamgeum = NSLock()
+    private var gak: Double?            // 부드럽게 한 고개 각도(위 +, 도)
+    private var gijun: Double?          // 평소 고개 각도
+    private var cheoeum: [Double] = []
+    private var deulda = false
+    private var su = 0                  // 바뀐 쪽으로 이어진 표본 수
+    private var dol = 0.0, dolItda = false, apT = 0.0
+
+    func biugi() { jamgeum.lock(); gak = nil; gijun = nil; cheoeum = []; deulda = false; su = 0; dol = 0; dolItda = false; apT = 0; jamgeum.unlock() }
+    func dolSijak() { jamgeum.lock(); dol = 0; jamgeum.unlock() }
+    /// dolSijak 뒤로 돈 각도(3시 쪽 +). 안경이 회전을 보내지 않으면 nil
+    var dolGak: Double? { jamgeum.lock(); defer { jamgeum.unlock() }; return dolItda ? dol : nil }
+
+    /// 고개를 드셨거나(true) 내리셨으면(false) 바뀐 그때 한 번만
+    func neoki(_ a: (Double, Double, Double), _ g: (Double, Double, Double)?, _ t: Double) -> Bool? {
+        jamgeum.lock(); defer { jamgeum.unlock() }
+        let k = (a.0 * a.0 + a.1 * a.1 + a.2 * a.2).squareRoot()
+        guard k > 0.01 else { return nil }
+        let dt = apT > 0 ? min(0.5, max(0, t - apT)) : 0
+        apT = t
+        if let g = g {
+            dolItda = true
+            dol -= (g.0 * a.0 + g.1 * a.1 + g.2 * a.2) / k * dt * 180 / .pi   // 하늘 쪽 축으로 돈 만큼, 3시 쪽이 +
+        }
+        let p = asin(min(1, max(-1, a.2 / k))) * 180 / .pi
+        let m = gak.map { $0 + (p - $0) * 0.25 } ?? p
+        gak = m
+        guard let gj = gijun else {
+            cheoeum.append(m)
+            if cheoeum.count >= 30 { gijun = cheoeum.sorted()[cheoeum.count / 2] }   // 처음 3초의 고개를 평소로
+            return nil
+        }
+        let cha = m - gj
+        if abs(cha) < 8 { gijun = gj + cha * 0.002 }   // 평소 자세가 조금씩 달라지는 것을 천천히 따라감
+        let bakkwil = deulda ? cha < 6 : cha > 12
+        su = bakkwil ? su + 1 : 0
+        guard su >= 7 else { return nil }             // 0.7초 이어질 때만
+        su = 0
+        deulda.toggle()
+        return deulda
     }
 }
 /// 안경 장면을 통화로 넘기는 고리 — 안경 장면은 메타 도구의 줄에서 오므로 자물쇠로 지킴

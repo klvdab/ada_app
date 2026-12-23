@@ -163,7 +163,9 @@ object SaramGamji : KameraNunBupum {
         val now = System.currentTimeMillis()
         // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 말은 시계 방향이 바뀌거나 걸음 수가 1·3·5걸음 문턱을 넘을 때만, 어떤 말이든 3초 넘게 띄워서(아이폰과 같게)
         val ga = saram.firstOrNull()
-        if (ga == null || ga.first > 8) {
+        // 2.515.0 (261223-A143, 이사장님 12-23 15시 2분, 아이폰과 같음) 멀리 보기에서는 40미터까지
+        val kkeut = if (Kamera.neolbi == Kamera.Neolbi.MEOLLI) 40.0 else 8.0
+        if (ga == null || ga.first > kkeut) {
             if (boim && now - eopT > 2500) {
                 boim = false
                 ttakMeomchum()
@@ -182,7 +184,7 @@ object SaramGamji : KameraNunBupum {
         saeT = now
         val georeum = max(1, (ga.first / KameraNun.bopok).roundToInt())
         val si = KameraNun.sigye(ga.second)
-        val su = saram.count { it.first <= 8 }
+        val su = saram.count { it.first <= kkeut }
         val m = (if (su > 1) "앞에 사람 ${su}명, 가장 가까운 사람 " else "") + "${si}시 방향 사람, ${georeum}걸음"
         sangtae = m
         georiNow = ga.first
@@ -196,7 +198,7 @@ object SaramGamji : KameraNunBupum {
             mal("12시 방향 사람이 다가옵니다.", jong = NunJong.WIHEOM)
             return
         }
-        val teok = if (georeum <= 1) 1 else if (georeum <= 3) 3 else if (georeum <= 5) 5 else 9
+        val teok = if (georeum <= 1) 1 else if (georeum <= 3) 3 else if (georeum <= 5) 5 else if (georeum <= 13) 9 else if (georeum <= 30) 30 else 60
         val gyeol = "${minOf(su, 2)}|$si|$teok"   // 사람 수(한 명·여럿), 시계 방향, 걸음 문턱
         if (gyeol != majimakMal && now - malT >= 3000) {
             malT = now

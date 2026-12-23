@@ -132,6 +132,19 @@ object Hanmadi : KameraNunBupum {
         }
     }
 
+    /** 2.515.0 (261223-A143) 공간 보기 — 그림 조각들의 이름을 차례로(결과는 화면 줄) */
+    fun jogakBogi(l: List<android.graphics.Bitmap>, kkeut: (List<List<String>>) -> Unit) {
+        val gl = galla ?: ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()).also { galla = it }
+        val out = ArrayList<List<String>>()
+        fun daeum(i: Int) {
+            if (i >= l.size) { kkeut(out); return }
+            gl.process(com.google.mlkit.vision.common.InputImage.fromBitmap(l[i], 0)).addOnCompleteListener { t ->
+                out.add(if (t.isSuccessful) ireumDeul(t.result ?: emptyList()) else emptyList()); daeum(i + 1)
+            }
+        }
+        daeum(0)
+    }
+
     /** 2.511.0 「지금 앞에 무엇이」 — 한 장만 보고 (한마디, 읽은 글)을 돌려줌. 결과는 화면 줄 */
     fun hanBeon(jang: KameraJang, kkeut: (String, List<String>) -> Unit) {
         val gl = galla ?: ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()).also { galla = it }
@@ -146,8 +159,8 @@ object Hanmadi : KameraNunBupum {
         }
     }
 
-    /** 사진 갈래 셋까지 + 사람 수 + 글자 여부를 한마디로 */
-    fun salpyeoBogi(labels: List<ImageLabel>, su: Int, geulItda: Boolean): String {
+    /** 사진 갈래를 우리말 이름으로(또렷한 차례로 여섯까지) — 공간 보기도 함께 씀 */
+    fun ireumDeul(labels: List<ImageLabel>): List<String> {
         val ireum = ArrayList<String>()
         for (o in labels.sortedByDescending { it.confidence }) {
             if (o.confidence < 0.5f) continue
@@ -159,10 +172,18 @@ object Hanmadi : KameraNunBupum {
         // 흰 벽이나 종이를 하늘로 잘못 보는 일 — 하늘·구름·눈은 바깥 것이 함께 보일 때만(아이폰과 같음)
         val bakkat = setOf("나무", "건물", "높은 건물", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "지붕", "다리", "탑", "바닷가")
         if (ireum.none { it in bakkat }) ireum.removeAll { it in setOf("하늘", "밤하늘", "노을", "구름", "눈", "얼음", "비") }
-        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 또렷한 이름이 있으면 가구·전자 제품 같은 넓은 말은 뺌. 「보입니다」 없이 낱말만
+        return ireum
+    }
+
+    /** 2.515.0 (261223-A143, 이사장님 12-23 15시 2분, 아이폰과 같음) 또렷한 이름이 있으면 가구·전자 제품 같은 넓은 말은 뺌 */
+    fun neolbeunMalPpaegi(l: List<String>): List<String> {
         val neolbeun = setOf("가구", "전자 제품", "가전제품", "그릇이나 통", "식기", "조리 기구", "사무용품", "연장", "천", "먹을 것", "마실 것", "방 안")
-        if (ireum.any { it !in neolbeun }) ireum.removeAll { it in neolbeun }
-        while (ireum.size > 4) ireum.removeAt(ireum.size - 1)
+        return l.filter { it !in neolbeun }.ifEmpty { l }
+    }
+
+    /** 사진 갈래 셋까지 + 사람 수 + 글자 여부를 한마디로 */
+    fun salpyeoBogi(labels: List<ImageLabel>, su: Int, geulItda: Boolean): String {
+        val ireum = neolbeunMalPpaegi(ireumDeul(labels)).take(4)
         val jogak = ArrayList<String>()
         if (su == 1) jogak.add("사람 한 명")
         else if (su > 1) jogak.add("사람 ${su}명")

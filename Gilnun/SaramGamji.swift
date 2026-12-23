@@ -130,7 +130,9 @@ final class SaramGamji: NSObject, ObservableObject {
         let now = Date()
         // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 말은 시계 방향이 바뀌거나 걸음 수가 1·3·5걸음 문턱을 넘을 때만, 어떤 말이든 3초 넘게 띄워서
         //   (걸음 수가 조금만 바뀌어도 3초마다 말하던 것, 사라졌다 나타나면 곧바로 번갈아 말하던 것)
-        guard let ga = saram.first, ga.0 <= 8 else {
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 멀리 보기에서는 40미터까지 — 「차도 건너편에 아는 사람이 지나가는데도 보지 못할 것」
+        let kkeut: Double = Nun.shared.neolbi == .meolli ? 40 : 8
+        guard let ga = saram.first, ga.0 <= kkeut else {
             if boim && now.timeIntervalSince(eopT) > 2.5 {
                 boim = false
                 ttakMeomchum()
@@ -150,7 +152,7 @@ final class SaramGamji: NSObject, ObservableObject {
         let bopok = Seoljeong.shared.bopok > 0.2 ? Seoljeong.shared.bopok : 0.65
         let georeum = max(1, Int((ga.0 / bopok).rounded()))
         let si = MunChatgi.sigye(ga.1)
-        let su = saram.filter { $0.0 <= 8 }.count
+        let su = saram.filter { $0.0 <= kkeut }.count
         let m = (su > 1 ? "앞에 사람 \(su)명, 가장 가까운 사람 " : "") + "\(si)시 방향 사람, \(georeum)걸음"
         sangtae = m
         georiNow = ga.0
@@ -163,7 +165,7 @@ final class SaramGamji: NSObject, ObservableObject {
             mal("12시 방향 사람이 다가옵니다.", jong: .wiheom)
             return
         }
-        let teok = georeum <= 1 ? 1 : (georeum <= 3 ? 3 : (georeum <= 5 ? 5 : 9))
+        let teok = georeum <= 1 ? 1 : (georeum <= 3 ? 3 : (georeum <= 5 ? 5 : (georeum <= 13 ? 9 : (georeum <= 30 ? 30 : 60))))
         let gyeol = "\(min(su, 2))|\(si)|\(teok)"   // 사람 수(한 명·여럿), 시계 방향, 걸음 문턱
         if gyeol != majimakMal && now.timeIntervalSince(malT) >= 3 {
             malT = now

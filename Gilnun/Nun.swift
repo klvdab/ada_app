@@ -10,6 +10,7 @@
 import AVFoundation
 import ImageIO
 import UIKit
+import CoreImage
 
 /// 눈이 일꾼에게 건네는 장면 하나
 struct NunJang {
@@ -34,8 +35,16 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
 
     /// 보는 넓이
     enum Neolbi: String, CaseIterable {
-        case neolge, botong, gakkapge
-        var ireum: String { self == .neolge ? "넓게" : (self == .botong ? "보통" : "가깝게") }
+        case neolge, botong, gakkapge, meolli   // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) gakkapge 는 이제 「좁게」(두 배), meolli 는 「멀리」(세 배)
+        var ireum: String {
+            switch self {
+            case .neolge: return "넓게"
+            case .botong: return "보통"
+            case .gakkapge: return "좁게"
+            case .meolli: return "멀리"
+            }
+        }
+        var bae: Double { self == .meolli ? 3 : (self == .gakkapge ? 2 : 1) }
     }
     @Published private(set) var neolbi: Neolbi = Neolbi(rawValue: UserDefaults.standard.string(forKey: "gn.nunNeolbi") ?? "") ?? .botong
 
@@ -57,6 +66,8 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     private var dolgo = 0               // 지금 장면을 보고 있는 일꾼 수
     private let hanbeone = 2            // 한꺼번에 둘까지 — 폰이 버벅거리지 않게
     private var kige: AVCaptureDevice?
+    private var neolbiJ: Neolbi = Neolbi(rawValue: UserDefaults.standard.string(forKey: "gn.nunNeolbi") ?? "") ?? .botong
+    private let jallaCtx = CIContext()
     private var kkin: Neolbi?           // 지금 끼워 둔 카메라의 넓이
     private var sijya: Double = 63
     private var bakkat: NunBakkat?
@@ -141,15 +152,37 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         }
     }
 
-    func neolbiBakkugi(_ n: Neolbi) {
-        if n == .neolge, AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) == nil {
+    /// 안경처럼 폰 밖의 눈을 끼웠는가(메인)
+    private var bakkatItda = false
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 말이나 단추로 멀리 보기를 정하셨으면, 고개를 내리셔도 저절로 바꾸지 않음
+    private(set) var meolliGojeong = false
+    /// 고개를 들고 내리신 것으로 저절로 — 넓게·좁게를 골라 두셨거나 직접 멀리로 정하셨으면 그대로 둠
+    func meoriro(_ deulda: Bool) {
+        guard !meolliGojeong, neolbi == (deulda ? .botong : .meolli) else { return }
+        neolbiBakkugi(deulda ? .meolli : .botong, mal: true, jadong: true)
+    }
+
+    /// 멀리 보기를 말없이 풀고 전에 쓰시던 넓이로(카메라 눈을 끄거나 안경 연결이 끊길 때)
+    func meolliPulgi() {
+        guard neolbi == .meolli else { return }
+        let n = UserDefaults.standard.string(forKey: "gn.nunNeolbi").flatMap { Neolbi(rawValue: $0) } ?? .botong
+        neolbi = n == .meolli ? .botong : n
+        meolliGojeong = false
+        let m = neolbi
+        jul.async { self.neolbiJ = m; self.matchugi() }
+    }
+
+    func neolbiBakkugi(_ n: Neolbi, mal: Bool = false, jadong: Bool = false) {
+        if n == .neolge, !bakkatItda, AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) == nil {
             SoriEngine.shared.kkokMal("이 폰에는 넓게 보는 카메라가 없습니다. 보통으로 둡니다.")
             return
         }
         neolbi = n
-        UserDefaults.standard.set(n.rawValue, forKey: "gn.nunNeolbi")
-        Girok.shared.namgi("nun_neolbi", ["n": n.rawValue])
-        jul.async { self.matchugi() }
+        meolliGojeong = n == .meolli && !jadong
+        if n != .meolli { UserDefaults.standard.set(n.rawValue, forKey: "gn.nunNeolbi") }   // 멀리는 그때만 — 다음에 켜면 전에 쓰시던 넓이로
+        Girok.shared.namgi("nun_neolbi", ["n": n.rawValue, "jadong": jadong])
+        jul.async { self.neolbiJ = n; self.matchugi() }
+        if mal { SoriEngine.shared.kkokMal(n == .botong ? "가까이 봅니다." : "\(n.ireum) 봅니다.") }
     }
 
     /// 폰 밖의 눈을 끼움(nil 이면 폰 카메라로 돌아옴)
@@ -157,6 +190,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         jul.async {
             if self.bakkatKyeojim { self.bakkat?.kkeugi(); self.bakkatKyeojim = false }
             self.bakkat = b
+            DispatchQueue.main.async { self.bakkatItda = b != nil }
             Girok.shared.namgi("nun_bakkat", ["ireum": b?.ireum ?? "폰"])
             self.matchugi()
         }
@@ -189,7 +223,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             }
             return true
         }
-        let n = UserDefaults.standard.string(forKey: "gn.nunNeolbi").flatMap { Neolbi(rawValue: $0) } ?? .botong
+        let n = neolbiJ
         if kkin != n { guard kkiugi(n) else { return false } }
         chojeom()
         if !sesyeon.isRunning { sesyeon.startRunning() }
@@ -216,7 +250,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             sesyeon.addOutput(op)
             op.setSampleBufferDelegate(self, queue: jul)
         }
-        let bae: CGFloat = n == .gakkapge ? min(2, k.activeFormat.videoMaxZoomFactor) : 1
+        let bae: CGFloat = min(CGFloat(n.bae), k.activeFormat.videoMaxZoomFactor)
         if (try? k.lockForConfiguration()) != nil { k.videoZoomFactor = bae; k.unlockForConfiguration() }
         let bon = Double(k.activeFormat.videoFieldOfView) * .pi / 180
         sijya = 2 * atan(tan(bon / 2) / Double(bae)) * 180 / .pi
@@ -228,7 +262,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     private func chojeom() {
         guard let k = kige, (try? k.lockForConfiguration()) != nil else { return }
         if k.isFocusModeSupported(.continuousAutoFocus) { k.focusMode = .continuousAutoFocus }
-        if k.isAutoFocusRangeRestrictionSupported { k.autoFocusRangeRestriction = ilkkun.values.allSatisfy({ $0.gakkai }) ? .near : .none }
+        if k.isAutoFocusRangeRestrictionSupported { k.autoFocusRangeRestriction = neolbiJ == .meolli ? .far : (ilkkun.values.allSatisfy({ $0.gakkai }) ? .near : .none) }
         k.unlockForConfiguration()
     }
 
@@ -245,6 +279,21 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         nanugi(NunJang(px: px, bang: bang, sijya: sijya, balgi: bv))
     }
 
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 안경에는 당겨 보는 렌즈가 없어, 장면 가운데를 잘라 크게 함(좁게 두 배, 멀리 세 배)
+    private func jallaNaegi(_ j: NunJang, _ bae: Double) -> NunJang {
+        let w = CVPixelBufferGetWidth(j.px), h = CVPixelBufferGetHeight(j.px)
+        let cw = Double(w) / bae, ch = Double(h) / bae
+        let ow = w, oh = h
+        var pb: CVPixelBuffer?
+        let at = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
+        guard CVPixelBufferCreate(nil, ow, oh, kCVPixelFormatType_32BGRA, at, &pb) == kCVReturnSuccess, let out = pb else { return j }
+        let x = (Double(w) - cw) / 2, y = (Double(h) - ch) / 2
+        let im = CIImage(cvPixelBuffer: j.px).cropped(to: CGRect(x: x, y: y, width: cw, height: ch))
+            .transformed(by: CGAffineTransform(translationX: -x, y: -y)).transformed(by: CGAffineTransform(scaleX: bae, y: bae))
+        jallaCtx.render(im, to: out)
+        return NunJang(px: out, bang: j.bang, sijya: 2 * atan(tan(j.sijya * .pi / 360) / bae) * 180 / .pi, balgi: j.balgi)
+    }
+
     /// 오래 기다린 일꾼부터, 한꺼번에 둘까지. 폰이 뜨거우면 띄엄띄엄
     private func nanugi(_ j: NunJang) {
         let now = Date()
@@ -257,6 +306,8 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         }
         let doen = ilkkun.filter { !$0.value.bappeum && now.timeIntervalSince($0.value.jiT) >= $0.value.gan * neurim }
             .sorted { now.timeIntervalSince($0.value.jiT) / $0.value.gan > now.timeIntervalSince($1.value.jiT) / $1.value.gan }
+        guard !doen.isEmpty else { return }
+        let j = bakkat != nil && neolbiJ.bae > 1 ? jallaNaegi(j, neolbiJ.bae) : j
         for (n, ik) in doen {
             guard dolgo < hanbeone else { break }
             ilkkun[n]?.jiT = now

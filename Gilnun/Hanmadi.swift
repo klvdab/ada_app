@@ -113,8 +113,12 @@ final class Hanmadi: NSObject, ObservableObject {
         let geul = VNDetectTextRectanglesRequest()
         let h = VNImageRequestHandler(cvPixelBuffer: px, orientation: bang, options: [:])
         try? h.perform([gal, saram, geul])
+        return (Hanmadi.neolbeunMalPpaegi(ireumDeul(gal.results ?? [])), (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)
+    }
+    /// 사진 갈래를 우리말 이름으로(또렷한 차례로 여섯까지) — 공간 보기도 함께 씀
+    static func ireumDeul(_ l: [VNClassificationObservation]) -> [String] {
         var ireum: [String] = []
-        for o in (gal.results ?? []).sorted(by: { $0.confidence > $1.confidence }) where o.confidence >= 0.35 {
+        for o in l.sorted(by: { $0.confidence > $1.confidence }) where o.confidence >= 0.35 {
             guard let k = Hanmadi.urimal[o.identifier], !ireum.contains(k) else { continue }
             ireum.append(k)
             if ireum.count >= 6 { break }
@@ -123,7 +127,7 @@ final class Hanmadi: NSObject, ObservableObject {
         let heuin: Set<String> = ["하늘", "밤하늘", "노을", "맑은 하늘", "흐린 하늘", "구름", "눈", "얼음", "비"]
         let bakkat: Set<String> = ["나무", "건물", "높은 건물", "도시 풍경", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "풀과 나무", "지붕", "다리", "탑", "물가", "바닷가"]
         if !ireum.contains(where: { bakkat.contains($0) }) { ireum.removeAll { heuin.contains($0) } }
-        return (Hanmadi.neolbeunMalPpaegi(ireum), (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)
+        return ireum
     }
     /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 「키보드, 컴퓨터, 책상처럼 단어만」 — 또렷한 이름이 있으면 가구·전자 제품 같은 넓은 말은 뺌
     static func neolbeunMalPpaegi(_ l: [String]) -> [String] {

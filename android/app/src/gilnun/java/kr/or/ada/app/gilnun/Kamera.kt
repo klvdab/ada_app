@@ -479,14 +479,14 @@ object Kamera {
         }
     }
 
-    enum class Neolbi(val ireum: String) { NEOLGE("넓게"), BOTONG("보통"), GAKKAPGE("가깝게") }
+    enum class Neolbi(val ireum: String) { NEOLGE("넓게"), BOTONG("보통"), GAKKAPGE("좁게"), MEOLLI("멀리") }   // 2.515.0 (261223-A143) 좁게 두 배, 멀리 세 배
     val neolbi: Neolbi get() = Neolbi.values().firstOrNull { it.name == KameraNun.neolbiGeul } ?: Neolbi.BOTONG
-    fun neolbiBakkugi(n: Neolbi) {
+    fun neolbiBakkugi(n: Neolbi, mal: Boolean = true) {
         val mn = kamera?.cameraInfo?.zoomState?.value?.minZoomRatio
         if (n == Neolbi.NEOLGE && mn != null && mn >= 0.95f) { Sori.mal("이 폰에서는 더 넓게 볼 수 없습니다. 보통으로 둡니다."); KameraNun.neolbiGeul = Neolbi.BOTONG.name; neolbiJeokyong(); return }
         KameraNun.neolbiGeul = n.name
         neolbiJeokyong()
-        Sori.mal("보는 넓이는 ${n.ireum}입니다.")
+        if (mal) Sori.mal(if (n == Neolbi.BOTONG) "가까이 봅니다." else "${n.ireum} 봅니다.")
         Girok.namgi("nun_neolbi", mapOf("n" to n.name.lowercase()))
     }
     @Volatile private var baesu = 1.0
@@ -495,7 +495,7 @@ object Kamera {
         val z = k.cameraInfo.zoomState.value
         val mn = z?.minZoomRatio ?: 1f
         val mx = z?.maxZoomRatio ?: 1f
-        val b = when (neolbi) { Neolbi.NEOLGE -> maxOf(mn, 0.5f); Neolbi.BOTONG -> 1f; Neolbi.GAKKAPGE -> minOf(mx, 2f) }.coerceIn(minOf(mn, 1f), maxOf(mx, 1f))
+        val b = when (neolbi) { Neolbi.NEOLGE -> maxOf(mn, 0.5f); Neolbi.BOTONG -> 1f; Neolbi.GAKKAPGE -> minOf(mx, 2f); Neolbi.MEOLLI -> minOf(mx, 3f) }.coerceIn(minOf(mn, 1f), maxOf(mx, 1f))
         baesu = b.toDouble()
         k.cameraControl.setZoomRatio(b)
     }
@@ -828,12 +828,12 @@ abstract class KameraHwamyeon(jemok: String) : Hwamyeon(jemok) {
         return b
     }
     protected fun chaekGeul() = "책 읽기, 끊지 않고 차례로 — 지금 " + (if (BogiNun.chaek) "켜짐, 누르면 꺼짐" else "꺼짐, 누르면 켜짐")
-    /** 2.511.0 보는 넓이 — 누를 때마다 보통, 가깝게, 넓게 */
+    /** 2.511.0 보는 넓이 — 누를 때마다 보통, 좁게, 멀리, 넓게 */
     protected fun neolbiDanchu(t: GilnunActivity): Button {
         lateinit var b: Button
         fun g() = "보는 넓이 — 지금 ${Kamera.neolbi.ireum}, 누르면 바뀜"
         b = t.danchu(g()) {
-            Kamera.neolbiBakkugi(when (Kamera.neolbi) { Kamera.Neolbi.BOTONG -> Kamera.Neolbi.GAKKAPGE; Kamera.Neolbi.GAKKAPGE -> Kamera.Neolbi.NEOLGE; else -> Kamera.Neolbi.BOTONG })
+            Kamera.neolbiBakkugi(when (Kamera.neolbi) { Kamera.Neolbi.BOTONG -> Kamera.Neolbi.GAKKAPGE; Kamera.Neolbi.GAKKAPGE -> Kamera.Neolbi.MEOLLI; Kamera.Neolbi.MEOLLI -> Kamera.Neolbi.NEOLGE; else -> Kamera.Neolbi.BOTONG })
             b.text = g()
         }
         return b

@@ -21,7 +21,7 @@ final class NunMal {
     private var sigye: Timer?
 
     func deo(_ t: String, _ jong: NunHubo.Jong, _ g: MalGeup = .annae, sseuGi: Bool = false) {
-        if JeoncheIlgi.shared.jongyong && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
+        if (JeoncheIlgi.shared.jongyong || GongganBogi.shared.jongyong) && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
         let b = BogiNun.shared
         guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else {
             SoriEngine.shared.kkokMal(t, jong == .wiheom ? .gyeonggo : g)
@@ -230,6 +230,7 @@ final class BogiNun: ObservableObject {
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
             if JeoncheIlgi.shared.yeyak { self.bolSu = 1; JeoncheIlgi.shared.sijak() }
+            else if GongganBogi.shared.yeyak { self.bolSu = 1; GongganBogi.shared.sijak() }
         }
     }
 
@@ -261,7 +262,8 @@ final class BogiNun: ObservableObject {
         sijakJung = false
         sigye?.invalidate(); sigye = nil
         jikim?.invalidate(); jikim = nil
-        JeoncheIlgi.shared.kkeugi()
+        JeoncheIlgi.shared.kkeugi(); GongganBogi.shared.kkeugi()
+        if kyeojim { Nun.shared.meolliPulgi() }   // 멀리 보기는 다음에 켤 때 남기지 않음
         guard kyeojim else { return }
         Girok.shared.namgi("kameranun", ["kkeugi": true, "cho": Int(Date().timeIntervalSince(sijakT))])
         yeoneunJung = true
@@ -428,6 +430,19 @@ final class BogiNun: ObservableObject {
             dap(ys ? "카메라 눈을 감았습니다." : "카메라 눈은 꺼져 있습니다.", false); return true
         }
         // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 전체 읽기 — 「전체 읽어 줘」, 모으는 중의 「다 봤어」·「읽어 줘」, 긴 글의 「나머지 읽어 줘」
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 공간 보기 — 「여기 어떤 곳이야」, 「공간 설명해 줘」, 도시는 중의 「다 돌았어」
+        let gb = GongganBogi.shared
+        if gb.dolgo, z.count <= 12, z.contains("다돌") || z.contains("다봤") { dap("", false); gb.kkeutnaegi(); return true }
+        if GongganBogi.mal(z) {
+            if kyeojim { dap("", false); gb.sijak() } else { gb.yeyak = true; chaek = false; yeolgi(dap) }
+            return true
+        }
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 멀리·가까이·넓게·좁게 — 카메라 눈이 꺼져 있으면 켜면서
+        if let n = BogiNun.neolbiMal(z) {
+            Nun.shared.neolbiBakkugi(n, mal: kyeojim)
+            if kyeojim { dap("", false) } else { chaek = false; gwansim = .modu; yeolgi(dap) }
+            return true
+        }
         let jc = JeoncheIlgi.shared
         if jc.moeuneun, z.count <= 12, z.contains("다봤") || z.contains("읽어") { dap("", false); jc.kkeutnaegi(); return true }
         if z.contains("나머지읽") || z.contains("나머지도읽") { dap("", false); jc.daeum(); return true }
@@ -466,12 +481,15 @@ final class BogiNun: ObservableObject {
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal(m) }
             return true
         }
-        for (k, n) in [("넓게", Nun.Neolbi.neolge), ("보통으로", .botong), ("가깝게", .gakkapge)] where z.contains(k + "봐") || z.contains(k + "보") || z.contains(k + "해") {
-            dap("", false)
-            Nun.shared.neolbiBakkugi(n)
-            return true
-        }
         return false
+    }
+
+    /// 보는 넓이 말 — z 는 띄어쓰기를 뺀 말
+    static func neolbiMal(_ z: String) -> Nun.Neolbi? {
+        guard z.count <= 12 else { return nil }
+        for (k, n) in [("멀리", Nun.Neolbi.meolli), ("먼곳", .meolli), ("먼데", .meolli), ("가까이", .botong), ("가깝게", .botong), ("가까운데", .botong), ("보통으로", .botong), ("넓게", .neolge), ("좁게", .gakkapge)]
+        where z.contains(k + "봐") || z.contains(k + "보") || z.contains(k + "를봐") || z.contains(k + "을봐") { return n }
+        return nil
     }
 
     private func malGwansim(_ z: String) -> Gwansim? {
@@ -508,6 +526,7 @@ struct BogiView: View {
     @ObservedObject private var b = BogiNun.shared
     @ObservedObject private var s = Seoljeong.shared
     @ObservedObject private var jc = JeoncheIlgi.shared
+    @ObservedObject private var gb = GongganBogi.shared
     @AccessibilityFocusState private var chojeom: Bool
 
     var body: some View {
@@ -520,6 +539,10 @@ struct BogiView: View {
                     .buttonStyle(KeunDanchu())
                 Button(jc.moeuneun ? "다 봤습니다 — 모은 글 읽기" : "전체 읽기 — 책자를 훑으면 모아서 읽어 드립니다") {
                     if jc.moeuneun { jc.kkeutnaegi() } else if b.kyeojim { jc.sijak() } else { jc.yeyak = true; b.kyeogi() }
+                }
+                    .buttonStyle(KeunDanchu())
+                Button(gb.dolgo ? "다 돌았습니다 — 공간 설명 듣기" : "공간 보기 — 한 바퀴 도시면 어느 쪽에 무엇이 있는지 알려 드립니다") {
+                    if gb.dolgo { gb.kkeutnaegi() } else if b.kyeojim { gb.sijak() } else { gb.yeyak = true; b.kyeogi() }
                 }
                     .buttonStyle(KeunDanchu())
                 Button("방금 알린 것 다시 듣기") { b.dasiDeutgi() }
@@ -556,7 +579,7 @@ struct BogiView: View {
                 NavigationLink(value: DulreoHwamyeon.anmyeon) { Text("안면인식 — 카메라 앞의 사람을 알려 드립니다") }
                     .buttonStyle(KeunDanchu())
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드, 물건을 보는 대로 알려 드립니다. 다른 곳을 보셨다가 다시 보시면 또 말합니다. 전체 읽기를 누르시고 책자를 천천히 훑으시면 모아서 처음부터 끝까지 읽어 드립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자, 물건 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 보고 싶은 것에서 글자만, 사람만, 물건만을 고르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 넓게, 보통, 가깝게 가운데 고르십시오. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.")
+                    Text("화면을 여시면 카메라가 바로 켜지고, 폰 뒤쪽 카메라가 향하는 곳의 글자, 사람, 지폐와 카드, 상품 바코드, 물건을 보는 대로 알려 드립니다. 다른 곳을 보셨다가 다시 보시면 또 말합니다. 전체 읽기를 누르시고 책자를 천천히 훑으시면 모아서 처음부터 끝까지 읽어 드립니다. 여러 가지가 함께 보이면 다가오는 사람, 사람, 지폐, 상품, 글자, 물건 차례로 하나씩 말합니다. 글을 읽다가 폰을 다른 곳으로 돌리시면 읽던 글을 멈추고 새로 보이는 것을 알려 드립니다. 보고 싶은 것에서 글자만, 사람만, 물건만을 고르시면 그것만 알립니다. 책 읽기를 켜시면 글을 끊지 않고 끝까지 읽고, 다 읽으면 다음 쪽으로 넘기시라고 알립니다. 보는 넓이는 넓게, 보통, 좁게, 멀리 가운데 고르십시오. 아래의 한 가지만 자세히 보기에는 가리키고 말하기, 빛 알아보기처럼 따로 쓰시는 기능이 있습니다. 말로는 보는 대로 알려 줘, 글자만 읽어 줘, 사람만 알려 줘, 모두 봐 줘, 뭐가 보여, 책 읽기, 넓게 봐 줘, 카메라 눈 꺼라고 하시면 됩니다. 10분 동안 새로 보이는 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 사진은 담지도 보내지도 않습니다. 상품 이름을 찾을 때만 바코드 번호를 인터넷으로 보냅니다.")
                         .font(.body)
                 }
                 .font(.title3)
