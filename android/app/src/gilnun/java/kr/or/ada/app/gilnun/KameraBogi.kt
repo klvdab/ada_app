@@ -72,6 +72,7 @@ object NunMal {
 
     fun deo(t: String, jong: NunJong, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) {
         if (!KameraNun.kameraMal && !sseuGi) return
+        if (JeoncheIlgi.jongyong && jong != NunJong.WIHEOM) return   // 2.515.0 (261223-A143) 전체 읽기 중에는 끼어들지 않음
         val b = BogiNun
         if (!b.kyeojim && !(jong == NunJong.GEUL && b.chaek && g == MalGeup.ANNAE && !sseuGi)) {
             Sori.mal(t, if (jong == NunJong.WIHEOM) MalGeup.GYEONGGO else g)
@@ -183,11 +184,8 @@ object HolloJikim {
         if (b === Hanmadi && !cheot && now - malT > 3000) {
             cheot = true
             Sori.mal("아직 알아본 것이 없습니다. 폰을 조금 움직여 주십시오.")
-        } else if (!joyong && b !== BitAlgi && now - malT > 15000) {
-            joyong = true
-            Sori.mal("${b.ireum}, 계속 보고 있습니다. 새로 알려 드릴 것이 없습니다.")
-            Girok.namgi("nun_joyong", mapOf("nuga" to b.ireum))
         }
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 「새로운 게 없습니다는 삭제해 줘」 — 말없이 계속 봄
     }
 }
 
@@ -228,7 +226,7 @@ object BogiNun : KameraNunBupum {
             if (!kyeojim) return
             if (System.currentTimeMillis() - saeT > 600000) {
                 kkeugi(false)
-                Sori.mal("10분 동안 새로 보이는 것이 없어 카메라를 껐습니다.")
+                Sori.mal("10분 동안 알려 드린 것이 없어 카메라 눈을 껐습니다.")
                 return
             }
             main.postDelayed(this, 1000)
@@ -255,10 +253,8 @@ object BogiNun : KameraNunBupum {
             bolSu = 1
             if (saeT > sijakT) return
             jigeumBoda { m -> if (kyeojim && (saeT <= sijakT || majimak == m)) Sori.mal(m) }
-        } else if (bolSu == 1 && !joyongAllim && now - maxOf(saeT, sijakT) > 15000) {
-            joyongAllim = true
-            Sori.mal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
         }
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 「새로 보이는 것이 없습니다」를 뺌
     }
 
     init { Kamera.deungrok(this) }
@@ -283,6 +279,7 @@ object BogiNun : KameraNunBupum {
                     Sori.mal("카메라 눈을 떴습니다. " + (if (kkeojyeo) "꺼 두셨던 카메라 눈 말소리도 켰습니다." else ""))
                     Girok.namgi("kameranun", mapOf("kyeogi" to true, "gwansim" to gwansim.name.lowercase(), "chaek" to chaek))
                     main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
+                    if (JeoncheIlgi.yeyak) { bolSu = 1; JeoncheIlgi.sijak() }
                     byeonhwa?.invoke()
                 }
             }
@@ -292,6 +289,7 @@ object BogiNun : KameraNunBupum {
     override fun kkeugi(malHagi: Boolean) {
         Kamera.kkeugi(this)
         main.removeCallbacks(sigye)
+        JeoncheIlgi.kkeugi()
         if (!kyeojim) return
         yeoneunJung = true
         for (b in listOf<KameraNunBupum>(GeulIlgi, SaramGamji, SangpumIlgi, JipyeSaek, Hanmadi)) b.kkeugi(false)
@@ -422,6 +420,9 @@ object BogiNun : KameraNunBupum {
     fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
         listOf("메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간").none { z.contains(it) }
 
+    /** 2.515.0 (261223-A143) 전체 읽기가 다음 장면 하나를 받음 */
+    fun hanJangBatgi(f: (KameraJang) -> Unit) = synchronized(jamulsoe) { hanJang = f }
+
     private fun geulIlgeo(dap: (String) -> Unit) {
         var kkeutnam = false
         fun naegi(l: List<String>) {
@@ -453,7 +454,7 @@ object BogiNun : KameraNunBupum {
                 val saek = JipyeSaek.saekSem(j)
                 Hanmadi.hanBeon(j) { h0, geul ->
                     val m = ArrayList<String>()
-                    var h = h0.replace("글자가 보입니다", "").trim('.', ' ')
+                    var h = h0
                     // 글이 적힌 흰 종이를 하늘·구름·눈으로 잘못 보는 일이 있어, 글이 읽히면 그 말은 뺌
                     if (geul.isNotEmpty() && listOf("하늘", "구름", "눈").any { h.contains(it) }) h = ""
                     if (h.isNotEmpty()) m.add(h)
@@ -475,6 +476,14 @@ object BogiNun : KameraNunBupum {
             val ys = kyeojim
             kkeugi(false)
             dap(if (ys) "카메라 눈을 감았습니다." else "카메라 눈은 꺼져 있습니다.", false); return true
+        }
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 전체 읽기 — 「전체 읽어 줘」, 모으는 중의 「다 봤어」·「읽어 줘」, 긴 글의 「나머지 읽어 줘」
+        val jc = JeoncheIlgi
+        if (jc.moeuneun && z.length <= 12 && (z.contains("다봤") || z.contains("읽어"))) { dap("", false); jc.kkeutnaegi(); return true }
+        if (z.contains("나머지읽") || z.contains("나머지도읽")) { dap("", false); jc.daeum(); return true }
+        if (jc.mal(z)) {
+            if (kyeojim) { dap("", false); jc.sijak() } else { jc.yeyak = true; chaek = false; yeolgi(a, dap) }
+            return true
         }
         // 2.514.0 (아이폰과 같음) 「읽어」만 하셔도 앞의 글을 모두 읽음
         if (ilgiMal(z)) {
@@ -536,6 +545,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
         val b = BogiNun
         val kb = t.danchu(kGeul()) { if (b.kyeojim) b.kkeugi(true) else b.kyeogi(t) }
         t.danchu("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { Sori.mal(it) } }
+        val jd = t.danchu(jGeul()) { if (JeoncheIlgi.moeuneun) JeoncheIlgi.kkeutnaegi() else if (b.kyeojim) JeoncheIlgi.sijak() else { JeoncheIlgi.yeyak = true; b.kyeogi(t) } }
         t.danchu("방금 알린 것 다시 듣기") { b.dasiDeutgi() }
         val gd = BogiNun.Gwansim.values().map { g -> g to t.danchu(gGeul(g)) { b.gwansimBakkugi(t, g) } }
         val cb = chaekDanchu(t)
@@ -544,6 +554,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
             if (t.wiHwamyeon === this) {
                 fun bakku(d: Button, n: String) { if (d.text.toString() != n) d.text = n }
                 bakku(kb, kGeul())
+                bakku(jd, jGeul())
                 for ((g, d) in gd) bakku(d, gGeul(g))
                 bakku(cb, chaekGeul())
             }
@@ -564,6 +575,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
         return kb
     }
 
+    private fun jGeul() = if (JeoncheIlgi.moeuneun) "다 봤습니다 — 모은 글 읽기" else "전체 읽기 — 책자를 훑으면 모아서 읽어 드립니다"
     private fun kGeul() = if (BogiNun.kyeojim) "멈추기 — 보는 중" else "이어 보기 — 카메라 눈 뜨기"
     private fun gGeul(g: BogiNun.Gwansim) = "보고 싶은 것 ${g.ireum}" + (if (!BogiNun.chaek && BogiNun.gwansim == g) " — 지금 고르심" else "")
 }

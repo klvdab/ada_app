@@ -324,12 +324,14 @@ object GeulIlgi : KameraNunBupum {
         if (!kyeojim) return
         val now = System.currentTimeMillis()
         val sae = ArrayList<String>()
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 눈을 돌렸다가 다시 본 글은 또 읽음 — 5초 넘게 안 보였으면 새로 봄(책 읽기는 전처럼 30초)
+        val gan = if (BogiNun.chaek) 30000L else 5000L
         for (j in juldeul) {
             val k = ttuk(j)
             val t = ilgeunT[k]
-            if (t != null && now - t < 30000) { ilgeunT[k] = now; continue }
+            if (t != null && now - t < gan) { ilgeunT[k] = now; continue }
             // 2.514.0 (아이폰과 같음) 방금 읽은 줄의 토막이거나 한두 글자만 달리 읽힌 같은 줄이면 다시 읽지 않음
-            if (ilgeunT.any { now - it.value < 30000 && gateunJul(it.key, k) }) { ilgeunT[k] = now; continue }
+            if (ilgeunT.any { now - it.value < gan && gateunJul(it.key, k) }) { ilgeunT[k] = now; continue }
             ilgeunT[k] = now
             sae.add(j)
             if (sae.size >= 8) break

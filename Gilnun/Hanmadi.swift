@@ -1,5 +1,5 @@
 // 인터넷 없이 한마디 설명(카메라 눈 묶음 8) — 앱 2.23.0 (빌드 260930-10, 대표님 승인 "8번 이어 짓기")
-// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상으로 보입니다. 글자가 보입니다").
+// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상").
 // 애플이 폰에 열어 둔 사진 갈래 알아보기(Vision)와 글자·사람 알아보기만 쓰며, 인터넷과 요금이 들지 않습니다.
 // 자세한 설명은 둘러보기 탭의 사진 읽어 주기가 맡습니다. 사진은 담지도 보내지도 않습니다.
 import SwiftUI
@@ -20,7 +20,8 @@ final class Hanmadi: NSObject, ObservableObject {
     private var apL = Set<String>(), apSu = 0, apGeul = false   // 앞 장에서 본 것
     // 아래는 메인에서만
     private var malHan = ""
-    private var malL: [String: Date] = [:]
+    private var malL: [String: Date] = [:]      // 물건마다 마지막으로 본 때
+    private var daegi = false                   // 새로 보이거나 다시 보인 물건이 있어 말할 차례를 기다림
     private var malT = Date.distantPast
     private var saeT = Date()
     private var sigye: Timer?
@@ -94,16 +95,16 @@ final class Hanmadi: NSObject, ObservableObject {
         // 2.512.0 두 장에 함께 보인 것만 — 한마디가 통째로 같아야 말하던 것은, 손에 들면 조금씩 달라져 거의 말하지 못했음
         let (l, su, geul) = Hanmadi.gallae(px, j.bang)
         let gat = l.filter { apL.contains($0) }
-        let hwakjeong = Hanmadi.malMandeulgi(Array(gat.prefix(3)), min(su, apSu), geul && apGeul, hamkke: BogiNun.shared.kyeojim)
+        let hwakjeong = Hanmadi.malMandeulgi(Array(gat.prefix(4)), min(su, apSu), geul && apGeul, hamkke: BogiNun.shared.kyeojim)
         apL = Set(l); apSu = su; apGeul = geul
         guard !hwakjeong.isEmpty else { return }
         DispatchQueue.main.async { self.allida(hwakjeong) }
     }
 
     /// 사진 갈래 셋까지 + 사람 수 + 글자 여부를 한마디로
-    static func salpyeoBogi(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> String {
+    static func salpyeoBogi(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation, geulMal: Bool = true) -> String {
         let (l, su, geul) = gallae(px, bang)
-        return malMandeulgi(Array(l.prefix(3)), su, geul, hamkke: false)
+        return malMandeulgi(Array(l.prefix(4)), su, geul && geulMal, hamkke: false)
     }
     /// 2.512.0 사진 갈래(우리말, 또렷한 차례로 여섯까지), 사람 수, 글자 여부
     static func gallae(_ px: CVPixelBuffer, _ bang: CGImagePropertyOrientation) -> ([String], Int, Bool) {
@@ -122,21 +123,27 @@ final class Hanmadi: NSObject, ObservableObject {
         let heuin: Set<String> = ["하늘", "밤하늘", "노을", "맑은 하늘", "흐린 하늘", "구름", "눈", "얼음", "비"]
         let bakkat: Set<String> = ["나무", "건물", "높은 건물", "도시 풍경", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "풀과 나무", "지붕", "다리", "탑", "물가", "바닷가"]
         if !ireum.contains(where: { bakkat.contains($0) }) { ireum.removeAll { heuin.contains($0) } }
-        return (ireum, (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)
+        return (Hanmadi.neolbeunMalPpaegi(ireum), (saram.results ?? []).filter { $0.confidence > 0.5 }.count, (geul.results ?? []).count >= 2)
     }
-    /// 함께 볼 때는 사람과 글자는 다른 일꾼이 말하므로 뺌
+    /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 「키보드, 컴퓨터, 책상처럼 단어만」 — 또렷한 이름이 있으면 가구·전자 제품 같은 넓은 말은 뺌
+    static func neolbeunMalPpaegi(_ l: [String]) -> [String] {
+        let neolbeun: Set<String> = ["가구", "전자 제품", "가전제품", "그릇이나 통", "식기", "조리 기구", "사무용품", "연장", "천", "먹을 것", "마실 것", "방 안"]
+        let n = l.filter { !neolbeun.contains($0) }
+        return n.isEmpty ? l : n
+    }
+    /// 함께 볼 때는 사람과 글자는 다른 일꾼이 말하므로 뺌. 「보입니다」 없이 낱말만
     static func malMandeulgi(_ ireum: [String], _ su0: Int, _ geul: Bool, hamkke: Bool) -> String {
         var jogak: [String] = []
         let su = hamkke ? 0 : su0
-        if su == 1 { jogak.append("사람 한 명이 보입니다") }
-        else if su > 1 { jogak.append("사람 \(su)명이 보입니다") }
+        if su == 1 { jogak.append("사람 한 명") }
+        else if su > 1 { jogak.append("사람 \(su)명") }
         if !ireum.isEmpty {
             // 사람을 따로 셌으면 갈래의 사람은 뺌
             let nam = (su > 0 || hamkke) ? ireum.filter { $0 != "사람" && $0 != "어린이" } : ireum
-            if !nam.isEmpty { jogak.append(nam.joined(separator: ", ") + MalHagi.ro(nam.last ?? "") + " 보입니다") }
+            if !nam.isEmpty { jogak.append(nam.joined(separator: ", ")) }
         }
-        if geul && !hamkke { jogak.append("글자가 보입니다") }
-        return jogak.joined(separator: ". ")
+        if geul && !hamkke { jogak.append("글자") }
+        return jogak.joined(separator: ", ")
     }
 
     // MARK: 알리기(메인)
@@ -144,16 +151,14 @@ final class Hanmadi: NSObject, ObservableObject {
     private func allida(_ m: String) {
         guard kyeojim else { return }
         let now = Date()
-        // 바뀌었을 때만, 4초에 한 번까지
-        guard m != malHan, now.timeIntervalSince(malT) >= (BogiNun.shared.kyeojim ? 7 : 4) else { return }
-        if BogiNun.shared.kyeojim {
-            // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
-            let l = m.replacingOccurrences(of: "으?로 보입니다", with: "", options: .regularExpression).components(separatedBy: ", ")
-            malL = malL.filter { now.timeIntervalSince($0.value) < 30 }
-            let sae = l.filter { malL[$0] == nil }
-            for x in l { malL[x] = now }
-            if sae.isEmpty { return }
-        }
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 「카메라가 비추었던 지점을 다시 보면 … 취소해 줘」 — 전에는 30초 안에 말한 물건은 다시 보아도 말하지 않았음.
+        //   이제 눈을 돌렸다가(3초 넘게 안 보임) 다시 보면 곧 말하고, 그대로 보고 계시면 15초마다 다시 말함
+        let l = m.components(separatedBy: ", ")
+        for x in l where now.timeIntervalSince(malL[x] ?? .distantPast) > 3 { daegi = true }
+        for x in l { malL[x] = now }
+        malL = malL.filter { now.timeIntervalSince($0.value) < 30 }
+        guard daegi || now.timeIntervalSince(malT) >= 15, now.timeIntervalSince(malT) >= (BogiNun.shared.kyeojim ? 5 : 4) else { return }
+        daegi = false
         malT = now; saeT = now
         malHan = m
         majimak = m + "."
@@ -275,7 +280,7 @@ struct HanmadiView: View {
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
                 DisclosureGroup("알아 두실 것 펼치기") {
-                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상으로 보입니다처럼 대강 한마디로 알려 드립니다. 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
+                    Text("화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상처럼 대강 한마디로 알려 드립니다. 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
                         .font(.body)
                 }
                 .font(.title3)

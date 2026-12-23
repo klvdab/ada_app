@@ -1,5 +1,5 @@
 // 안드로이드 길눈 — 인터넷 없이 한마디 설명(묶음 b4_dulreo, 아이폰 Hanmadi.swift 2.23.0 을 같은 말로 옮김)
-// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상으로 보입니다. 글자가 보입니다").
+// 카메라에 잡힌 것을 폰 안에서 대강 한마디로 알려 드립니다(보기: "컵, 책상").
 // 아이폰은 애플 사진 갈래(Vision), 사람 찾기, 글자 찾기를 씀. 안드로이드는 ML Kit 사진 갈래(앱 안 기본 모델, 영어 갈래 이름 →
 // 아래 우리말 표로 옮김 — 표에 없는 갈래는 말하지 않음), 얼굴 찾기(얼굴이 보이는 사람만 셈), 한글 글자 알아보기(b3 GeulIlgi)를 씁니다.
 // 인터넷과 요금이 들지 않고, 사진은 담지도 보내지도 않습니다. 자세한 설명은 사진 읽어 주기가 맡습니다.
@@ -40,6 +40,7 @@ object Hanmadi : KameraNunBupum {
     private var apGeul = false
     private val malL = HashMap<String, Long>()
     private var malHan = ""
+    private var daegi = false   // 2.515.0 (261223-A143) 새로 보이거나 다시 보인 물건이 있어 말할 차례를 기다림
     private var malT = 0L
     private var saeT = 0L
     private val sigye = object : Runnable {
@@ -123,7 +124,7 @@ object Hanmadi : KameraNunBupum {
                     val ham = BogiNun.kyeojim
                     val gat = labels.filter { x -> apL.contains(x.text) }
                     var hwakjeong = salpyeoBogi(gat, if (ham) 0 else minOf(faces.size, apSu), geulItda && apGeul && !ham)
-                    if (ham) hwakjeong = hwakjeong.replace("사람, ", "").replace(", 사람", "").let { if (it.startsWith("사람인 듯") || it.startsWith("어린이인 듯")) "" else it }
+                    if (ham) hwakjeong = hwakjeong.split(", ").filter { it != "사람" && it != "어린이" }.joinToString(", ")
                     apL = labels.map { it.text }.toSet(); apSu = faces.size; apGeul = geulItda
                     if (hwakjeong.isNotEmpty()) allida(hwakjeong)
                 }
@@ -153,21 +154,25 @@ object Hanmadi : KameraNunBupum {
             val k = urimalChatgi(o.text) ?: continue
             if (ireum.contains(k)) continue
             ireum.add(k)
-            if (ireum.size >= 3) break
+            if (ireum.size >= 6) break
         }
         // 흰 벽이나 종이를 하늘로 잘못 보는 일 — 하늘·구름·눈은 바깥 것이 함께 보일 때만(아이폰과 같음)
         val bakkat = setOf("나무", "건물", "높은 건물", "산", "언덕", "길", "거리", "바다", "강", "호수", "숲", "풀밭", "지붕", "다리", "탑", "바닷가")
         if (ireum.none { it in bakkat }) ireum.removeAll { it in setOf("하늘", "밤하늘", "노을", "구름", "눈", "얼음", "비") }
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 또렷한 이름이 있으면 가구·전자 제품 같은 넓은 말은 뺌. 「보입니다」 없이 낱말만
+        val neolbeun = setOf("가구", "전자 제품", "가전제품", "그릇이나 통", "식기", "조리 기구", "사무용품", "연장", "천", "먹을 것", "마실 것", "방 안")
+        if (ireum.any { it !in neolbeun }) ireum.removeAll { it in neolbeun }
+        while (ireum.size > 4) ireum.removeAt(ireum.size - 1)
         val jogak = ArrayList<String>()
-        if (su == 1) jogak.add("사람 한 명이 보입니다")
-        else if (su > 1) jogak.add("사람 ${su}명이 보입니다")
+        if (su == 1) jogak.add("사람 한 명")
+        else if (su > 1) jogak.add("사람 ${su}명")
         if (ireum.isNotEmpty()) {
             // 사람을 따로 셌으면 갈래의 사람은 뺌
             val nam = if (su > 0) ireum.filter { it != "사람" && it != "어린이" } else ireum
-            if (nam.isNotEmpty()) jogak.add(nam.joinToString(", ") + roJosa(nam.last()) + " 보입니다")
+            if (nam.isNotEmpty()) jogak.add(nam.joinToString(", "))
         }
-        if (geulItda) jogak.add("글자가 보입니다")
-        return jogak.joinToString(". ")
+        if (geulItda) jogak.add("글자")
+        return jogak.joinToString(", ")
     }
 
     private fun urimalChatgi(t: String): String? {
@@ -180,16 +185,13 @@ object Hanmadi : KameraNunBupum {
     private fun allida(m: String) {
         if (!kyeojim) return
         val now = System.currentTimeMillis()
-        // 바뀌었을 때만, 4초에 한 번까지
-        if (m == malHan || now - malT < (if (BogiNun.kyeojim) 7000 else 4000)) return
-        if (BogiNun.kyeojim) {
-            // 함께 볼 때는 30초 안에 말하지 않은 물건이 새로 보일 때만
-            val l = m.replace(Regex("으?로 보입니다"), "").split(", ")
-            malL.entries.removeAll { now - it.value >= 30000 }
-            val sae = l.filter { !malL.containsKey(it) }
-            for (x in l) malL[x] = now
-            if (sae.isEmpty()) return
-        }
+        // 2.515.0 (261223-A143, 이사장님 12-23 14시 44분 메타 안경 시험, 아이폰과 같음) 눈을 돌렸다가(3초 넘게 안 보임) 다시 보면 곧 말하고, 그대로 보고 계시면 15초마다 다시 말함
+        val l = m.split(", ")
+        if (l.any { now - (malL[it] ?: 0L) > 3000 }) daegi = true
+        for (x in l) malL[x] = now
+        malL.entries.removeAll { now - it.value >= 30000 }
+        if ((!daegi && now - malT < 15000) || now - malT < (if (BogiNun.kyeojim) 5000 else 4000)) return
+        daegi = false
         malT = now
         saeT = now
         malHan = m
@@ -298,7 +300,7 @@ class HanmadiHwamyeon : KameraHwamyeon("한마디 설명") {
         val dd = t.danchu("방금 한마디 다시 듣기") { g.dasiDeutgi() }
         bogiNeoki(t, dd)
         malsoriDanchu(t)
-        alaDuSil(t, "화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상으로 보입니다처럼 대강 한마디로 알려 드립니다. 얼굴이 보이는 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
+        alaDuSil(t, "화면을 여시면 바로 시작합니다. 폰 뒤쪽 카메라를 궁금한 쪽으로 향하시면, 보이는 것을 컵, 책상처럼 대강 한마디로 알려 드립니다. 얼굴이 보이는 사람이 있으면 몇 명인지, 글자가 있으면 글자가 보입니다라고 덧붙입니다. 보이는 것이 바뀔 때만, 4초에 한 번까지 말씀드립니다. 인터넷 없이 폰 안에서만 짐작하는 것이라 틀릴 수 있으니 참고로만 들으십시오. 자세한 설명이 필요하시면 둘러보기 탭의 사진 읽어 주기를, 글자를 읽으시려면 즉석 글자 읽기를 쓰십시오. 방금 한마디 다시 듣기를 누르시면 마지막 한마디를 다시 들려 드립니다. 5분 동안 새로 알릴 것이 없거나 이 화면을 떠나시면 카메라를 끕니다. 말로 하기에서 이게 뭐야, 뭐가 보여라고 하셔도 열립니다. 사진은 담지도 보내지도 않습니다.")
         return kb
     }
 

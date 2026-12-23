@@ -308,11 +308,13 @@ final class GeulIlgi: NSObject, ObservableObject {
         let now = Date()
         NunMal.shared.boineunGeul = boineun
         var sae: [String] = []
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 눈을 돌렸다가 다시 본 글은 또 읽음 — 5초 넘게 안 보였으면 새로 봄(책 읽기는 전처럼 30초)
+        let gan: Double = BogiNun.shared.chaek ? 30 : 5
         for j in juldeul {
             let k = GeulIlgi.ttuk(j)
-            if let t = ilgeunT[k], now.timeIntervalSince(t) < 30 { ilgeunT[k] = now; continue }
+            if let t = ilgeunT[k], now.timeIntervalSince(t) < gan { ilgeunT[k] = now; continue }
             // 2.514.0 방금 읽은 줄의 토막이거나 한두 글자만 달리 읽힌 같은 줄이면 다시 읽지 않음(손이 흔들리면 같은 글을 조금씩 다르게 알아봄)
-            if ilgeunT.contains(where: { now.timeIntervalSince($0.value) < 30 && GeulIlgi.gateunJul($0.key, k) }) { ilgeunT[k] = now; continue }
+            if ilgeunT.contains(where: { now.timeIntervalSince($0.value) < gan && GeulIlgi.gateunJul($0.key, k) }) { ilgeunT[k] = now; continue }
             ilgeunT[k] = now
             sae.append(j)
             if sae.count >= 8 { break }

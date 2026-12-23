@@ -21,6 +21,7 @@ final class NunMal {
     private var sigye: Timer?
 
     func deo(_ t: String, _ jong: NunHubo.Jong, _ g: MalGeup = .annae, sseuGi: Bool = false) {
+        if JeoncheIlgi.shared.jongyong && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
         let b = BogiNun.shared
         guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else {
             SoriEngine.shared.kkokMal(t, jong == .wiheom ? .gyeonggo : g)
@@ -142,11 +143,8 @@ final class HolloJikim {
             if n == "hanmadi", !self.cheot, joyongT > 3 {
                 self.cheot = true
                 BogiNun.shared.jigeumBoda { m in if self.nuga == n { SoriEngine.shared.kkokMal(m); self.malT = Date() } }
-            } else if !self.joyong, n != "bit", joyongT > 15 {
-                self.joyong = true
-                SoriEngine.shared.kkokMal("\(HolloJikim.ireumDeul[n] ?? "카메라 눈"), 계속 보고 있습니다. 새로 알려 드릴 것이 없습니다.")
-                Girok.shared.namgi("nun_joyong", ["nuga": n])
             }
+            // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 「새로운 게 없습니다는 삭제해 줘」 — 말없이 계속 봄
         }
     }
 }
@@ -231,6 +229,7 @@ final class BogiNun: ObservableObject {
             Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
+            if JeoncheIlgi.shared.yeyak { self.bolSu = 1; JeoncheIlgi.shared.sijak() }
         }
     }
 
@@ -262,6 +261,7 @@ final class BogiNun: ObservableObject {
         sijakJung = false
         sigye?.invalidate(); sigye = nil
         jikim?.invalidate(); jikim = nil
+        JeoncheIlgi.shared.kkeugi()
         guard kyeojim else { return }
         Girok.shared.namgi("kameranun", ["kkeugi": true, "cho": Int(Date().timeIntervalSince(sijakT))])
         yeoneunJung = true
@@ -314,10 +314,8 @@ final class BogiNun: ObservableObject {
                 self.bolSu = 1
                 if self.saeT > self.sijakT { return }
                 self.jigeumBoda { m in if self.kyeojim, self.saeT <= self.sijakT || self.majimak == m { SoriEngine.shared.kkokMal(m) } }
-            } else if self.bolSu == 1, !self.joyongAllim, Date().timeIntervalSince(max(self.saeT, self.sijakT)) > 15 {
-                self.joyongAllim = true
-                SoriEngine.shared.kkokMal("계속 보고 있습니다. 새로 보이는 것이 없습니다.")
             }
+            // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 「새로 보이는 것이 없습니다」를 뺌
         }
     }
 
@@ -345,7 +343,7 @@ final class BogiNun: ObservableObject {
     private func salpigi() {
         guard kyeojim, Date().timeIntervalSince(saeT) > 600 else { return }
         kkeugi(malHagi: false)
-        SoriEngine.shared.kkokMal("10분 동안 새로 보이는 것이 없어 카메라를 껐습니다.")
+        SoriEngine.shared.kkokMal("10분 동안 알려 드린 것이 없어 카메라 눈을 껐습니다.")
     }
 
     // MARK: 지금 앞에 무엇이 — 눈에 들어온 것을 하나로 모아
@@ -408,7 +406,7 @@ final class BogiNun: ObservableObject {
     static func moeugi(_ j: NunJang) -> String {
         var m: [String] = []
         let g = GeulIlgi.ilgi(j.px, j.bang).0
-        var h = Hanmadi.salpyeoBogi(j.px, j.bang).replacingOccurrences(of: "글자가 보입니다", with: "")
+        var h = Hanmadi.salpyeoBogi(j.px, j.bang, geulMal: false)
             .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         // 글이 적힌 흰 종이를 하늘·구름·눈으로 잘못 보는 일이 있어, 글이 읽히면 그 말은 뺌
         if !g.isEmpty, ["하늘", "구름", "눈"].contains(where: { h.contains($0) }) { h = "" }
@@ -428,6 +426,14 @@ final class BogiNun: ObservableObject {
             let ys = kyeojim
             kkeugi(malHagi: false)
             dap(ys ? "카메라 눈을 감았습니다." : "카메라 눈은 꺼져 있습니다.", false); return true
+        }
+        // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 14시 44분 메타 안경 시험) 전체 읽기 — 「전체 읽어 줘」, 모으는 중의 「다 봤어」·「읽어 줘」, 긴 글의 「나머지 읽어 줘」
+        let jc = JeoncheIlgi.shared
+        if jc.moeuneun, z.count <= 12, z.contains("다봤") || z.contains("읽어") { dap("", false); jc.kkeutnaegi(); return true }
+        if z.contains("나머지읽") || z.contains("나머지도읽") { dap("", false); jc.daeum(); return true }
+        if JeoncheIlgi.mal(z) {
+            if kyeojim { dap("", false); jc.sijak() } else { jc.yeyak = true; chaek = false; yeolgi(dap) }
+            return true
         }
         // 2.514.0 (261220, 이사장님 17시 40분 「글씨가 보인다 해서 읽으라 해도 읽지는 않는데」) 「읽어」만 하셔도 앞의 글을 모두 읽음
         if BogiNun.ilgiMal(z) {
@@ -501,6 +507,7 @@ struct NunNeolbiGoreum: View {
 struct BogiView: View {
     @ObservedObject private var b = BogiNun.shared
     @ObservedObject private var s = Seoljeong.shared
+    @ObservedObject private var jc = JeoncheIlgi.shared
     @AccessibilityFocusState private var chojeom: Bool
 
     var body: some View {
@@ -510,6 +517,10 @@ struct BogiView: View {
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)
                 Button("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { SoriEngine.shared.kkokMal($0) } }
+                    .buttonStyle(KeunDanchu())
+                Button(jc.moeuneun ? "다 봤습니다 — 모은 글 읽기" : "전체 읽기 — 책자를 훑으면 모아서 읽어 드립니다") {
+                    if jc.moeuneun { jc.kkeutnaegi() } else if b.kyeojim { jc.sijak() } else { jc.yeyak = true; b.kyeogi() }
+                }
                     .buttonStyle(KeunDanchu())
                 Button("방금 알린 것 다시 듣기") { b.dasiDeutgi() }
                     .buttonStyle(KeunDanchu())
