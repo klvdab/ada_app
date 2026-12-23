@@ -1902,7 +1902,7 @@ final class AnnaeEngine: ObservableObject {
             if !cm.gatEun(y.mokjeok.lat, y.mokjeok.lon) {
                 cm.sijak(y.mokjeok.lat, y.mokjeok.lon, mok)
                 // 2.132.0 (261121-I86, 이사장님 승인 2026-11-21 「1,2,3」) 드라이빙 모드 — 차로 가는 길 안내가 시작될 때 갈 길과 다른 길을 한 번
-                if Seoljeong.shared.deuraibing {
+                if Seoljeong.shared.deuraibingDoem {
                     let la = y.mokjeok.lat, lo = y.mokjeok.lon
                     Task { @MainActor [weak self] in
                         let t = await Deuraibing.mal(mokLat: la, mokLon: lo, mok: mok, gyeon: false)

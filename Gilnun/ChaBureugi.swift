@@ -211,6 +211,8 @@ final class ChaBureugi: NSObject, ObservableObject, CXCallObserverDelegate {
 
     /// 상담원께 말할 것을 들려 드린 뒤 전화를 겁니다
     func geolgi(_ k: KolBeonho, jeonggi: Bool = false, dap: ((String, Bool) -> Void)? = nil) {
+        // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걸지 않음
+        guard GineungPan.shared.kyeojim("chabureugi") else { if let dap { dap(GineungPan.kkeojinMal("chabureugi"), false) } else { GineungPan.shared.doena("chabureugi") }; return }
         let j = MalSajeon.shared.kolJiyeok()
         let h = KolGirokHang(ttae: Date(), ireum: k.ireum, jeonhwa: k.jeonhwa, sido: j?.sido ?? "", sigungu: j?.sigungu.first ?? "", jeonggi: jeonggi)
         girok.append(h)

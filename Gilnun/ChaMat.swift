@@ -164,7 +164,7 @@ final class ChaMat {
                 self.gdMal = [:]
                 Girok.shared.namgi("chamat_gil", ["m": Int(self.dbl(o["meter"]))])
                 // 2.133.0 ④ 돌아가는 길 — 길에서 벗어나 새로 받은 길이면 처음 길과 견주어 한 번
-                if Seoljeong.shared.deuraibing, let old = self.ihalNam, Date().timeIntervalSince(self.ihalTime) < 180 {
+                if Seoljeong.shared.deuraibingDoem, let old = self.ihalNam, Date().timeIntervalSince(self.ihalTime) < 180 {
                     self.ihalNam = nil
                     self.dolMal = self.dolaMal(self.gil!, newM: self.dbl(o["meter"]), oldM: old)
                 }
@@ -331,18 +331,18 @@ final class ChaMat {
                     bulMal = t
                     bulSijak = nil
                     mal("길에서 벗어났습니다. \(eun(mokNm)) 지금 \(wichi(head, la, lo, mokLat, mokLon, dMok))입니다.", true, malHagi)
-                    if Seoljeong.shared.deuraibing, let gn = gilNam { ihalNam = gn; ihalTime = t }   // 2.133.0 ④
+                    if Seoljeong.shared.deuraibingDoem, let gn = gilNam { ihalNam = gn; ihalTime = t }   // 2.133.0 ④
                     gilBatgi(la, lo, saero: true)
                     return true
                 }
             } else { bulSijak = nil }
             // 2.133.0 ③ 드라이빙 모드 — 다음 큰길 미리 알림(길 위에 있을 때만, 기차 빼고)
-            if Seoljeong.shared.deuraibing && !gicha && gd0 <= 60 && t.timeIntervalSince(banEum) >= 6,
+            if Seoljeong.shared.deuraibingDoem && !gicha && gd0 <= 60 && t.timeIntervalSince(banEum) >= 6,
                let x = daeumGil(g, gi, la, lo, sokM) { mal(x, false, malHagi); return true }
             // 꺾을 곳 미리 알림 — 보통은 마지막 꺾는 곳만, 자세히는 꺾는 곳마다
             let gds = g.guides
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 드라이빙 모드를 켜 두셨으면 안내 정도와 상관없이 꺾는 곳마다 미리 알림
-            let lvGd = Seoljeong.shared.deuraibing && !gicha ? 3 : lv
+            let lvGd = Seoljeong.shared.deuraibingDoem && !gicha ? 3 : lv
             for k in gds.indices {
                 if lvGd < 2 { break }
                 let majimak = (k == gds.count - 1)
@@ -366,7 +366,7 @@ final class ChaMat {
         }
 
         // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 드라이빙 모드 — 앞쪽 단속카메라·구간 단속·과속방지턱·휴게소·졸음쉼터
-        if Seoljeong.shared.deuraibing && !gicha && t.timeIntervalSince(banEum) >= 6, let x = DeuraibingAllim.shared.salpim(w, head) {
+        if Seoljeong.shared.deuraibingDoem && !gicha && t.timeIntervalSince(banEum) >= 6, let x = DeuraibingAllim.shared.salpim(w, head) {
             mal(x, false, malHagi); return true
         }
 

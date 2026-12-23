@@ -1902,7 +1902,7 @@ object MalHagi {
                 mureumChoGihwa()
                 dap("", false)
                 // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(아이폰과 같음)
-                if (tk == Talgeot.CHA && z.contains("택시") && AnnaeSeoljeong.deuraibing) TaxiMiteo.sijak()
+                if (tk == Talgeot.CHA && z.contains("택시") && AnnaeSeoljeong.deuraibingDoem) TaxiMiteo.sijak()
                 AnnaeEngine.talgeotBarojapgi(tk)
                 return
             }
@@ -2410,6 +2410,7 @@ object MalHagi {
         // 2.502.0 (261206, 이사장님 승인 2026-12-06 「1」, 아이폰과 같음) 역무원·공항·여객선터미널에 전화 — 「역무원에게 전화해 줘」「약수역에 전화해 줘」
         //   「김포공항에 전화해 줘」「목포 여객선터미널에 전화해 줘」. 묻고 답하기 4번(12-06 역무원에게 전화 걸기가 안 됩니다)
         if (YeokJeonhwa.malInga(z)) {
+            if (!GineungPan.kyeojim("yeokmuwon")) { dap(GineungPan.kkeojinMal("yeokmuwon"), false); return true }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
             val w = Wichi.jigeum
             when (val r = YeokJeonhwa.chatgi(z, w?.let { it.lat to it.lon })) {
                 is YeokJeonhwa.Gyeolgwa.Geolgi -> {
@@ -2503,6 +2504,7 @@ object MalHagi {
         // 2.99.0 (261123) 「드라이빙 모드 켜 줘」, 「드라이빙 모드 꺼 줘」(아이폰 2.134.0과 같음)
         // 2.504.0 (261212, 이사장님 승인 「1」, 아이폰과 같음) 「켜」·「꺼」가 없어도 드라이빙 모드 말이면 켬, 「켜져 있어?」면 지금 상태를 말씀드림
         if ((z.contains("드라이빙") || z.contains("드라이브모드")) && z.length <= 16) {
+            if (!GineungPan.kyeojim("deuraibing")) { dap(GineungPan.kkeojinMal("deuraibing"), false); return true }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
             if (listOf("켜져", "꺼져", "켜졌", "꺼졌", "상태").any { z.contains(it) }) {
                 val jigeum = AnnaeSeoljeong.deuraibing
                 Girok.namgi("deuraibing_mureum", mapOf("on" to jigeum))
@@ -2525,6 +2527,7 @@ object MalHagi {
             return true
         }
         if (Deuraibing.taxiSijakMal(z)) {
+            if (!GineungPan.kyeojim("deuraibing")) { dap(GineungPan.kkeojinMal("deuraibing"), false); return true }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
             TaxiMiteo.sijak()
             dap("택시 요금을 세기 시작합니다. 택시비 얼마야라고 물으시면 지금까지 요금을, 택시 내렸어라고 하시면 다 센 요금을 말씀드립니다.", false)
             return true
@@ -3744,6 +3747,7 @@ object MalHagi {
             motChatgiMal(q, dap)   // 2.503.0 가시는 중이면 그곳으로 그대로 간다는 것과 바꾸는 법을 함께
         } else {
             // 2.17.0 명령도 곳 이름도 아니면 말벗(서버 인공지능)에게 물어 끝까지 대답함
+            if (!GineungPan.kyeojim("malbeot")) { dap(GineungPan.kkeojinMal("malbeot"), false); return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
             malbeotMutgi(t) { d ->
                 if (d != null) { malbeotIeo = !ilhaneunJung; dap(d, false) }   // 말벗과는 주고받기(261217)
                 else if (malbeotSwim) { malbeotSwim = false; dap("지금은 말벗 서버가 쉬고 있어 그 물음에는 대답하지 못합니다. 길 안내와 다른 명령은 그대로 됩니다.", false) }
@@ -4652,7 +4656,7 @@ object Nalssi {
 
     /** 2.27.0 앱을 켠 뒤 한 번 — 자리가 잡히면 「날씨는 …」 하고 알려 드림(아이폰 Nalssi.cheotMal, 알려 드리는 말이라 안내가 바쁘면 먼저 버림) */
     fun cheotMal() {
-        if (cheotMalHaet) return
+        if (cheotMalHaet || !GineungPan.kyeojim("nalssi")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 첫 날씨도 말하지 않음
         cheotMalHaet = true
         fun gidari(beon: Int) {
             if (Wichi.jigeum == null && beon < 20) { main.postDelayed({ gidari(beon + 1) }, 3000); return }
@@ -4663,6 +4667,7 @@ object Nalssi {
 
     /** 2.83.0 날씨를 말로 묻기 — 물으신 날·곳·것에 맞춰 대답(NalssiMal). 자리를 못 잡으면 서울로 알려 드림 */
     fun mureum(t: String, kkeut: (String) -> Unit) {
+        if (!GineungPan.kyeojim("nalssi")) { kkeut(GineungPan.kkeojinMal("nalssi")); return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         val g = NalssiMal.got(t)
         val w = Wichi.jigeum
         val la = g?.second ?: w?.lat ?: 37.5665
@@ -4681,6 +4686,7 @@ object Nalssi {
 
     /** 날씨 한 줄 — 받지 못하면 빈 글(결과는 화면 줄에서) */
     fun mal(kkeut: (String) -> Unit) {
+        if (!GineungPan.kyeojim("nalssi")) { kkeut(GineungPan.kkeojinMal("nalssi")); return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         val w = Wichi.jigeum
         if (w == null) { kkeut(jangdok); return }
         val j = ttaeJari

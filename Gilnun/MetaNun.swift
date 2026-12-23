@@ -141,6 +141,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// moui 참: 모의 안경 / 거짓: 진짜 메타 안경
     func yeongyeol(moui: Bool) {
+        guard GineungPan.shared.doena("meta") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 잇지 않음
         if kkiwojim {
             // 12-23 18시 47분 통화로 카메라 눈이 감겼는데 「이미 안경 카메라로 보고 있습니다」 하고 아무것도 하지 않던 일 — 카메라 눈부터 뜸
             if !nunSseum, !MetaNun.tonghwaGori.itda, !BogiNun.shared.kyeojim {
@@ -234,6 +235,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// 카메라 눈을 여실 때와 여신 동안 1초마다 — 써 보신 안경을 쓰고 계시면 저절로 안경으로
     func jadong() {
+        guard GineungPan.shared.kyeojim("meta") else { return }   // 2.515.0 빌드 8
         // 안경을 끼워 둔 채 카메라 눈을 감으셨다가, 안경을 벗고 다시 여셨으면 폰 카메라로
         if kkiwojim, !mouiSseulGeot, !nunSseum, session == nil, !dasiDaegi, gusong, Date().timeIntervalSince(kkiunT) > 5, !sseugoGyesim, !MetaNun.tonghwaGori.itda { ppaegi(malHagi: false) }
         guard neul, !kkiwojim, !MetaNun.tonghwaGori.itda, !GinGeup.shared.tonghwaJung else { return }

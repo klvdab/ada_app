@@ -476,6 +476,7 @@ object JeomEngine {
 
     /** 점지도를 불러 따라 걷기 시작(dw 참이면 되돌아가기 — 끝에서 처음으로) */
     fun bulleoGeotgi(c: Context, id: String, dw: Boolean, mok: JeomMokjeok? = null, ieumYuji: Boolean = false) {
+        if (!GineungPan.doena("jeomjido")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         junbi(c)
         muleumJiugi()
         val sd = sedae
@@ -505,6 +506,7 @@ object JeomEngine {
     }
 
     fun sijak(c: Context, g0: JeomGil, dw: Boolean, mok: JeomMokjeok? = null, ieumYuji: Boolean = false) {
+        if (!GineungPan.doena("jeomjido")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걷지 않음
         junbi(c)
         muleumJiugi()
         chaMalHam = false; bareunSijak = 0L   // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 걷기마다 새로(아이폰과 같음)

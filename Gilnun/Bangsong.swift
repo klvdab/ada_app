@@ -923,6 +923,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     func gokTeulgi(_ i: Int, malHagi: Bool = true) {
+        guard GineungPan.shared.doena("eumak") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 틀지 않음
         guard i >= 0, i < gokMok.count else {
             SoriEngine.shared.mal("마지막 곡입니다. 목록의 끝입니다.", .jeongbo)
             return
@@ -1155,6 +1156,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     func chaeneolTeulgi(_ c: Chaeneol, malHagi: Bool = true) {
+        guard GineungPan.shared.doena("radio") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 틀지 않음
         jigeumChaeneol = c
         if malHagi {
             sangtaeMal = "\(c.name)에 연결 중입니다."

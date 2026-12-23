@@ -259,7 +259,7 @@ object YeojeongMal {
             val beoseuMal = !jihaMal && z.contains("버스") && !z.contains("고속버스")
             val chaMal = !jihaMal && !beoseuMal && (z.contains("차") || z.contains("택시"))
             // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(아이폰과 같음)
-            if (chaMal && z.contains("택시") && AnnaeSeoljeong.deuraibing) TaxiMiteo.sijak()
+            if (chaMal && z.contains("택시") && AnnaeSeoljeong.deuraibingDoem) TaxiMiteo.sijak()
             if (y != null) {
                 dap("", false)
                 when {

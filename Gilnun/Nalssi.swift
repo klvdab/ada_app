@@ -17,6 +17,7 @@ final class Nalssi {
 
     /// 날씨 한 줄 — 받지 못하면 빈 글
     func mal() async -> String {
+        if !GineungPan.shared.kyeojim("nalssi") { return GineungPan.kkeojinMal("nalssi") }   // 2.515.0 빌드 8
         guard let w = WichiEngine.shared.jigeum else { return jangdok }
         if !jangdok.isEmpty, Date().timeIntervalSince(ttae) < 600,
            let j = ttaeJari, WichiEngine.geori(j.0, j.1, w.lat, w.lon) < 3000 {
@@ -53,6 +54,7 @@ final class Nalssi {
 
     /// 2.118.0 날씨를 말로 묻기 — 물으신 날·곳·것에 맞춰 대답(NalssiMal). 자리를 못 잡으면 서울로 알려 드림
     func mureum(_ t: String) async -> String {
+        if !GineungPan.shared.kyeojim("nalssi") { return GineungPan.kkeojinMal("nalssi") }   // 2.515.0 빌드 8
         let g = NalssiMal.got(t)
         let w = WichiEngine.shared.jigeum
         let la = g?.1 ?? w?.lat ?? 37.5665
@@ -82,7 +84,7 @@ final class Nalssi {
 
     /// 앱을 켠 뒤 한 번 — 자리가 잡히면 "날씨는 …" 하고 알려 드림(알려 드리는 말이라 안내가 바쁘면 먼저 버림)
     func cheotMal() {
-        guard !cheotMalHaet else { return }
+        guard !cheotMalHaet, GineungPan.shared.kyeojim("nalssi") else { return }   // 2.515.0 빌드 8 쉬게 했으면 첫 날씨도 말하지 않음
         cheotMalHaet = true
         Task {
             for _ in 0..<20 {

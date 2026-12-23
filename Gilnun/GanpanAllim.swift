@@ -22,6 +22,7 @@ final class GanpanAllim {
 
     /// 차 안 안내가 자리를 받을 때마다 부름(메인)
     func chaAn(_ w: Wichi) {
+        guard GineungPan.shared.kyeojim("ganpan") else { return }   // 2.515.0 빌드 8
         let st = Seoljeong.shared
         let now = Date()
         // ② 서 있거나 천천히 — 창밖 간판 읽기(카메라)

@@ -264,6 +264,7 @@ object BogiNun : KameraNunBupum {
     fun kyeogi(a: GilnunActivity? = null) {
         val t = a ?: Kamera.hwalseongEotgi() ?: return
         if (kyeojim) return
+        if (!GineungPan.doena("kamera")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 뜨지 않음
         Kamera.heorak(t, this, "카메라 눈을") {
             NunMal.biugi()
             gwansimIlgi(t)

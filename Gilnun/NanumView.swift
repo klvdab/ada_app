@@ -51,12 +51,27 @@ struct NanumTab: View {
 
 struct NanumCheot: View {
     @AccessibilityFocusState private var chojeom: Bool
+    @ObservedObject private var pan = GineungPan.shared   // 2.515.0 빌드 8 길눈 관리의 「새로 연 것」
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                NavigationLink(value: NanumHwamyeon.mulnanum) { Text("나눔 마당 — 쓰지 않는 물건 주고받기") }
-                    .buttonStyle(KeunDanchu())
-                    .accessibilityFocused($chojeom)
+                // 2.515.0 빌드 8 (이사장님 승인 2026-12-23) 협회가 길눈 관리 화면에서 새로 연 것 — 앱을 새로 내지 않아도 여기에 보임
+                if !pan.saero.isEmpty {
+                    Text("협회 소식과 새로 연 것").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($chojeom)
+                    ForEach(pan.saero) { x in
+                        Button(x.ireum + (x.jong == "juso" ? " — 웹 페이지를 엽니다" : x.jong == "jeonhwa" ? " — 전화를 겁니다" : "")) { GineungPan.shared.saeroNureugi(x) }
+                            .buttonStyle(KeunDanchu())
+                    }
+                }
+                if pan.saero.isEmpty {
+                    NavigationLink(value: NanumHwamyeon.mulnanum) { Text("나눔 마당 — 쓰지 않는 물건 주고받기") }
+                        .buttonStyle(KeunDanchu())
+                        .accessibilityFocused($chojeom)
+                } else {
+                    NavigationLink(value: NanumHwamyeon.mulnanum) { Text("나눔 마당 — 쓰지 않는 물건 주고받기") }
+                        .buttonStyle(KeunDanchu())
+                }
                 NavigationLink(value: NanumHwamyeon.georeum) { Text("걸음 나눔과 게시판") }.buttonStyle(KeunDanchu())
                 NavigationLink(value: NanumHwamyeon.butak) { Text("길 부탁하기 — 그려 주었으면 하는 길 남기기") }.buttonStyle(KeunDanchu())
             }

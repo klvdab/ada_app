@@ -197,6 +197,7 @@ final class BogiNun: ObservableObject {
 
     func kyeogi() {
         guard !kyeojim, !sijakJung else { return }
+        guard GineungPan.shared.doena("kamera") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 뜨지 않음
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["SIHUM_MAL"] != nil { Nun.shared.bakkatKkiugi(SihumNun.shared); sijak(); return }

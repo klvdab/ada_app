@@ -163,7 +163,7 @@ object ChaMat {
             Girok.namgi("chamat_gil", mapOf("m" to o.optInt("meter")))
             // 2.98.0 ④ 돌아가는 길 — 길에서 벗어나 새로 받은 길이면 처음 길과 견주어 한 번
             val old = ihalNam
-            if (AnnaeSeoljeong.deuraibing && old != null && System.currentTimeMillis() - ihalTime < 180000) {
+            if (AnnaeSeoljeong.deuraibingDoem && old != null && System.currentTimeMillis() - ihalTime < 180000) {
                 ihalNam = null
                 dolMal = dolaMal(gil!!, o.optDouble("meter", 0.0), old)
             }
@@ -329,19 +329,19 @@ object ChaMat {
                     bulMal = t
                     bulSijak = 0L
                     mal("길에서 벗어났습니다. ${eun(mokNm())} 지금 ${wichi(head, la, lo, mokLat, mokLon, dMok)}입니다.", true, malHagi)
-                    if (AnnaeSeoljeong.deuraibing) gilNam?.let { ihalNam = it; ihalTime = t }   // 2.98.0 ④
+                    if (AnnaeSeoljeong.deuraibingDoem) gilNam?.let { ihalNam = it; ihalTime = t }   // 2.98.0 ④
                     gilBatgi(la, lo, true)
                     return true
                 }
             } else bulSijak = 0L
             // 2.98.0 ③ 드라이빙 모드 — 다음 큰길 미리 알림(길 위에 있을 때만, 기차 빼고)
-            if (AnnaeSeoljeong.deuraibing && !gicha && gd0 <= 60 && t - banEum >= 6000) {
+            if (AnnaeSeoljeong.deuraibingDoem && !gicha && gd0 <= 60 && t - banEum >= 6000) {
                 daeumGil(g, gi, la, lo, sokM)?.let { mal(it, false, malHagi); return true }
             }
             // 꺾을 곳 미리 알림 — 보통은 마지막 꺾는 곳만, 자세히는 꺾는 곳마다
             val gds = g.guides
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 드라이빙 모드를 켜 두셨으면 안내 정도와 상관없이 꺾는 곳마다 미리 알림
-            val lvGd = if (AnnaeSeoljeong.deuraibing && !gicha) 3 else lv
+            val lvGd = if (AnnaeSeoljeong.deuraibingDoem && !gicha) 3 else lv
             for (k in gds.indices) {
                 if (lvGd < 2) break
                 val majimak = k == gds.size - 1
@@ -366,7 +366,7 @@ object ChaMat {
         }
 
         // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 드라이빙 모드 — 앞쪽 단속카메라·구간 단속·과속방지턱·휴게소·졸음쉼터
-        if (AnnaeSeoljeong.deuraibing && !gicha && t - banEum >= 6000) {
+        if (AnnaeSeoljeong.deuraibingDoem && !gicha && t - banEum >= 6000) {
             val x = DeuraibingAllim.salpim(w, head)
             if (x != null) { mal(x, false, malHagi); return true }
         }

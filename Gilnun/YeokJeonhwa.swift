@@ -207,6 +207,8 @@ final class YeokJeonhwa {
 
     /// 「네」 뒤에 — 무엇을 말할지 들려 드린 뒤 한 번만 겁니다(차 부르기와 같은 방식)
     func geolgi(_ k: KolBeonho, dap: ((String, Bool) -> Void)?) {
+        // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걸지 않음
+        guard GineungPan.shared.kyeojim("yeokmuwon") else { if let dap { dap(GineungPan.kkeojinMal("yeokmuwon"), false) } else { GineungPan.shared.doena("yeokmuwon") }; return }
         let got = String(k.bigo.dropFirst(YeokJeonhwa.pyosi.count))
         Girok.shared.namgi("yeok_jeonhwa_georeum", ["ireum": k.ireum, "got": got])
         ChaBureugi.shared.geoneunPyosi(180)   // 통화 확인 창을 읽는 보이스오버 소리를 명령으로 듣지 않게

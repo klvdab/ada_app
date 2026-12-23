@@ -680,6 +680,7 @@ object SinhogiEngine {
     // MARK: 찾기(이끌기)
 
     fun chatgiKyeogi() {
+        if (!GineungPan.doena("sinhogi")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 찾지 않음
         juljul {
             if (chatneunJung) return@juljul
             chatneunJung = true

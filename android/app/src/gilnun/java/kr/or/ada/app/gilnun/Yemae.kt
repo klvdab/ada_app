@@ -219,6 +219,7 @@ object YemaeDoumi {
     }
 
     fun sijak(c: YemaeChapyeon) {
+        if (!GineungPan.doena("yemae")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
         pan = null; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         gyeoljeBiugi()
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false

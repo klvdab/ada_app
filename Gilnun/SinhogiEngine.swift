@@ -258,6 +258,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
     // MARK: 찾기(이끌기)
 
     func chatgiKyeogi() {
+        guard GineungPan.shared.doena("sinhogi") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 찾지 않음
         DispatchQueue.main.async {
             guard !self.chatneunJung else { return }
             // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 블루투스를 쓸 수 없으면 6초 뒤 「잡히지 않습니다」 대신 바로 까닭을 알리고 켜지 않음
