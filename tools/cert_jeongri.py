@@ -23,7 +23,7 @@ def bureugi(method, url):
 
 
 d = json.loads(bureugi("GET", API + "?limit=200"))
-gijun = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365) - datetime.timedelta(hours=2)
+gijun = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365) - datetime.timedelta(minutes=10)   # 261223 인텔 맥은 기계 이름이 같아, 방금 이 가지가 만든 증명서가 다음 짓기를 막음 — 이 가지에서만 10분
 pye = 0
 nam = 0
 for c in d.get("data", []):
