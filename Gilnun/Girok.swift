@@ -39,7 +39,7 @@ final class Girok {
     private let pail: URL
     private let url = URL(string: "https://lvd.ada.or.kr/jeom/applog.php")!
     /// 2.504.0 (이사장님 지시 2026-12-09 22시 34분 「지역마다 폰 종류도」) 아이폰 판 뒤에 기기 이름(iPhone13,2 같은)을 붙임 — 안드로이드는 이미 「android 16 SM-S918N」처럼 보냄
-    private let ios: String = {
+    let ios: String = {   // 2.515.0 빌드 10 멈춤 지킴이도 씀
         var u = utsname(); uname(&u)
         let m = withUnsafePointer(to: &u.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
         return UIDevice.current.systemVersion + " " + m

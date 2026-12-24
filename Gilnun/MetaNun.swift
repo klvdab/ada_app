@@ -88,6 +88,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     // MARK: 준비
 
     func junbi() {
+        MeomchumJikim.jaguk("안경 준비")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         guard !gusong else { return }
         // 2.515.0 빌드 9 (12-24 1시 50분·53분 아이폰 12에서 새 판이 켜지자마자 멈춘 일 — 아이폰 XR은 멀쩡, 안경을 쓰는 폰만) 메타 도구 준비가
         //   새로 깔린 판에서 메타 AI 앱을 기다리며 화면을 붙잡을 수 있음 — 들어가기 전과 나온 뒤를 적어 두어, 지난번에 여기서 멈췄으면 앱을 켤 때는 건너뜀
@@ -208,6 +209,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// 안경을 눈으로 끼움 — 이 뒤로 연결은 지킴이가 봄
     private func kkiugiSok(moui: Bool, jadong: Bool) {
+        MeomchumJikim.jaguk("안경 끼우기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         mouiSseulGeot = moui
         dasiSu = 0
         kkiwojim = true
@@ -435,6 +437,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     // MARK: 안에서
 
     private func sijak() {
+        MeomchumJikim.jaguk("안경 영상 시작")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         guard session == nil else { return }
         MetaNun.sang.yeonJung = true
         jikim.saero()

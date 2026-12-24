@@ -273,6 +273,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
 
     /// 방송이 쓸 소리 자리 — 재생 전용, 다른 앱과 섞지 않음(이어폰 단추가 길눈으로 오게)
     func sesyeonJapgi() {
+        MeomchumJikim.jaguk("방송 소리 세션 잡기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         let s = AVAudioSession.sharedInstance()
         if MalDeutgi.shared.dolgoItda && s.category == .playAndRecord { try? s.setActive(true); return }   // 말로 하기 마이크가 열려 있음(2.12.1 이어폰 단추보다 먼저)
         if RemoteDanchu.shared.kyeojim { RemoteDanchu.shared.sesyeonJapgi(); return }
@@ -1156,6 +1157,7 @@ final class BangsongEngine: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     func chaeneolTeulgi(_ c: Chaeneol, malHagi: Bool = true) {
+        MeomchumJikim.jaguk("방송 채널 틀기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         guard GineungPan.shared.doena("radio") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 틀지 않음
         jigeumChaeneol = c
         if malHagi {
