@@ -35,6 +35,7 @@ final class NunMal {
             chaekJul.append(t); geulT = now; daAllim = false
             dolgi(); return
         }
+        if jong == .hanmadi && KeunNun.shared.deureoIsseum(t) { return }   // 2.515.0 빌드 11 큰 눈이 방금 말한 물건은 되풀이하지 않음
         let h = NunHubo(jong: jong, mal: t, ttae: now)
         if jong == .geul, let k = jigeum, k.jong == .geul, malhaneun, geulBoim(k.mal) {
             // 읽던 글이 아직 앞에 있으면 새로 보인 줄은 그다음에
@@ -276,6 +277,8 @@ final class BogiNun: ObservableObject {
         if g == .mulgeon { JipyeSaek.shared.kyeogi() } else { JipyeSaek.shared.kkeugi(malHagi: false) }
         // 2.512.0 모두 볼 때도 물건과 둘레를 말함 — 글자·사람·지폐·상품이 없으면 아무 말도 하지 않던 것
         if g == .modu || g == .mulgeon { Hanmadi.shared.kyeogi() } else { Hanmadi.shared.kkeugi(malHagi: false) }
+        // 2.515.0 빌드 11 큰 눈 — 모두 볼 때 장면이 바뀌면 장면 설명
+        if g == .modu { KeunNun.shared.kyeogi() } else { KeunNun.shared.kkeugi() }
     }
 
     func kkeugi(malHagi: Bool = true) {
@@ -293,6 +296,7 @@ final class BogiNun: ObservableObject {
         SangpumIlgi.shared.kkeugi(malHagi: false)
         JipyeSaek.shared.kkeugi(malHagi: false)
         Hanmadi.shared.kkeugi(malHagi: false)
+        KeunNun.shared.kkeugi()
         yeoneunJung = false
         kyeojim = false
         NunMal.shared.biugi()
@@ -520,6 +524,15 @@ final class BogiNun: ObservableObject {
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal("네, 보고 있습니다. " + m) }
             return true
         }
+        // 2.515.0 빌드 11 「자세히 봐 줘」 — 큰 눈이 빠른 모델로 자세히(눈이 감겨 있으면 뜨고)
+        if z.count <= 14, ["자세히봐", "자세히보여", "자세히알려", "자세히말해", "자세하게봐", "자세하게알려"].contains(where: { z.contains($0) }) {
+            guard KeunNun.shared.sseulSu else { return false }
+            dap("", false)
+            if !kyeojim { chaek = false; gwansim = .modu; kyeogi() }
+            KeunNun.shared.jasehi()
+            SoriEngine.shared.kkokMal("자세히 봅니다.")
+            return true
+        }
         let yeol = BogiNun.boneunDaero(z) || (z.contains("카메라눈") && !z.contains("말소리"))
         if yeol { chaek = false; gwansim = malGwansim(z) ?? .modu; yeolgi(dap); return true }
         if !kyeojim {
@@ -531,6 +544,7 @@ final class BogiNun: ObservableObject {
         }
         if let g = malGwansim(z) { gwansimBakkugi(g); dap("", false); return true }
         if ["뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐", "앞에뭐", "눈에들어"].contains(where: { z.contains($0) }) {
+            if KeunNun.shared.kyeojim { dap("", false); KeunNun.shared.mureum(); return true }   // 2.515.0 빌드 11 큰 눈이 바로 한 장
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal(m) }
             return true
         }
