@@ -83,7 +83,12 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install xcodegen
+          # 261224 대클 — brew가 멈추는 일이 잦아 xcodegen을 깃허브 배포본에서 먼저 받음(안 되면 brew)
+          if curl -fsSL --max-time 120 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg; then
+            sudo mkdir -p /usr/local/bin /usr/local/share && sudo cp /tmp/xg/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xg/xcodegen/share/xcodegen /usr/local/share/ 2>/dev/null || true
+          fi
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install --quiet pillow pyjwt cryptography
 
