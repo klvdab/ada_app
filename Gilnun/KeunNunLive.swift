@@ -25,6 +25,10 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     private var dap = ""                   // 받는 중인 대답
     private var dapT = Date()
     private var dapKkeut: ((String?, Int) -> Void)?
+    private var apMal: ((String) -> Void)?   // 2.516.1 첫 문장(다칠 것·곳과 중심)이 오는 대로 먼저 읽음
+    private var apNaeun = false
+    private var saenggakKkeum = true          // 2.516.1 재민 속생각 끄기 — 통로가 이것 때문에 안 열리면 빼고 다시
+    private var saenggak: [String: Any] = [:]
     private var tToken = 0
     private var yeollimT = Date()
     // 밖에서 읽음(어느 줄에서나 — 잠깐 어긋나도 탈 없음)
@@ -37,7 +41,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     func yeolgi() {
         jul.async {
             guard !self.kyeojim else { return }
-            self.kyeojim = true; self.an = false; self.silpae = 0; self.dareunModal = false
+            self.kyeojim = true; self.an = false; self.silpae = 0; self.dareunModal = false; self.saenggakKkeum = true
             self.tonghaengBatgi()
         }
     }
@@ -62,21 +66,22 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     }
 
     /// 해설 청하기 — 대답이 끝나면 kkeut(글, 걸린 ms). 통로가 끊겨 대답이 없으면 kkeut(nil, …)
-    func cheong(jong: String, ijeon: String, kkeut kk: @escaping (String?, Int) -> Void) {
+    func cheong(jong: String, ijeon: String, apMal am: ((String) -> Void)? = nil, kkeut kk: @escaping (String?, Int) -> Void) {
         jul.async {
             guard self._junbi, let ws = self.ws else { kk(nil, 0); return }
             if let ap = self.dapKkeut { ap(nil, 0) }
-            var t = "지금 들어온 가장 최근 장면을 해설하십시오.\n" + (self.kkeut[jong] ?? "")
+            // 2.516.1 원칙은 처음 한 번이 아니라 해설을 청할 때마다 다시 짚음(통로에 쌓인 말투에 끌려가지 않게)
+            var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
             if !ijeon.isEmpty && jong == "gabyeoun" {
-                t += "12. 바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — 그대로인 것은 되풀이하지 말고 새로 생기거나 바뀐 것만 말한다. 바뀐 것이 없으면 '그대로입니다'라고만 한다.\n"
+                t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"
             }
-            self.dap = ""; self.dapT = Date(); self.dapKkeut = kk
+            self.dap = ""; self.dapT = Date(); self.dapKkeut = kk; self.apMal = am; self.apNaeun = false
             let m: [String: Any] = ["clientContent": ["turns": [["role": "user", "parts": [["text": t]]]], "turnComplete": true]]
             self.bonae(ws, m)
             // 12초 안에 끝나지 않으면 놓아 줌
             let n = self.tToken
-            self.jul.asyncAfter(deadline: .now() + 12) {
-                guard n == self.tToken, let k = self.dapKkeut, Date().timeIntervalSince(self.dapT) >= 11.5 else { return }
+            self.jul.asyncAfter(deadline: .now() + 15) {
+                guard n == self.tToken, let k = self.dapKkeut, Date().timeIntervalSince(self.dapT) >= 14.5 else { return }
                 self.dapKkeut = nil
                 let d = self.dap.trimmingCharacters(in: .whitespacesAndNewlines)
                 k(d.isEmpty ? nil : d, Int(Date().timeIntervalSince(self.dapT) * 1000))
@@ -85,13 +90,63 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         }
     }
 
+    // MARK: 2.516.1 칸으로 받은 해설을 우리 차례로 엮기 (이사장님 12-24 23시 38분) — 서버 kn_yeokgi와 같은 규칙
+    // 다칠 수 있는 것 → 곳과 중심(cheot) → 12시부터 시계 방향(sigye). 재민이 무엇을 하든 이 차례와 시계 방향은 늘 지켜짐
+
+    static func kanPulgi(_ g: String) -> [String: Any]? {
+        guard let a = g.firstIndex(of: "{"), let b = g.lastIndex(of: "}"), a < b,
+              let d = String(g[a...b]).data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return o
+    }
+
+    /// 다 엮은 문장들. 앞의 몇 문장이 다칠 것·곳과 중심인지(apSu)도 줌
+    static func yeokgi(_ k: [String: Any], jong: String) -> (mal: [String], apSu: Int) {
+        if k["geudaero"] as? Bool == true { return (["그대로입니다."], 1) }
+        var mal: [String] = []
+        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if !m.isEmpty { mal.append(m) } }
+        if let c = k["cheot"] as? String { let m = dadeum(c); if !m.isEmpty { mal.append(m) } }
+        let apSu = mal.count
+        var sg: [(Int, Int, String)] = []
+        for (i, x) in (k["sigye"] as? [[String: Any]] ?? []).enumerated() {
+            let si = (x["si"] as? Int) ?? Int((x["si"] as? Double) ?? 0)
+            var m = dadeum(x["mal"] as? String ?? "")
+            guard !m.isEmpty, (1...12).contains(si) else { continue }
+            if m.range(of: #"^\d{1,2}시 방향"#, options: .regularExpression) == nil { m = "\(si)시 방향에 " + m }
+            sg.append((si % 12, i, m))
+        }
+        sg = Array(sg.prefix(jong == "jasehi" ? 6 : 2))                       // 재민이 고른 중요한 것부터 몇 칸
+        sg.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }                  // 말하는 차례는 12시부터 시계 방향
+        mal += sg.map { $0.2 }
+        return (mal, apSu)
+    }
+
+    /// 받는 중인 JSON에서 다칠 것과 cheot가 다 왔으면 그 앞부분 문장(먼저 읽을 것)
+    static func apBubun(_ g: String) -> String? {
+        guard let r = g.range(of: #""cheot"\s*:\s*"((?:[^"\\]|\\.)*)""#, options: .regularExpression) else { return nil }
+        let jogak = String(g[r])
+        guard let c = jogak.range(of: #":\s*""#, options: .regularExpression) else { return nil }
+        var cheot = String(jogak[c.upperBound...]); cheot.removeLast()
+        cheot = cheot.replacingOccurrences(of: "\\\"", with: "\"")
+        var mal: [String] = []
+        if let w = g.range(of: #""wiheom"\s*:\s*\[[^\]]*\]"#, options: .regularExpression),
+           let a = g[w].firstIndex(of: "["), let d = String(g[w][a...]).data(using: .utf8),
+           let l = try? JSONSerialization.jsonObject(with: d) as? [String] {
+            mal += l.map { dadeum($0) }.filter { !$0.isEmpty }
+        }
+        let cm = dadeum(cheot); if !cm.isEmpty { mal.append(cm) }
+        return mal.isEmpty ? nil : mal.joined(separator: " ")
+    }
+
     /// 16대 원칙 마지막 거름 — 시각 전제 말을 상태 서술로(서버 거름과 같음)
     static func dadeum(_ s: String) -> String {
         var t = s.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "#", with: "")
-        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고")] {
+        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고"), ("보여요", "있습니다"),
+                       ("왼쪽 9시 방향", "9시 방향"), ("오른쪽 3시 방향", "3시 방향"), ("왼쪽에", "9시 방향에"), ("오른쪽에", "3시 방향에"), ("왼편에", "9시 방향에"), ("오른편에", "3시 방향에")] {
             t = t.replacingOccurrences(of: a, with: b)
         }
-        return t.trimmingCharacters(in: .whitespacesAndNewlines)
+        t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let l = t.last, !".!?".contains(l), !t.isEmpty { t += "." }
+        return t
     }
 
     // MARK: 통행증·통로 — jul
@@ -103,7 +158,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         r.httpMethod = "POST"; r.timeoutInterval = 10
         r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         let ang = Nun.shared.bakkatIneun ? "1" : "0"
-        r.httpBody = "a=tonghaeng&dev=\(Girok.shared.dev)&angyeong=\(ang)".data(using: .utf8)
+        r.httpBody = "a=tonghaeng&kan=1&dev=\(Girok.shared.dev)&angyeong=\(ang)".data(using: .utf8)
         URLSession.shared.dataTask(with: r) { d, _, _ in
             let o = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             self.jul.async { self.tonghaengDoem(o) }
@@ -121,18 +176,21 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         }
         if !dareunModal { modal = (o["modal"] as? String) == "AUDIO" ? "AUDIO" : "TEXT" }
         kkeut = o["kkeut"] as? [String: String] ?? [:]
+        saenggak = o["saenggak"] as? [String: Any] ?? [:]
         let sijo = o["sijo"] as? String ?? ""
         kkeuneum(geurigo: nil)
         let w = ses.webSocketTask(with: u)
         ws = w; tToken += 1; yeollimT = Date(); sangtae = "yeoneun"
         w.resume()
         var gen: [String: Any] = ["responseModalities": [modal], "temperature": 0.2]
-        if modal == "TEXT" { gen["maxOutputTokens"] = 400 }
+        if modal == "TEXT" { gen["maxOutputTokens"] = 700 }
+        if saenggakKkeum && !saenggak.isEmpty { gen["thinkingConfig"] = saenggak }
         var setup: [String: Any] = [
             "model": model,
             "generationConfig": gen,
             "systemInstruction": ["parts": [["text": sijo]]],
-            "contextWindowCompression": ["slidingWindow": [String: Any]()],
+            // 2.516.1 통로 안에 쌓이는 장면을 줄임 — 6천 토큰이 넘으면 최근 2천 토큰만 남김(15분 만에 7배로 불던 일)
+            "contextWindowCompression": ["triggerTokens": 6000, "slidingWindow": ["targetTokens": 2000]],
             "realtimeInputConfig": ["automaticActivityDetection": ["disabled": true]]
         ]
         if modal == "AUDIO" { setup["outputAudioTranscription"] = [String: Any]() }
@@ -175,6 +233,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
                 for p in ps { if let t = p["text"] as? String, p["thought"] as? Bool != true, modal == "TEXT" { dap += t } }
             }
             if let ot = sc["outputTranscription"] as? [String: Any], let t = ot["text"] as? String { dap += t }
+            if !apNaeun, let am = apMal, let ap = KeunNunLive.apBubun(dap) { apNaeun = true; am(ap) }
             if sc["turnComplete"] as? Bool == true || sc["generationComplete"] as? Bool == true && modal == "TEXT" {
                 if let k = dapKkeut {
                     dapKkeut = nil
@@ -213,8 +272,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         guard kyeojim else { return }
         silpae += 1
         Girok.shared.namgi("keunnun_live", ["mot": why, "modal": modal, "silpae": silpae])
-        if silpae == 1 { dareunModal = true; modal = modal == "TEXT" ? "AUDIO" : "TEXT" }   // 다른 대답 방식으로 한 번 더
-        if silpae >= 3 { an = true; sangtae = "an_" + why; return }                       // 이번에 켠 동안은 예전 방식
+        if silpae == 1 && saenggakKkeum && !saenggak.isEmpty { saenggakKkeum = false }             // 2.516.1 먼저 속생각 끄기를 빼고 한 번 더
+        else if !dareunModal { dareunModal = true; modal = modal == "TEXT" ? "AUDIO" : "TEXT" }   // 그다음 다른 대답 방식으로
+        if silpae >= 4 { an = true; sangtae = "an_" + why; return }                                // 이번에 켠 동안은 예전 방식
         jul.asyncAfter(deadline: .now() + 2) { self.tonghaengBatgi() }
     }
 

@@ -133,7 +133,11 @@ final class KeunNun {
             boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
             let ij = yc == nil ? ijeonJul : ""
             let bk = bakkwim == 9 ? -1 : Double(bakkwim)
-            KeunNunLive.shared.cheong(jong: jong, ijeon: ij) { [weak self] mal, ms in
+            let t0 = Date()
+            KeunNunLive.shared.cheong(jong: jong, ijeon: ij, apMal: { [weak self] ap in
+                // 2.516.1 다칠 것과 곳·중심이 먼저 오면 다 끝나기를 기다리지 않고 바로 읽음
+                DispatchQueue.main.async { self?.apMalHagi(ap, jong: jong, ms: Int(Date().timeIntervalSince(t0) * 1000)) }
+            }) { [weak self] mal, ms in
                 guard let self else { return }
                 self.jul.async { self.boneneunJung = false }
                 if let mal { DispatchQueue.main.async { self.badeum(["ok": true, "mal": mal], jong: jong, ms: ms, kb: 0, bakkwim: bk, live: true) } }
@@ -201,12 +205,44 @@ final class KeunNun {
 
     // MARK: 대답 — 메인
 
+    private var apHan = ""          // 2.516.1 이번 해설에서 먼저 읽은 앞부분
+    private var apHanMs = 0
+
+    private func apMalHagi(_ ap: String, jong: String, ms: Int) {
+        guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty else { return }
+        apHan = ap; apHanMs = ms
+        if ap.hasPrefix("그대로입니다") && jong != "jasehi" { return }
+        if jong == "gil" { SoriEngine.shared.bbareugeHagi(ap) }
+        NunMal.shared.deo(ap, .jangmyeon)
+    }
+
+    /// 2.516.1 해설이 16대 원칙을 지켰는지 저절로 점검(기록에 남겨 대클이 매일 보고)
+    private func wonchikJeomgeom(_ mal: String, kan: Bool) -> [String] {
+        var a: [String] = []
+        if !kan { a.append("kan_mot") }
+        if mal.contains("보이") || mal.contains("보여") || mal.contains("바라보") { a.append("boda") }
+        if mal.contains("왼쪽") || mal.contains("오른쪽") || mal.contains("왼편") || mal.contains("오른편") { a.append("jwau") }
+        if let c = mal.components(separatedBy: ". ").first, c.hasPrefix("1") || c.hasPrefix("2") || c.hasPrefix("3") || c.hasPrefix("4") || c.hasPrefix("5") || c.hasPrefix("6") || c.hasPrefix("7") || c.hasPrefix("8") || c.hasPrefix("9") { a.append("cheot_eopseum") }
+        return a
+    }
+
     private func badeum(_ o: [String: Any], jong: String, ms: Int, kb: Int, bakkwim: Double, live: Bool = false) {
         let ok = o["ok"] as? Bool ?? false
         var mal = (o["mal"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if live { mal = KeunNunLive.dadeum(mal) }
+        var kan = (o["kan"] as? Bool) ?? false
+        var nameoji = mal          // 먼저 읽은 앞부분을 뺀 나머지
+        let ap = apHan; apHan = ""
+        if live {
+            if let k = KeunNunLive.kanPulgi(mal) {
+                let y = KeunNunLive.yeokgi(k, jong: jong)
+                kan = true; mal = y.mal.joined(separator: " ")
+                nameoji = ap.isEmpty ? mal : y.mal.dropFirst(y.apSu).joined(separator: " ")
+            } else { mal = KeunNunLive.dadeum(mal); nameoji = ap.isEmpty ? mal : "" }
+        }
         let why = o["why"] as? String ?? (o.isEmpty ? "tongsin" : "")
-        Girok.shared.namgi("keunnun", ["ok": ok, "jong": jong, "ms": ms, "kb": kb, "why": why, "geul": mal.count, "bakkwim": (bakkwim * 100).rounded() / 100, "live": live])
+        let wc = ok ? wonchikJeomgeom(mal, kan: kan) : []
+        Girok.shared.namgi("keunnun", ["ok": ok, "jong": jong, "ms": ms, "kb": kb, "why": why, "geul": mal.count, "bakkwim": (bakkwim * 100).rounded() / 100, "live": live,
+                                       "mal": String(mal.prefix(400)), "kan": kan, "wonchik": wc.joined(separator: ","), "ap_ms": ap.isEmpty ? -1 : apHanMs])
         guard kyeojim, BogiNun.shared.kyeojim else { return }
         guard ok else {
             switch why {
@@ -216,12 +252,14 @@ final class KeunNun {
             }
             return
         }
-        if jong != "jasehi", mal.hasPrefix("그대로입니다") { return }
-        if jong == "gil" { SoriEngine.shared.bbareugeHagi(mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         majimakMal = mal; majimakT = Date()
+        if jong != "jasehi", mal.hasPrefix("그대로입니다") { return }
         let jm = mal
         jul.async { self.ijeonJul = String(jm.prefix(300)) }
-        NunMal.shared.deo(mal, .jangmyeon)
+        let ilgeul = nameoji.trimmingCharacters(in: .whitespaces)
+        guard !ilgeul.isEmpty else { return }
+        if jong == "gil" { SoriEngine.shared.bbareugeHagi(ilgeul) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
+        NunMal.shared.deo(ilgeul, .jangmyeon)
     }
 
     /// 폰 눈의 물건 이름이 큰 눈이 방금(12초 안) 말한 것에 다 들어 있으면 되풀이하지 않음
