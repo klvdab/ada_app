@@ -1,7 +1,8 @@
 // 큰 눈(장면 설명) — 길눈 2.515.0 빌드 11 (대클, 이사장님 승인 2026-12-24 13시 2분 「클의 추천에 의해 도입하는 것으로 한다」)
 // 카메라 눈이 「모두 보기」로 떠 있을 때, 장면이 바뀌면 사진 한 장을 우리 서버(keunnun.php)를 거쳐 재민(구글 제미나이)에게 보내
 // 무엇이 어디에 있는지와 사람의 인상착의를 시계 방향 우리말로 받아 알림. 폰 눈(글자·사람·지폐·물건 이름)은 그대로 빠른 일을 맡음.
-//   - 장면이 바뀌었는지는 폰 안에서 장면 지문(Vision 특징)으로 가림 — 그대로 앉아 계시면 보내지 않음(요금)
+//   - 장면이 바뀌었는지는 폰 안에서 가림 — 2.516.0부터 Vision 장면 지문 대신 사진을 32×24로 줄여 앞 장과 견줌(지문이 모든 장에서 만들어지지 않던 일, 이사장님 12-24 17시 7분)
+//   - 2.516.0 실시간 통로: 서버에서 30분 통행증만 받아 재민 실시간 통로(Live)를 열고 1초에 한 장씩 흘려보냄 — 해설을 청하면 사진을 올리고 기다리는 시간 없이 바로 대답. 막히면 예전처럼 한 장씩 보냄
 //   - 폰이 움직이는 동안은 기다렸다가 멈추면 보냄, 가장 짧은 간격은 관리 화면 값(처음 4초)
 //   - 「자세히 봐 줘」는 빠른 모델로 자세히, 「뭐가 보여」는 바로 한 장
 //   - 큰 눈이 방금 말한 물건은 폰 눈의 물건 이름이 되풀이하지 않음
@@ -20,14 +21,16 @@ final class KeunNun {
     private let ci = CIContext(options: [.useSoftwareRenderer: false])
     private let url = URL(string: "https://lvd.ada.or.kr/jeom/keunnun.php")!
     // 아래는 jul 에서만
-    private var bonaenJimun: VNFeaturePrintObservation?
-    private var apJimun: VNFeaturePrintObservation?
+    private var bonaenJimun: [UInt8]?      // 2.516.0 작은 회색 사진(32×24)
+    private var apJimun: [UInt8]?
+    private var heullinJimun: [UInt8]?     // 실시간 통로로 마지막에 흘려보낸 장
+    private var heullinT = Date.distantPast
     private var bonaenT = Date.distantPast
     private var boneneunJung = false
     private var yocheong: String?          // "jasehi" 자세히 봐 줘, "mureum" 뭐가 보여
     private var ijeonJul = ""               // 앞서 말한 장면(jul 사본)
     // 빌드 12 살핌 숫자(jul) — 15초마다 기록해 무엇에 막혔는지 앎(12-24 14시 35분 빌드 11에서 한 장도 보내지 않은 일)
-    private var sal = ["jang": 0, "eodum": 0, "jimun_mot": 0, "umjik": 0, "geudaero": 0, "gan": 0, "jpg_mot": 0, "bonaem": 0, "bappeum": 0]
+    private var sal = ["jang": 0, "eodum": 0, "jimun_mot": 0, "umjik": 0, "geudaero": 0, "gan": 0, "jpg_mot": 0, "bonaem": 0, "bappeum": 0, "heullim": 0, "live": 0]
     private var salT = Date()
     private var majUmjik: Float = -1, majBakkwim: Float = -1
     // 아래는 메인에서만
@@ -45,7 +48,8 @@ final class KeunNun {
     func kyeogi() {
         guard !kyeojim, GineungPan.shared.kyeojim("keunnun"), Seoljeong.shared.keunNun else { return }
         kyeojim = true; swim = false; handoAllim = false
-        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.bonaenT = .distantPast; self.yocheong = nil }
+        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.heullinJimun = nil; self.bonaenT = .distantPast; self.yocheong = nil; self.boneneunJung = false }
+        if GineungPan.shared.gapEo("keunnun_live", 1) >= 1 { KeunNunLive.shared.yeolgi() }
         Nun.shared.deul("keunnun", gan: 1, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
             if !ok { self.kyeojim = false }
         }
@@ -54,6 +58,7 @@ final class KeunNun {
 
     func kkeugi() {
         Nun.shared.naga("keunnun")
+        KeunNunLive.shared.datgi()
         guard kyeojim else { return }
         kyeojim = false
         Girok.shared.namgi("keunnun", ["kkeugi": true])
@@ -73,7 +78,7 @@ final class KeunNun {
         guard Date().timeIntervalSince(salT) >= 15 else { return }
         var d: [String: Any] = sal
         d["salpim"] = true; d["umjik_maj"] = (Double(majUmjik) * 100).rounded() / 100; d["bakkwim_maj"] = (Double(majBakkwim) * 100).rounded() / 100
-        d["angyeong"] = Nun.shared.bakkatIneun
+        d["angyeong"] = Nun.shared.bakkatIneun; d["tongro"] = KeunNunLive.shared.sangtae
         Girok.shared.namgi("keunnun", d)
         for k in sal.keys { sal[k] = 0 }
         salT = Date()
@@ -84,16 +89,22 @@ final class KeunNun {
         defer { salpimGirok() }
         guard !boneneunJung else { sal["bappeum", default: 0] += 1; return }
         if let b = j.balgi, b < -3, yocheong == nil { sal["eodum", default: 0] += 1; return }   // 너무 어두우면(주머니 속) 보내지 않음
-        let rq = VNGenerateImageFeaturePrintRequest()
-        let h = VNImageRequestHandler(cvPixelBuffer: j.px, orientation: j.bang, options: [:])
-        let jm: VNFeaturePrintObservation? = (try? h.perform([rq])) != nil ? rq.results?.first : nil
+        let jm = jakeun(j)
         if jm == nil { sal["jimun_mot", default: 0] += 1 }
         let ap = apJimun; if let jm { apJimun = jm }
         var umjik: Float = -1
-        if let ap, let jm { try? ap.computeDistance(&umjik, to: jm) }
+        if let ap, let jm { umjik = cha(ap, jm) }
         var bakkwim: Float = 9
-        if let bj = bonaenJimun, let jm { try? bj.computeDistance(&bakkwim, to: jm) }
+        if let bj = bonaenJimun, let jm { bakkwim = cha(bj, jm) }
         majUmjik = umjik; majBakkwim = bakkwim
+        let live = KeunNunLive.shared.junbi
+        // 2.516.0 실시간 통로가 열려 있으면 장면이 조금이라도 바뀌었거나 4초가 지나면 한 장 흘려보냄(재민이 늘 최근 장면을 쥐고 있게)
+        if live, let jm {
+            let hc = heullinJimun.map { cha($0, jm) } ?? 9
+            if hc > 0.015 || Date().timeIntervalSince(heullinT) >= 4, let jp = jpeg(j, gin: 512, jil: 0.5) {
+                KeunNunLive.shared.heullim(jp); heullinJimun = jm; heullinT = Date(); sal["heullim", default: 0] += 1
+            }
+        }
         let gil = NunModeu.shared.gilIdong
         let gan = gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4)
         let yc = yocheong
@@ -101,32 +112,72 @@ final class KeunNun {
         if yc == nil && gil {
             // 빌드 12 길이동모드 — 걷는 동안은 장면이 늘 바뀌니 간격마다 한 장(제자리에 서서 그대로면 쉼)
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
-            if bonaenJimun != nil && bakkwim <= 0.2 { sal["geudaero", default: 0] += 1; return }
+            if bonaenJimun != nil && bakkwim <= 0.03 { sal["geudaero", default: 0] += 1; return }
         } else if yc == nil {
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
             if jm == nil {
                 // 장면 지문을 못 만드는 눈이면 20초마다 한 장(빌드 12)
                 guard now.timeIntervalSince(bonaenT) >= 20 else { sal["geudaero", default: 0] += 1; return }
             } else {
-                // 움직이는 중이면 멈출 때까지, 그대로면 보내지 않음 — 빌드 12 기준을 늦춤(0.35→0.5, 0.6→0.45), 처음 뜬 때는 바로
-                if umjik >= 0.5 { sal["umjik", default: 0] += 1; return }
-                if bonaenJimun != nil && bakkwim <= 0.45 { sal["geudaero", default: 0] += 1; return }
+                // 움직이는 중이면 멈출 때까지, 그대로면 보내지 않음 — 2.516.0 작은 사진 차이(0~1) 기준: 앞 장과 0.12 넘게 다르면 움직이는 중, 보낸 장과 0.05 아래면 그대로
+                if umjik >= 0.12 { sal["umjik", default: 0] += 1; return }
+                if bonaenJimun != nil && bakkwim <= 0.05 { sal["geudaero", default: 0] += 1; return }
             }
         }
         yocheong = nil
+        let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
+        if live {
+            // 실시간 통로 — 방금 장면을 한 장 더 흘리고 글로 해설을 청함(사진을 올리고 기다리는 시간이 없음)
+            if let jp = jpeg(j, gin: 512, jil: 0.5) { KeunNunLive.shared.heullim(jp); heullinT = Date(); heullinJimun = jm }
+            sal["bonaem", default: 0] += 1; sal["live", default: 0] += 1
+            boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
+            let ij = yc == nil ? ijeonJul : ""
+            let bk = bakkwim == 9 ? -1 : Double(bakkwim)
+            KeunNunLive.shared.cheong(jong: jong, ijeon: ij) { [weak self] mal, ms in
+                guard let self else { return }
+                self.jul.async { self.boneneunJung = false }
+                if let mal { DispatchQueue.main.async { self.badeum(["ok": true, "mal": mal], jong: jong, ms: ms, kb: 0, bakkwim: bk, live: true) } }
+                else { self.jul.async { self.bonaenT = .distantPast } }   // 통로가 끊겨 대답이 없으면 곧 예전 방식으로 한 장
+            }
+            return
+        }
         guard let jpg = jpeg(j) else { sal["jpg_mot", default: 0] += 1; return }
         sal["bonaem", default: 0] += 1
         boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
-        let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
         bonaegi(jpg, jong: jong, ijeon: yc == nil ? ijeonJul : "", angyeong: Nun.shared.bakkatIneun, bakkwim: bakkwim == 9 ? -1 : Double(bakkwim))
     }
 
+    /// 2.516.0 장면 바뀜 가리기 — 32×24 회색으로 줄인 사진(Vision 지문 대신, 어느 카메라 장에서나 만들어짐)
+    private func jakeun(_ j: NunJang) -> [UInt8]? {
+        let im = CIImage(cvPixelBuffer: j.px)
+        let w = im.extent.width, h = im.extent.height
+        guard w > 0, h > 0 else { return nil }
+        let jg = im.transformed(by: CGAffineTransform(translationX: -im.extent.minX, y: -im.extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: 32 / w, y: 24 / h))
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        var b = [UInt8](repeating: 0, count: 32 * 24 * 4)
+        ci.render(jg, toBitmap: &b, rowBytes: 32 * 4, bounds: CGRect(x: 0, y: 0, width: 32, height: 24), format: .RGBA8, colorSpace: nil)
+        var g = [UInt8](repeating: 0, count: 32 * 24)
+        for i in 0..<(32 * 24) { g[i] = b[i * 4 + 1] }
+        return g
+    }
+    /// 두 작은 사진의 차이(0 같음 ~ 1 아주 다름) — 밝기가 통째로 바뀐 것은 빼고 견줌(자동 노출)
+    private func cha(_ a: [UInt8], _ b: [UInt8]) -> Float {
+        guard a.count == b.count, !a.isEmpty else { return 9 }
+        var sa = 0, sb = 0
+        for i in 0..<a.count { sa += Int(a[i]); sb += Int(b[i]) }
+        let d = (sa - sb) / a.count
+        var s = 0
+        for i in 0..<a.count { s += abs(Int(a[i]) - Int(b[i]) - d) }
+        return Float(s) / Float(a.count) / 255
+    }
+
     /// 긴 쪽 768점, 바로 세워 JPEG
-    private func jpeg(_ j: NunJang) -> Data? {
+    private func jpeg(_ j: NunJang, gin gn: CGFloat = 768, jil: Double = 0.6) -> Data? {
         var im = CIImage(cvPixelBuffer: j.px).oriented(j.bang)
         let gin = max(im.extent.width, im.extent.height)
-        if gin > 768 { let s = 768 / gin; im = im.transformed(by: CGAffineTransform(scaleX: s, y: s)) }
-        return ci.jpegRepresentation(of: im, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.6])
+        if gin > gn { let s = gn / gin; im = im.transformed(by: CGAffineTransform(scaleX: s, y: s)) }
+        return ci.jpegRepresentation(of: im, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): jil])
     }
 
     private func bonaegi(_ jpg: Data, jong: String, ijeon: String, angyeong: Bool, bakkwim: Double) {
@@ -150,11 +201,12 @@ final class KeunNun {
 
     // MARK: 대답 — 메인
 
-    private func badeum(_ o: [String: Any], jong: String, ms: Int, kb: Int, bakkwim: Double) {
+    private func badeum(_ o: [String: Any], jong: String, ms: Int, kb: Int, bakkwim: Double, live: Bool = false) {
         let ok = o["ok"] as? Bool ?? false
-        let mal = (o["mal"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var mal = (o["mal"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if live { mal = KeunNunLive.dadeum(mal) }
         let why = o["why"] as? String ?? (o.isEmpty ? "tongsin" : "")
-        Girok.shared.namgi("keunnun", ["ok": ok, "jong": jong, "ms": ms, "kb": kb, "why": why, "geul": mal.count, "bakkwim": (bakkwim * 100).rounded() / 100])
+        Girok.shared.namgi("keunnun", ["ok": ok, "jong": jong, "ms": ms, "kb": kb, "why": why, "geul": mal.count, "bakkwim": (bakkwim * 100).rounded() / 100, "live": live])
         guard kyeojim, BogiNun.shared.kyeojim else { return }
         guard ok else {
             switch why {

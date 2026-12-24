@@ -48,6 +48,8 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         var meomchumHwaginTtae = 0L
     }
     private var mal = ""
+    private var jeokgi = false   // 2.516.0 (이사장님 12-24 16시 46분, 아이폰과 같음) 편집창은 「글로 적어 찾기」를 누를 때만 엶
+    private var jeokgiYeolja = false
     private var yeojeongPyeol = false
     /** 2.60.0 (261017-A48) 「탈것 바꾸기」 줄 — 누르신 뒤 다시 그리면 커서를 이 줄에 둠 */
     private var talgeotDan: View? = null
@@ -142,8 +144,15 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
             jm.gil != null -> ttaraPan(t)
             y != null -> yeojeongPan(t, y)
             else -> {
+              if (!jeokgi && mal.isEmpty()) {
+                t.danchu("어디로 가실까요 — 글로 적어 찾기") { jeokgi = true; jeokgiYeolja = true; kanEuro = true; t.dasiGeurigi() }
+              } else {
                 val e = t.ipryeok("어디로 가실까요 — 이름이나 주소를 넣고 엔터", false)
                 e.setText(mal)
+                if (jeokgiYeolja) {
+                    jeokgiYeolja = false
+                    e.post { try { e.requestFocus(); (t.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showSoftInput(e, 0) } catch (x: Exception) {} }
+                }
                 if (kanEuro) { kanEuro = false; t.chojeomJul(e) }
                 // 2.31.0 여러 줄 — 긴 이름을 넣어도 글자가 옆으로 밀려 흐르지 않고 아래로 줄을 바꿈(엔터는 그대로 찾기)
                 e.setSingleLine(false)
@@ -167,6 +176,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                     val q = v.text.toString().replace("\n", " ").trim()
                     if (q.isNotEmpty()) {
                         pyeonjip = false
+                        jeokgi = false; mal = ""
                         MalHagi.pyeonjipKkeut()
                         try {
                             (t.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(v.windowToken, 0)
@@ -179,6 +189,12 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                 }
                 // 2.63.0 (261017-A51, 이사장님 승인 2026-10-17) 자동 입력 — 요즘 찾으신 곳과 즐겨찾기에서 맞는 곳 세 줄까지(웹 길눈 jachu.js에서 옮김, 아이폰과 같음)
                 Chajeun.huboDalgi(t, e)
+                t.danchu("적기 그만두기 — 자판 닫기") {
+                    mal = ""; jeokgi = false; pyeonjip = false; MalHagi.pyeonjipKkeut()
+                    try { (t.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(e.windowToken, 0) } catch (x: Exception) {}
+                    t.dasiGeurigi()
+                }
+              }
                 t.danchu(if (NaeGeurigi.geurineun) "점지도 — 나만의 길을 그리는 중" else "점지도 — 둘레의 점지도와 나만의 길") { t.yeolgi(JeomMokrokHwamyeon()) }   // 2.505.0 겉으로(이사장님 「맞아」 12-18)
                 t.danchu("즐겨찾기 — 자주 가는 곳") { t.yeolgi(JeulgyeoHwamyeon()) }
                 t.danchu("요즘 찾으신 곳 — 다시 한 번에 가기") { t.yeolgi(ChajeunHwamyeon()) }   // 2.63.0

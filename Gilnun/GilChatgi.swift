@@ -88,6 +88,7 @@ struct GilChatgiView: View {
     @ObservedObject private var gg = GinGeup.shared         // 2.73.0 영상통화 요청·통화 중 글자
     @AppStorage("gn.cheotAnnae") private var cheotNajung = false
     @State private var mal = ""
+    @State private var jeokgi = false   // 2.516.0 (이사장님 12-24 16시 46분 「주소를 쓰는 편집창이 열려서 많이 불편」) 편집창은 「글로 적어 찾기」를 누를 때만 엶
     @State private var geuBakkPyeol = false   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 그 밖에 펼치기·접기 — 안드로이드처럼 글자가 바뀜
     @AccessibilityFocusState private var meoriChojeom: Bool
     @State private var meomchumHwaginTtae = Date.distantPast   // 2.502.0 길 안내 중 「하던 일 멈추기」는 한 번 더 눌러야 멈춤
@@ -103,7 +104,7 @@ struct GilChatgiView: View {
     }
     private func chatgi() {
         let q = mal.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-        pyeonjip = false   // 2.504.0 (261217-I121, 이사장님 말씀 12-17 「편집창이 떠서 없어지지도 않고 버티는건」) 빈 칸에서 엔터를 쳐도 편집이 끝나고 자판이 내려감(예전에는 빈 칸이면 그대로 남음)
+        pyeonjip = false; jeokgi = false   // 2.516.0 찾으면 편집창을 닫음. 2.504.0 (261217-I121, 이사장님 말씀 12-17 「편집창이 떠서 없어지지도 않고 버티는건」) 빈 칸에서 엔터를 쳐도 편집이 끝나고 자판이 내려감(예전에는 빈 칸이면 그대로 남음)
         guard !q.isEmpty else { return }
         // 2.93.0 (261017-I47, 이사장님 승인 2026-10-17) 자동 입력 — 엔터를 치면 맨 위 후보로(딱 맞는 이름이면 그것, 역·정류장·터미널로 끝나면 적으신 그대로 찾기)
         if let h = Chajeun.shared.wi(q) { GilGil.shared.path.append(GilHwamyeon.mokjeok(h.j)); return }
@@ -168,6 +169,15 @@ struct GilChatgiView: View {
                     YeojeongPan(yj: yj, chojeom: $meoriChojeom)
                 } else {
                     // 2.60.0 여러 줄 — 긴 이름을 넣어도 글자가 옆으로 밀려 흐르지 않고 아래로 줄을 바꿈(엔터는 찾기)
+                    if !jeokgi {
+                        // 2.516.0 (이사장님 12-24 16시 46분) 첫 화면에는 편집창을 두지 않음 — 말로 하기가 먼저, 글로 적으실 때만 이 단추로 엶
+                        Button("어디로 가실까요 — 글로 적어 찾기") {
+                            jeokgi = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { pyeonjip = true }
+                        }
+                        .buttonStyle(KeunDanchu())
+                        .accessibilityFocused($meoriChojeom)
+                    } else {
                     TextField("어디로 가실까요 — 이름이나 주소를 넣고 엔터", text: $mal, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.roundedBorder)
@@ -177,9 +187,9 @@ struct GilChatgiView: View {
                         .accessibilityFocused($meoriChojeom)
                         .onSubmit { chatgi() }
                         .onChange(of: mal) { v in if v.contains("\n") { chatgi(); mal = mal.replacingOccurrences(of: "\n", with: "") } }
-                    if pyeonjip {   // 2.504.0 (261217-I121) 편집을 그만두는 단추 — 자판을 내리고 화면을 되돌림
-                        Button("적기 그만두기 — 자판 닫기") { mal = ""; pyeonjip = false }
-                            .buttonStyle(KeunDanchu())
+                    // 2.504.0 (261217-I121) 편집을 그만두는 단추 — 자판을 내리고 편집창도 닫음(2.516.0)
+                    Button("적기 그만두기 — 자판 닫기") { mal = ""; pyeonjip = false; jeokgi = false }
+                        .buttonStyle(KeunDanchu())
                     }
                     // 2.93.0 (261017-I47, 이사장님 승인 2026-10-17) 자동 입력 — 요즘 찾으신 곳과 즐겨찾기에서 맞는 곳 세 줄까지(웹 길눈 jachu.js에서 옮김)
                     if !mal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { JachuHubo(mal: mal) }
