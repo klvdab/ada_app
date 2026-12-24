@@ -329,7 +329,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
 /// 알리고 싶은 말 하나
 struct NunHubo {
     enum Jong: Int {            // 뒤로 갈수록 먼저
-        case hanmadi = 0, saek, geul, sangpum, don, saram, wiheom
+        case hanmadi = 0, saek, geul, jangmyeon, sangpum, don, saram, wiheom   // jangmyeon 2.515.0 빌드 11 큰 눈 장면 설명
     }
     let jong: Jong
     let mal: String
@@ -339,6 +339,7 @@ struct NunHubo {
         switch jong {
         case .wiheom, .saram: return 2
         case .geul: return 4
+        case .jangmyeon: return 6
         default: return 8
         }
     }
@@ -362,7 +363,7 @@ struct PonNoe: NunNoe {
         if jigeum.jong == .hanmadi || jigeum.jong == .saek { return sae.jong.rawValue >= NunHubo.Jong.geul.rawValue }
         if jigeum.jong != .geul { return false }
         if chaek { return false }                                  // 책 읽기 — 읽던 글을 끝까지
-        return sae.jong.rawValue >= NunHubo.Jong.geul.rawValue     // 즉시 읽기 — 새로 비친 것이 먼저
+        return sae.jong.rawValue >= NunHubo.Jong.geul.rawValue && sae.jong != .jangmyeon     // 즉시 읽기 — 새로 비친 것이 먼저(큰 눈 장면 설명은 읽던 글을 끊지 않음, 빌드 11)
     }
 }
 
