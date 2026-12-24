@@ -140,7 +140,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 2.12.6 새 목적지를 정하기 전에 하던 안내를 조용히 모두 끔 — 걷던 점지도, 지하철 안내, 이어 걷기 기록(이사장님 승인 1)
     func saeMokjeokJunbi() {
-        if let k = KameraNunIl.kkeugi() { SoriEngine.shared.mal(k, .jeongbo) }   // 2.119.0 (261027-I73, 이사장님 승인 2026-10-27 「1」) 길 안내를 시작하면 카메라 눈은 끔(화면 단추로 시작하실 때도)
+        if !(Seoljeong.shared.neulBogi && BogiNun.shared.kyeojim), let k = KameraNunIl.kkeugi() { SoriEngine.shared.mal(k, .jeongbo) }   // 빌드 12 (이사장님 12-24 15시 18분) 늘 보는 눈은 길 안내에도 뜬 채로 길이동모드 — 2.119.0 (261027-I73, 이사장님 승인 2026-10-27 「1」) 길 안내를 시작하면 카메라 눈은 끔(화면 단추로 시작하실 때도)
         MunIkkeulgi.shared.meomchugi()   // 2.76.0 안드로이드와 같게(이사장님 승인 2026-10-15 「1」) — 도착 뒤 문까지 이끌기가 새 목적지 안내와 겹치지 않게
         JeomEngine.shared.yeojeongKkeut()
         JihacheolEngine.shared.meomchugi()
@@ -165,14 +165,18 @@ final class AnnaeEngine: ObservableObject {
         SinhogiEngine.shared.chatgiKkeugi()
         MunChatgi.shared.kkeugi(malHagi: false)   // 2.15.0 문 찾기도 멈춤
         MunIkkeulgi.shared.meomchugi()            // 2.66.0 문까지 이끌기도 멈춤
+        // 빌드 12 늘 보는 눈을 켜 두셨으면 카메라 눈은 하던 일을 멈춰도 그대로(눈 감아로 감음) — 그 일꾼들(글자·사람·상품·물건)도 함께 둠
+        let nunDum = Seoljeong.shared.neulBogi && BogiNun.shared.kyeojim
+        if !nunDum {
         BogiNun.shared.kkeugi(malHagi: false)     // 2.511.0 카메라 눈(함께 보기)도 멈춤
         GeulIlgi.shared.kkeugi(malHagi: false)    // 2.16.0 즉석 글자 읽기도 멈춤
-        GarikiIlgi.shared.kkeugi(malHagi: false)  // 2.17.0 가리키고 말하기도 멈춤
         SaramGamji.shared.kkeugi(malHagi: false)  // 2.18.0 사람 감지도 멈춤
         SangpumIlgi.shared.kkeugi(malHagi: false) // 2.20.0 상품 바코드 읽기도 멈춤
         JipyeSaek.shared.kkeugi(malHagi: false)  // 2.21.0
-        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
         Hanmadi.shared.kkeugi(malHagi: false)  // 2.23.0
+        }
+        GarikiIlgi.shared.kkeugi(malHagi: false)  // 2.17.0 가리키고 말하기도 멈춤
+        BitAlgi.shared.kkeugi(malHagi: false)  // 2.22.0
         TeokAllim.shared.kkeugi(malHagi: false)  // 2.24.0
         GanpanAllim.shared.kkeut()  // 2.25.0
         SoriEngine.shared.modu_geodugi()

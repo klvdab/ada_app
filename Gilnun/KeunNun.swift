@@ -59,6 +59,9 @@ final class KeunNun {
         Girok.shared.namgi("keunnun", ["kkeugi": true])
     }
 
+    /// 빌드 12 모드가 바뀌면 곧 한 장(길이동모드로 들어서면 진행 방향부터)
+    func modeuBakkwim() { jul.async { self.bonaenT = .distantPast; self.bonaenJimun = nil } }
+
     /// 「자세히 봐 줘」 — 다음 장을 빠른 모델로 자세히
     func jasehi() { jul.async { self.yocheong = "jasehi" } }
     /// 「뭐가 보여」 — 바뀌지 않았어도 바로 한 장
@@ -91,10 +94,15 @@ final class KeunNun {
         var bakkwim: Float = 9
         if let bj = bonaenJimun, let jm { try? bj.computeDistance(&bakkwim, to: jm) }
         majUmjik = umjik; majBakkwim = bakkwim
-        let gan = GineungPan.shared.gapEo("keunnun_gan", 4)
+        let gil = NunModeu.shared.gilIdong
+        let gan = gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4)
         let yc = yocheong
         let now = Date()
-        if yc == nil {
+        if yc == nil && gil {
+            // 빌드 12 길이동모드 — 걷는 동안은 장면이 늘 바뀌니 간격마다 한 장(제자리에 서서 그대로면 쉼)
+            if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
+            if bonaenJimun != nil && bakkwim <= 0.2 { sal["geudaero", default: 0] += 1; return }
+        } else if yc == nil {
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
             if jm == nil {
                 // 장면 지문을 못 만드는 눈이면 20초마다 한 장(빌드 12)
@@ -109,7 +117,7 @@ final class KeunNun {
         guard let jpg = jpeg(j) else { sal["jpg_mot", default: 0] += 1; return }
         sal["bonaem", default: 0] += 1
         boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
-        let jong = yc == "jasehi" ? "jasehi" : "gabyeoun"
+        let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
         bonaegi(jpg, jong: jong, ijeon: yc == nil ? ijeonJul : "", angyeong: Nun.shared.bakkatIneun, bakkwim: bakkwim == 9 ? -1 : Double(bakkwim))
     }
 
@@ -156,7 +164,8 @@ final class KeunNun {
             }
             return
         }
-        if jong == "gabyeoun", mal.hasPrefix("그대로입니다") { return }
+        if jong != "jasehi", mal.hasPrefix("그대로입니다") { return }
+        if jong == "gil" { SoriEngine.shared.bbareugeHagi(mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         majimakMal = mal; majimakT = Date()
         let jm = mal
         jul.async { self.ijeonJul = String(jm.prefix(300)) }

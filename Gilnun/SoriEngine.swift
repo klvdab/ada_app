@@ -44,6 +44,16 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     private let synth = AVSpeechSynthesizer()
     private var jul: [Mal] = []
+    /// 빌드 12 길이동모드의 눈 말 — 이 글은 20퍼센트 빠르게(메인)
+    private var bbareunMal: [String: Date] = [:]
+    func bbareugeHagi(_ t: String) {
+        let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        DispatchQueue.main.async {
+            let now = Date()
+            self.bbareunMal = self.bbareunMal.filter { now.timeIntervalSince($0.value) < 30 }
+            self.bbareunMal[t] = now
+        }
+    }
     private var jigeumGeup: MalGeup?
     private var naerigiJakeop: DispatchWorkItem?
     private var dunmal: [String: Date] = [:]
@@ -420,6 +430,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         let u = AVSpeechUtterance(string: m.t)
         u.voice = moksori()
         u.rate = Seoljeong.shared.malBbareugi
+        if bbareunMal.removeValue(forKey: m.t) != nil { u.rate = min(AVSpeechUtteranceMaximumSpeechRate, u.rate * 1.2) }   // 빌드 12 길이동모드 눈 말
         u.preUtteranceDelay = 0.05
         jigeumGeup = m.geup
         majimak = m.t

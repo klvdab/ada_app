@@ -83,7 +83,7 @@ targets:
             OptOut: true
         NSCalendarsUsageDescription: 일정을 말로 읽어 드리고, 말씀하신 일정을 캘린더에 넣고 고치는 데 캘린더를 씁니다. 일정 내용은 폰 밖으로 보내지 않습니다.
         NSCalendarsFullAccessUsageDescription: 일정을 말로 읽어 드리고, 말씀하신 일정을 캘린더에 넣고 고치는 데 캘린더를 씁니다. 일정 내용은 폰 밖으로 보내지 않습니다.
-        NSMotionUsageDescription: 점지도를 따라 걸을 때 걸음과 몸이 돈 방향을 재어 걸음마다 확신음을 내고 위성이 끊겨도 걸음으로 안내를 이어 가는 데, 되짚어 나가기로 건물 안에서 걸은 길을 기억하는 데, 말로 그린 길에서 걸음을 곧바로 세는 데, 보폭 재기와 폰을 흔들어 긴급통화 열기에 움직임 정보를 씁니다.
+        NSMotionUsageDescription: 점지도를 따라 걸을 때 걸음과 몸이 돈 방향을 재어 걸음마다 확신음을 내고 위성이 끊겨도 걸음으로 안내를 이어 가는 데, 되짚어 나가기로 건물 안에서 걸은 길을 기억하는 데, 말로 그린 길에서 걸음을 곧바로 세는 데, 보폭 재기와 폰을 흔들어 긴급통화 열기, 카메라 눈이 걷는 중인지 알아 길이동모드로 바꾸는 데 움직임 정보를 씁니다.
         NSAlarmKitUsageDescription: 듣기 예약을 정한 시각에 길눈이 꺼져 있어도 시계 알람으로 울리고, 알람의 라디오 틀기로 바로 방송을 틀어 드리는 데 알람을 씁니다.
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:

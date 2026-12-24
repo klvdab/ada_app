@@ -35,7 +35,8 @@ final class NunMal {
             chaekJul.append(t); geulT = now; daAllim = false
             dolgi(); return
         }
-        if jong == .hanmadi && KeunNun.shared.deureoIsseum(t) { return }   // 2.515.0 빌드 11 큰 눈이 방금 말한 물건은 되풀이하지 않음
+        if jong == .hanmadi && KeunNun.shared.deureoIsseum(t) { return }
+        if NunModeu.shared.gilIdong && (jong == .hanmadi || jong == .saek) { return }   // 빌드 12 길이동모드는 곁가지(물건 이름·색) 없이   // 2.515.0 빌드 11 큰 눈이 방금 말한 물건은 되풀이하지 않음
         let h = NunHubo(jong: jong, mal: t, ttae: now)
         if jong == .geul, let k = jigeum, k.jong == .geul, malhaneun, geulBoim(k.mal) {
             // 읽던 글이 아직 앞에 있으면 새로 보인 줄은 그다음에
@@ -84,6 +85,7 @@ final class NunMal {
     private func malgi(_ h: NunHubo) {
         jigeum = h
         malT = Date()
+        if NunModeu.shared.gilIdong { SoriEngine.shared.bbareugeHagi(h.mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         SoriEngine.shared.kkokMal(h.mal, h.jong == .wiheom ? .gyeonggo : .annae)
         BogiNun.shared.bangeum(h.mal)
         girok(h)
@@ -238,6 +240,7 @@ final class BogiNun: ObservableObject {
             self.kyeojim = true
             self.saeT = Date(); self.eodumSu = 0
             self.matchugi()
+            NunModeu.shared.sijak()   // 빌드 12 길이동모드·상세모드
             // 2.512.0 「카메라 눈 말소리」를 꺼 두셨어도, 보아 달라고 하셨으니 켜고 알림 — 저절로 뜬 눈(빌드 10)은 설정 그대로
             let kkeojyeo = !Seoljeong.shared.kameraMal && !self.jadongIda
             if kkeojyeo { Seoljeong.shared.kameraMal = true }
@@ -297,6 +300,7 @@ final class BogiNun: ObservableObject {
         JipyeSaek.shared.kkeugi(malHagi: false)
         Hanmadi.shared.kkeugi(malHagi: false)
         KeunNun.shared.kkeugi()
+        NunModeu.shared.kkeugi()
         yeoneunJung = false
         kyeojim = false
         NunMal.shared.biugi()
@@ -479,6 +483,11 @@ final class BogiNun: ObservableObject {
         #if META_ANGYEONG
         if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
         #endif
+        if NunModeu.shared.malBatgi(z) {   // 빌드 12 「길이동모드」「상세모드」「저절로 모드」
+            dap("", false)
+            if !kyeojim { chaek = false; gwansim = .modu; kyeogi() }
+            return true
+        }
         let kkeum = ["그만", "멈춰", "꺼", "끄기", "감아"].contains { z.contains($0) }
         if (z.contains("카메라눈") && !z.contains("말소리") && kkeum) || BogiNun.nunGamaMal(z) {
             let ys = kyeojim
