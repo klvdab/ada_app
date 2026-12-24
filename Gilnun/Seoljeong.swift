@@ -41,6 +41,10 @@ final class Seoljeong: ObservableObject {
     @Published var tonghwaDwiIeum: Bool { didSet { d.set(tonghwaDwiIeum, forKey: "gn.tonghwaDwiIeum") } }
     /// 2.15.0 카메라 눈 말소리 — 끄면 문 찾기 등 카메라 기능이 말 없이 소리로만(처음부터 켜짐)
     @Published var kameraMal: Bool { didSet { d.set(kameraMal, forKey: "gn.kameraMal") } }
+    /// 2.515.0 빌드 10 (이사장님 12-24 9시 27분 「기본 중에 기본」) 길눈을 켤 때 이 자리의 밝기와 때를 알림
+    @Published var kyeolBalgi: Bool { didSet { d.set(kyeolBalgi, forKey: "gn.kyeolBalgi") } }
+    /// 2.515.0 빌드 10 (이사장님 12-24 「켜면, 안경을 쓰면 그냥 보이는 것」) 늘 보는 눈 — 길눈을 켜거나 안경을 쓰시면 카메라 눈이 저절로 뜸
+    @Published var neulBogi: Bool { didSet { d.set(neulBogi, forKey: "gn.neulBogi") } }
     /// 2.28.0 길눈 목소리(마이크로소프트 선희) 쓰기 — 처음부터 켜짐(애저 정식 열쇠 전에는 나스 음악 열쇠가 있는 폰에서만)
     @Published var msMoksori: Bool { didSet { d.set(msMoksori, forKey: "gn.msMoksori") } }
     /// 2.8.0 기사 읽는 목소리와 빠르기(길 안내 목소리와 따로)
@@ -122,6 +126,8 @@ final class Seoljeong: ObservableObject {
             gojangNorae = false
         }
         kameraMal = (ud.object(forKey: "gn.kameraMal") as? Bool) ?? true
+        kyeolBalgi = (ud.object(forKey: "gn.kyeolBalgi") as? Bool) ?? true
+        neulBogi = (ud.object(forKey: "gn.neulBogi") as? Bool) ?? true
         msMoksori = (ud.object(forKey: "gn.msMoksori") as? Bool) ?? true
         gisaMoksoriId = ud.string(forKey: "gn.gisaMoksori") ?? ""
         gisaBbareugiDan = (ud.object(forKey: "gn.gisaBbareugi") as? Int) ?? 2

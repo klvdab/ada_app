@@ -52,6 +52,7 @@ final class Bonche {
         Heundeul.shared.sijak()         // 2.9.0 흔들면(설정에서 켬)
         JihacheolEngine.shared.ieoGagi()   // 지하철 타고 가던 중이면 역 알림을 이어 감
         DoeEngine.shared.ieoGagi()         // 2.13.0 되짚어 나가기 — 기억하던 중이면 이어 기억
+        JodoAllim.shared.sijak()           // 2.515.0 빌드 10 (이사장님 12-24) 켤 때 밝기와 때 알림, 늘 보는 눈 — 다 켜지고 3초 뒤
         MeomchumJikim.jaguk("몸통 Nalssi")
         Nalssi.shared.cheotMal()           // 2.13.0 앱을 켠 뒤 날씨 한 번(웹 길눈과 같이)
         // 2.66.0 (261013-I20, 이사장님 승인 2026-10-13) 누가 어떤 판을 쓰는지 알 수 있게 — 설정의 「내 이름」(영상통화 때 보이는 이름)과 호칭을 함께 남김

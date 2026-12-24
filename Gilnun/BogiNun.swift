@@ -195,8 +195,13 @@ final class BogiNun: ObservableObject {
     private var sigye: Timer?
     private let jul = DispatchQueue(label: "gilnun.bogi")
 
-    func kyeogi() {
+    /// 2.515.0 빌드 10 늘 보는 눈 — 길눈을 켤 때나 안경을 쓰실 때 저절로 뜸(말없이 뜨고, 어둡다·10분 끄기 같은 말을 하지 않음)
+    private(set) var jadongIda = false
+    private var jeonjiAllim = false
+
+    func kyeogi(jadong: Bool = false) {
         guard !kyeojim, !sijakJung else { return }
+        jadongIda = jadong
         guard GineungPan.shared.doena("kamera") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 뜨지 않음
         if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         #if targetEnvironment(simulator)
@@ -225,22 +230,23 @@ final class BogiNun: ObservableObject {
         // 밝기를 지키는 일꾼이 먼저 눈을 뜨고, 뜨면 나머지를 켬
         Nun.shared.deul("bogi", gan: 2, jul: jul, jang: { [weak self] j in
             let b = j.balgi ?? BitAlgi.jeomBalgi(j.px) ?? 5
-            DispatchQueue.main.async { self?.balgiBoda(b) }
+            DispatchQueue.main.async { self?.balgiBoda(b); JodoAllim.shared.balgiOm(b, angyeong: Nun.shared.bakkatIneun) }   // 2.515.0 빌드 10 켤 때 밝기 알림
         }) { ok in
             self.sijakJung = false
             guard ok else { SoriEngine.shared.kkokMal("카메라를 열지 못했습니다."); return }
             self.kyeojim = true
             self.saeT = Date(); self.eodumSu = 0
             self.matchugi()
-            // 2.512.0 「카메라 눈 말소리」를 꺼 두셨어도, 보아 달라고 하셨으니 켜고 알림
-            let kkeojyeo = !Seoljeong.shared.kameraMal
+            // 2.512.0 「카메라 눈 말소리」를 꺼 두셨어도, 보아 달라고 하셨으니 켜고 알림 — 저절로 뜬 눈(빌드 10)은 설정 그대로
+            let kkeojyeo = !Seoljeong.shared.kameraMal && !self.jadongIda
             if kkeojyeo { Seoljeong.shared.kameraMal = true }
             self.sijakT = Date(); self.joyongAllim = false; self.dasiYeon = false; self.bolSu = 0
-            SoriEngine.shared.kkokMal((BogiNun.angyeongYeonJung ? "" : "카메라 눈을 떴습니다. ") + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : ""))
+            if self.jadongIda { self.bolSu = 1 }   // 저절로 뜬 눈은 「모아 말하기」 없이 보이는 대로만
+            else { SoriEngine.shared.kkokMal((BogiNun.angyeongYeonJung ? "" : "카메라 눈을 떴습니다. ") + (kkeojyeo ? "꺼 두셨던 카메라 눈 말소리도 켰습니다." : "")) }
             Girok.shared.namgi("nun_malsori", ["kkeojyeo": kkeojyeo])
             self.jikim?.invalidate()
             self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
-            Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek])
+            Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek, "jadong": self.jadongIda])
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
             if BogiNun.angyeongYeonJung { return }   // 2.515.0 빌드 7 안경 장면이 오면 그때 시작(jikigi)
@@ -291,6 +297,7 @@ final class BogiNun: ObservableObject {
         kyeojim = false
         NunMal.shared.biugi()
         UIApplication.shared.isIdleTimerDisabled = false
+        jadongIda = false
         if malHagi { SoriEngine.shared.kkokMal("카메라 눈을 감았습니다.", .jeongbo) }
     }
 
@@ -364,7 +371,7 @@ final class BogiNun: ObservableObject {
     func dasiDeutgi() { SoriEngine.shared.kkokMal(majimak.isEmpty ? "아직 알려 드린 것이 없습니다." : majimak) }
 
     private func balgiBoda(_ b: Double) {
-        guard kyeojim else { return }
+        guard kyeojim, !jadongIda else { return }   // 늘 보는 눈은 주머니에 넣으셔도 말없이 쉼
         eodumSu = b < -2.5 ? eodumSu + 1 : 0
         if eodumSu >= 2, Date().timeIntervalSince(eodumT) > 30 {
             eodumT = Date()
@@ -373,6 +380,16 @@ final class BogiNun: ObservableObject {
     }
 
     private func salpigi() {
+        // 2.515.0 빌드 10 늘 보는 눈 — 10분 말이 없어도 끄지 않음. 폰 카메라로 볼 때 전지가 20퍼센트 아래로 내려가면(충전 중이 아니면) 쉼
+        if kyeojim, Seoljeong.shared.neulBogi {
+            let d = UIDevice.current
+            d.isBatteryMonitoringEnabled = true
+            if !Nun.shared.bakkatIneun, d.batteryState == .unplugged, d.batteryLevel >= 0, d.batteryLevel < 0.2 {
+                kkeugi(malHagi: false)
+                if !jeonjiAllim { jeonjiAllim = true; SoriEngine.shared.kkokMal("폰 전지가 20퍼센트 아래라 늘 보는 눈을 쉽니다. 눈 떠라고 하시면 다시 봅니다.") }
+            }
+            return
+        }
         guard kyeojim, Date().timeIntervalSince(saeT) > 600 else { return }
         kkeugi(malHagi: false)
         SoriEngine.shared.kkokMal("10분 동안 알려 드린 것이 없어 카메라 눈을 껐습니다.")
@@ -629,7 +646,7 @@ struct BogiView: View {
             b.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { b.kkeugi(malHagi: false) }
+        .onDisappear { if !(Seoljeong.shared.neulBogi && b.jadongIda) { b.kkeugi(malHagi: false) } }   // 2.515.0 빌드 10 늘 보는 눈은 화면을 떠나도 계속 봄
     }
 }
 

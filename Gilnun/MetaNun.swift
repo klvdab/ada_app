@@ -250,6 +250,28 @@ final class MetaNun: ObservableObject, NunBakkat {
             return
         }
         junbi()
+        sseumSalpigi()
+    }
+
+    /// 2.515.0 빌드 10 (이사장님 12-24 「안경을 쓰면 그냥 무엇이든 보이는 것」) 늘 보는 눈 — 안경을 벗었다가 쓰시면 카메라 눈이 저절로 뜸.
+    ///   눈 감아라고 하셨으면 안경을 벗었다가 다시 쓰실 때까지 다시 뜨지 않음
+    private var sseumTask: Task<Void, Never>?
+    private func sseumSalpigi() {
+        guard sseumTask == nil, gusong else { return }
+        sseumTask = Task { @MainActor [weak self] in
+            var jeon = false   // 처음 살필 때(켜고 7초쯤) 쓰고 계신데 눈이 감겨 있으면 띄움
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let self = self else { return }
+                let sseum = self.sseugoGyesim
+                defer { jeon = sseum }
+                guard sseum, !jeon, Seoljeong.shared.neulBogi, self.neul, self.swimTask == nil,
+                      UIApplication.shared.applicationState == .active, !BogiNun.shared.kyeojim,
+                      !GinGeup.shared.tonghwaJung, !MetaNun.tonghwaGori.itda, GineungPan.shared.kyeojim("kamera") else { continue }
+                Girok.shared.namgi("meta", ["neul_sseum": true])
+                BogiNun.shared.kyeogi(jadong: true)
+            }
+        }
     }
 
     /// 카메라 눈을 여실 때와 여신 동안 1초마다 — 써 보신 안경을 쓰고 계시면 저절로 안경으로
