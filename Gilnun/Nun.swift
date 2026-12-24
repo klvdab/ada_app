@@ -154,6 +154,8 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
 
     /// 안경처럼 폰 밖의 눈을 끼웠는가(메인)
     private var bakkatItda = false
+    /// 2.515.0 빌드 10 안경 카메라로 보는 중인가(메인에서 읽음)
+    var bakkatIneun: Bool { bakkatItda }
     /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 말이나 단추로 멀리 보기를 정하셨으면, 고개를 내리셔도 저절로 바꾸지 않음
     private(set) var meolliGojeong = false
     /// 고개를 들고 내리신 것으로 저절로 — 넓게·좁게를 골라 두셨거나 직접 멀리로 정하셨으면 그대로 둠

@@ -127,6 +127,13 @@ struct MalSeoljeongView: View {
                 Toggle(isOn: $s.kameraMal) { Text("카메라 눈 말소리").font(.title3.weight(.semibold)) }
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
+                // 2.515.0 빌드 10 (이사장님 12-24) 켤 때 밝기 알림, 늘 보는 눈
+                Toggle(isOn: $s.kyeolBalgi) { Text("켤 때 밝기 알림").font(.title3.weight(.semibold)) }
+                    .padding(.horizontal, 4)
+                    .frame(minHeight: 60)
+                Toggle(isOn: $s.neulBogi) { Text("늘 보는 눈 — 켜거나 안경을 쓰면 저절로 보기").font(.title3.weight(.semibold)) }
+                    .padding(.horizontal, 4)
+                    .frame(minHeight: 60)
                 if SoriEngine.msYeollim {   // 2.28.0 길눈 목소리(선희). 2.506.0 정식 열쇠로 모든 분께
                     Toggle(isOn: $s.msMoksori) { Text("길눈 목소리 — 마이크로소프트 선희").font(.title3.weight(.semibold)) }
                         .padding(.horizontal, 4)
