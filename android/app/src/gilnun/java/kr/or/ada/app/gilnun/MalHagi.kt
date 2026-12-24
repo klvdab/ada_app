@@ -1518,7 +1518,7 @@ object MalHagi {
     private val ESEO_KKAJI_RE = Regex("^(.+?)에서\\s*(.+?)까지(\\s*(가자|가 줘|가줘|가는 길.*|안내.*|알려.*|어떻게.*))?$")
 
     private fun cheoriSok(alts0: List<String>, dap: (String, Boolean) -> Unit) {
-        var alts = alts0.map { ledLvd(beonhoSutja(it.trim())) }.filter { it.isNotEmpty() }
+        var alts = alts0.map { gilMalDadeum(ledLvd(beonhoSutja(it.trim()))) }.filter { it.isNotEmpty() }   // 빌드 12 「목적지 ○○」「○○ 출발」
         // 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 「불광역에서 이호철 북콘서트장까지」 — △△로 가자는 말로 받음(얼마나 걸려는 그대로)
         alts.firstOrNull()?.let { a0 ->
             if (!a0.contains("걸려") && !a0.contains("얼마") && !a0.contains("몇 분") && !a0.contains("몇분")) {
@@ -1928,7 +1928,9 @@ object MalHagi {
             if (now - jsd.ttae >= 120000) jasehiDaegi = null
             else if (majimak == "jasehi") {
                 if (z.contains("다른곳") || z.contains("다른데")) { jasehiDaegi = null; dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
-                if (z.length <= 10 && (z.contains("자세히") || (ye && !ani))) { jasehiDap(true); return }
+                // 빌드 12 (이사장님 12-24 15시 34분, 부산 신고) 「출발」「가자」「안내해 줘」— 그곳으로 바로 길 안내
+                if (gajaMal(z)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
+                if ((z.length <= 10 && (z.contains("자세히") || (ye && !ani))) || yeSijak(z)) { jasehiDap(true); return }
                 if (z.length <= 10 && (ani || z.contains("됐어") || z.contains("괜찮아"))) { jasehiDap(false); return }
             }
         }
@@ -1937,7 +1939,7 @@ object MalHagi {
         if (md != null) {
             mokjeokDaegi = null
             if (now - mokjeokDaegiTtae < 120000 && majimak == "mokjeok") {
-                if (ye) { YeojeongMal.gagi(md.first, md.second, dap, "${md.first.ireum}${roTo(md.first.ireum)} 안내합니다. "); return }
+                if (ye || yeSijak(z) || gajaMal(z)) { YeojeongMal.gagi(md.first, md.second, dap, "${md.first.ireum}${roTo(md.first.ireum)} 안내합니다. "); return }   // 빌드 12 「예 알려 주세요」「출발」도
                 // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 가시는 중에 「목적지를 ○○로 변경하실 건가요?」에 아니라고 하시면 지금 목적지로 계속 안내(아이폰과 같음)
                 val yy = YeojeongEngine.jigeum
                 if (ani && yy != null) {
@@ -3911,6 +3913,27 @@ object MalHagi {
     private val KKORI_GEULJA = setOf('요', '네', '예', '응', '죠', '지', '야', '어', '에', '해', '줘', '다', '니', '세', '용', '여')
 
     /** 한 마디가 네인가 아니오인가 — 말 전체가 대답 낱말이거나, 대답 낱말 뒤에 끝 글자 두 자까지, 또는 대답 낱말 둘(네 좋아요) */
+    /** 빌드 12 (이사장님 12-24 15시 34분 승인, 부산 E06D 신고, 아이폰과 같음) 「목적지 ○○」「○○ 출발(한다)」「○○로 출발」→「○○로 가자」 */
+    fun gilMalDadeum(t: String): String {
+        var m = t.trim(' ', '.', '?', '!')
+        if (m.startsWith("목적지")) {
+            val n = m.drop(3).trim(' ', '는', '은', ':')
+            val mak = listOf("바꿔", "변경", "어디", "취소", "지워", "알려", "뭐", "말해")
+            return if (n.length >= 2 && mak.none { n.contains(it) }) n + "로 가자" else t
+        }
+        for (k in listOf("으로 출발합니다", "로 출발합니다", "으로 출발한다", "로 출발한다", "으로 출발해", "로 출발해", "으로 출발", "로 출발", " 출발합니다", " 출발한다", " 출발해", " 출발")) {
+            if (m.endsWith(k)) {
+                m = m.dropLast(k.length).trim()
+                return if (m.length >= 2 && m !in listOf("지금", "이제", "그럼", "다시", "빨리")) m + "로 가자" else t
+            }
+        }
+        return t
+    }
+    /** 빌드 12 곳을 찾은 바로 뒤 「출발」「가자」「안내해」「데려가」「길 알려 줘」 */
+    fun gajaMal(z: String): Boolean = z.length <= 12 && listOf("출발", "가자", "가요", "갈게", "갈래", "안내해", "안내하", "데려가", "데려다", "길알려", "길좀알려", "길안내", "가줘", "가주세요").any { z.contains(it) }
+    /** 빌드 12 「예 알려 주세요」처럼 예로 시작하는 대답 */
+    fun yeSijak(z: String): Boolean = z.length <= 14 && listOf("예", "네", "응", "그래", "좋아").any { z.startsWith(it) } && listOf("아니", "싫", "됐어", "괜찮").none { z.contains(it) }
+
     fun hwaginDap1(z0: String): HwaginDap? {
         val z = MalSajeon.ttuk(z0)
         if (z.isEmpty()) return null

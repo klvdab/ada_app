@@ -676,7 +676,7 @@ final class MalHagi: ObservableObject {
         Girok.shared.namgi("myeong_deureum", ["su": alts0.count, "sangtae": sangtae == .deutneun, "beopeo": beopeo,
                                               "sae": MalDeutgi.shared.saeSseumJung])
         guard sangtae == .deutneun else { return }
-        let alts = alts0.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let alts = alts0.map { MalHagi.gilMalDadeum($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.filter { !$0.isEmpty }
         // 2.103.0 (261021-I57, 이사장님 승인 2026-10-21) 마이크에 소리가 하나도 들어오지 않은 일이 두 번 잇달면 까닭을 한 번 말씀드리고 저절로 듣기를 쉼
         let soriEopseum = alts.isEmpty && (beopeo == 0 || MalDeutgi.shared.majimakKeugi <= -120)
         // 2.110.0 (261025-I64, 이사장님 승인 2026-10-25 「1」) 소리가 하나도 안 들어왔으면 마이크를 새로 엶 — 블루투스였으면 폰 마이크로 바꿔서
@@ -2638,7 +2638,15 @@ final class MalHagi: ObservableObject {
                 daeumHubo(dap)
                 return
             }
-            if jjalbeun && (z.contains("자세히") || (ye && !ani)) {
+            // 빌드 12 「출발」「가자」「안내해 줘」— 자세한 말 없이 그곳으로 바로 길 안내(부산 신고)
+            if MalHagi.gajaMal(z), let jg = jasehiGot {
+                jasehiGot = nil
+                mureum = .eopseum
+                Girok.shared.namgi("chatgeun_gaja", ["mok": String(jg.h.ireum.prefix(20))])
+                gagi(jg.h, huboTalgeot, dap, apMal: "\(jg.h.ireum)\(MalHagi.ro(jg.h.ireum)) 안내합니다. ")
+                return
+            }
+            if jjalbeun && (z.contains("자세히") || (ye && !ani)) || MalHagi.yeSijak(z) {
                 jasehiDap(true, dap)
                 return
             }
@@ -2647,7 +2655,7 @@ final class MalHagi: ObservableObject {
                 return
             }
         case .hubo:
-            if huboHwagin && ye && !ani && jjalbeun && huboI < hubo.count {
+            if huboHwagin && ((ye && !ani && jjalbeun) || MalHagi.yeSijak(z) || MalHagi.gajaMal(z)) && huboI < hubo.count {   // 빌드 12 「예 알려 주세요」「출발」도
                 huboHwagin = false
                 mureum = .eopseum
                 let h = hubo[huboI]
@@ -4962,6 +4970,32 @@ final class MalHagi: ObservableObject {
     }
 
     /// 알아들은 말(맨 앞의 것)이 네인가 아니오인가 — 다른 후보 말로는 셈하지 않음
+    /// 빌드 12 (이사장님 12-24 15시 34분 승인, 부산 E06D 「괘법동 동사무소」 신고) 「목적지 ○○」「○○ 출발(한다)」「○○로 출발」을 「○○로 가자」로 다듬음
+    static func gilMalDadeum(_ t: String) -> String {
+        var m = t.trimmingCharacters(in: CharacterSet(charactersIn: " .?!"))
+        if m.hasPrefix("목적지") {
+            let n = m.dropFirst(3).trimmingCharacters(in: CharacterSet(charactersIn: " 는은:"))
+            let mak = ["바꿔", "변경", "어디", "취소", "지워", "알려", "뭐", "말해"]
+            if n.count >= 2, !mak.contains(where: { n.contains($0) }) { return n + "로 가자" }
+            return t
+        }
+        for kkori in ["으로 출발합니다", "로 출발합니다", "으로 출발한다", "로 출발한다", "으로 출발해", "로 출발해", "으로 출발", "로 출발", " 출발합니다", " 출발한다", " 출발해", " 출발"] where m.hasSuffix(kkori) {
+            m = String(m.dropLast(kkori.count)).trimmingCharacters(in: .whitespaces)
+            if m.count >= 2, !["지금", "이제", "그럼", "자", "다시", "빨리"].contains(m) { return m + "로 가자" }
+            return t
+        }
+        return t
+    }
+
+    /// 빌드 12 곳을 찾은 바로 뒤 「출발」「가자」「안내해」「데려가」「길 알려 줘」— 그곳으로 길 안내
+    static func gajaMal(_ z: String) -> Bool {
+        z.count <= 12 && ["출발", "가자", "가요", "갈게", "갈래", "안내해", "안내하", "데려가", "데려다", "길알려", "길좀알려", "길안내", "가줘", "가주세요", "출발해"].contains(where: { z.contains($0) })
+    }
+    /// 빌드 12 「예 알려 주세요」「네 말해 줘」처럼 예로 시작하는 대답
+    static func yeSijak(_ z: String) -> Bool {
+        z.count <= 14 && ["예", "네", "응", "그래", "좋아"].contains(where: { z.hasPrefix($0) }) && !["아니", "싫", "됐어", "괜찮"].contains(where: { z.contains($0) })
+    }
+
     static func hwaginDap(_ alts: [String]) -> HwaginDap? {
         guard let a = alts.first else { return nil }
         return hwaginDap1(a)
