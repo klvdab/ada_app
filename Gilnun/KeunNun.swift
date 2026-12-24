@@ -26,6 +26,10 @@ final class KeunNun {
     private var boneneunJung = false
     private var yocheong: String?          // "jasehi" 자세히 봐 줘, "mureum" 뭐가 보여
     private var ijeonJul = ""               // 앞서 말한 장면(jul 사본)
+    // 빌드 12 살핌 숫자(jul) — 15초마다 기록해 무엇에 막혔는지 앎(12-24 14시 35분 빌드 11에서 한 장도 보내지 않은 일)
+    private var sal = ["jang": 0, "eodum": 0, "jimun_mot": 0, "umjik": 0, "geudaero": 0, "gan": 0, "jpg_mot": 0, "bonaem": 0, "bappeum": 0]
+    private var salT = Date()
+    private var majUmjik: Float = -1, majBakkwim: Float = -1
     // 아래는 메인에서만
     private(set) var kyeojim = false
     private(set) var majimakMal = ""
@@ -55,6 +59,9 @@ final class KeunNun {
         Girok.shared.namgi("keunnun", ["kkeugi": true])
     }
 
+    /// 빌드 12 모드가 바뀌면 곧 한 장(길이동모드로 들어서면 진행 방향부터)
+    func modeuBakkwim() { jul.async { self.bonaenT = .distantPast; self.bonaenJimun = nil } }
+
     /// 「자세히 봐 줘」 — 다음 장을 빠른 모델로 자세히
     func jasehi() { jul.async { self.yocheong = "jasehi" } }
     /// 「뭐가 보여」 — 바뀌지 않았어도 바로 한 장
@@ -62,28 +69,55 @@ final class KeunNun {
 
     // MARK: 장면 — jul
 
+    private func salpimGirok() {
+        guard Date().timeIntervalSince(salT) >= 15 else { return }
+        var d: [String: Any] = sal
+        d["salpim"] = true; d["umjik_maj"] = (Double(majUmjik) * 100).rounded() / 100; d["bakkwim_maj"] = (Double(majBakkwim) * 100).rounded() / 100
+        d["angyeong"] = Nun.shared.bakkatIneun
+        Girok.shared.namgi("keunnun", d)
+        for k in sal.keys { sal[k] = 0 }
+        salT = Date()
+    }
+
     private func jang(_ j: NunJang) {
-        guard !boneneunJung else { return }
-        if let b = j.balgi, b < -3 { return }                         // 너무 어두우면(주머니 속) 보내지 않음
+        sal["jang", default: 0] += 1
+        defer { salpimGirok() }
+        guard !boneneunJung else { sal["bappeum", default: 0] += 1; return }
+        if let b = j.balgi, b < -3, yocheong == nil { sal["eodum", default: 0] += 1; return }   // 너무 어두우면(주머니 속) 보내지 않음
         let rq = VNGenerateImageFeaturePrintRequest()
         let h = VNImageRequestHandler(cvPixelBuffer: j.px, orientation: j.bang, options: [:])
-        guard (try? h.perform([rq])) != nil, let jm = rq.results?.first as? VNFeaturePrintObservation else { return }
-        let ap = apJimun; apJimun = jm
-        var umjik: Float = 0
-        if let ap { try? ap.computeDistance(&umjik, to: jm) }
+        let jm: VNFeaturePrintObservation? = (try? h.perform([rq])) != nil ? rq.results?.first : nil
+        if jm == nil { sal["jimun_mot", default: 0] += 1 }
+        let ap = apJimun; if let jm { apJimun = jm }
+        var umjik: Float = -1
+        if let ap, let jm { try? ap.computeDistance(&umjik, to: jm) }
         var bakkwim: Float = 9
-        if let bj = bonaenJimun { try? bj.computeDistance(&bakkwim, to: jm) }
-        let gan = GineungPan.shared.gapEo("keunnun_gan", 4)
+        if let bj = bonaenJimun, let jm { try? bj.computeDistance(&bakkwim, to: jm) }
+        majUmjik = umjik; majBakkwim = bakkwim
+        let gil = NunModeu.shared.gilIdong
+        let gan = gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4)
         let yc = yocheong
         let now = Date()
-        if yc == nil {
-            // 움직이는 중이면 멈출 때까지, 그대로면 보내지 않음
-            guard ap != nil, umjik < 0.35, bakkwim > 0.6, now.timeIntervalSince(bonaenT) >= gan else { return }
+        if yc == nil && gil {
+            // 빌드 12 길이동모드 — 걷는 동안은 장면이 늘 바뀌니 간격마다 한 장(제자리에 서서 그대로면 쉼)
+            if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
+            if bonaenJimun != nil && bakkwim <= 0.2 { sal["geudaero", default: 0] += 1; return }
+        } else if yc == nil {
+            if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
+            if jm == nil {
+                // 장면 지문을 못 만드는 눈이면 20초마다 한 장(빌드 12)
+                guard now.timeIntervalSince(bonaenT) >= 20 else { sal["geudaero", default: 0] += 1; return }
+            } else {
+                // 움직이는 중이면 멈출 때까지, 그대로면 보내지 않음 — 빌드 12 기준을 늦춤(0.35→0.5, 0.6→0.45), 처음 뜬 때는 바로
+                if umjik >= 0.5 { sal["umjik", default: 0] += 1; return }
+                if bonaenJimun != nil && bakkwim <= 0.45 { sal["geudaero", default: 0] += 1; return }
+            }
         }
         yocheong = nil
-        guard let jpg = jpeg(j) else { return }
-        boneneunJung = true; bonaenT = now; bonaenJimun = jm
-        let jong = yc == "jasehi" ? "jasehi" : "gabyeoun"
+        guard let jpg = jpeg(j) else { sal["jpg_mot", default: 0] += 1; return }
+        sal["bonaem", default: 0] += 1
+        boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
+        let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
         bonaegi(jpg, jong: jong, ijeon: yc == nil ? ijeonJul : "", angyeong: Nun.shared.bakkatIneun, bakkwim: bakkwim == 9 ? -1 : Double(bakkwim))
     }
 
@@ -130,7 +164,8 @@ final class KeunNun {
             }
             return
         }
-        if jong == "gabyeoun", mal.hasPrefix("그대로입니다") { return }
+        if jong != "jasehi", mal.hasPrefix("그대로입니다") { return }
+        if jong == "gil" { SoriEngine.shared.bbareugeHagi(mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         majimakMal = mal; majimakT = Date()
         let jm = mal
         jul.async { self.ijeonJul = String(jm.prefix(300)) }

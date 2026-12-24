@@ -187,6 +187,15 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         if mal { SoriEngine.shared.kkokMal(n == .botong ? "가까이 봅니다." : "\(n.ireum) 봅니다.") }
     }
 
+    /// 빌드 12 길이동모드 — 잠깐 넓이를 바꿈(쓰시던 넓이는 저장하지 않음, 광각이 없으면 그대로)
+    func neolbiImsi(_ n: Neolbi) {
+        if n == .neolge, !bakkatItda, AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) == nil { return }
+        neolbi = n
+        meolliGojeong = false
+        Girok.shared.namgi("nun_neolbi", ["n": n.rawValue, "imsi": true])
+        jul.async { self.neolbiJ = n; self.matchugi() }
+    }
+
     /// 폰 밖의 눈을 끼움(nil 이면 폰 카메라로 돌아옴)
     func bakkatKkiugi(_ b: NunBakkat?) {
         jul.async {
