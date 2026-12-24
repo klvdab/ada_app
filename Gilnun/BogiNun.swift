@@ -543,7 +543,8 @@ final class BogiNun: ObservableObject {
             chaek = false; gwansim = g; yeolgi(dap); return true
         }
         if let g = malGwansim(z) { gwansimBakkugi(g); dap("", false); return true }
-        if ["뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐", "앞에뭐", "눈에들어"].contains(where: { z.contains($0) }) {
+        // 빌드 12 「뭐가 보여」를 「뭐가 뭐야」로 잘못 알아들어 곳 찾기로 넘어가 카메라 눈이 감기던 것(12-24 14시 31분) — 눈이 떠 있으면 같은 말로
+        if ["뭐가보여", "무엇이보여", "뭐보여", "이게뭐", "이거뭐", "앞에뭐", "눈에들어"].contains(where: { z.contains($0) }) || (z.count <= 6 && ["뭐가뭐야", "뭐가뭐", "뭐가보", "뭐가 뭐"].contains(where: { z.hasPrefix($0) })) {
             if KeunNun.shared.kyeojim { dap("", false); KeunNun.shared.mureum(); return true }   // 2.515.0 빌드 11 큰 눈이 바로 한 장
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal(m) }
             return true
