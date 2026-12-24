@@ -132,10 +132,10 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             "model": model,
             "generationConfig": gen,
             "systemInstruction": ["parts": [["text": sijo]]],
-            "contextWindowCompression": ["slidingWindow": [:]],
+            "contextWindowCompression": ["slidingWindow": [String: Any]()],
             "realtimeInputConfig": ["automaticActivityDetection": ["disabled": true]]
         ]
-        if modal == "AUDIO" { setup["outputAudioTranscription"] = [:] }
+        if modal == "AUDIO" { setup["outputAudioTranscription"] = [String: Any]() }
         bonae(w, ["setup": setup])
         badgi(w, tToken)
         // 8초 안에 준비되지 않으면 못 연 것으로
