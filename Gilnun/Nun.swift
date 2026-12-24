@@ -208,6 +208,7 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
 
     @discardableResult
     private func matchugi() -> Bool {
+        MeomchumJikim.jaguk("카메라 눈 맞추기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         if ilkkun.isEmpty {
             if sesyeon.isRunning { sesyeon.stopRunning() }
             if bakkatKyeojim { bakkat?.kkeugi(); bakkatKyeojim = false }

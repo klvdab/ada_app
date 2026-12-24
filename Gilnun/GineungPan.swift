@@ -52,6 +52,7 @@ final class GineungPan: ObservableObject {
     }
 
     private func badeum(_ o: [String: Any], jeojang: Bool) {
+        MeomchumJikim.jaguk("길눈 설정 받음")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         let g = (o["gineung"] as? [String: Any]) ?? [:]
         let kk = Set(g.compactMap { ($0.value as? Bool) == false ? $0.key : nil })
         let gp = ((o["gap"] as? [String: Any]) ?? [:]).compactMapValues { ($0 as? NSNumber)?.doubleValue }

@@ -153,6 +153,7 @@ final class MalDeutgi: NSObject {
     }
     /// 마이크 엔진과 받아쓰기를 새로 세움 — 듣는 중이 아닐 때만
     private func saeroSeugi(_ kkadak: String) {
+        MeomchumJikim.jaguk("말 듣기 새로 세우기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         saeroSeuel = false
         let b = bangsik
         swigi()
@@ -374,6 +375,7 @@ final class MalDeutgi: NSObject {
     /// 2.509.0 (261220) 소리 자리를 끝내 못 잡음 — 대답을 진동과 알림 글로도 알림
     static var soriMakhim = false
     func moduSoriMeomchum(_ on: Bool) {
+        MeomchumJikim.jaguk("말 듣기 모든 소리 멈춤")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         guard on != moduMeomchumJung else { return }
         moduMeomchumJung = on
         let s = AVAudioSession.sharedInstance()
@@ -450,6 +452,7 @@ final class MalDeutgi: NSObject {
     // MARK: 속
 
     private func sesyeon(_ b: Bangsik, seokgi: Bool = false) throws {
+        MeomchumJikim.jaguk("말 듣기 소리 세션")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         let s = AVAudioSession.sharedInstance()
         var o: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
         // 2.12.0 부름을 기다릴 때는 이어폰을 통화 음질(HFP)로 바꾸지 않음 — 음악이 먹먹해지지 않게
@@ -487,6 +490,7 @@ final class MalDeutgi: NSObject {
 
     /// 마이크를 엶 — 이미 열려 있으면 그대로 씀
     private func maikYeolgi(_ b: Bangsik) -> Bool {
+        MeomchumJikim.jaguk("말 듣기 마이크 열기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         if engine.isRunning && AVAudioSession.sharedInstance().category == .playAndRecord { return true }
         if engine.isRunning { engine.stop() }
         // 2.515.0 빌드 5 (261222-I141, 이사장님 승인 「그래」 — 「하이 길눈·길눈아 반응이 너무 늦다」) 12-22 하루 하이 길눈 귀 열기 실패 105번·「듣지 못함」 178번이
@@ -611,6 +615,7 @@ final class MalDeutgi: NSObject {
 
     /// 2.515.0 빌드 5 — 소리 방식(세션)은 그대로 두고 엔진만 새로 세워 마이크에 귀를 댐. 뒤에 있어도 아이폰이 거절하지 않는 길
     private func enginManKyeogi() -> Bool {
+        MeomchumJikim.jaguk("말 듣기 엔진만 켜기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         engine.inputNode.removeTap(onBus: 0)
         engine = AVAudioEngine()
         let inp = engine.inputNode

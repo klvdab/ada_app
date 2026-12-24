@@ -822,6 +822,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     /// 말할 때만 다른 소리를 낮추고 켬
     private func sesyeonKyeogi() {
+        MeomchumJikim.jaguk("소리 세션 켜기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         // 2.12.1 하이 길눈 마이크가 열려 있으면 소리 자리를 바꾸지 않음(바꾸면 마이크가 멎고, 잠긴 폰에서는 다시 못 엶)
         if MalDeutgi.shared.dolgoItda && AVAudioSession.sharedInstance().category == .playAndRecord {
             try? AVAudioSession.sharedInstance().setActive(true)
@@ -864,6 +865,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     /// 다 말하고 나면 다른 소리를 되돌려 줌
     private func sesyeonNaerigi(_ dwi: Double) {
+        MeomchumJikim.jaguk("소리 세션 내리기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         let w = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             if self.malJung || !self.jul.isEmpty || (self.player?.isPlaying ?? false) { return }
@@ -904,6 +906,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     /// 5초마다 — ① 빼앗긴 지 8초가 지나도 돌려받았다는 알림이 없으면 스스로 다시 잡음 ② 말 하나가 너무 오래 끝나지 않으면 끊고 다음 말로
     private func makhimPulgi() {
+        MeomchumJikim.jaguk("소리 막힘 풀기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
         let now = Date()
         if meomchum, !malAnham, now.timeIntervalSince(meomchumTtae) > 8, !jul.isEmpty {
             do {

@@ -190,13 +190,15 @@ final class SoriGirok: NSObject, MXMetricManagerSubscriber {
                     d["oryuMal"] = String(r.composedMessage.prefix(600))
                     d["oryuJong"] = r.className
                 }
-                if let j = String(data: c.callStackTree.jsonRepresentation(), encoding: .utf8) {
-                    d["seutaek"] = String(j.prefix(6000))
-                }
+                // 2.515.0 빌드 10 콜스택을 앞 6000자만 자르던 것 — 멈춘 자리(맨 끝)가 잘려 까닭을 못 찾았음. 줄마다 끝까지 줄여 적음
+                let jj = MeomchumJikim.seutaekJulim(c.callStackTree.jsonRepresentation())
+                if !jj.isEmpty { d["seutaek_jul"] = jj }
+                else if let j = String(data: c.callStackTree.jsonRepresentation(), encoding: .utf8) { d["seutaek"] = String(j.prefix(6000)) }
                 Girok.shared.namgi("gojang_bogo", d)
             }
             for h in p.hangDiagnostics ?? [] {
-                Girok.shared.namgi("gojang_bogo", ["jong": "eoreum", "gil": "\(h.hangDuration)", "ttae": "\(p.timeStampBegin)"])
+                Girok.shared.namgi("gojang_bogo", ["jong": "eoreum", "gil": "\(h.hangDuration)", "ttae": "\(p.timeStampBegin)", "pan": h.metaData.applicationBuildVersion,
+                                                    "seutaek_jul": MeomchumJikim.seutaekJulim(h.callStackTree.jsonRepresentation())])   // 2.515.0 빌드 10 멈춘 자리까지
             }
             for c in p.cpuExceptionDiagnostics ?? [] {
                 Girok.shared.namgi("gojang_bogo", ["jong": "cpu", "gil": "\(c.totalCPUTime)", "ttae": "\(p.timeStampBegin)"])
