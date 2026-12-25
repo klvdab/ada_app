@@ -292,6 +292,18 @@ object HaiGilnun {
         //   다 들은 말의 말머리가 「하이」·「헤이」(3~8자)면 부르신 것으로 받고 「네」로 되물음. 「아이」는 아이고·아이디가 흔해 뺌
         if (kind == null && kkeut && !Sori.jegaBureumMal && u.length in 3..8 && (u.startsWith("하이") || u.startsWith("헤이")) &&
             listOf("하이라이트", "하이브리드", "하이패스", "하이마트", "하이닉스", "하이킹").none { u.startsWith(it) }) kind = "hai_bisut"
+        // 2.516.3 (261225, 이사장님 11시 16분 「하이 길눈 대답이 몹시 늦다」·11시 29분 「그래」, 아이폰과 같음)
+        //   「하이기」·「하이길」 같은 부름 앞소리가 말머리에 들리고 0.5초 동안 말이 더 붙지 않으면 말끝을 기다리지 않고 바로 부름으로 받음
+        if (kind == null && !kkeut && !Sori.jegaBureumMal) {
+            val m = if (u.isEmpty()) MalSajeon.ttuk(ls.firstOrNull() ?: "") else u
+            if (m.length <= 6 && listOf("하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누").any { m.endsWith(it) }) {
+                swimR?.let { main.removeCallbacks(it) }
+                val f0 = meoriJigeum
+                val rr = Runnable { if (sr === r && meoriJigeum == f0 && !Sori.jegaBureumMal) bureumBadeum("hai_apsori") }
+                swimR = rr
+                main.postDelayed(rr, 500)
+            }
+        }
         if (kind == null && gilnunHanmadi(u)) {
             if (kkeut) {
                 kind = "gilnun"
