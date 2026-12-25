@@ -135,6 +135,43 @@ object BureumNokeum {
             ZipOutputStream(FileOutputStream(z)).use { zo ->
                 jari(a).listFiles()?.sortedBy { it.name }?.forEach { f -> zo.putNextEntry(ZipEntry("bureum_nokeum/" + f.name)); f.inputStream().use { it.copyTo(zo) }; zo.closeEntry() }
             }
+            // 2.516.3 (261225, 이사장님 11시 39분 「나머지도 채워서」, 아이폰과 같음) 메일 창을 거치지 않고 협회 서버로 곧바로 올림 — 못 올리면 그때만 보내기 창
+            Sori.mal("녹음 ${modu}개를 협회 서버로 보내는 중입니다.")
+            Girok.namgi("bureum_nokeum_bonaegi", mapOf("modu" to modu))
+            val hai = su(a, "hai"); val gn = su(a, "gilnuna"); val dr = su(a, "dareun"); val jy = su(a, "joyong")
+            Thread {
+                var ok = false; var why = "tongsin"
+                try {
+                    val g = "gb" + System.currentTimeMillis()
+                    val c = (java.net.URL("https://lvd.ada.or.kr/jeom/bureum_olim.php").openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 120000
+                        setRequestProperty("Content-Type", "multipart/form-data; boundary=$g")
+                    }
+                    c.outputStream.use { o ->
+                        fun kan(k: String, v: String) = o.write("--$g\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray())
+                        kan("dev", Seoljeong.dev); kan("su", "$modu"); kan("hai", "$hai"); kan("gilnuna", "$gn"); kan("dareun", "$dr"); kan("joyong", "$jy"); kan("os", "android")
+                        o.write("--$g\r\nContent-Disposition: form-data; name=\"zip\"; filename=\"${z.name}\"\r\nContent-Type: application/zip\r\n\r\n".toByteArray())
+                        z.inputStream().use { it.copyTo(o) }
+                        o.write("\r\n--$g--\r\n".toByteArray())
+                    }
+                    val t = c.inputStream.bufferedReader().readText()
+                    ok = org.json.JSONObject(t).optBoolean("ok"); if (!ok) why = org.json.JSONObject(t).optString("why")
+                } catch (e: Exception) { why = (e.message ?: "tongsin").take(60) }
+                Handler(Looper.getMainLooper()).post {
+                    Girok.namgi("bureum_nokeum_bonaem", mapOf("ok" to ok, "gil" to "seobeo", "why" to why))
+                    if (ok) Sori.mal("녹음 ${modu}개를 협회 서버로 보냈습니다. 고맙습니다. 이 녹음으로 하이 길눈 감지기를 기릅니다.")
+                    else meilChang(a, z, modu)
+                }
+            }.start()
+        } catch (e: Exception) {
+            Girok.namgi("bureum_nokeum_bonaegi_mot", mapOf("e" to (e.message ?: "").take(100)))
+            Sori.mal("녹음 묶음을 만들지 못했습니다.")
+        }
+    }
+
+    /** 서버에 못 올렸을 때만 — 예전처럼 보내기 창 */
+    private fun meilChang(a: GilnunActivity, z: File, modu: Int) {
+        try {
             val u = FileProvider.getUriForFile(a, NnSeoryuham.gwonhan(a), z)
             val gyeol = "하이 길눈 ${su(a, "hai")}, 길눈아 ${su(a, "gilnuna")}, 다른 말 ${su(a, "dareun")}, 둘레 소리 ${su(a, "joyong")}"
             val i = Intent(Intent.ACTION_SEND).setType("application/zip")
@@ -144,7 +181,6 @@ object BureumNokeum {
                 .putExtra(Intent.EXTRA_STREAM, u)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             i.clipData = android.content.ClipData.newRawUri("녹음", u)
-            Girok.namgi("bureum_nokeum_bonaegi", mapOf("modu" to modu))
             a.startActivity(Intent.createChooser(i, "녹음 보내기"))
             Sori.mal("녹음 묶음을 붙인 보내기 창을 열었습니다. 지메일 같은 메일 앱을 고르시면 받는 곳이 협회 메일로 채워져 있습니다. 보내기를 누르십시오.")
         } catch (e: Exception) {

@@ -164,8 +164,39 @@ final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControlle
             try? FileManager.default.copyItem(at: u, to: t)
             zip = t
         }
-        guard let z = zip, let vc = Self.wiVC else { SoriEngine.shared.mal("녹음 묶음을 만들지 못했습니다."); return }
+        guard let z = zip else { SoriEngine.shared.mal("녹음 묶음을 만들지 못했습니다."); return }
         Girok.shared.namgi("bureum_nokeum_bonaegi", ["modu": moduSu])
+        // 2.516.3 (261225, 이사장님 11시 39분 「나머지도 채워서」) 메일 창을 거치지 않고 협회 서버로 곧바로 올림 — 화면낭독기로 메일 창을 다루는 수고를 없앰.
+        //   서버에 못 올리면 그때만 예전처럼 메일 창
+        guard let d = try? Data(contentsOf: z) else { SoriEngine.shared.mal("녹음 묶음을 읽지 못했습니다."); return }
+        SoriEngine.shared.mal("녹음 \(moduSu)개를 협회 서버로 보내는 중입니다.")
+        var r = URLRequest(url: URL(string: "https://lvd.ada.or.kr/jeom/bureum_olim.php")!)
+        r.httpMethod = "POST"; r.timeoutInterval = 120
+        let g = "gb" + UUID().uuidString
+        r.setValue("multipart/form-data; boundary=\(g)", forHTTPHeaderField: "Content-Type")
+        var b = Data()
+        func kan(_ k: String, _ v: String) { b.append("--\(g)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
+        kan("dev", Girok.shared.dev); kan("su", "\(moduSu)")
+        kan("hai", "\(su["hai"] ?? 0)"); kan("gilnuna", "\(su["gilnuna"] ?? 0)"); kan("dareun", "\(su["dareun"] ?? 0)"); kan("joyong", "\(su["joyong"] ?? 0)")
+        b.append("--\(g)\r\nContent-Disposition: form-data; name=\"zip\"; filename=\"\(z.lastPathComponent)\"\r\nContent-Type: application/zip\r\n\r\n".data(using: .utf8)!)
+        b.append(d); b.append("\r\n--\(g)--\r\n".data(using: .utf8)!)
+        URLSession.shared.uploadTask(with: r, from: b) { dd, _, _ in
+            let o = dd.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            DispatchQueue.main.async {
+                if o["ok"] as? Bool == true {
+                    Girok.shared.namgi("bureum_nokeum_bonaem", ["ok": true, "gil": "seobeo", "modu": self.moduSu])
+                    SoriEngine.shared.mal("녹음 \(self.moduSu)개를 협회 서버로 보냈습니다. 고맙습니다. 이 녹음으로 하이 길눈 감지기를 기릅니다.")
+                } else {
+                    Girok.shared.namgi("bureum_nokeum_bonaem", ["ok": false, "gil": "seobeo", "why": o["why"] as? String ?? "tongsin"])
+                    self.meilChang(z)
+                }
+            }
+        }.resume()
+    }
+
+    /// 서버에 못 올렸을 때만 — 예전처럼 메일 창(메일 계정이 없으면 공유 창)
+    private func meilChang(_ z: URL) {
+        guard let vc = Self.wiVC else { SoriEngine.shared.mal("녹음을 보내지 못했습니다. 인터넷을 살핀 뒤 다시 보내 주십시오."); return }
         if MFMailComposeViewController.canSendMail(), let d = try? Data(contentsOf: z) {
             let m = MFMailComposeViewController()
             m.mailComposeDelegate = self

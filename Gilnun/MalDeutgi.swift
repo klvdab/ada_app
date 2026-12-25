@@ -813,6 +813,11 @@ final class MalDeutgi: NSObject {
                     BangsongEngine.shared.jamkkanJurim(4, "hai_meori")
                 }
             }
+            // 2.516.3 (261225, 이사장님 11시 39분) 길눈이 말하는 중에 부름 앞소리(하이·헤이·길눈)가 말머리에 들리면 하던 말을 잠깐 멈춰 귀를 비움
+            if !jegaMalham, !final {
+                let m = u.isEmpty ? MalSajeon.ttuk(ls.first ?? "") : u
+                if m.count <= 4, ["하이", "헤이", "길눈", "기룬", "길누"].contains(where: { m.hasPrefix($0) }) { SoriEngine.shared.jamkkanSumJugigi(1.5) }
+            }
             var kind: String? = nil
             if ls.contains(where: { MalDeutgi.haiMal($0) }) { kind = "hai" } else if let k = MalDeutgi.meoriMal(u) { kind = k }
             // 2.504.0 (261212, 이사장님 승인 「1」 — 「길눈아는 거의 못 알아듣는 것 같다」) 「길눈아」를 말 맨 앞이 아니어도 받음 — 막 들린 끝 여덟 글자 안에서
@@ -928,6 +933,7 @@ final class MalDeutgi: NSObject {
     /// 부름을 알아들음 — 무엇으로 불렀는지(hai·gilnuna·gilnun) 남김. 버린 부름 뒤 8초 안이면 「다시 부름」(놓친 부름)으로도 남김
     private func bureumBadeum(_ kind: String) {
         if MalDeutgi.nokeumJung { return }   // 2.515.0 빌드 5 부름말 녹음 중에는 부르지 않음
+        SoriEngine.shared.sumKkeutnaem()      // 2.516.3 숨 죽이던 말은 이어 가지 않음
         swimSigye?.invalidate(); swimSigye = nil
         var g: [String: Any] = ["mal": kind]
         // 2.515.0 빌드 5 (261222-I141, 이사장님 「메타보다 더 빠르게 0.1초로」) 말소리가 마지막으로 들린 때부터 알아들은 때까지(밀리초)

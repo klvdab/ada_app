@@ -589,6 +589,39 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.daehwaMalBatadugi() }   // 2.30.0
     }
 
+    // MARK: 2.516.3 (261225, 이사장님 11시 39분 「나머지도 채워서」) 말하는 중에 부르시면 잠깐 숨 죽이기
+    //   길눈이 말하는 소리가 마이크에 섞이면 「하이 길눈」이 묻혀 늦거나 놓쳤음 — 부름 앞소리가 들리면 하던 말을 바로 멈춰(잠시 쉼) 귀를 비우고,
+    //   부름이 맞으면 그대로 끝내고, 아니면 1.5초 뒤 하던 말을 이어 감
+    private var sumJugim = 0
+    private(set) var sumJugineunJung = false
+    func jamkkanSumJugigi(_ cho: Double = 1.5) {
+        guard synth.isSpeaking || msJung else { return }
+        sumJugim += 1; let n = sumJugim
+        if synth.isSpeaking && !synth.isPaused { synth.pauseSpeaking(at: .immediate) }
+        if msJung, let p = msPlayer, p.isPlaying { p.pause() }
+        sumJugineunJung = true
+        Girok.shared.namgi("sum_jugim", ["cho": cho])
+        DispatchQueue.main.asyncAfter(deadline: .now() + cho) { [weak self] in
+            guard let self, n == self.sumJugim, self.sumJugineunJung else { return }
+            self.sumPulgi()
+        }
+    }
+    /// 부름이 아니었음 — 하던 말을 이어 감
+    func sumPulgi() {
+        guard sumJugineunJung else { return }
+        sumJugineunJung = false
+        if synth.isPaused { synth.continueSpeaking() }
+        if msJung, let p = msPlayer, !p.isPlaying { p.play() }
+    }
+    /// 부름이 맞음 — 쉬던 말은 이어 가지 않음(뒤의 모두 멈춤이 정리)
+    func sumKkeutnaem() {
+        let jung = sumJugineunJung
+        sumJugineunJung = false; sumJugim += 1
+        guard jung else { return }
+        if synth.isPaused { synth.stopSpeaking(at: .immediate) }        // 멈춰 둔 말이 남아 다음 말을 막지 않게
+        if msJung, let p = msPlayer, !p.isPlaying { msBeon += 1; p.stop(); msPlayer = nil; msJung = false }
+    }
+
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         if synthesizer === synth { DispatchQueue.main.async { self.synthDaegi = false } }   // 2.504.0 (261213-I118)
     }
