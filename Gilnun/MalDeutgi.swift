@@ -837,6 +837,23 @@ final class MalDeutgi: NSObject {
                     }
                 }
             }
+            // 2.516.3 (261225, 이사장님 11시 16분 「하이 길눈을 불렀을 때 대답이 몹시 늦다」·11시 29분 「그래」)
+            //   「하이기」·「하이길」 같은 부름 앞소리가 말머리에 들리고 0.5초 동안 말이 더 붙지 않으면, 받아쓰기가 말을 끝맺기(1~2초)를 기다리지 않고 바로 부름으로 받음.
+            //   12-25 아침 기록: 「하이기」·「하이기이사…」로만 들려 놓친 일, 말끝을 기다리느라 늦은 일
+            if kind == nil, !jegaMalham, !final {
+                let z = MalSajeon.ttuk(sae != nil ? saeModu : (ls.first ?? ""))
+                let m = u.isEmpty ? z : u
+                let apSori = ["하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누"].contains(where: { m.hasSuffix($0) }) && m.count <= 6
+                if apSori {
+                    swimSigye?.invalidate()
+                    let f0 = meoriJigeum
+                    let jong = "hai_apsori"
+                    swimSigye = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+                        guard let s = self, b0 == s.beon, s.bangsik == .bureum, s.meoriJigeum == f0 else { return }
+                        s.bureumBadeum(jong)
+                    }
+                }
+            }
             if !jegaMalham, kind == nil { beorimGirok(u); geunjeopGirok(sae != nil ? saeModu : (ls.first ?? "")) }
             if !jegaMalham, let kind = kind {
                 bureumBadeum(kind)

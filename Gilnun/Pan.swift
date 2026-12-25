@@ -13,12 +13,15 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
-    static let bild = "261225-I152"
+    static let bild = "261225-I153"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.516.3", bild: "261225-I153", nal: "2026-12-25", naeyong: [
+            "하이 길눈 대답을 빠르게 — 「하이기」·「하이길」 같은 앞소리만 들려도 0.5초 뒤 바로 부름으로 받음, 말끝을 기다리지 않음(이사장님 12-25 11시 29분)",
+        ]),
         Gochim(pan: "2.516.2", bild: "261225-I152", nal: "2026-12-25", naeyong: [
             "큰 눈이 조용해지지 않게 — 재민이 빈 대답이나 칸이 깨진 대답을 보내면 받지 않고 곧바로 사진 방식으로 다시 물음(이사장님 12-25 2시 4분 승인)",
             "빈 대답이 두 번 이어지면 그 통로를 버리고 새로 엶, 그동안은 사진 방식",
