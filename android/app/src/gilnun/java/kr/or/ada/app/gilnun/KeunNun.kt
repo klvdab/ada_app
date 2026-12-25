@@ -185,3 +185,42 @@ object KeunNun : KameraNunBupum {
         return x.intersect(y).size.toDouble() / minOf(x.size, y.size)
     }
 }
+
+/** 2.516.4 과제 10(아이폰 JodoAllim 과 같은 말) — 카메라 눈을 뜨면 첫 장들로 밝기 상태와 시각을 한 번 알림. 「캄캄합니다. 오후 9시 10분입니다.」 */
+object JodoAllim : KameraNunBupum {
+    override val ireum = "켤 때 밝기"
+    @Volatile override var kyeojim = false
+        private set
+    private val main = Handler(Looper.getMainLooper())
+    private val momjip = ArrayList<Double>()
+    fun sangtae(b: Double) = when { b < -2.5 -> "캄캄합니다"; b < 0.5 -> "어둡습니다"; b < 7.5 -> "밝습니다"; else -> "아주 밝습니다" }
+    fun ttaeMal(): String {
+        val c = java.util.Calendar.getInstance()
+        val h = c.get(java.util.Calendar.HOUR_OF_DAY); val m = c.get(java.util.Calendar.MINUTE)
+        val h12 = if (h % 12 == 0) 12 else h % 12
+        return (if (h < 12) "오전 " else "오후 ") + "${h12}시" + (if (m > 0) " ${m}분" else "") + "입니다."
+    }
+    fun sijak() {
+        if (kyeojim) return
+        kyeojim = true
+        synchronized(momjip) { momjip.clear() }
+        BogiNun.ilkkunNeoki(this, 300L) { j ->
+            try {
+                val b = try { BitAlgi.jangmyeonBalgi(j) } catch (e: Exception) { null }
+                if (b != null) {
+                    val l = synchronized(momjip) { momjip.add(b); momjip.toList() }
+                    if (l.size >= 3) {
+                        val gap = (l[l.size - 1] + l[l.size - 2]) / 2
+                        main.post { if (kyeojim) { kkeugi(false); Sori.mal(sangtae(gap) + ". " + ttaeMal(), MalGeup.JEONGBO); Girok.namgi("jodo", mapOf("balgi_gap" to Math.round(gap * 10) / 10.0)) } }
+                    }
+                }
+            } finally { j.kkeut() }
+        }
+        main.postDelayed({ if (kyeojim) kkeugi(false) }, 15000)
+    }
+    override fun kkeugi(malHagi: Boolean) {
+        if (!kyeojim) return
+        kyeojim = false
+        BogiNun.ilkkunPpaegi(this)
+    }
+}

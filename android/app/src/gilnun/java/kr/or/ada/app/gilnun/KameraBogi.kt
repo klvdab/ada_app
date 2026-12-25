@@ -281,6 +281,7 @@ object BogiNun : KameraNunBupum {
                     Girok.namgi("kameranun", mapOf("kyeogi" to true, "gwansim" to gwansim.name.lowercase(), "chaek" to chaek))
                     main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
                     KeunNun.sijak()   // 2.516.4 과제 27 큰 눈(장면 해설)도 함께
+                    JodoAllim.sijak()   // 2.516.4 과제 10 밝기 상태와 시각 한 번
                     if (JeoncheIlgi.yeyak) { bolSu = 1; JeoncheIlgi.sijak() } else if (GongganBogi.yeyak) { bolSu = 1; GongganBogi.sijak() }
                     byeonhwa?.invoke()
                 }
@@ -295,7 +296,7 @@ object BogiNun : KameraNunBupum {
         if (!kyeojim) return
         if (Kamera.neolbi == Kamera.Neolbi.MEOLLI) Kamera.neolbiBakkugi(Kamera.Neolbi.BOTONG, false)   // 멀리 보기는 다음에 켤 때 남기지 않음
         yeoneunJung = true
-        for (b in listOf<KameraNunBupum>(GeulIlgi, SaramGamji, SangpumIlgi, JipyeSaek, Hanmadi, KeunNun)) b.kkeugi(false)
+        for (b in listOf<KameraNunBupum>(GeulIlgi, SaramGamji, SangpumIlgi, JipyeSaek, Hanmadi, KeunNun, JodoAllim)) b.kkeugi(false)
         yeoneunJung = false
         synchronized(jamulsoe) { ilkkun.clear(); hanJang = null }
         kyeojim = false
