@@ -235,7 +235,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
                 ireum = ""
                 tel = ""
                 Jiin.gidarimKyeogi()
-                allim = "${s.name} 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 보아드림 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
+                allim = "${s.name} 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 보아드림 받기(앱에 따라 영상통화 받기), 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
             } else allim = k
             Sori.mal(allim)
             if (t.wiHwamyeon === this) t.dasiGeurigi()

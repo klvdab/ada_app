@@ -190,7 +190,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
                 if !who.isEmpty { self.gajok = Array(NSOrderedSet(array: who)) as? [String] ?? who; self.d.set(self.gajok, forKey: "jb.gajok") }
                 if gi == 0 || Date().timeIntervalSince1970 - self.d.double(forKey: "jb.gajokGidarim") > 259_200 { self.gajokGidarimNoki(false) }
                 if !sae.isEmpty {
-                    self.gajokDoem = sae.map { $0 + " 님" }.joined(separator: ", ") + "과 연결되었습니다. 영상통화를 요청하시면 이 폰이 전화처럼 울립니다."
+                    self.gajokDoem = sae.map { $0 + " 님" }.joined(separator: ", ") + "과 연결되었습니다. 보아드림 서비스를 요청하시면 이 폰이 전화처럼 울립니다."
                     SoriEngine.shared.mal(self.gajokDoem)
                     Girok.shared.namgi("jabong_gajok_doem", [:])
                     Task { await self.daegiAllim(on: self.kyeojim) }
@@ -225,7 +225,7 @@ final class JabongDaegi: NSObject, ObservableObject, PKPushRegistryDelegate, CXP
         q["surye"] = surye; q["tel"] = tel
         let dt: Data
         do { dt = try await Tongsin.shared.getSae(REL, q) } catch {
-            return [(error as? URLError)?.code == .badServerResponse ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." : "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."]
+            return [(error as? URLError)?.code == .badServerResponse ? "보아드림 서비스를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." : "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."]
         }
         guard let j = try? JSONSerialization.jsonObject(with: dt) as? [String: Any], (j["ok"] as? Bool) == true, let ye = j["yeok"] as? [String: Bool] else { return ["저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."] }
         await MainActor.run {
@@ -621,8 +621,8 @@ struct JbHamkkeView: View {
                 if !g.gajokDoem.isEmpty { Text(g.gajokDoem).font(.title3) }
                 else if g.gajokGidarim { Text("길손님의 확인을 기다리고 있습니다. 길손님이 길눈에서 예를 누르시면 연결됩니다.").font(.title3) }
                 if cheoeum {
-                    Text("시각장애인 길손님의 영상통화를 받으시겠습니까?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text("받으실 것을 체크해 주십시오. 나중에 그리기 탭의 영상통화 받기에서 언제든 바꾸실 수 있습니다.").font(.title3)
+                    Text("시각장애인 길손님의 보아드림 서비스를 받으시겠습니까?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("받으실 것을 체크해 주십시오. 나중에 그리기 탭의 보아드림 받기에서 언제든 바꾸실 수 있습니다.").font(.title3)
                 } else {
                     Text(jigeumMal).font(.title3)
                     if !g.kyeojim && !g.geobu && (g.yGajok || g.yHaebong || g.yHaeseolsa) {
@@ -642,7 +642,7 @@ struct JbHamkkeView: View {
                     }
                 }
                 if !cheoeum && (g.yHaebong || g.yHaeseolsa) {
-                    Button("내 영상통화 봉사 실적 듣기") {
+                    Button("내 보아드림 서비스 봉사 실적 듣기") {
                         hal = true
                         Task { let m = await g.naeSiljeok(); await MainActor.run { hal = false; allyeo(m) } }
                     }.buttonStyle(KeunDanchu()).disabled(hal)
@@ -686,7 +686,7 @@ struct JbHamkkeView: View {
             }
             .padding()
         }
-        .sokHwamyeon(cheoeum ? "영상통화 허락" : "영상통화 받기")
+        .sokHwamyeon(cheoeum ? "보아드림 서비스 허락" : "보아드림 받기")
         .onAppear { if !bulreotda { bulreogi() } }
         .onDisappear {
             // 저장하지 않고 나가시면 저절로 저장 — 확인 번호가 새로 필요한 역할은 빼고
@@ -694,7 +694,7 @@ struct JbHamkkeView: View {
             let a = (gajok, haebong, haeseolsa, byeol, surye, tel, yoil, si, kkeut)
             Task {
                 let m = await g.jeojang(gajok: a.0, haebong: a.1, haeseolsa: a.2, byeol: a.3, surye: a.4, tel: a.5, yoil: a.6, si: a.7, kkeut: a.8)
-                await MainActor.run { SoriEngine.shared.mal(m.isEmpty ? "영상통화 받기에서 바꾸신 것을 저장했습니다." : m.joined(separator: " ")) }
+                await MainActor.run { SoriEngine.shared.mal(m.isEmpty ? "보아드림 받기에서 바꾸신 것을 저장했습니다." : m.joined(separator: " ")) }
             }
         }
     }
