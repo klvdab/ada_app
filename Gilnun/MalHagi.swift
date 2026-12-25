@@ -3074,6 +3074,9 @@ final class MalHagi: ObservableObject {
         let (q0, gagiMal, roTtem) = sajeon.mokjeokMal(tMok)
         let tg = talgeotChatgi(alts)
         var q = MalHagi.talgeotTteokgi(q0)
+        // 2.516.4 과제 13·14 「고속도로로」「올림픽대로 타고」「○○ 거쳐서」「다니던 길로」는 곳 이름이 아니라 길 고르기 — 떼어 차 길에 넘김
+        let (q3, gy) = MalHagi.gilGoreumTteokgi(q)
+        if gy != nil { q = q3; ChaMat.gilGoreum = gy; ChaMat.gilGoreumTtae = Date(); Girok.shared.namgi("gil_goreum", ["mal": gy!.mal, "q": String(q.prefix(20))]) }
         // "서울역까지 버스로 가자"처럼 한 번 더 뗌(두 자 넘는 것만)
         let (q2, g2, _) = sajeon.mokjeokMal(q)
         if g2 && MalSajeon.ttuk(q2).count >= 2 { q = q2 }
@@ -3164,6 +3167,17 @@ final class MalHagi: ObservableObject {
                 huboAnnae(dap, hwagin: hwagin)
                 return
             }
+        }
+        // 2.516.4 과제 12 — 조금 다르게 말씀하셔도 즐겨찾기·다녀온 곳에서 찾아 「○○ 말씀이십니까」로 여쭘
+        if MalSajeon.ttuk(q).count >= 2, !biseutanMak.contains(MalSajeon.ttuk(q)), let (bj, jg) = Jeulgyeo.shared.biseutan(q) {
+            Girok.shared.namgi("biseutan_got", ["mal": String(q.prefix(16)), "got": String(bj.ireum.prefix(16)), "jeulgyeo": jg])
+            hubo = [bj]
+            huboMal = ""; huboSedae &+= 1
+            huboI = 0
+            huboTalgeot = taltgeot
+            biseutanQ = q; biseutanSedae = huboSedae
+            huboAnnae(dap, hwagin: true)
+            return
         }
         // 2.503.0 (261209, 이사장님 승인 「1」) 한 글자 말(「너」, 「넵」)은 곳 이름으로 찾지 않고 다시 여쭘 — 즐겨찾기(「집」)는 위에서 이미 봄
         //   (12-09 진주에서 「너」를 찾아 「너랑한컷」으로 여정을 시작한 일)
@@ -4463,10 +4477,20 @@ final class MalHagi: ObservableObject {
         gagi(h, huboTalgeot, dap, apMal: m + " 여기로 안내합니다." + dareun + " ")
     }
 
+    private var biseutanQ = ""            // 2.516.4 과제 12 즐겨찾기·다녀온 곳에서 비슷하게 찾은 말
+    private var biseutanMak: Set<String> = []
+    private var biseutanSedae = -1
     private func daeumHubo(_ dap: @escaping (String, Bool) -> Void) {
         huboI += 1
         if huboI < hubo.count {
             huboAnnae(dap, hwagin: huboHwagin)
+        } else if !biseutanQ.isEmpty && biseutanSedae == huboSedae {
+            // 비슷한 곳이 아니라고 하시면 말씀하신 이름 그대로 새로 찾음
+            let q = biseutanQ; biseutanQ = ""
+            biseutanMak.insert(MalSajeon.ttuk(q))
+            Girok.shared.namgi("biseutan_ani", ["mal": String(q.prefix(16))])
+            mureum = .mokjeok; mureumTtae = Date()
+            cheoriSok([q + "로 가자"], dap)
         } else {
             mureum = .mokjeok
             mureumTtae = Date()
@@ -5636,6 +5660,28 @@ final class MalHagi: ObservableObject {
     private static let talgeotMal: Set<String> = ["걸어서", "걸어", "도보로", "도보", "차로", "차", "택시로", "택시", "콜택시로",
                                                   "지하철로", "지하철", "전철로", "전철", "버스로", "버스", "타고", "차타고", "대중교통으로"]
 
+    /// 2.516.4 과제 13·14 — 말 속의 길 고르기를 떼어 냄. 돌려주는 것: (남은 말, 길 고르기)
+    static func gilGoreumTteokgi(_ q: String) -> (String, ChaMat.GilGoreum?) {
+        var n = q
+        var g: ChaMat.GilGoreum? = nil
+        // 다니던 길
+        if let r = n.range(of: #"((늘|항상|맨날|자주)\s*(다니던|가던|다니는|가는)|다니던|늘\s*가던|다니는)\s*길(로|으로)"#, options: .regularExpression) {
+            n.removeSubrange(r); g = ChaMat.GilGoreum(mal: "다니던 길", gyeongyu: nil, danidun: true)
+        }
+        // ○○ 거쳐서 / 지나서 / 경유해서 / 들러서
+        if let r = n.range(of: #"([가-힣0-9A-Za-z ]{2,20}?)\s*(을|를)?\s*(거쳐서|거쳐|지나서|지나|경유해서|경유하여|경유|들러서|들렀다가)\s*"#, options: .regularExpression) {
+            let jm = String(n[r]).replacingOccurrences(of: #"\s*(을|를)?\s*(거쳐서|거쳐|지나서|지나|경유해서|경유하여|경유|들러서|들렀다가)\s*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            if jm.count >= 2 { n.removeSubrange(r); g = ChaMat.GilGoreum(mal: jm + " 거쳐서", gyeongyu: jm, danidun: false) }
+        }
+        // 고속도로로 / 올림픽대로 타고 / 국도로
+        if let r = n.range(of: #"([가-힣]{0,8}(고속도로|대로|국도|순환로|강변북로|고가도로|자동차전용도로|간선도로))\s*(로|으로|를\s*타고|을\s*타고|타고)\s*"#, options: .regularExpression) {
+            let dr = String(n[r]).replacingOccurrences(of: #"\s*(로|으로|를\s*타고|을\s*타고|타고)\s*$"#, with: "", options: .regularExpression)
+            n.removeSubrange(r)
+            if g == nil { g = ChaMat.GilGoreum(mal: dr + "로", gyeongyu: dr.hasSuffix("국도") || dr == "고속도로" ? nil : dr, danidun: false, doro: dr) }
+        }
+        n = n.replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces)
+        return (g == nil ? q : n, g)
+    }
     static func talgeotTteokgi(_ q: String) -> String {
         q.split(separator: " ").map(String.init)
             .filter { !talgeotMal.contains(MalSajeon.ttuk($0)) }

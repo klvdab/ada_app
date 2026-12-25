@@ -198,6 +198,7 @@ final class YeojeongEngine: ObservableObject {
     }
 
     func jeonghagi(_ m: Mokjeok) {
+        Jeulgyeo.shared.gatdeonGot(Jangso(ireum: m.ireum, juso: m.juso, lat: m.lat, lon: m.lon))   // 2.516.4 과제 12 다녀온 곳 목록
         gieok()
         // 2.64.0 (261011-I18, 이사장님 승인 2026-10-11 「1」) 기차 안에서 목적지를 바꾸셔도 기차 지킴은 그대로
         let jikimIeum: Talgeot? = jigeum?.danggye == .taneunJung ? jigeum?.jikim : nil

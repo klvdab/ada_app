@@ -11,6 +11,15 @@ import Foundation
 final class ChaMat {
     static let shared = ChaMat()
 
+    // 2.516.4 과제 13·14(이사장님 12-25 「익숙한 길이나 다니던 길로 가자고 말로 고를 수 있게」) — 말로 고른 길
+    struct GilGoreum { var mal: String; var gyeongyu: String?; var danidun: Bool; var doro: String? = nil }
+    static var gilGoreum: GilGoreum?
+    static var gilGoreumTtae = Date.distantPast
+    private var gyeongyu: (Double, Double)?      // 거쳐 갈 자리(지나면 nil)
+    private var gyeongyuIreum = ""
+    private var jinanJari: [(Double, Double)] = []   // 다니던 길로 담을, 지나온 자리
+    private func danidunKi(_ la: Double, _ lo: Double) -> String { String(format: "gn.danidun.%.3f,%.3f", la, lo) }
+
     private struct Gil {
         let pts: [(Double, Double)]
         let gil: [String]
@@ -61,12 +70,53 @@ final class ChaMat {
 
     func sijak(_ lat: Double, _ lon: Double, _ ir: String) {
         mokLat = lat; mokLon = lon; mokIreum = ir; itda = true; sijakTtae = Date()
+        gyeongyu = nil; gyeongyuIreum = ""; jinanJari = []
+        if let g = ChaMat.gilGoreum, Date().timeIntervalSince(ChaMat.gilGoreumTtae) < 600 {
+            ChaMat.gilGoreum = nil
+            if g.danidun {
+                let d = UserDefaults.standard.array(forKey: danidunKi(lat, lon)) as? [Double]
+                if let d, d.count == 2 { gyeongyu = (d[0], d[1]); gyeongyuIreum = "다니던 길" }
+                Girok.shared.namgi("gil_goreum_cha", ["mal": g.mal, "itda": d != nil])
+                SoriEngine.shared.kkokMal(d != nil ? "지난번 다니시던 길로 안내합니다." : "아직 이곳으로 다니신 길이 없어 보통 길로 안내합니다. 이번에 가신 길을 다니던 길로 담아 두겠습니다.", .jeongbo)
+            } else if let nm = g.gyeongyu {
+                Task {
+                    let w = await MainActor.run { WichiEngine.shared.jigeum }
+                    let l = await Chatgi.jangso(nm) ?? []
+                    // 지금 자리와 목적지 사이에 있는 것(두 거리 합이 가장 짧은 것)
+                    let j = l.prefix(8).min { a, b in
+                        let fa = (w.map { WichiEngine.geori($0.lat, $0.lon, a.lat, a.lon) } ?? 0) + WichiEngine.geori(a.lat, a.lon, lat, lon)
+                        let fb = (w.map { WichiEngine.geori($0.lat, $0.lon, b.lat, b.lon) } ?? 0) + WichiEngine.geori(b.lat, b.lon, lat, lon)
+                        return fa < fb }
+                    await MainActor.run {
+                        guard self.itda, self.gatEun(lat, lon) else { return }
+                        Girok.shared.namgi("gil_goreum_cha", ["mal": g.mal, "itda": j != nil])
+                        if let j {
+                            self.gyeongyu = (j.lat, j.lon); self.gyeongyuIreum = nm
+                            self.gil = nil; self.bulTime = .distantPast
+                            SoriEngine.shared.kkokMal("\(nm)\(MalHagi.eul(nm)) 거쳐 가는 길로 안내합니다.", .jeongbo)
+                        } else {
+                            SoriEngine.shared.kkokMal("\(nm)\(MalHagi.eul(nm)) 찾지 못해 보통 길로 안내합니다.", .jeongbo)
+                        }
+                    }
+                }
+            } else if let dr = g.doro {
+                Girok.shared.namgi("gil_goreum_cha", ["mal": g.mal, "itda": true])
+                SoriEngine.shared.kkokMal("가장 빠른 길로 안내합니다. 먼 길은 대개 \(dr)\(MalHagi.eul(dr)) 탑니다. 꼭 지날 곳이 있으시면 ○○ 거쳐서라고 말씀해 주십시오.", .jeongbo)
+            }
+        }
         gil = nil; bulTime = .distantPast; bulMal = .distantPast; bulSijak = nil; hacha500 = false; hacha100 = false; hacha30 = false
         gdMal = [:]; meolSijak = nil; seoSijak = nil; batneunJung = false
         deulGil = []; gilNam = nil; ihalNam = nil; dolMal = nil
     }
 
-    func kkeut() { itda = false; gil = nil; chaBang = -1 }
+    func kkeut() {
+        // 다니던 길로 담기 — 2킬로미터 넘게 간 길의 한가운데 자리
+        if itda, jinanJari.count >= 4, let a = jinanJari.first, let b = jinanJari.last, WichiEngine.geori(a.0, a.1, b.0, b.1) > 2000 {
+            let m = jinanJari[jinanJari.count / 2]
+            UserDefaults.standard.set([m.0, m.1], forKey: danidunKi(mokLat, mokLon))
+        }
+        itda = false; gil = nil; chaBang = -1; gyeongyu = nil; jinanJari = []
+    }
 
     // MARK: 말 거리
     private func dist(_ a1: Double, _ o1: Double, _ a2: Double, _ o2: Double) -> Double { WichiEngine.geori(a1, o1, a2, o2) }
@@ -144,8 +194,11 @@ final class ChaMat {
         if t.timeIntervalSince(bulTime) < 45 && !saero { return }
         bulTime = t
         batneunJung = true
-        let q = ["la1": String(format: "%.5f", la), "lo1": String(format: "%.5f", lo),
+        jinanJari.append((la, lo)); if jinanJari.count > 400 { jinanJari.removeFirst() }
+        if let g = gyeongyu, WichiEngine.geori(la, lo, g.0, g.1) < 400 { gyeongyu = nil; Girok.shared.namgi("gyeongyu_jinam", ["ir": gyeongyuIreum]) }
+        var q = ["la1": String(format: "%.5f", la), "lo1": String(format: "%.5f", lo),
                  "la2": String(format: "%.5f", mokLat), "lo2": String(format: "%.5f", mokLon)]
+        if let g = gyeongyu { q["la3"] = String(format: "%.5f", g.0); q["lo3"] = String(format: "%.5f", g.1) }
         let m0 = (mokLat, mokLon)
         Task {
             var o: [String: Any]?
