@@ -293,6 +293,9 @@ internal object ChaBureugi {
         main.postDelayed({ g() }, (2000 + t.length * 200L).coerceAtMost(40_000L))
     }
 
+    /** 2.516.4 과제 11(이사장님 12-25, 아이폰과 같음) 비상 — 119를 차 부르기를 거치지 않고 바로 겁니다 */
+    fun bisangGeolgi() { Girok.namgi("bisang_georeum"); jeonhwaGeolgi("119") }
+
     @android.annotation.SuppressLint("MissingPermission")
     private fun jeonhwaGeolgi(beonho: String) {
         val a = hwalseong?.get()?.takeIf { !it.isFinishing }

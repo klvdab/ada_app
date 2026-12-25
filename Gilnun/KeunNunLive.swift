@@ -120,14 +120,14 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     static func yeokgi(_ k: [String: Any], jong: String) -> (mal: [String], apSu: Int) {
         if k["geudaero"] as? Bool == true { return (["그대로입니다."], 1) }
         var mal: [String] = []
-        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if !m.isEmpty { mal.append(m) } }
-        if let c = k["cheot"] as? String { let m = dadeum(c); if !m.isEmpty { mal.append(m) } }
+        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if haeseolInga(m) { mal.append(m) } }
+        if let c = k["cheot"] as? String { let m = dadeum(c); if haeseolInga(m) { mal.append(m) } }
         let apSu = mal.count
         var sg: [(Int, Int, String)] = []
         for (i, x) in (k["sigye"] as? [[String: Any]] ?? []).enumerated() {
             let si = (x["si"] as? Int) ?? Int((x["si"] as? Double) ?? 0)
             var m = dadeum(x["mal"] as? String ?? "")
-            guard !m.isEmpty, (1...12).contains(si) else { continue }
+            guard haeseolInga(m), (1...12).contains(si) else { continue }
             if m.range(of: #"^\d{1,2}시 방향"#, options: .regularExpression) == nil { m = "\(si)시 방향에 " + m }
             sg.append((si % 12, i, m))
         }
@@ -148,10 +148,21 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         if let w = g.range(of: #""wiheom"\s*:\s*\[[^\]]*\]"#, options: .regularExpression),
            let a = g[w].firstIndex(of: "["), let d = String(g[w][a...]).data(using: .utf8),
            let l = try? JSONSerialization.jsonObject(with: d) as? [String] {
-            mal += l.map { dadeum($0) }.filter { !$0.isEmpty }
+            mal += l.map { dadeum($0) }.filter { haeseolInga($0) }
         }
-        let cm = dadeum(cheot); if !cm.isEmpty { mal.append(cm) }
+        let cm = dadeum(cheot); if haeseolInga(cm) { mal.append(cm) }
         return mal.isEmpty ? nil : mal.joined(separator: " ")
+    }
+
+    /// 2.516.4 과제 1(이사장님 12-25 「false.」를 27번 읽어 드린 일) — 우리말 해설 문장인가: 한글 네 자 넘고 칸 이름·참거짓 낱말 조각이 아닐 것
+    static func haeseolInga(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t == "그대로입니다." { return true }
+        let jogak = ["true", "false", "null", "cheot", "sigye", "wiheom", "geudaero", "{", "}", "[", "]", "\""]
+        var u = t
+        for j in jogak { u = u.replacingOccurrences(of: j, with: "", options: .caseInsensitive) }
+        let hangeul = u.unicodeScalars.filter { (0xAC00...0xD7A3).contains($0.value) }.count
+        return hangeul >= 4
     }
 
     /// 16대 원칙 마지막 거름 — 시각 전제 말을 상태 서술로(서버 거름과 같음)

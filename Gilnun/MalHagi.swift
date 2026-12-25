@@ -2848,6 +2848,17 @@ final class MalHagi: ObservableObject {
         }
 
         // 5. 영상통화 — 가장 급한 일
+        // 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 길눈이 아무것도 하지 않던 일) — 비상·위급·응급·위험해·살려 줘는 곧바로 119 걸지 여쭘
+        if MalHagi.bisangMal(z) {
+            hwaginBiugi()
+            kolDaegi = KolBeonho(ireum: "119", jeonhwa: "119", bigo: "bisang")
+            mureum = .kolHwagin
+            mureumTtae = Date()
+            Girok.shared.namgi("bisang_mureum", ["mal": String(t.prefix(20))])
+            let gos = AnnaeEngine.shared.majimakGil.isEmpty ? "" : " 지금 계신 곳은 \(AnnaeEngine.shared.majimakGil) 근처입니다."
+            dap("119에 전화할까요? 네라고 하시면 바로 겁니다.\(gos) 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+            return
+        }
         if sajeon.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("영상통화") {
             if gingeupJikjeop(z, t, dap) { return }
             gingeup(t, dap)
@@ -5140,7 +5151,21 @@ final class MalHagi: ObservableObject {
     }
 
     /// 2.39.0 고른 콜에 바로 걸기(지역 이름을 함께 알려 드림)
+    /// 2.516.4 과제 11 — 비상을 알리는 말인가(비상구·비상계단·비상등처럼 곳 이름은 뺌)
+    static func bisangMal(_ z: String) -> Bool {
+        let gos = ["비상구", "비상계단", "비상등", "비상벨어디", "비상문", "비상깜빡이", "비상금"]
+        if gos.contains(where: { z.contains($0) }) { return false }
+        return ["비상", "위급", "응급", "위험해", "살려줘", "살려주세요", "사람살려", "다쳤어", "쓰러졌"].contains(where: { z.contains($0) })
+    }
+
     private func kolGeolgiK(_ k: KolBeonho, _ dap: @escaping (String, Bool) -> Void) {
+        // 2.516.4 과제 11 — 119는 차 부르기를 거치지 않고 바로 겁니다. 아이폰은 앱이 거는 전화에 확인 단추를 꼭 띄우므로 그 단추를 안내
+        if k.bigo == "bisang" {
+            Girok.shared.namgi("bisang_georeum", [:])
+            dap("119에 겁니다. 화면에 통화 확인이 뜨면 화면 아래쪽 통화 단추를 두 번 누르십시오.", false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { if let u = URL(string: "tel://119") { UIApplication.shared.open(u) } }
+            return
+        }
         // 2.502.0 (261206) 역무원·공항·터미널 번호는 차 부르기 기록에 넣지 않고 따로 겁니다
         if YeokJeonhwa.geolgiInga(k) { YeokJeonhwa.shared.geolgi(k, dap: dap); return }
         Girok.shared.namgi("malhagi_kol_georeum", ["ireum": k.ireum])

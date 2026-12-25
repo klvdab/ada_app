@@ -284,7 +284,7 @@ final class KeunNun {
                 let y = KeunNunLive.yeokgi(k, jong: jong)
                 kan = true; mal = y.mal.joined(separator: " ")
                 nameoji = ap.isEmpty ? mal : y.mal.dropFirst(y.apSu).joined(separator: " ")
-            } else { mal = KeunNunLive.dadeum(mal); nameoji = ap.isEmpty ? mal : "" }
+            } else { mal = KeunNunLive.dadeum(mal); if !KeunNunLive.haeseolInga(mal) { mal = "" }; nameoji = ap.isEmpty ? mal : "" }
         }
         let why = o["why"] as? String ?? (o.isEmpty ? "tongsin" : "")
         let wc = ok ? wonchikJeomgeom(mal, kan: kan) : []
@@ -305,6 +305,7 @@ final class KeunNun {
             }
             return
         }
+        if !mal.isEmpty && !KeunNunLive.haeseolInga(mal) { Girok.shared.namgi("keunnun_dasi", ["why": "jogak", "geul": String(mal.prefix(40))]); mal = "" }   // 2.516.4 과제 1 사진 방식에서도
         majimakMal = mal; majimakT = Date()
         if mal.isEmpty {                                            // 2.516.2 빈 대답은 해설로 치지 않고 다시 물음
             jul.async {

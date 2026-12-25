@@ -1950,6 +1950,11 @@ object MalHagi {
                 if (ani || z.contains("다른곳") || z.contains("다른데")) { dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
             }
         }
+        // 1-2-3b. 2.516.4 과제 11 「119에 전화할까요?」의 대답 — 네면 바로 겁니다(2분 동안)
+        if (now - bisangDaegi < 120000 && z.length <= 12) {
+            if (ye && !ani) { bisangDaegi = 0L; dap("119에 겁니다.", false); ChaBureugi.bisangGeolgi(); return }
+            if (ani) { bisangDaegi = 0L; dap("알겠습니다. 걸지 않겠습니다.", false); return }
+        }
         // 1-2-4. 2.31.0 「○○에 전화할까요?」의 대답 — 네일 때만 겁니다
         val kd = kolDaegi
         if (kd != null) {
@@ -2165,6 +2170,13 @@ object MalHagi {
                 gingeup(t, dap)
                 return
             }
+        }
+        // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘
+        if (bisangMal(z)) {
+            bisangDaegi = now
+            Girok.namgi("bisang_mureum", mapOf("mal" to t.take(20)))
+            dap("119에 전화할까요? 네라고 하시면 바로 겁니다. 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+            return
         }
         // 5. 2.6.0 긴급통화 — 가장 급한 일(아이폰과 같은 말)
         if (s.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화")) {
@@ -4058,6 +4070,13 @@ object MalHagi {
 
     /** 2.31.0 부르는 말인가 — 전화·불러·걸어·연결·호출·콜 해 */
     /** 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음) 「○○에 전화할까요?」를 여쭌 때만 — 말끝이 네·예·응(아니가 없을 때), 다시 거는 말, 「통화」면 네로 받음 */
+    /** 2.516.4 과제 11 — 비상을 알리는 말인가(비상구·비상계단처럼 곳 이름은 뺌) */
+    fun bisangMal(z: String): Boolean {
+        if (listOf("비상구", "비상계단", "비상등", "비상문", "비상깜빡이", "비상금").any { z.contains(it) }) return false
+        return listOf("비상", "위급", "응급", "위험해", "살려줘", "살려주세요", "사람살려", "다쳤어", "쓰러졌").any { z.contains(it) }
+    }
+    private var bisangDaegi = 0L
+
     fun kolHwaginNe(alts: List<String>): Boolean {
         val a = alts.firstOrNull() ?: return false
         val z = MalSajeon.ttuk(a)
