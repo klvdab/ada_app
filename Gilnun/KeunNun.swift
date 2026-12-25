@@ -129,8 +129,9 @@ final class KeunNun {
                 KeunNunLive.shared.heullim(jp); heullinJimun = jm; heullinT = Date(); sal["heullim", default: 0] += 1
             }
         }
-        let gil = NunModeu.shared.gilIdong
-        let gan = gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4)
+        let cha = NunModeu.shared.deuraibing   // 2.516.4 과제 2 드라이빙모드 — 지나가는 것이 바뀔 때만, 간격은 6초
+        let gil = NunModeu.shared.gilIdong || cha
+        let gan = cha ? GineungPan.shared.gapEo("keunnun_gan_cha", 6) : (gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4))
         let yc = yocheong
         let now = Date()
         if gangje {
@@ -151,7 +152,7 @@ final class KeunNun {
             }
         }
         yocheong = nil; dasiSajin = false
-        let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
+        let jong = yc == "jasehi" ? "jasehi" : (cha && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
         if live {
             // 실시간 통로 — 방금 장면을 한 장 더 흘리고 글로 해설을 청함(사진을 올리고 기다리는 시간이 없음)
             if let jp = jpeg(j, gin: 512, jil: 0.5) { KeunNunLive.shared.heullim(jp); heullinT = Date(); heullinJimun = jm }
@@ -252,6 +253,15 @@ final class KeunNun {
 
     // MARK: 대답 — 메인
 
+    private var malhanMal = ""      // 2.516.4 과제 3 마지막으로 읽어 드린 해설
+    private var malhanT = Date.distantPast
+    /// 두 해설의 낱말이 얼마나 같은가(0~1)
+    static func gatgi(_ a: String, _ b: String) -> Double {
+        func nm(_ s: String) -> Set<String> { Set(s.components(separatedBy: CharacterSet(charactersIn: " .,")).filter { $0.count >= 2 }) }
+        let x = nm(a), y = nm(b)
+        guard !x.isEmpty, !y.isEmpty else { return 0 }
+        return Double(x.intersection(y).count) / Double(min(x.count, y.count))
+    }
     private var apHan = ""          // 2.516.1 이번 해설에서 먼저 읽은 앞부분
     private var apHanMs = 0
 
@@ -259,7 +269,7 @@ final class KeunNun {
         guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty else { return }
         apHan = ap; apHanMs = ms
         if ap.hasPrefix("그대로입니다") && jong != "jasehi" { return }
-        if jong == "gil" { SoriEngine.shared.bbareugeHagi(ap) }
+        if jong == "gil" || jong == "cha" { SoriEngine.shared.bbareugeHagi(ap) }
         NunMal.shared.deo(ap, .jangmyeon)
     }
 
@@ -323,7 +333,12 @@ final class KeunNun {
         jul.async { self.ijeonJul = String(jm.prefix(300)) }
         let ilgeul = nameoji.trimmingCharacters(in: .whitespaces)
         guard !ilgeul.isEmpty else { return }
-        if jong == "gil" { SoriEngine.shared.bbareugeHagi(ilgeul) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
+        // 2.516.4 과제 3 — 20초 안에 낱말이 70퍼센트 넘게 같은 해설은 다시 읽지 않음(자세히 봐 줘는 뺌)
+        if jong != "jasehi", Date().timeIntervalSince(malhanT) < 20, KeunNun.gatgi(ilgeul, malhanMal) >= 0.7 {
+            Girok.shared.namgi("keunnun_dasi", ["why": "doepuri", "geul": String(ilgeul.prefix(40))]); return
+        }
+        malhanMal = ilgeul; malhanT = Date()
+        if jong == "gil" || jong == "cha" { SoriEngine.shared.bbareugeHagi(ilgeul) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         NunMal.shared.deo(ilgeul, .jangmyeon)
     }
 

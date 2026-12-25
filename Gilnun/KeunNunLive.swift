@@ -89,7 +89,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
             let cheot = self.cheotTurn; self.cheotTurn = false
             if cheot { t += "이 통로에서 드리는 첫 해설이니, 앞 이야기 없이 처음부터 온전히 해설한다. geudaero는 false로 한다.\n" }
-            if !ijeon.isEmpty && jong == "gabyeoun" && !cheot {
+            if !ijeon.isEmpty && (jong == "gabyeoun" || jong == "cha") && !cheot {
                 t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"
             }
             self.dap = ""; self.dapT = Date(); self.dapKkeut = kk; self.apMal = am; self.apNaeun = false
@@ -131,6 +131,11 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             if m.range(of: #"^\d{1,2}시 방향"#, options: .regularExpression) == nil { m = "\(si)시 방향에 " + m }
             sg.append((si % 12, i, m))
         }
+        // 2.516.4 과제 3 한 해설 안에서 같은 것을 두 번 말하지 않음(「한가운데에 흰색 승용차 … 12시 방향 네 걸음에 흰색 승용차」)
+        func sok(_ m: String) -> String { m.replacingOccurrences(of: #"^\d{1,2}시 방향(에)?\s*([0-9]+|한|두|세|네|다섯)?\s*(걸음)?(에|쯤에)?\s*"#, with: "", options: .regularExpression).replacingOccurrences(of: " ", with: "") }
+        let apSok = mal.map { $0.replacingOccurrences(of: " ", with: "") }
+        var bon = Set<String>()
+        sg = sg.filter { x in let k = sok(x.2); guard k.count >= 3, !bon.contains(k), !apSok.contains(where: { $0.contains(k) }) else { return false }; bon.insert(k); return true }
         sg = Array(sg.prefix(jong == "jasehi" ? 6 : 2))                       // 재민이 고른 중요한 것부터 몇 칸
         sg.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }                  // 말하는 차례는 12시부터 시계 방향
         mal += sg.map { $0.2 }
@@ -168,7 +173,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     /// 16대 원칙 마지막 거름 — 시각 전제 말을 상태 서술로(서버 거름과 같음)
     static func dadeum(_ s: String) -> String {
         var t = s.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "#", with: "")
-        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고"), ("보여요", "있습니다"),
+        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고"), ("보여요", "있습니다"), ("에서 바라보는 ", "의 "), ("에서 바라본 ", "의 "), ("바라보는 ", ""), ("바라본 ", ""), ("바라보며 ", ""), ("바라봅니다", "향합니다"),
                        ("왼쪽 9시 방향", "9시 방향"), ("오른쪽 3시 방향", "3시 방향"), ("왼쪽에", "9시 방향에"), ("오른쪽에", "3시 방향에"), ("왼편에", "9시 방향에"), ("오른편에", "3시 방향에")] {
             t = t.replacingOccurrences(of: a, with: b)
         }

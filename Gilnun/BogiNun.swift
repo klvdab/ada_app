@@ -36,7 +36,7 @@ final class NunMal {
             dolgi(); return
         }
         if jong == .hanmadi && KeunNun.shared.deureoIsseum(t) { return }
-        if NunModeu.shared.gilIdong && (jong == .hanmadi || jong == .saek) { return }   // 빌드 12 길이동모드는 곁가지(물건 이름·색) 없이   // 2.515.0 빌드 11 큰 눈이 방금 말한 물건은 되풀이하지 않음
+        if NunModeu.shared.umjigineunJung && (jong == .hanmadi || jong == .saek) { return }   // 2.516.4 과제 7 보행·드라이빙모드 모두 하늘·땅 같은 넓은 이름 없이. 빌드 12 길이동모드는 곁가지(물건 이름·색) 없이   // 2.515.0 빌드 11 큰 눈이 방금 말한 물건은 되풀이하지 않음
         let h = NunHubo(jong: jong, mal: t, ttae: now)
         if jong == .geul, let k = jigeum, k.jong == .geul, malhaneun, geulBoim(k.mal) {
             // 읽던 글이 아직 앞에 있으면 새로 보인 줄은 그다음에
@@ -85,7 +85,7 @@ final class NunMal {
     private func malgi(_ h: NunHubo) {
         jigeum = h
         malT = Date()
-        if NunModeu.shared.gilIdong { SoriEngine.shared.bbareugeHagi(h.mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
+        if NunModeu.shared.umjigineunJung { SoriEngine.shared.bbareugeHagi(h.mal) }   // 빌드 12 길이동모드는 20퍼센트 빠르게
         SoriEngine.shared.kkokMal(h.mal, h.jong == .wiheom ? .gyeonggo : .annae)
         BogiNun.shared.bangeum(h.mal)
         girok(h)
