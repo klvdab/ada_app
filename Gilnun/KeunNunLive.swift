@@ -88,8 +88,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             // 2.516.1 원칙은 처음 한 번이 아니라 해설을 청할 때마다 다시 짚음(통로에 쌓인 말투에 끌려가지 않게)
             var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
             let cheot = self.cheotTurn; self.cheotTurn = false
+            if KeunNun.bam { t += "지금은 어두운 곳이다(밤눈). 불빛(가로등·간판·차 불빛·신호등 색)과 그 시계 방향, 밝은 길과 어두운 곳, 불빛에 드러난 사람과 차를 먼저 말한다. 어두워 알 수 없는 것은 지어내지 말고 '어두워 알 수 없음'이라고 한다.\n" }
             if cheot { t += "이 통로에서 드리는 첫 해설이니, 앞 이야기 없이 처음부터 온전히 해설한다. geudaero는 false로 한다.\n" }
-            if !ijeon.isEmpty && jong == "gabyeoun" && !cheot {
+            if !ijeon.isEmpty && (jong == "gabyeoun" || jong == "cha") && !cheot {
                 t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"
             }
             self.dap = ""; self.dapT = Date(); self.dapKkeut = kk; self.apMal = am; self.apNaeun = false
@@ -120,17 +121,22 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     static func yeokgi(_ k: [String: Any], jong: String) -> (mal: [String], apSu: Int) {
         if k["geudaero"] as? Bool == true { return (["그대로입니다."], 1) }
         var mal: [String] = []
-        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if !m.isEmpty { mal.append(m) } }
-        if let c = k["cheot"] as? String { let m = dadeum(c); if !m.isEmpty { mal.append(m) } }
+        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if haeseolInga(m) { mal.append(m) } }
+        if let c = k["cheot"] as? String { let m = dadeum(c); if haeseolInga(m) { mal.append(m) } }
         let apSu = mal.count
         var sg: [(Int, Int, String)] = []
         for (i, x) in (k["sigye"] as? [[String: Any]] ?? []).enumerated() {
             let si = (x["si"] as? Int) ?? Int((x["si"] as? Double) ?? 0)
             var m = dadeum(x["mal"] as? String ?? "")
-            guard !m.isEmpty, (1...12).contains(si) else { continue }
+            guard haeseolInga(m), (1...12).contains(si) else { continue }
             if m.range(of: #"^\d{1,2}시 방향"#, options: .regularExpression) == nil { m = "\(si)시 방향에 " + m }
             sg.append((si % 12, i, m))
         }
+        // 2.516.4 과제 3 한 해설 안에서 같은 것을 두 번 말하지 않음(「한가운데에 흰색 승용차 … 12시 방향 네 걸음에 흰색 승용차」)
+        func sok(_ m: String) -> String { m.replacingOccurrences(of: #"^\d{1,2}시 방향(에)?\s*([0-9]+|한|두|세|네|다섯)?\s*(걸음)?(에|쯤에)?\s*"#, with: "", options: .regularExpression).replacingOccurrences(of: " ", with: "") }
+        let apSok = mal.map { $0.replacingOccurrences(of: " ", with: "") }
+        var bon = Set<String>()
+        sg = sg.filter { x in let k = sok(x.2); guard k.count >= 3, !bon.contains(k), !apSok.contains(where: { $0.contains(k) }) else { return false }; bon.insert(k); return true }
         sg = Array(sg.prefix(jong == "jasehi" ? 6 : 2))                       // 재민이 고른 중요한 것부터 몇 칸
         sg.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }                  // 말하는 차례는 12시부터 시계 방향
         mal += sg.map { $0.2 }
@@ -148,16 +154,27 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         if let w = g.range(of: #""wiheom"\s*:\s*\[[^\]]*\]"#, options: .regularExpression),
            let a = g[w].firstIndex(of: "["), let d = String(g[w][a...]).data(using: .utf8),
            let l = try? JSONSerialization.jsonObject(with: d) as? [String] {
-            mal += l.map { dadeum($0) }.filter { !$0.isEmpty }
+            mal += l.map { dadeum($0) }.filter { haeseolInga($0) }
         }
-        let cm = dadeum(cheot); if !cm.isEmpty { mal.append(cm) }
+        let cm = dadeum(cheot); if haeseolInga(cm) { mal.append(cm) }
         return mal.isEmpty ? nil : mal.joined(separator: " ")
+    }
+
+    /// 2.516.4 과제 1(이사장님 12-25 「false.」를 27번 읽어 드린 일) — 우리말 해설 문장인가: 한글 네 자 넘고 칸 이름·참거짓 낱말 조각이 아닐 것
+    static func haeseolInga(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t == "그대로입니다." { return true }
+        let jogak = ["true", "false", "null", "cheot", "sigye", "wiheom", "geudaero", "{", "}", "[", "]", "\""]
+        var u = t
+        for j in jogak { u = u.replacingOccurrences(of: j, with: "", options: .caseInsensitive) }
+        let hangeul = u.unicodeScalars.filter { (0xAC00...0xD7A3).contains($0.value) }.count
+        return hangeul >= 4
     }
 
     /// 16대 원칙 마지막 거름 — 시각 전제 말을 상태 서술로(서버 거름과 같음)
     static func dadeum(_ s: String) -> String {
         var t = s.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "#", with: "")
-        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고"), ("보여요", "있습니다"),
+        for (a, b) in [("이 보입니다", "이 있습니다"), ("가 보입니다", "가 있습니다"), ("보입니다", "있습니다"), ("이 보이는", "이 있는"), ("가 보이는", "가 있는"), ("보이는", "있는"), ("보이며", "있으며"), ("보이고", "있고"), ("보여요", "있습니다"), ("에서 바라보는 ", "의 "), ("에서 바라본 ", "의 "), ("바라보는 ", ""), ("바라본 ", ""), ("바라보며 ", ""), ("바라봅니다", "향합니다"),
                        ("왼쪽 9시 방향", "9시 방향"), ("오른쪽 3시 방향", "3시 방향"), ("왼쪽에", "9시 방향에"), ("오른쪽에", "3시 방향에"), ("왼편에", "9시 방향에"), ("오른편에", "3시 방향에")] {
             t = t.replacingOccurrences(of: a, with: b)
         }

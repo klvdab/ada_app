@@ -27,7 +27,7 @@ final class GineungPan: ObservableObject {
     static let ireum: [String: String] = [
         "deuraibing": "드라이빙 모드", "yeokmuwon": "역무원 불러 줘", "chabureugi": "차 부르기", "yemae": "교통 예매 도우미",
         "nalssi": "날씨", "kamera": "카메라 눈", "meta": "메타 안경 연결", "sinhogi": "음향신호기 찾기", "ganpan": "간판 알림",
-        "radio": "라디오와 TV", "eumak": "길 위의 음악", "yeongsang": "영상통화", "geonui": "건의 올리기", "malbeot": "말벗",
+        "radio": "라디오와 TV", "eumak": "길 위의 음악", "yeongsang": "보아드림 서비스", "geonui": "건의 올리기", "malbeot": "말벗",
         "jeomjido": "점지도 따라 걷기", "apgeori": "앞 거리 재기",
     ]
 

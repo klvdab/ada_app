@@ -12,20 +12,25 @@ import UIKit
 
 final class NunModeu {
     static let shared = NunModeu()
-    enum Modeu: String { case gilIdong, sangse
-        var ireum: String { self == .gilIdong ? "길이동모드" : "상세모드" }
+    // 2.516.4 과제 9(이사장님 12-25 23시 8분 「걸어서 이동하는 모드, 드라이빙모드 … 차가 멈추든 보행을 멈추든 서 있는 것은 같으니 그때는 상세모드」)
+    //   gilIdong(옛 이름 길이동모드)은 이제 「보행모드」, 차 안은 「드라이빙모드」, 멈추면 「상세모드」
+    enum Modeu: String { case gilIdong, deuraibing, sangse
+        var ireum: String { self == .gilIdong ? "보행모드" : (self == .deuraibing ? "드라이빙모드" : "상세모드") }
     }
 
     private(set) var modeu: Modeu = .sangse
     private var butdeum = false          // 말로 정하셨으면 저절로 바꾸지 않음
     private let hwaldong = CMMotionActivityManager()
     private var georeum = false          // 몸 움직임이 걷기·뛰기
+    private var chaAn = false            // 2.516.4 몸 움직임이 차 안(자동차)
     private var meomchumT: Date?
     private var sigye: Timer?
     private var dolgo = false
     private var jeonNeolbi: Nun.Neolbi?
 
-    var gilIdong: Bool { modeu == .gilIdong }
+    var gilIdong: Bool { modeu == .gilIdong }          // 보행모드
+    var deuraibing: Bool { modeu == .deuraibing }      // 2.516.4 드라이빙모드
+    var umjigineunJung: Bool { modeu != .sangse }      // 보행이든 차든 지나는 것을 읽는 중
 
     /// 카메라 눈이 뜨면 켬(메인)
     func sijak() {
@@ -35,6 +40,7 @@ final class NunModeu {
             hwaldong.startActivityUpdates(to: .main) { [weak self] a in
                 guard let self = self, let a = a, a.confidence != .low else { return }
                 self.georeum = (a.walking || a.running) && !a.automotive
+                self.chaAn = a.automotive
             }
         }
         sigye?.invalidate()
@@ -48,18 +54,24 @@ final class NunModeu {
         dolgo = false
         hwaldong.stopActivityUpdates()
         sigye?.invalidate(); sigye = nil
-        if modeu == .gilIdong { bakkugi(.sangse, sori: false) }
+        if modeu != .sangse { bakkugi(.sangse, sori: false) }
         butdeum = false
     }
 
     private func salpigi() {
         guard dolgo, !butdeum else { return }
         let annae = AnnaeEngine.shared.namEunGeori != nil
-        let umjigim = annae || georeum
-        if umjigim {
+        let chaYeojeong = YeojeongEngine.shared.jigeum.map { $0.talgeot == .cha && $0.danggye != .dochak } ?? false
+        let cha = chaAn || (chaYeojeong && !georeum)
+        // 차가 움직이는 중인가 — 차 여정이면 폰 빠르기로(신호에 잠깐 서면 10초 뒤 상세모드)
+        let chaUmjik = cha && ((WichiEngine.shared.jigeum?.sokdo ?? 0) > 1.5 || chaAn)
+        if chaUmjik {
+            meomchumT = nil
+            if modeu != .deuraibing { bakkugi(.deuraibing, sori: true) }
+        } else if annae || georeum {
             meomchumT = nil
             if modeu != .gilIdong { bakkugi(.gilIdong, sori: true) }
-        } else if modeu == .gilIdong {
+        } else if modeu != .sangse {
             if meomchumT == nil { meomchumT = Date() }
             if let t = meomchumT, Date().timeIntervalSince(t) >= 10 { bakkugi(.sangse, sori: true) }
         }
@@ -69,7 +81,7 @@ final class NunModeu {
         guard m != modeu else { return }
         modeu = m
         let n = Nun.shared
-        if m == .gilIdong {
+        if m == .gilIdong || m == .deuraibing {
             // 넓게 — 폰 카메라에 광각이 있을 때만(안경은 그대로)
             if !n.bakkatIneun, n.neolbi != .neolge {
                 jeonNeolbi = n.neolbi
@@ -87,9 +99,14 @@ final class NunModeu {
     /// 말로 바꾸기 — 「길이동모드」「상세모드」「저절로 모드」. 알아들었으면 true
     func malBatgi(_ z: String) -> Bool {
         guard z.count <= 12 else { return false }
-        if z.contains("길이동모드") || z.contains("이동모드") || z.contains("길모드") {
+        if z.contains("드라이빙모드") && !z.contains("꺼") && !z.contains("끝") {
             butdeum = true
-            if modeu == .gilIdong { SoriEngine.shared.kkokMal("길이동모드입니다.") } else { bakkugi(.gilIdong, sori: true) }
+            if modeu == .deuraibing { SoriEngine.shared.kkokMal("드라이빙모드입니다.") } else { bakkugi(.deuraibing, sori: true) }
+            return true
+        }
+        if z.contains("보행모드") || z.contains("걷기모드") || z.contains("길이동모드") || z.contains("이동모드") || z.contains("길모드") {
+            butdeum = true
+            if modeu == .gilIdong { SoriEngine.shared.kkokMal("보행모드입니다.") } else { bakkugi(.gilIdong, sori: true) }
             return true
         }
         if z.contains("상세모드") || z.contains("자세히모드") {
@@ -99,7 +116,7 @@ final class NunModeu {
         }
         if z.contains("저절로모드") || z.contains("자동모드") {
             butdeum = false
-            SoriEngine.shared.kkokMal("걸으시면 길이동모드, 멈추시면 상세모드로 저절로 바꿉니다.")
+            SoriEngine.shared.kkokMal("걸으시면 보행모드, 차가 달리면 드라이빙모드, 10초 넘게 멈추시면 상세모드로 저절로 바꿉니다.")
             salpigi()
             return true
         }

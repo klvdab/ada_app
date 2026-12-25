@@ -789,7 +789,7 @@ object MalHagi {
             choegeunMal.clear()
             ieoGeumman = true
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi(sd, "제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 영상통화로 현장영상해설사에게 물어보실 수 있습니다.", false)
+            dapHagi(sd, "제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 보아드림 서비스로 현장영상해설사에게 물어보실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]
@@ -891,6 +891,21 @@ object MalHagi {
                 return true
             }
             if (z.length <= 10 && (z.contains("그만") || z.contains("예매끝") || z.contains("취소") || z.contains("닫"))) { dap("", false); yd.geumanDugi(); return true }
+            // 2.516.4 과제 15 탈것 판 — 차로 가신다는 말은 바로 차 안 안내, 보기에 없는 말은 판을 닫고 보통 말로 받음(갇히지 않게)
+            val tm = talgotMok
+            if (p != null && p.jemok == "탈것" && tm != null) {
+                if (charoMal(z)) { dap("", false); talgotCha(tm, z.contains("택시")); return true }
+                var t0 = z
+                for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t0.startsWith(h)) { t0 = n + t0.drop(2); break }
+                val beonho = Regex("^([0-9]{1,2})(번|$)").containsMatchIn(t0)
+                val ireumMat = p.gari.any { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t0.contains(w) }
+                if (!beonho && !ireumMat && !z.contains("예매") && !motDeureumMal(z)) {
+                    Girok.namgi("talgot_pan_dakgi", mapOf("mal" to z.take(20)))
+                    YemaeDoumi.pan = null; talgotMok = null
+                    hwalseong?.get()?.cheotHwamyeonEuro(null)
+                    return false
+                }
+            }
             if (p != null && !p.mokrok) {
                 var t = z
                 for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t.startsWith(h)) { t = n + t.drop(2); break }
@@ -1929,7 +1944,7 @@ object MalHagi {
             else if (majimak == "jasehi") {
                 if (z.contains("다른곳") || z.contains("다른데")) { jasehiDaegi = null; dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
                 // 빌드 12 (이사장님 12-24 15시 34분, 부산 신고) 「출발」「가자」「안내해 줘」— 그곳으로 바로 길 안내
-                if (gajaMal(z)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
+                if (gajaMal(z) && !saeIreumItda(z, jsd.j.ireum)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
                 if ((z.length <= 10 && (z.contains("자세히") || (ye && !ani))) || yeSijak(z)) { jasehiDap(true); return }
                 if (z.length <= 10 && (ani || z.contains("됐어") || z.contains("괜찮아"))) { jasehiDap(false); return }
             }
@@ -1949,6 +1964,11 @@ object MalHagi {
                 }
                 if (ani || z.contains("다른곳") || z.contains("다른데")) { dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
             }
+        }
+        // 1-2-3b. 2.516.4 과제 11 「119에 전화할까요?」의 대답 — 네면 바로 겁니다(2분 동안)
+        if (now - bisangDaegi < 120000 && z.length <= 12) {
+            if (ye && !ani) { bisangDaegi = 0L; dap("119에 겁니다.", false); ChaBureugi.bisangGeolgi(); return }
+            if (ani) { bisangDaegi = 0L; dap("알겠습니다. 걸지 않겠습니다.", false); return }
         }
         // 1-2-4. 2.31.0 「○○에 전화할까요?」의 대답 — 네일 때만 겁니다
         val kd = kolDaegi
@@ -2166,8 +2186,21 @@ object MalHagi {
                 return
             }
         }
+        // 4-8. 2.516.4 과제 21·22(이사장님 12-25 23시 19분, 아이폰과 같음) 번역·통역
+        if ((z.contains("다시말해줘") || z.contains("다시들려줘")) && z.length <= 8 && Tongyeok.dasiOeguk()) { dap("", false); return }
+        if (Tongyeok.malBatgi(z, t, BogiNun.majimak.ifEmpty { GeulIlgi.majimak }, dap)) return
+        // 2.516.4 과제 27 큰 눈 — 「자세히 봐 줘」, 「보행모드」·「드라이빙모드」·「상세모드」·「저절로 모드」(아이폰과 같음)
+        if (KeunNun.kyeojim && z.length <= 12 && (z.contains("자세히봐") || z.contains("자세히말해") || z.contains("자세히알려") || z.contains("자세히설명"))) { KeunNun.jasehi(); dap("자세히 봅니다.", false); return }
+        if (KeunNun.kyeojim && KeunNun.modeuMal(z)) { dap("", false); return }
+        // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘
+        if (bisangMal(z)) {
+            bisangDaegi = now
+            Girok.namgi("bisang_mureum", mapOf("mal" to t.take(20)))
+            dap("119에 전화할까요? 네라고 하시면 바로 겁니다. 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+            return
+        }
         // 5. 2.6.0 긴급통화 — 가장 급한 일(아이폰과 같은 말)
-        if (s.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화")) {
+        if (s.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화") || z.contains("보아드림") || z.contains("봐드림")) {
             if (gingeupJikjeop(z, t, dap)) return
             gingeup(t, dap)
             return
@@ -2365,6 +2398,9 @@ object MalHagi {
         // 6. 가실 곳 말을 떼어 보고, 가자는 말이 없으면 명령부터 살핌
         val (q0, gagiMal, roTtem) = s.mokjeokMal(tMok)
         var q = talgeotTteokgi(q0)
+        // 2.516.4 과제 13·14(아이폰과 같음) 「고속도로로」「○○ 거쳐서」「다니던 길로」는 곳 이름이 아니라 길 고르기 — 떼어 차 길에 넘김
+        val (q3, gy) = gilGoreumTteokgi(q)
+        if (gy != null) { q = q3; ChaMat.gilGoreum = gy; ChaMat.gilGoreumTtae = System.currentTimeMillis(); Girok.namgi("gil_goreum", mapOf("mal" to gy.mal, "q" to q.take(20))) }
         val (q2, g2, _) = s.mokjeokMal(q)
         if (g2 && MalSajeon.ttuk(q2).length >= 2) q = q2
         // 2.504.0 (261212) 「드라이빙 모드로 가자」는 가는 곳이 아니라 명령(아이폰과 같음)
@@ -2957,6 +2993,8 @@ object MalHagi {
 
     // MARK: 가실 곳 — 점지도 찾기
 
+    private var biseutanQ = ""
+    private var biseutanT = 0L
     private fun mokjeokChatgi(t: String, q: String, qB: String?, gagiMal: Boolean, dap: (String, Boolean) -> Unit) {
         // 2.7.0 묶음 b1 — 즐겨찾기 이름이 들리면 그곳으로, 탈것을 말씀하셨으면 그 탈것으로(아이폰 gagi)
         val tg = YeojeongMal.talgeotChatgi(MalSajeon.ttuk(t))
@@ -2995,6 +3033,17 @@ object MalHagi {
             if (!(gagiMal || tg != null) || YeojeongEngine.jigeum != null) jariMalBatgi(j, "", dap) { jm -> mokjeokMutgi(j, tg, jm, dap) }
             else YeojeongMal.gagi(j, tg, dap, "네, ")
             return
+        }
+        // 2.516.4 과제 12(아이폰과 같음) 조금 다르게 말씀하셔도 즐겨찾기·다녀온 곳에서 찾아 맞는지 여쭘 — 같은 말을 2분 안에 다시 하시면 이름 그대로 새로 찾음
+        val qzBs = MalSajeon.ttuk(q)
+        if (qzBs.length >= 2 && !(qzBs == biseutanQ && System.currentTimeMillis() - biseutanT < 120000)) {
+            val bs = Jeulgyeo.biseutan(q)
+            if (bs != null) {
+                biseutanQ = qzBs; biseutanT = System.currentTimeMillis()
+                Girok.namgi("biseutan_got", mapOf("mal" to q.take(16), "got" to bs.first.ireum.take(16), "jeulgyeo" to bs.second))
+                jariMalBatgi(bs.first, "", dap) { jm -> mokjeokMutgi(bs.first, tg, jm, dap) }
+                return
+            }
         }
         // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 한 글자 말(「너」, 「넵」)은 곳 이름으로 찾지 않고 다시 여쭘 — 즐겨찾기(「집」)는 위에서 이미 봄
         //   (12-09 진주에서 「너」를 찾아 「너랑한컷」으로 여정을 시작한 일)
@@ -3331,15 +3380,43 @@ object MalHagi {
     private fun talgotMutgi(j: Jangso, l: List<TalgotJul>, apMal: String, dap: (String, Boolean) -> Unit) {
         val im = mapOf("gicha" to "기차", "gosok" to "고속버스", "siwoe" to "시외버스", "hanggong" to "비행기")
         Girok.namgi("talgot_mutgi", mapOf("mok" to j.ireum, "su" to l.size))
+        // 2.516.4 과제 15·16(이사장님 12-25, 아이폰과 같음) 새 목적지면 하던 여정(옛 목적지)은 끝내고, 보기에 자가용·택시를 넣음
+        YeojeongEngine.jigeum?.let { yy -> if (Wichi.geori(yy.mokjeok.lat, yy.mokjeok.lon, j.lat, j.lon) > 300) { Girok.namgi("mok_bakkwim", mapOf("yet" to yy.mokjeok.ireum.take(20), "sae" to j.ireum.take(20))); YeojeongEngine.kkeut() } }
+        talgotMok = j
+        val gari = l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") } +
+            listOf("자가용으로, ${j.ireum}까지 차 안 안내", "택시로, ${j.ireum}까지 차 안 안내")
         val p = YemaeDoumi.GoreugiPan("탈것", "${j.ireum}까지 무엇으로 가시겠습니까?",
-            l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") },
+            gari,
             false, { i ->
                 hwalseong?.get()?.cheotHwamyeonEuro(null)
-                talgotGoreum(j, l[i], { t, m -> nujeunDap(t, m) }, "")
+                if (i < l.size) talgotGoreum(j, l[i], { t, m -> nujeunDap(t, m) }, "") else talgotCha(j, i == l.size + 1)
             }, null)
         hwaginBiugi()
         YemaeDoumi.panYeolgi(p)
         dap(apMal + YemaeDoumi.panMal(p), true)
+    }
+    /** 2.516.4 과제 15 — 탈것 판에서 자가용·택시를 고르시거나 「차로」「차 탔어」「자가용으로」「운전해서」라고 하신 때: 그곳까지 바로 차 안 안내 */
+    private var talgotMok: Jangso? = null
+    private fun talgotCha(j: Jangso, taxi: Boolean) {
+        YemaeDoumi.pan = null; talgotMok = null
+        hwaginBiugi()
+        Girok.namgi("talgot_cha", mapOf("mok" to j.ireum.take(20), "taxi" to taxi))
+        if (taxi && AnnaeSeoljeong.deuraibingDoem) TaxiMiteo.sijak()
+        nujeunDap("네, ${j.ireum}까지 ${if (taxi) "택시" else "자가용"} 안내를 합니다.", false)
+        AnnaeEngine.chaTagi(j)
+    }
+    /** 2.516.4 과제 16(아이폰과 같음) — 가자는 말에 앞서 찾은 곳과 다른 이름이 들었는가(「대전 현충원까지 가자」) */
+    fun saeIreumItda(z: String, got: String): Boolean {
+        var n = z
+        for (w in listOf("출발해", "출발", "가자", "가요", "갈게", "갈래", "안내해줘", "안내해", "안내하", "데려가줘", "데려가", "데려다줘", "데려다", "길알려줘", "길알려", "길좀알려줘", "길안내", "가줘", "가주세요",
+                "그대로", "그리로", "거기로", "거기", "그곳으로", "그곳", "여기로", "이곳으로", "지금", "바로", "얼른", "빨리", "네", "예", "응", "그래", "좋아", "까지", "으로", "로")) n = n.replace(w, "")
+        if (n.length < 2) return false
+        val g = MalSajeon.ttuk(got)
+        return !g.contains(n) && !n.contains(g)
+    }
+    fun charoMal(z: String): Boolean {
+        if (listOf("기차", "열차", "고속버스", "시외버스", "버스", "지하철", "전철", "비행기", "배로", "여객선", "ktx", "케이티엑스", "srt").any { z.lowercase().contains(it) }) return false
+        return listOf("차로", "차타", "차에타", "차에탔", "차탔", "자가용", "승용차", "내차", "운전", "드라이브", "차가지고", "차몰고", "택시").any { z.contains(it) }
     }
     private fun talgotGoreum(j: Jangso, x: TalgotJul, dap: (String, Boolean) -> Unit, ap: String) {
         Girok.namgi("talgot_gol", mapOf("jong" to x.jong, "chul" to x.chul, "dochak" to x.dochak))
@@ -3875,6 +3952,27 @@ object MalHagi {
     private val TALGEOT_MAL = setOf("걸어서", "걸어", "도보로", "도보", "차로", "차", "택시로", "택시", "콜택시로",
         "지하철로", "지하철", "전철로", "전철", "버스로", "버스", "타고", "차타고", "대중교통으로")
 
+    /** 2.516.4 과제 13·14 말 속의 길 고르기를 떼어 냄(아이폰 gilGoreumTteokgi 와 같음) */
+    fun gilGoreumTteokgi(q: String): Pair<String, ChaMat.GilGoreum?> {
+        var n = q
+        var g: ChaMat.GilGoreum? = null
+        Regex("((늘|항상|맨날|자주)\\s*(다니던|가던|다니는|가는)|다니던|늘\\s*가던|다니는)\\s*길(로|으로)").find(n)?.let { m ->
+            n = n.removeRange(m.range); g = ChaMat.GilGoreum("다니던 길", null, true)
+        }
+        val gyw = "(거쳐서|거쳐|지나서|지나|경유해서|경유하여|경유|들러서|들렀다가)"
+        Regex("([가-힣0-9A-Za-z ]{2,20}?)\\s*(을|를)?\\s*$gyw\\s*").find(n)?.let { m ->
+            val jm = m.value.replace(Regex("\\s*(을|를)?\\s*$gyw\\s*$"), "").trim()
+            if (jm.length >= 2) { n = n.removeRange(m.range); g = ChaMat.GilGoreum("$jm 거쳐서", jm, false) }
+        }
+        Regex("([가-힣]{0,8}(고속도로|대로|국도|순환로|강변북로|고가도로|자동차전용도로|간선도로))\\s*(로|으로|를\\s*타고|을\\s*타고|타고)\\s*").find(n)?.let { m ->
+            val dr = m.value.replace(Regex("\\s*(로|으로|를\\s*타고|을\\s*타고|타고)\\s*$"), "")
+            n = n.removeRange(m.range)
+            if (g == null) g = ChaMat.GilGoreum(dr + "로", if (dr.endsWith("국도") || dr == "고속도로") null else dr, false, dr)
+        }
+        n = n.replace("  ", " ").trim()
+        if (MalSajeon.ttuk(n).length < 2) return Pair(q, null)   // 남는 곳 이름이 없으면 길 이름이 곧 가실 곳
+        return Pair(if (g == null) q else n, g)
+    }
     private fun talgeotTteokgi(q: String): String =
         q.split(" ").filter { it.isNotEmpty() && !TALGEOT_MAL.contains(MalSajeon.ttuk(it)) }.joinToString(" ").trim()
 
@@ -4058,6 +4156,13 @@ object MalHagi {
 
     /** 2.31.0 부르는 말인가 — 전화·불러·걸어·연결·호출·콜 해 */
     /** 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음) 「○○에 전화할까요?」를 여쭌 때만 — 말끝이 네·예·응(아니가 없을 때), 다시 거는 말, 「통화」면 네로 받음 */
+    /** 2.516.4 과제 11 — 비상을 알리는 말인가(비상구·비상계단처럼 곳 이름은 뺌) */
+    fun bisangMal(z: String): Boolean {
+        if (listOf("비상구", "비상계단", "비상등", "비상문", "비상깜빡이", "비상금").any { z.contains(it) }) return false
+        return listOf("비상", "위급", "응급", "위험해", "살려줘", "살려주세요", "사람살려", "다쳤어", "쓰러졌").any { z.contains(it) }
+    }
+    private var bisangDaegi = 0L
+
     fun kolHwaginNe(alts: List<String>): Boolean {
         val a = alts.firstOrNull() ?: return false
         val z = MalSajeon.ttuk(a)
@@ -4494,7 +4599,7 @@ object MalSajeon {
         "cheoeum" to listOf("처음으로", "처음부터", "다시 시작"),
         "dasi" to listOf("다시 말해", "뭐라고", "한 번 더", "못 들었어"),
         "geuman" to listOf("그만", "취소", "멈춰", "조용히 해"),
-        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "영상통화", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
+        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "영상통화", "보아드림", "보아 드림", "봐 드림", "봐드림", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
         "doumal" to listOf("도움말", "무슨 말 할 수", "할 수 있는 말"),
         "kol_beonho" to listOf("전화번호", "번호 알려", "연락처"),
         "sigan_now" to listOf("몇 시", "지금 시간", "오늘 며칠", "무슨 요일", "날짜"),

@@ -167,7 +167,7 @@ object JabongDaegi {
                 if (j.optInt("gidarim", 0) == 0 || System.currentTimeMillis() - (d?.getLong("jb.gajokGidarim", 0L) ?: 0L) > 259_200_000L) e?.putLong("jb.gajokGidarim", 0L)
                 e?.apply()
                 if (sae.isNotEmpty()) {
-                    gajokDoem = sae.distinct().joinToString(", ") { "$it 님" } + "과 연결되었습니다. 영상통화를 요청하시면 이 폰이 전화처럼 울립니다."
+                    gajokDoem = sae.distinct().joinToString(", ") { "$it 님" } + "과 연결되었습니다. 보아드림 서비스를 요청하시면 이 폰이 전화처럼 울립니다."
                     Sori.mal(gajokDoem)
                     Girok.namgi("jabong_gajok_doem", mapOf("android" to true))
                     daegiAllim(kyeojim)
@@ -244,7 +244,7 @@ object JabongDaegi {
             main.post {
                 val ye = j?.optJSONObject("yeok")
                 if (j == null || !j.optBoolean("ok", false) || ye == null) {
-                    kkeut(listOf(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." else "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."))
+                    kkeut(listOf(if (swim) "보아드림 서비스를 연결하는 협회 서버가 지금 쉬고 있어 저장하지 못했습니다. 점지도 그리기는 그대로 쓰실 수 있습니다." else "통신이 닿지 않아 저장하지 못했습니다. 잠시 뒤 다시 눌러 주십시오."))
                     return@post
                 }
                 d?.edit()?.putString("jb.daegiByeol", b)?.putString("jb.y.yoil", y)?.putInt("jb.y.si", s0)?.putInt("jb.y.kkeut", k0)?.putBoolean("jb.geobu", false)?.apply()
@@ -583,7 +583,7 @@ object JabongUlim {
         val jemok = jemok(gal, who)
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(CH, "자봉 영상통화 울림", NotificationManager.IMPORTANCE_HIGH)
+            val ch = NotificationChannel(CH, "자봉 보아드림 서비스 울림", NotificationManager.IMPORTANCE_HIGH)
             ch.setSound(null, null)          // 벨소리는 따로 냄(겹치지 않게)
             ch.enableVibration(false)
             ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -665,11 +665,11 @@ class JabongDaegiService : Service() {
             if (!JabongDaegi.kyeojim) { stopSelf(); return START_NOT_STICKY }
         }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("jabong_daegi", "자봉 영상통화 받기", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("jabong_daegi", "자봉 보아드림 받기", NotificationManager.IMPORTANCE_LOW))
         val yeolgi = PendingIntent.getActivity(this, 5, Intent(this, JabongActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "jabong_daegi") else Notification.Builder(this)
-        val n = b.setContentTitle("자봉 — 영상통화를 받고 있습니다")
+        val n = b.setContentTitle("자봉 — 보아드림 서비스를 받고 있습니다")
             .setContentText("길손님이 도움을 청하면 전화처럼 울립니다")
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentIntent(yeolgi).setOngoing(true).build()

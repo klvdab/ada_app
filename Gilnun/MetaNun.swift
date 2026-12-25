@@ -768,7 +768,7 @@ final class MetaNun: ObservableObject, NunBakkat {
             switch p {
             case .shortPress: mal = "보이는 거 읽어 줘"
             case .doublePress: mal = "지금 여기 어디야"
-            case .hold: mal = "영상통화 해 줘"
+            case .hold: mal = "보아드림 불러 줘"
             }
         case .button(_, _, _): mal = "보이는 거 읽어 줘"
         default: break

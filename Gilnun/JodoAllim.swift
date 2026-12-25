@@ -75,7 +75,7 @@ final class JodoAllim {
             return
         }
         let gap = momjip.suffix(2).reduce(0, +) / 2
-        if ttaeMalHaet { SoriEngine.shared.kkokMal("이 자리는 " + BitAlgi.dangye(gap) + ".") }
+        if ttaeMalHaet { SoriEngine.shared.kkokMal(JodoAllim.sangtae(gap) + ".") }
         else { malHagi(gap, nunTteum: nunTteumMal) }
         Girok.shared.namgi("jodo", ["balgi_gap": (gap * 10).rounded() / 10, "angyeong": angyeong, "cho": Int(Date().timeIntervalSince(sijakT))])
         kkeutnaegi()
@@ -90,7 +90,7 @@ final class JodoAllim {
     private func malHagi(_ b: Double?, nunTteum: Bool) {
         ttaeMalHaet = true
         var m = ""
-        if let b { m += BitAlgi.dangye(b) + ". " }
+        if let b { m += JodoAllim.sangtae(b) + ". " }
         m += JodoAllim.ttaeMal()
         if nunTteum { m += " 늘 보는 눈을 떴습니다." }
         SoriEngine.shared.kkokMal(m)
@@ -98,8 +98,24 @@ final class JodoAllim {
 
     // MARK: 때
 
-    /// 「밤, 오후 9시 10분입니다. 해가 진 지 3시간 지났습니다.」
+    /// 2.516.4 과제 10(이사장님 12-25 23시 8분 「밝기는 필요 없고 그 상태를 그냥 말하면 돼 … 일몰과 일출까지는 말하지 않아도」) — 상태만: 캄캄합니다·어둡습니다·밝습니다·아주 밝습니다
+    static func sangtae(_ b: Double) -> String {
+        if b < -2.5 { return "캄캄합니다" }
+        if b < 0.5 { return "어둡습니다" }
+        if b < 7.5 { return "밝습니다" }
+        return "아주 밝습니다"
+    }
+
+    /// 2.516.4 과제 10 — 「오후 9시 10분입니다.」 때 이름과 해 뜨고 지는 때는 말하지 않음
     static func ttaeMal(_ now: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let h = c.hour ?? 0, mi = c.minute ?? 0
+        let h12 = h % 12 == 0 ? 12 : h % 12
+        return "\(h < 12 ? "오전" : "오후") \(h12)시" + (mi > 0 ? " \(mi)분" : "") + "입니다."
+    }
+
+    /// 예전 긴 말(「밤, 오후 9시 10분입니다. 해가 진 지 3시간 지났습니다.」) — 다른 곳에서 쓰지 않음
+    static func ttaeMalGin(_ now: Date = Date()) -> String {
         let c = Calendar.current.dateComponents([.hour, .minute], from: now)
         let h = c.hour ?? 0, mi = c.minute ?? 0
         let ttae: String

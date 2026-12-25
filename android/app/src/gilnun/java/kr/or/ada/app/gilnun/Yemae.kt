@@ -405,7 +405,7 @@ object YemaeDoumi {
     }
 }
 
-class YemaeHwamyeon : Hwamyeon((YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예매 도우미") {
+class YemaeHwamyeon : Hwamyeon(if (YemaeDoumi.pan?.jemok == "탈것") "무엇으로 가실지 고르기" else (YemaeDoumi.chapyeon?.ireum ?: "버스") + " 예매 도우미") {   // 2.516.4 과제 15 탈것 고르기는 예매가 아님
     @SuppressLint("SetJavaScriptEnabled")
     override fun chaeugi(t: GilnunActivity) {
         val d = YemaeDoumi

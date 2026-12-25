@@ -480,7 +480,7 @@ struct SajinView: View {
                     Button("더 자세히 읽어 주기") { bonaegi("jasehi") }.buttonStyle(KeunDanchu())
                     Button("글씨만 읽어 주기 — 폰 안에서") { geulssi() }.buttonStyle(KeunDanchu()).accessibilityInputLabels(["글씨만 읽어 주기"])
                 }
-                Button("사람에게 물어보기 — 영상통화서비스") {
+                Button("사람에게 물어보기 — 보아드림 서비스") {
                     TabGil.shared.tab = 0
                     GilGil.shared.cheotHwamyeon()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.gingeup) }

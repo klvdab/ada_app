@@ -79,6 +79,9 @@ object AnnaeSeoljeong {
     private fun b(k: String, m: Boolean) = d?.getBoolean(k, m) ?: m
     private fun si(k: String, v: Int) { d?.edit()?.putInt(k, v)?.apply() }
     private fun sb(k: String, v: Boolean) { d?.edit()?.putBoolean(k, v)?.apply() }
+    /** 2.516.4 과제 14 다니던 길(목적지마다 한가운데 자리 "위도,경도") */
+    fun danidunGet(k: String): String? = d?.getString("danidun.$k", null)
+    fun danidunSet(k: String, v: String) { d?.edit()?.putString("danidun.$k", v)?.apply() }
 
     /** 얼마나 자세히 0 짧게 · 1 보통 · 2 자세히 */
     var malSang: Int get() = i("malSang", 2); set(v) = si("malSang", v)

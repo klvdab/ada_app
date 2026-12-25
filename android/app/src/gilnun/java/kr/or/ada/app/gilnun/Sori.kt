@@ -250,6 +250,20 @@ object Sori {
     }
 
     /** 방금 한 말 다시 */
+    // 2.516.4 과제 19(아이폰 2.516.3 「숨 죽이기」와 같음, 이사장님 12-25 11시 39분) 말하는 중에 「하이」·「헤이」·「길눈」 앞소리가 들리면 하던 말을 바로 멈춰 귀를 비움.
+    //   1.5초 안에 부름이 맞으면 그대로 듣고(sumKkeut), 아니면 하던 말을 처음부터 다시 함. 안드로이드 폰 목소리는 잠깐 멈췄다 이어 말할 수 없어 다시 말함
+    private var sumT = 0L
+    fun sumJugigi(): Boolean {
+        if (!malhaneunJung || jegaBureumMal || System.currentTimeMillis() - sumT < 3000) return false
+        val m = majimak
+        sumT = System.currentTimeMillis()
+        main.post { tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugiBaro(); tokbaekKkaji = 0L }
+        Girok.namgi("sum_jugigi", mapOf("mal" to m.take(20)))
+        val t0 = sumT
+        main.postDelayed({ if (sumT == t0) { sumT = 0L; if (m.isNotEmpty()) { dunmal.remove(m); mal(m) }; Girok.namgi("sum_pulgi") } }, 1500)
+        return true
+    }
+    fun sumKkeut() { sumT = 0L }
     fun dasiDeutgi() { if (majimak.isNotEmpty()) { dunmal.remove(majimak); mal(majimak) } }
 
     /** 2.101.0 (261125, 아이폰 2.136.0과 같음) 말을 마친 때 — 받아쓰기가 조금 늦게 적는 길눈 제 말소리를 부름으로 듣지 않게 1.5초 더 봄 */

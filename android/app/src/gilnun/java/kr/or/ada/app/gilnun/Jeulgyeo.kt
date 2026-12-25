@@ -80,4 +80,58 @@ object Jeulgyeo {
             Girok.namgi("jeulgyeo_oryu", mapOf("e" to (e.message ?: "")))
         }
     }
+
+    // 2.516.4 과제 12(아이폰과 같음) — 길눈으로 다녀온 곳 30곳, 비슷하게 말씀하셔도 즐겨찾기·다녀온 곳에서 찾기
+    var gatdeon: List<JeulgyeoHang> = emptyList()
+        private set
+    private var gatdeonIlgeum = false
+    private fun gatdeonPail(): File? = pail?.let { File(it.parentFile, "gatdeon.json") }
+    private fun gatdeonBureogi() {
+        if (gatdeonIlgeum) return
+        gatdeonIlgeum = true
+        try {
+            val f = gatdeonPail() ?: return
+            if (!f.exists()) return
+            val a = JSONArray(f.readText()); val l = ArrayList<JeulgyeoHang>()
+            for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
+                l.add(JeulgyeoHang(o.optString("ireum"), o.optString("juso"), o.optDouble("lat"), o.optDouble("lon"), o.optLong("ttae", 0L))) }
+            gatdeon = l
+        } catch (e: Exception) { }
+    }
+    fun gatdeonGot(j: Jangso) {
+        gatdeonBureogi()
+        gatdeon = (listOf(JeulgyeoHang(j.ireum, j.juso, j.lat, j.lon, System.currentTimeMillis())) + gatdeon.filter { it.ireum != j.ireum }).take(30)
+        try {
+            val a = JSONArray()
+            for (h in gatdeon) a.put(JSONObject().put("ireum", h.ireum).put("juso", h.juso).put("lat", h.lat).put("lon", h.lon).put("ttae", h.ttae))
+            gatdeonPail()?.writeText(a.toString())
+        } catch (e: Exception) { }
+    }
+    private val GYOCHA = Regex("(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)$")
+    private val GYOCHA_MAL = Regex("(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)")
+    private fun ttuk(s: String) = s.replace(Regex("[\\s.,·()\\-]"), "")
+    private fun geori(a: String, b: String): Int {
+        if (a.isEmpty()) return b.length; if (b.isEmpty()) return a.length
+        var p = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) { val c = IntArray(b.length + 1); c[0] = i
+            for (j in 1..b.length) c[j] = minOf(p[j] + 1, c[j - 1] + 1, p[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); p = c }
+        return p[b.length]
+    }
+    /** 비슷한 곳 — (곳, 즐겨찾기인가) */
+    fun biseutan(q: String): Pair<Jangso, Boolean>? {
+        gatdeonBureogi()
+        val qz = ttuk(q); if (qz.length < 2) return null
+        var choe: Triple<Jangso, Boolean, Int>? = null
+        for ((l, jg) in listOf(mokrok to true, gatdeon to false)) for (h in l) {
+            val hz = ttuk(h.ireum); if (hz.length < 2) continue
+            if (GYOCHA.containsMatchIn(hz) && !GYOCHA_MAL.containsMatchIn(qz)) continue
+            var jeom = -1
+            if (hz == qz) jeom = 100
+            else if (qz.length >= (if (jg) 3 else 4) && hz.contains(qz)) jeom = 80 - (hz.length - qz.length)   // 다녀온 곳은 네 글자 넘게
+            else if (jg && hz.length >= 3 && qz.contains(hz)) jeom = 70
+            else { val d = geori(qz, hz); val mx = maxOf(qz.length, hz.length); val heo = if (mx >= 8) 2 else if (mx >= 5) 1 else 0; if (d <= heo) jeom = 60 - d * 10 }
+            if (jeom >= 0) { jeom += if (jg) 5 else 0; if (choe == null || jeom > choe.third) choe = Triple(h.jangso, jg, jeom) }
+        }
+        return choe?.let { it.first to it.second }
+    }
 }

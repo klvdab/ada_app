@@ -294,7 +294,7 @@ object JeomPan {
     /** 따라 걷는 동안 "다음에 무엇이 있습니까" 바로 아래 — 여기 문제 있어요, 도움 청하기 */
     fun ttaraChuga(t: GilnunActivity) {
         t.danchu("여기 문제 있어요 — 점자블록 없어짐, 공사 등 알리기") { t.yeolgi(MunjeHwamyeon()) }
-        t.danchu("도움 청하기 — 영상통화") { t.yeolgi(GinGeupHwamyeon()) }
+        t.danchu("도움 청하기 — 보아드림 서비스") { t.yeolgi(GinGeupHwamyeon()) }
     }
 
     /** 따라 걷기 다른 할 일 펼치기 안 — 2.49.0 아이폰 차례로: 여기 걸렸어요, 탈것에서 내렸습니다, 지금 내 자리 듣기,

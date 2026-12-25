@@ -33,7 +33,7 @@ object GineungPan {
     val ireum = mapOf(
         "deuraibing" to "드라이빙 모드", "yeokmuwon" to "역무원 불러 줘", "chabureugi" to "차 부르기", "yemae" to "교통 예매 도우미",
         "nalssi" to "날씨", "kamera" to "카메라 눈", "meta" to "메타 안경 연결", "sinhogi" to "음향신호기 찾기", "ganpan" to "간판 알림",
-        "radio" to "라디오와 TV", "eumak" to "길 위의 음악", "yeongsang" to "영상통화", "geonui" to "건의 올리기", "malbeot" to "말벗",
+        "radio" to "라디오와 TV", "eumak" to "길 위의 음악", "yeongsang" to "보아드림 서비스", "geonui" to "건의 올리기", "malbeot" to "말벗",
         "jeomjido" to "점지도 따라 걷기", "apgeori" to "앞 거리 재기",
     )
 

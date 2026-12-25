@@ -17,6 +17,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 object ChaMat {
+    // 2.516.4 과제 13·14(아이폰과 같음) 말로 고른 길 — 거쳐서·다니던 길로·고속도로로
+    data class GilGoreum(val mal: String, val gyeongyu: String?, val danidun: Boolean, val doro: String? = null)
+    var gilGoreum: GilGoreum? = null
+    var gilGoreumTtae = 0L
+    private var gyeongyu: DoubleArray? = null
+    private var gyeongyuIreum = ""
+    private val jinanJari = ArrayList<DoubleArray>()
+    private fun danidunKi(la: Double, lo: Double) = String.format(java.util.Locale.US, "%.3f,%.3f", la, lo)
     private class Gil(
         val pts: List<DoubleArray>,
         val gil: List<String>,
@@ -69,12 +77,52 @@ object ChaMat {
 
     fun sijak(lat: Double, lon: Double, ir: String) {
         mokLat = lat; mokLon = lon; mokIreum = ir; itda = true; sijakTtae = System.currentTimeMillis()
+        gyeongyu = null; gyeongyuIreum = ""; jinanJari.clear()
+        val g = gilGoreum
+        if (g != null && System.currentTimeMillis() - gilGoreumTtae < 600000) {
+            gilGoreum = null
+            when {
+                g.danidun -> {
+                    val d = AnnaeSeoljeong.danidunGet(danidunKi(lat, lon))?.split(",")?.mapNotNull { it.toDoubleOrNull() }
+                    if (d != null && d.size == 2) { gyeongyu = doubleArrayOf(d[0], d[1]); gyeongyuIreum = "다니던 길" }
+                    Girok.namgi("gil_goreum_cha", mapOf("mal" to g.mal, "itda" to (gyeongyu != null)))
+                    Sori.mal(if (gyeongyu != null) "지난번 다니시던 길로 안내합니다." else "아직 이곳으로 다니신 길이 없어 보통 길로 안내합니다. 이번에 가신 길을 다니던 길로 담아 두겠습니다.", MalGeup.JEONGBO)
+                }
+                g.gyeongyu != null -> {
+                    val nm = g.gyeongyu
+                    Chatgi.jangso(nm) { l ->
+                        val w = Wichi.jigeum
+                        val j = l?.take(8)?.minByOrNull { a -> (if (w != null) Wichi.geori(w.lat, w.lon, a.lat, a.lon) else 0.0) + Wichi.geori(a.lat, a.lon, lat, lon) }
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            if (!itda || !gatEun(lat, lon)) return@post
+                            Girok.namgi("gil_goreum_cha", mapOf("mal" to g.mal, "itda" to (j != null)))
+                            if (j != null) {
+                                gyeongyu = doubleArrayOf(j.lat, j.lon); gyeongyuIreum = nm
+                                gil = null; bulTime = 0L
+                                Sori.mal("$nm${MalHagi.eul(nm)} 거쳐 가는 길로 안내합니다.", MalGeup.JEONGBO)
+                            } else Sori.mal("$nm${MalHagi.eul(nm)} 찾지 못해 보통 길로 안내합니다.", MalGeup.JEONGBO)
+                        }
+                    }
+                }
+                g.doro != null -> {
+                    Girok.namgi("gil_goreum_cha", mapOf("mal" to g.mal, "itda" to true))
+                    Sori.mal("가장 빠른 길로 안내합니다. 먼 길은 대개 ${g.doro}${MalHagi.eul(g.doro)} 탑니다. 꼭 지날 곳이 있으시면 ○○ 거쳐서라고 말씀해 주십시오.", MalGeup.JEONGBO)
+                }
+            }
+        }
         gil = null; bulTime = 0L; bulMal = 0L; bulSijak = 0L; hacha500 = false; hacha100 = false; hacha30 = false
         gdMal.clear(); meolSijak = 0L; seoSijak = 0L; batneunJung = false
         deulGil.clear(); gilNam = null; ihalNam = null; dolMal = null
     }
 
-    fun kkeut() { itda = false; gil = null; chaBang = -1.0 }
+    fun kkeut() {
+        // 다니던 길로 담기 — 2킬로미터 넘게 간 길의 한가운데 자리(아이폰과 같음)
+        if (itda && jinanJari.size >= 4) {
+            val a = jinanJari.first(); val b = jinanJari.last()
+            if (Wichi.geori(a[0], a[1], b[0], b[1]) > 2000) { val m = jinanJari[jinanJari.size / 2]; AnnaeSeoljeong.danidunSet(danidunKi(mokLat, mokLon), String.format(java.util.Locale.US, "%.5f,%.5f", m[0], m[1])) }
+        }
+        itda = false; gil = null; chaBang = -1.0; gyeongyu = null; jinanJari.clear()
+    }
 
     // MARK: 말 거리
     private fun dist(a1: Double, o1: Double, a2: Double, o2: Double) = Wichi.geori(a1, o1, a2, o2)
@@ -145,10 +193,13 @@ object ChaMat {
         if (t - bulTime < 45000 && !saero) return
         bulTime = t
         batneunJung = true
-        val q = mapOf(
+        jinanJari.add(doubleArrayOf(la, lo)); if (jinanJari.size > 400) jinanJari.removeAt(0)
+        gyeongyu?.let { if (Wichi.geori(la, lo, it[0], it[1]) < 400) { gyeongyu = null; Girok.namgi("gyeongyu_jinam", mapOf("ir" to gyeongyuIreum)) } }
+        val q = HashMap(mapOf(
             "la1" to String.format(java.util.Locale.US, "%.5f", la), "lo1" to String.format(java.util.Locale.US, "%.5f", lo),
             "la2" to String.format(java.util.Locale.US, "%.5f", mokLat), "lo2" to String.format(java.util.Locale.US, "%.5f", mokLon)
-        )
+        ))
+        gyeongyu?.let { q["la3"] = String.format(java.util.Locale.US, "%.5f", it[0]); q["lo3"] = String.format(java.util.Locale.US, "%.5f", it[1]) }
         val mok0 = Pair(mokLat, mokLon)
         Tongsin.json("gilmat.php", q, 10000) { o ->
             batneunJung = false

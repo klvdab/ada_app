@@ -88,7 +88,7 @@ final class Gangjwa: ObservableObject {
 
     /// 사용법·동영상을 묻는 말인지 — 길 안내 중에는 「사용법」「동영상」「강의」가 든 말만(「어떻게 가야 돼?」는 길을 묻는 말)
     static func mutneunMal(_ z: String, annaeJung: Bool) -> Bool {
-        if z.contains("영상통화") { return false }
+        if z.contains("영상통화") || z.contains("보아드림") { return false }
         if z.range(of: "(사용법|사용방법|사용하는법|사용하는방법|쓰는법|쓰는방법|동영상|강의|강좌)", options: .regularExpression) != nil { return true }
         if annaeJung { return false }
         return z.count <= 24 && z.range(of: "어떻게(사용|써|쓰|해|하)", options: .regularExpression) != nil

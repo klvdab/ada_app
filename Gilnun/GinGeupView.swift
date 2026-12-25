@@ -73,7 +73,7 @@ struct GinGeupView: View {
             }
             .padding()
         }
-        .sokHwamyeon("영상통화서비스")
+        .sokHwamyeon("보아드림 서비스")
         .task { await g.suSalpigi() }   // 2.508.0 (261218, 이사장님 지시 12-18 14시 41분·승인 14시 44분, 아이폰과 같음) 지금 받을 수 있는 분 수
         .onAppear {   // 2.12.1 매번 첫 줄로 (2.42.0 넘길지 여쭐 때는 그 단추로)
             g.neomgilkkaSalpigi()   // 2.86.0 / 2.56.0 (261016-I40 / 261016-A44, 이사장님 승인 2026-10-16) 2분 지난 물음은 거둠
@@ -144,7 +144,7 @@ struct JiinMyeongdanView: View {
                 TextField("그분 휴대전화 번호 — 뒷자리 4개만 확인에 쓰고 나머지는 이 폰에만 담깁니다", text: $tel).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.phonePad)
                 Button("가족·지인 더하기") { mandeulgi() }.buttonStyle(KeunDanchu())
                 // 2.70.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14)
-                TextField("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", text: $gg.naIrum)
+                TextField("받는 분 화면에 뜰 내 이름 — 보아드림 서비스 때 보입니다", text: $gg.naIrum)
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)
                     .submitLabel(.done)
@@ -187,7 +187,7 @@ struct JiinMyeongdanView: View {
         Task {
             let t = await jiin.heorak(s, c, ye)
             await MainActor.run {
-                allim = t ?? (ye ? "\(s.name) 님과 연결되었습니다. 이제 영상통화에서 \(s.name) 님을 고르시면 그분 폰이 울립니다." : "연결하지 않았습니다.")
+                allim = t ?? (ye ? "\(s.name) 님과 연결되었습니다. 이제 보아드림 서비스에서 \(s.name) 님을 고르시면 그분 폰이 울립니다." : "연결하지 않았습니다.")
                 SoriEngine.shared.mal(allim)
             }
         }
@@ -208,7 +208,7 @@ struct JiinMyeongdanView: View {
                     ireum = ""
                     tel = ""
                     jiin.gidarimKyeogi()
-                    allim = "\(s.name) 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 영상통화 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 \(Jiin.ttuim(d))를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
+                    allim = "\(s.name) 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 보아드림 받기(앱에 따라 영상통화 받기), 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 \(Jiin.ttuim(d))를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
                     SoriEngine.shared.mal(allim)
                 } else {
                     allim = k

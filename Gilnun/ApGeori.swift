@@ -59,7 +59,7 @@ final class ApGeori: NSObject, ObservableObject, AVCaptureDepthDataOutputDelegat
         KameraNunIl.hollo()
         guard !kyeojim else { return }
         guard GineungPan.shared.doena("apgeori") else { return }
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("보아드림 통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         guard ApGeori.ganeung else {
             SoriEngine.shared.kkokMal("이 폰에는 뒤쪽 렌즈가 하나뿐이라 두 렌즈로 앞 거리를 잴 수 없습니다. 뒤쪽 렌즈가 둘 이상인 아이폰에서 됩니다.")
             Girok.shared.namgi("apgeori", ["motham": "lenjeu"])
