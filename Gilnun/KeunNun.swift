@@ -129,9 +129,9 @@ final class KeunNun {
                 KeunNunLive.shared.heullim(jp); heullinJimun = jm; heullinT = Date(); sal["heullim", default: 0] += 1
             }
         }
-        let cha = NunModeu.shared.deuraibing   // 2.516.4 과제 2 드라이빙모드 — 지나가는 것이 바뀔 때만, 간격은 6초
-        let gil = NunModeu.shared.gilIdong || cha
-        let gan = cha ? GineungPan.shared.gapEo("keunnun_gan_cha", 6) : (gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4))
+        let chaAn = NunModeu.shared.deuraibing   // 2.516.4 과제 2 드라이빙모드 — 지나가는 것이 바뀔 때만, 간격은 6초
+        let gil = NunModeu.shared.gilIdong || chaAn
+        let gan = chaAn ? GineungPan.shared.gapEo("keunnun_gan_cha", 6) : (gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4))
         let yc = yocheong
         let now = Date()
         if gangje {
@@ -152,7 +152,7 @@ final class KeunNun {
             }
         }
         yocheong = nil; dasiSajin = false
-        let jong = yc == "jasehi" ? "jasehi" : (cha && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
+        let jong = yc == "jasehi" ? "jasehi" : (chaAn && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
         // 2.516.4 과제 30 밤눈 — 어두우면 불빛과 밝은 길 위주로(이사장님 12-25 23시 28분 「밤눈이 밝은 길눈」)
         KeunNun.bam = (j.balgi ?? BitAlgi.jeomBalgi(j.px) ?? 5) < 0.5
         if live {
