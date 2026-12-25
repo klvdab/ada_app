@@ -3169,7 +3169,8 @@ final class MalHagi: ObservableObject {
             }
         }
         // 2.516.4 과제 12 — 조금 다르게 말씀하셔도 즐겨찾기·다녀온 곳에서 찾아 「○○ 말씀이십니까」로 여쭘
-        if MalSajeon.ttuk(q).count >= 2, !biseutanMak.contains(MalSajeon.ttuk(q)), let (bj, jg) = Jeulgyeo.shared.biseutan(q) {
+        if MalSajeon.ttuk(q).count >= 2, !biseutanMak.contains(MalSajeon.ttuk(q)), let bs = Jeulgyeo.shared.biseutan(q) {
+            let bj = bs.0, jg = bs.1
             Girok.shared.namgi("biseutan_got", ["mal": String(q.prefix(16)), "got": String(bj.ireum.prefix(16)), "jeulgyeo": jg])
             hubo = [bj]
             huboMal = ""; huboSedae &+= 1
@@ -5680,6 +5681,7 @@ final class MalHagi: ObservableObject {
             if g == nil { g = ChaMat.GilGoreum(mal: dr + "로", gyeongyu: dr.hasSuffix("국도") || dr == "고속도로" ? nil : dr, danidun: false, doro: dr) }
         }
         n = n.replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces)
+        if MalSajeon.ttuk(n).count < 2 { return (q, nil) }   // 남는 곳 이름이 없으면 길 이름이 곧 가실 곳(「세종대로로 가자」)
         return (g == nil ? q : n, g)
     }
     static func talgeotTteokgi(_ q: String) -> String {

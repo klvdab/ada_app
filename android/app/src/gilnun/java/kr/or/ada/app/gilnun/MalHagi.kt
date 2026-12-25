@@ -3964,6 +3964,7 @@ object MalHagi {
             if (g == null) g = ChaMat.GilGoreum(dr + "로", if (dr.endsWith("국도") || dr == "고속도로") null else dr, false, dr)
         }
         n = n.replace("  ", " ").trim()
+        if (MalSajeon.ttuk(n).length < 2) return Pair(q, null)   // 남는 곳 이름이 없으면 길 이름이 곧 가실 곳
         return Pair(if (g == null) q else n, g)
     }
     private fun talgeotTteokgi(q: String): String =
