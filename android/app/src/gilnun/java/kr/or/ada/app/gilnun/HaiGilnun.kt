@@ -188,6 +188,7 @@ object HaiGilnun {
 
     /** 부름을 알아들음 — 무엇으로 불렀는지(hai·gilnuna·gilnun) 남김. 버린 부름 뒤 8초 안이면 「다시 부름」(놓친 부름)으로도 남김 */
     private fun bureumBadeum(kind: String) {
+        Sori.sumKkeut()   // 2.516.4 과제 19 부름이 맞으면 하던 말을 다시 하지 않음
         swimR?.let { main.removeCallbacks(it) }; swimR = null
         val g = HashMap<String, Any>()
         g["mal"] = kind
@@ -280,6 +281,11 @@ object HaiGilnun {
         if (!Sori.jegaBureumMal && Bangsong.itda) {
             val m = if (u.isEmpty()) MalSajeon.ttuk(ls.firstOrNull() ?: "") else u
             if (m.length <= 4 && listOf("하이", "헤이", "아이", "길눈", "기룬", "길누").any { m.startsWith(it) }) Bangsong.jamkkanJurim(4.0, "hai_meori")
+        }
+        // 2.516.4 과제 19(아이폰과 같음) 길눈이 말하는 중 앞소리가 들리면 하던 말을 멈춰 귀를 비움
+        if (!Sori.jegaBureumMal && Sori.malhaneunJung) {
+            val m = if (u.isEmpty()) MalSajeon.ttuk(ls.firstOrNull() ?: "") else u
+            if (m.length in 2..4 && listOf("하이", "헤이", "길눈", "길누", "기룬").any { m.startsWith(it) }) Sori.sumJugigi()
         }
         var kind: String? = if (ls.any { haiMal(it) }) "hai" else meoriMal(u)
         // 2.504.0 (261212, 이사장님 승인 「1」, 아이폰과 같음) 「길눈아」를 말 맨 앞이 아니어도 받음
