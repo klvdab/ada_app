@@ -88,6 +88,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             // 2.516.1 원칙은 처음 한 번이 아니라 해설을 청할 때마다 다시 짚음(통로에 쌓인 말투에 끌려가지 않게)
             var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
             let cheot = self.cheotTurn; self.cheotTurn = false
+            if KeunNun.bam { t += "지금은 어두운 곳이다(밤눈). 불빛(가로등·간판·차 불빛·신호등 색)과 그 시계 방향, 밝은 길과 어두운 곳, 불빛에 드러난 사람과 차를 먼저 말한다. 어두워 알 수 없는 것은 지어내지 말고 '어두워 알 수 없음'이라고 한다.\n" }
             if cheot { t += "이 통로에서 드리는 첫 해설이니, 앞 이야기 없이 처음부터 온전히 해설한다. geudaero는 false로 한다.\n" }
             if !ijeon.isEmpty && (jong == "gabyeoun" || jong == "cha") && !cheot {
                 t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"

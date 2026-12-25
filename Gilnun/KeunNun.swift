@@ -153,6 +153,8 @@ final class KeunNun {
         }
         yocheong = nil; dasiSajin = false
         let jong = yc == "jasehi" ? "jasehi" : (cha && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
+        // 2.516.4 과제 30 밤눈 — 어두우면 불빛과 밝은 길 위주로(이사장님 12-25 23시 28분 「밤눈이 밝은 길눈」)
+        KeunNun.bam = (j.balgi ?? BitAlgi.jeomBalgi(j.px) ?? 5) < 0.5
         if live {
             // 실시간 통로 — 방금 장면을 한 장 더 흘리고 글로 해설을 청함(사진을 올리고 기다리는 시간이 없음)
             if let jp = jpeg(j, gin: 512, jil: 0.5) { KeunNunLive.shared.heullim(jp); heullinT = Date(); heullinJimun = jm }
@@ -236,7 +238,7 @@ final class KeunNun {
         let gyeong = "gn" + UUID().uuidString
         var b = Data()
         func kan(_ k: String, _ v: String) { b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
-        kan("dev", Girok.shared.dev); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0")
+        kan("dev", Girok.shared.dev); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0"); kan("bam", KeunNun.bam ? "1" : "0")
         b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
         b.append(jpg); b.append("\r\n--\(gyeong)--\r\n".data(using: .utf8)!)
         var r = URLRequest(url: url)
@@ -253,6 +255,7 @@ final class KeunNun {
 
     // MARK: 대답 — 메인
 
+    static var bam = false            // 2.516.4 과제 30 지금 장면이 어두움
     private var malhanMal = ""      // 2.516.4 과제 3 마지막으로 읽어 드린 해설
     private var malhanT = Date.distantPast
     /// 두 해설의 낱말이 얼마나 같은가(0~1)

@@ -132,11 +132,12 @@ object KeunNun : KameraNunBupum {
             val sc = if (gin > 768) Bitmap.createScaledBitmap(bb, bb.width * 768 / gin, bb.height * 768 / gin, true) else bb
             val o = ByteArrayOutputStream(); sc.compress(Bitmap.CompressFormat.JPEG, 60, o)
             boneneunJung = true; bonaenT = now; bonaenJimun = jm
-            bonaegi(o.toByteArray(), jong)
+            val bam = try { BitAlgi.jangmyeonBalgi(j) < 0.5 } catch (e: Exception) { false }   // 과제 30 밤눈
+            bonaegi(o.toByteArray(), jong, bam)
         } finally { j.kkeut() }
     }
 
-    private fun bonaegi(jpg: ByteArray, jong: String) {
+    private fun bonaegi(jpg: ByteArray, jong: String, bam: Boolean) {
         val ij = if (jong == "jasehi") "" else ijeon
         Thread {
             var mal = ""; var ok = false; var why = ""
@@ -148,7 +149,7 @@ object KeunNun : KameraNunBupum {
                     setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
                 }
                 c.outputStream.use { w ->
-                    for ((k, v) in listOf("dev" to Seoljeong.dev, "jong" to jong, "ijeon" to ij, "angyeong" to "0", "os" to "android"))
+                    for ((k, v) in listOf("dev" to Seoljeong.dev, "jong" to jong, "ijeon" to ij, "angyeong" to "0", "os" to "android", "bam" to if (bam) "1" else "0"))
                         w.write("--$b\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray())
                     w.write("--$b\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
                     w.write(jpg); w.write("\r\n--$b--\r\n".toByteArray())
