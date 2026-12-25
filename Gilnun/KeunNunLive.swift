@@ -15,6 +15,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     private let seobeo = URL(string: "https://lvd.ada.or.kr/jeom/keunnun.php")!
     // 아래는 jul 에서만
     private var ws: URLSessionWebSocketTask?
+    private var daegiWs: URLSessionWebSocketTask?   // 2.516.2 끊긴다는 알림을 받으면 먼저 여는 새 통로(준비되면 옮겨 탐)
+    private var olgyeoTaja = false                     // 새 통로가 준비됐는데 대답을 받는 중 — 대답이 끝나면 옮겨 탐
+    private var cheotTurn = true                       // 2.516.2 새 통로의 첫 해설은 앞 이야기 없이 처음부터
     private var kyeojim = false
     private var _junbi = false
     private var modal = "TEXT"
@@ -50,7 +53,19 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         jul.async {
             self.kyeojim = false
             self.kkeuneum(geurigo: nil)
+            self.daegiWs?.cancel(with: .goingAway, reason: nil); self.daegiWs = nil; self.olgyeoTaja = false
             self.sangtae = "datim"
+        }
+    }
+
+    /// 2.516.2 빈 대답이 이어지면 이 통로를 버리고 새로 엶(그동안은 사진 방식)
+    func beorigo(_ why: String) {
+        jul.async {
+            guard self.kyeojim, !self.an else { return }
+            Girok.shared.namgi("keunnun_live", ["beorim": why])
+            self.kkeuneum(geurigo: nil)
+            self.daegiWs?.cancel(with: .goingAway, reason: nil); self.daegiWs = nil
+            self.jul.asyncAfter(deadline: .now() + 1) { self.tonghaengBatgi() }
         }
     }
 
@@ -72,7 +87,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             if let ap = self.dapKkeut { ap(nil, 0) }
             // 2.516.1 원칙은 처음 한 번이 아니라 해설을 청할 때마다 다시 짚음(통로에 쌓인 말투에 끌려가지 않게)
             var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
-            if !ijeon.isEmpty && jong == "gabyeoun" {
+            let cheot = self.cheotTurn; self.cheotTurn = false
+            if cheot { t += "이 통로에서 드리는 첫 해설이니, 앞 이야기 없이 처음부터 온전히 해설한다. geudaero는 false로 한다.\n" }
+            if !ijeon.isEmpty && jong == "gabyeoun" && !cheot {
                 t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"
             }
             self.dap = ""; self.dapT = Date(); self.dapKkeut = kk; self.apMal = am; self.apNaeun = false
@@ -151,9 +168,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
 
     // MARK: 통행증·통로 — jul
 
-    private func tonghaengBatgi() {
+    private func tonghaengBatgi(daegi: Bool = false) {
         guard kyeojim, !an else { return }
-        sangtae = "tonghaeng"
+        if !daegi { sangtae = "tonghaeng" }
         var r = URLRequest(url: seobeo)
         r.httpMethod = "POST"; r.timeoutInterval = 10
         r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -161,16 +178,18 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         r.httpBody = "a=tonghaeng&kan=1&dev=\(Girok.shared.dev)&angyeong=\(ang)".data(using: .utf8)
         URLSession.shared.dataTask(with: r) { d, _, _ in
             let o = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-            self.jul.async { self.tonghaengDoem(o) }
+            self.jul.async { self.tonghaengDoem(o, daegi: daegi) }
         }.resume()
     }
 
-    private func tonghaengDoem(_ o: [String: Any]) {
+    private func tonghaengDoem(_ o: [String: Any], daegi: Bool = false) {
         guard kyeojim else { return }
+        if daegi && (ws == nil || !_junbi) { tonghaengDoem(o); return }   // 그사이 쓰던 통로가 끊겼으면 보통 열기로
         guard o["ok"] as? Bool == true, let tk = o["tonghaeng"] as? String, let wsu = o["ws"] as? String, let model = o["model"] as? String,
               let u = URL(string: wsu + "?access_token=" + (tk.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? tk)) else {
             let why = o["why"] as? String ?? "tongsin"
-            Girok.shared.namgi("keunnun_live", ["tonghaeng_mot": why])
+            Girok.shared.namgi("keunnun_live", ["tonghaeng_mot": why, "daegi": daegi])
+            if daegi { return }                                     // 미리 열기는 못 해도 쓰던 통로가 끊길 때 다시 엶
             if why.hasPrefix("live_kkeojim") || why == "hando" || why == "kkeojim" || why == "yeolsoe" { an = true; sangtae = "an_" + why; return }
             mothaem("tonghaeng"); return
         }
@@ -178,9 +197,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         kkeut = o["kkeut"] as? [String: String] ?? [:]
         saenggak = o["saenggak"] as? [String: Any] ?? [:]
         let sijo = o["sijo"] as? String ?? ""
-        kkeuneum(geurigo: nil)
         let w = ses.webSocketTask(with: u)
-        ws = w; tToken += 1; yeollimT = Date(); sangtae = "yeoneun"
+        if daegi { daegiWs = w }
+        else { kkeuneum(geurigo: nil); ws = w; tToken += 1; yeollimT = Date(); sangtae = "yeoneun" }
         w.resume()
         var gen: [String: Any] = ["responseModalities": [modal], "temperature": 0.2]
         if modal == "TEXT" { gen["maxOutputTokens"] = 700 }
@@ -195,39 +214,63 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         ]
         if modal == "AUDIO" { setup["outputAudioTranscription"] = [String: Any]() }
         bonae(w, ["setup": setup])
-        badgi(w, tToken)
+        badgi(w)
         // 8초 안에 준비되지 않으면 못 연 것으로
+        if daegi { jul.asyncAfter(deadline: .now() + 8) { if self.daegiWs === w { w.cancel(with: .goingAway, reason: nil); self.daegiSilpae("junbi_neujeum") } }; return }
         let n = tToken
         jul.asyncAfter(deadline: .now() + 8) { if n == self.tToken && !self._junbi && self.kyeojim { self.mothaem("junbi_neujeum") } }
     }
 
     private func bonae(_ w: URLSessionWebSocketTask, _ m: [String: Any]) {
         guard let d = try? JSONSerialization.data(withJSONObject: m), let s = String(data: d, encoding: .utf8) else { return }
-        w.send(.string(s)) { e in if e != nil { self.jul.async { if w === self.ws { self.kkeunkim("bonae") } } } }
+        w.send(.string(s)) { e in if e != nil { self.jul.async { if w === self.ws { self.kkeunkim("bonae") } else if w === self.daegiWs { self.daegiSilpae("bonae") } } } }
     }
 
-    private func badgi(_ w: URLSessionWebSocketTask, _ n: Int) {
+    private func badgi(_ w: URLSessionWebSocketTask) {
         w.receive { r in
             self.jul.async {
-                guard n == self.tToken, w === self.ws else { return }
+                guard w === self.ws || w === self.daegiWs else { return }
                 switch r {
-                case .failure: self.kkeunkim("badgi")
+                case .failure: if w === self.ws { self.kkeunkim("badgi") } else { self.daegiSilpae("badgi") }
                 case .success(let m):
                     var d: Data?
                     switch m { case .data(let x): d = x; case .string(let s): d = s.data(using: .utf8); @unknown default: break }
-                    if let d, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { self.batEum(o) }
-                    self.badgi(w, n)
+                    if let d, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { self.batEum(o, w) }
+                    self.badgi(w)
                 }
             }
         }
     }
 
-    private func batEum(_ o: [String: Any]) {
+    /// 미리 연 새 통로가 못 열림 — 쓰던 통로가 이미 끊겼으면 보통 방식으로 다시 엶
+    private func daegiSilpae(_ why: String) {
+        daegiWs = nil
+        Girok.shared.namgi("keunnun_live", ["daegi_mot": why])
+        if ws == nil && kyeojim { jul.asyncAfter(deadline: .now() + 1) { self.tonghaengBatgi() } }
+    }
+
+    /// 2.516.2 미리 연 새 통로로 옮겨 탐(쓰던 통로는 닫음)
+    private func olgyeoTagi() {
+        guard let w2 = daegiWs else { return }
+        olgyeoTaja = false
+        let ap = ws
+        daegiWs = nil; ws = w2; tToken += 1; cheotTurn = true; _junbi = true; junbiBakk = true
+        ap?.cancel(with: .goingAway, reason: nil)
+        Girok.shared.namgi("keunnun_live", ["olgyeo_tam": true])
+    }
+
+    private func batEum(_ o: [String: Any], _ w: URLSessionWebSocketTask) {
         if o["setupComplete"] != nil {
-            _junbi = true; junbiBakk = true; silpae = 0; sangtae = "yeollim_" + modal.lowercased()
+            if w === daegiWs {                                   // 미리 연 새 통로가 준비됨
+                Girok.shared.namgi("keunnun_live", ["daegi_yeollim": true, "ms": Int(Date().timeIntervalSince(yeollimT) * 1000)])
+                if dapKkeut != nil { olgyeoTaja = true } else { olgyeoTagi() }
+                return
+            }
+            _junbi = true; junbiBakk = true; silpae = 0; cheotTurn = true; sangtae = "yeollim_" + modal.lowercased()
             Girok.shared.namgi("keunnun_live", ["yeollim": true, "modal": modal, "ms": Int(Date().timeIntervalSince(yeollimT) * 1000)])
             return
         }
+        guard w === ws else { return }                           // 미리 연 통로는 옮겨 타기 전까지 듣기만
         if let sc = o["serverContent"] as? [String: Any] {
             if let mt = sc["modelTurn"] as? [String: Any], let ps = mt["parts"] as? [[String: Any]] {
                 for p in ps { if let t = p["text"] as? String, p["thought"] as? Bool != true, modal == "TEXT" { dap += t } }
@@ -240,12 +283,17 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
                     let d = dap.trimmingCharacters(in: .whitespacesAndNewlines)
                     k(d.isEmpty ? nil : d, Int(Date().timeIntervalSince(dapT) * 1000))
                 }
+                if olgyeoTaja { olgyeoTagi() }
             }
         }
         if let u = o["usageMetadata"] as? [String: Any] {
             Girok.shared.namgi("keunnun_live", ["in": u["promptTokenCount"] ?? 0, "out": u["responseTokenCount"] ?? u["candidatesTokenCount"] ?? 0])
         }
-        if o["goAway"] != nil { kkeunkim("goaway") }
+        // 2.516.2 끊는다는 알림(구글은 10분쯤마다 끊고 60초쯤 앞서 알려 줌) — 바로 끊지 않고 새 통로를 먼저 열어 두었다가 옮겨 탐
+        if o["goAway"] != nil {
+            Girok.shared.namgi("keunnun_live", ["goaway": true])
+            if daegiWs == nil { yeollimT = Date(); tonghaengBatgi(daegi: true) }
+        }
     }
 
     // MARK: 끊김·못 엶 — jul
@@ -253,6 +301,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
         let why = reason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         jul.async {
+            if webSocketTask === self.daegiWs { self.daegiSilpae("close\(closeCode.rawValue)"); return }
             guard webSocketTask === self.ws else { return }
             Girok.shared.namgi("keunnun_live", ["datim": closeCode.rawValue, "why": String(why.prefix(160)), "junbi": self._junbi])
             self.kkeunkim("close\(closeCode.rawValue)")
@@ -263,7 +312,8 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         let ijeon = _junbi
         kkeuneum(geurigo: nil)
         guard kyeojim else { return }
-        if ijeon { jul.asyncAfter(deadline: .now() + 1) { self.tonghaengBatgi() } }    // 쓰던 통로가 끊김(30분 끝 등) — 다시 엶
+        if ijeon, daegiWs != nil { Girok.shared.namgi("keunnun_live", ["kkeunkim": why, "daegi_itda": true]); return }   // 미리 연 통로가 곧 이어받음
+        if ijeon { Girok.shared.namgi("keunnun_live", ["kkeunkim": why]); jul.asyncAfter(deadline: .now() + 1) { self.tonghaengBatgi() } }    // 쓰던 통로가 끊김 — 다시 엶
         else { mothaem(why) }
     }
 
