@@ -2873,6 +2873,9 @@ final class MalHagi: ObservableObject {
             return
         }
 
+        // 2.516.4 과제 21·22(이사장님 12-25 23시 19분) 번역·통역 — 「○○를 영어로 번역해 줘」, 「방금 읽은 거 번역해 줘」, 「통역해 줘」
+        if (z.contains("다시말해줘") || z.contains("다시들려줘")) && z.count <= 8, Tongyeok.shared.dasiOeguk() { hwaginBiugi(); dap("", false); return }
+        if Tongyeok.shared.malBatgi(z, t, { m, q in dap(m, q) }) { hwaginBiugi(); return }
         // 5. 영상통화 — 가장 급한 일
         // 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 길눈이 아무것도 하지 않던 일) — 비상·위급·응급·위험해·살려 줘는 곧바로 119 걸지 여쭘
         if MalHagi.bisangMal(z) {
