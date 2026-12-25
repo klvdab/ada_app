@@ -2392,6 +2392,9 @@ object MalHagi {
         // 6. 가실 곳 말을 떼어 보고, 가자는 말이 없으면 명령부터 살핌
         val (q0, gagiMal, roTtem) = s.mokjeokMal(tMok)
         var q = talgeotTteokgi(q0)
+        // 2.516.4 과제 13·14(아이폰과 같음) 「고속도로로」「○○ 거쳐서」「다니던 길로」는 곳 이름이 아니라 길 고르기 — 떼어 차 길에 넘김
+        val (q3, gy) = gilGoreumTteokgi(q)
+        if (gy != null) { q = q3; ChaMat.gilGoreum = gy; ChaMat.gilGoreumTtae = System.currentTimeMillis(); Girok.namgi("gil_goreum", mapOf("mal" to gy.mal, "q" to q.take(20))) }
         val (q2, g2, _) = s.mokjeokMal(q)
         if (g2 && MalSajeon.ttuk(q2).length >= 2) q = q2
         // 2.504.0 (261212) 「드라이빙 모드로 가자」는 가는 곳이 아니라 명령(아이폰과 같음)
@@ -2984,6 +2987,8 @@ object MalHagi {
 
     // MARK: 가실 곳 — 점지도 찾기
 
+    private var biseutanQ = ""
+    private var biseutanT = 0L
     private fun mokjeokChatgi(t: String, q: String, qB: String?, gagiMal: Boolean, dap: (String, Boolean) -> Unit) {
         // 2.7.0 묶음 b1 — 즐겨찾기 이름이 들리면 그곳으로, 탈것을 말씀하셨으면 그 탈것으로(아이폰 gagi)
         val tg = YeojeongMal.talgeotChatgi(MalSajeon.ttuk(t))
@@ -3022,6 +3027,17 @@ object MalHagi {
             if (!(gagiMal || tg != null) || YeojeongEngine.jigeum != null) jariMalBatgi(j, "", dap) { jm -> mokjeokMutgi(j, tg, jm, dap) }
             else YeojeongMal.gagi(j, tg, dap, "네, ")
             return
+        }
+        // 2.516.4 과제 12(아이폰과 같음) 조금 다르게 말씀하셔도 즐겨찾기·다녀온 곳에서 찾아 맞는지 여쭘 — 같은 말을 2분 안에 다시 하시면 이름 그대로 새로 찾음
+        val qzBs = MalSajeon.ttuk(q)
+        if (qzBs.length >= 2 && !(qzBs == biseutanQ && System.currentTimeMillis() - biseutanT < 120000)) {
+            val bs = Jeulgyeo.biseutan(q)
+            if (bs != null) {
+                biseutanQ = qzBs; biseutanT = System.currentTimeMillis()
+                Girok.namgi("biseutan_got", mapOf("mal" to q.take(16), "got" to bs.first.ireum.take(16), "jeulgyeo" to bs.second))
+                jariMalBatgi(bs.first, "", dap) { jm -> mokjeokMutgi(bs.first, tg, jm, dap) }
+                return
+            }
         }
         // 2.503.0 (261209, 이사장님 승인 「1」, 아이폰과 같음) 한 글자 말(「너」, 「넵」)은 곳 이름으로 찾지 않고 다시 여쭘 — 즐겨찾기(「집」)는 위에서 이미 봄
         //   (12-09 진주에서 「너」를 찾아 「너랑한컷」으로 여정을 시작한 일)
@@ -3930,6 +3946,26 @@ object MalHagi {
     private val TALGEOT_MAL = setOf("걸어서", "걸어", "도보로", "도보", "차로", "차", "택시로", "택시", "콜택시로",
         "지하철로", "지하철", "전철로", "전철", "버스로", "버스", "타고", "차타고", "대중교통으로")
 
+    /** 2.516.4 과제 13·14 말 속의 길 고르기를 떼어 냄(아이폰 gilGoreumTteokgi 와 같음) */
+    fun gilGoreumTteokgi(q: String): Pair<String, ChaMat.GilGoreum?> {
+        var n = q
+        var g: ChaMat.GilGoreum? = null
+        Regex("((늘|항상|맨날|자주)\\s*(다니던|가던|다니는|가는)|다니던|늘\\s*가던|다니는)\\s*길(로|으로)").find(n)?.let { m ->
+            n = n.removeRange(m.range); g = ChaMat.GilGoreum("다니던 길", null, true)
+        }
+        val gyw = "(거쳐서|거쳐|지나서|지나|경유해서|경유하여|경유|들러서|들렀다가)"
+        Regex("([가-힣0-9A-Za-z ]{2,20}?)\\s*(을|를)?\\s*$gyw\\s*").find(n)?.let { m ->
+            val jm = m.value.replace(Regex("\\s*(을|를)?\\s*$gyw\\s*$"), "").trim()
+            if (jm.length >= 2) { n = n.removeRange(m.range); g = ChaMat.GilGoreum("$jm 거쳐서", jm, false) }
+        }
+        Regex("([가-힣]{0,8}(고속도로|대로|국도|순환로|강변북로|고가도로|자동차전용도로|간선도로))\\s*(로|으로|를\\s*타고|을\\s*타고|타고)\\s*").find(n)?.let { m ->
+            val dr = m.value.replace(Regex("\\s*(로|으로|를\\s*타고|을\\s*타고|타고)\\s*$"), "")
+            n = n.removeRange(m.range)
+            if (g == null) g = ChaMat.GilGoreum(dr + "로", if (dr.endsWith("국도") || dr == "고속도로") null else dr, false, dr)
+        }
+        n = n.replace("  ", " ").trim()
+        return Pair(if (g == null) q else n, g)
+    }
     private fun talgeotTteokgi(q: String): String =
         q.split(" ").filter { it.isNotEmpty() && !TALGEOT_MAL.contains(MalSajeon.ttuk(it)) }.joinToString(" ").trim()
 

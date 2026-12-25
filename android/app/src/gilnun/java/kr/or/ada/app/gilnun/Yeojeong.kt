@@ -259,6 +259,7 @@ object YeojeongEngine {
     }
 
     fun jeonghagi(m: Mokjeok) {
+        Jeulgyeo.gatdeonGot(Jangso(m.ireum, m.juso, m.lat, m.lon))   // 2.516.4 과제 12 다녀온 곳
         gieok()
         // 2.36.0 (261011-A1, 이사장님 승인 2026-10-11 「1」) 기차·배 안에서 목적지를 바꾸셔도 지킴은 그대로
         val jikimIeum: Talgeot? = if (jigeum?.danggye == Danggye.TANEUN_JUNG) jigeum?.jikim else null
