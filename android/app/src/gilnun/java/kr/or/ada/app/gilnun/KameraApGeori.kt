@@ -104,7 +104,7 @@ object ApGeori : KameraNunBupum {
 
     private fun sijak(t: GilnunActivity) {
         if (kyeojim) return
-        if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) { Sori.mal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) { Sori.mal("보아드림 통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         Kamera.chajiHagi(this)
         val ctx = t.applicationContext
         sedae += 1

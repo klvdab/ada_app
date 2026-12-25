@@ -361,7 +361,7 @@ object GinGeup {
             main.post {
                 if (sangtae != GinGeupSangtae.YOCHEONG || room != r) return@post
                 if (!ok) {
-                    kkeut(if (swim) "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." else "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
+                    kkeut(if (swim) "보아드림 서비스를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." else "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
                     return@post
                 }
                 main.removeCallbacks(jindoR)
@@ -415,7 +415,7 @@ object GinGeup {
     /** 갤럭시 워치의 긴급통화 — 마지막으로 요청하신 가족·지인 한 분(받겠다고 하신 분이 한 분뿐이면 그분), 없으면 자원봉사자.
      *  명단을 아직 받지 않았으면 먼저 받아 봄(3초 안에). 워치에 돌려줄 말은 dap 으로 */
     fun watchYocheong(dap: (String) -> Unit) {
-        if (sangtae != GinGeupSangtae.EOPSEUM) { dap("이미 영상통화 중입니다. 폰 길눈의 영상통화 화면에서 끊으실 수 있습니다."); return }
+        if (sangtae != GinGeupSangtae.EOPSEUM) { dap("이미 보아드림 통화 중입니다. 폰 길눈의 보아드림 서비스 화면에서 끊으실 수 있습니다."); return }
         hwamyeonYeolgi()
         var han = false
         val hagi: () -> Unit = {
@@ -1294,7 +1294,7 @@ object Jiin {
                     var sae = false
                     for (s in mokrok) for (c in s.cheong) if (allinCheong.add(c.r)) {
                         sae = true
-                        Sori.mal("${s.name} 님 전화번호로, ${c.name}라고 적으신 분이 영상통화 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
+                        Sori.mal("${s.name} 님 전화번호로, ${c.name}라고 적으신 분이 보아드림 서비스 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
                     }
                     val a = GinGeup.hwalseong?.get()
                     if (sae && a != null && a.wiHwamyeon is JiinMyeongdanHwamyeon) a.dasiGeurigi()

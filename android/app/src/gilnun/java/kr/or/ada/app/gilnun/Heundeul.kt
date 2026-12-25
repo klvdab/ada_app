@@ -148,7 +148,7 @@ object Heundeul : SensorEventListener {
             jariBeonhoMal()
         } else {
             if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) return
-            Sori.mal("흔드셨습니다. 영상통화를 엽니다.", MalGeup.GYEONGGO)
+            Sori.mal("흔드셨습니다. 보아드림 서비스를 엽니다.", MalGeup.GYEONGGO)
             val f = ginGeupYeolgi
             if (f != null) f() else MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(GinGeupHwamyeon())
         }
@@ -165,18 +165,18 @@ object Heundeul : SensorEventListener {
 class HeundeulHwamyeon : Hwamyeon("흔들면 자리 번호") {
     override fun chaeugi(t: GilnunActivity) {
         JeomSeol.sijak(t)
-        val il = if (JeomSeol.heundeulIl == "jari") "내 자리 번호 말하기" else "영상통화 열기"
+        val il = if (JeomSeol.heundeulIl == "jari") "내 자리 번호 말하기" else "보아드림 서비스 열기"
         t.danchu("폰 흔들기 — " + (if (JeomSeol.heundeulKyeojim) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)")) {
             JeomSeol.heundeulKyeojim = !JeomSeol.heundeulKyeojim
             Heundeul.sijak(t)
-            Sori.mal(if (JeomSeol.heundeulKyeojim) "폰을 세게 두 번 흔드시면 " + (if (JeomSeol.heundeulIl == "jari") "지금 자리 번호를 말씀드립니다" else "영상통화가 열립니다") + "."
+            Sori.mal(if (JeomSeol.heundeulKyeojim) "폰을 세게 두 번 흔드시면 " + (if (JeomSeol.heundeulIl == "jari") "지금 자리 번호를 말씀드립니다" else "보아드림 서비스가 열립니다") + "."
                 else "폰 흔들기를 껐습니다.")
             t.dasiGeurigi()
         }
         t.danchu("흔들면 하는 일 — 지금은 $il (누르면 바뀝니다)") {
             JeomSeol.heundeulIl = if (JeomSeol.heundeulIl == "jari") "gingeup" else "jari"
             Sori.mal(if (JeomSeol.heundeulIl == "jari") "폰을 세게 흔드시면 지금 자리의 국가지점번호를 말해 드립니다."
-                else "폰을 세게 흔드시면 영상통화가 곧바로 열립니다.")
+                else "폰을 세게 흔드시면 보아드림 서비스가 곧바로 열립니다.")
             t.dasiGeurigi()
         }
         t.danchu("지금 자리 번호 듣기") { Heundeul.jariBeonhoMal() }

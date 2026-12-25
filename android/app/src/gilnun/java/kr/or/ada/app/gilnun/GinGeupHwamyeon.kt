@@ -16,7 +16,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 
-class GinGeupHwamyeon : Hwamyeon("영상통화") {
+class GinGeupHwamyeon : Hwamyeon("보아드림 서비스") {
     private var gurin: GinGeupSangtae? = null
     private var cheotDanchu: Button? = null
     private var geulView: TextView? = null
@@ -180,7 +180,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
         et.doAfterTextChanged { tel = it?.toString() ?: "" }
         t.danchu(if (mandeuneun) "더하고 있습니다" else "가족·지인 더하기") { mandeulgi(t) }
         // 2.42.0 받는 분 화면에 뜰 내 이름 — 설정 첫 화면에서 이리로 옮김(이사장님 승인 2026-10-14, 아이폰과 같은 자리)
-        val ne = t.ipryeok("받는 분 화면에 뜰 내 이름 — 영상통화 때 보입니다", false)
+        val ne = t.ipryeok("받는 분 화면에 뜰 내 이름 — 보아드림 서비스 때 보입니다", false)
         ne.setText(GinGeup.naIrum)
         ne.doAfterTextChanged { GinGeup.naIrum = it?.toString() ?: "" }
         val l = Jiin.mokrok
@@ -202,7 +202,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
 
     private fun heorak(t: GilnunActivity, s: JiinSaram, c: JiinCheong, ye: Boolean) {
         Jiin.heorak(s, c, ye) { why ->
-            allim = why ?: if (ye) "${s.name} 님과 연결되었습니다. 이제 영상통화에서 ${s.name} 님을 고르시면 그분 폰이 울립니다." else "연결하지 않았습니다."
+            allim = why ?: if (ye) "${s.name} 님과 연결되었습니다. 이제 보아드림 서비스에서 ${s.name} 님을 고르시면 그분 폰이 울립니다." else "연결하지 않았습니다."
             Sori.mal(allim)
             if (t.wiHwamyeon === this) t.dasiGeurigi()
         }
@@ -235,7 +235,7 @@ class JiinMyeongdanHwamyeon : Hwamyeon("가족·지인 명단") {
                 ireum = ""
                 tel = ""
                 Jiin.gidarimKyeogi()
-                allim = "${s.name} 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 영상통화 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
+                allim = "${s.name} 님을 명단에 적었습니다. 그분 폰의 길눈 점지도 앱에서 보아드림 받기, 가족·지인으로 받기를 고르고 본인 전화번호 뒷자리 ${Jiin.ttuim(dw)}를 넣으시면, 길눈이 맞는 분인지 한 번 여쭙습니다. 사흘 안에 넣으시면 됩니다."
             } else allim = k
             Sori.mal(allim)
             if (t.wiHwamyeon === this) t.dasiGeurigi()

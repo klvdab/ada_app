@@ -130,7 +130,7 @@ class SajinHwamyeon : KameraHwamyeon("사진 읽어 주기") {
             t.danchu("더 자세히 읽어 주기") { bonaegi(t, "jasehi") }
             t.danchu("글씨만 읽어 주기 — 폰 안에서") { geulssi(t) }
         }
-        t.danchu("사람에게 물어보기 — 영상통화") { t.cheotHwamyeonEuro(GinGeupHwamyeon()) }
+        t.danchu("사람에게 물어보기 — 보아드림 서비스") { t.cheotHwamyeonEuro(GinGeupHwamyeon()) }
         SajinIlgi.byeonhwa = null
         val gv = geulView
         if (geulChojeom && gv != null) {

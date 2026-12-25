@@ -462,9 +462,9 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
     }
 
     private fun ginGeupGeul() = when (GinGeup.sangtae) {
-        GinGeupSangtae.EOPSEUM -> "영상통화 — 가족·지인, 자원봉사자, 해설사에게 화상통화"   // 2.45.0 아이폰과 같게
-        GinGeupSangtae.YOCHEONG -> "영상통화 요청 중 — 통화 화면으로"
-        else -> "영상통화 중 — 통화 화면으로"
+        GinGeupSangtae.EOPSEUM -> "보아드림 서비스 — 가족·지인, 자원봉사자, 해설사에게 화상통화"   // 2.45.0 아이폰과 같게
+        GinGeupSangtae.YOCHEONG -> "보아드림 요청 중 — 통화 화면으로"
+        else -> "보아드림 통화 중 — 통화 화면으로"
     }
 
     private fun malDapGeul() = "들은 말 — ${MalHagi.deureunMal}. 길눈 — ${MalHagi.dapMal}"

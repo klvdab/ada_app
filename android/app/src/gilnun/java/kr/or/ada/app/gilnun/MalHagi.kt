@@ -789,7 +789,7 @@ object MalHagi {
             choegeunMal.clear()
             ieoGeumman = true
             // 2.85.0 / 2.55.0 (261016-I39 / 261016-A43, 이사장님 승인 2026-10-16) 부르실 → 요청하실
-            dapHagi(sd, "제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 영상통화로 현장영상해설사에게 물어보실 수 있습니다.", false)
+            dapHagi(sd, "제가 원하시는 답을 드리지 못한 것 같습니다. 죄송합니다. 다르게 말씀해 주시거나, 보아드림 서비스로 현장영상해설사에게 물어보실 수 있습니다.", false)
             return
         }
         deureunMal = alts[0]
@@ -2200,7 +2200,7 @@ object MalHagi {
             return
         }
         // 5. 2.6.0 긴급통화 — 가장 급한 일(아이폰과 같은 말)
-        if (s.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화")) {
+        if (s.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("긴급통화") || z.contains("보아드림") || z.contains("봐드림")) {
             if (gingeupJikjeop(z, t, dap)) return
             gingeup(t, dap)
             return
@@ -4599,7 +4599,7 @@ object MalSajeon {
         "cheoeum" to listOf("처음으로", "처음부터", "다시 시작"),
         "dasi" to listOf("다시 말해", "뭐라고", "한 번 더", "못 들었어"),
         "geuman" to listOf("그만", "취소", "멈춰", "조용히 해"),
-        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "영상통화", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
+        "doum" to listOf("도와줘", "도와주세요", "도움 요청", "긴급통화", "영상통화", "보아드림", "보아 드림", "봐 드림", "봐드림", "사람 불러", "해설사 요청", "호출해 줘", "살려 줘"),
         "doumal" to listOf("도움말", "무슨 말 할 수", "할 수 있는 말"),
         "kol_beonho" to listOf("전화번호", "번호 알려", "연락처"),
         "sigan_now" to listOf("몇 시", "지금 시간", "오늘 며칠", "무슨 요일", "날짜"),
