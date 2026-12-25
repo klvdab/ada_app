@@ -562,7 +562,7 @@ struct YemaeDoumiView: View {
                 .background(Color(UIColor.systemBackground))
             }
         }
-        .navigationTitle(d.gandan ? "비행기 예매" : "\(d.chapyeon?.ireum ?? "버스") 예매 도우미")
+        .navigationTitle(d.pan?.jemok == "탈것" ? "무엇으로 가실지 고르기" : (d.gandan ? "비행기 예매" : "\(d.chapyeon?.ireum ?? "버스") 예매 도우미"))   // 2.516.4 과제 15 탈것 고르기는 예매가 아님
     }
     private var nurijip: some View {
         VStack(spacing: 8) {

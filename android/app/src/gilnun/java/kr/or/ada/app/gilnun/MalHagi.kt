@@ -891,6 +891,21 @@ object MalHagi {
                 return true
             }
             if (z.length <= 10 && (z.contains("그만") || z.contains("예매끝") || z.contains("취소") || z.contains("닫"))) { dap("", false); yd.geumanDugi(); return true }
+            // 2.516.4 과제 15 탈것 판 — 차로 가신다는 말은 바로 차 안 안내, 보기에 없는 말은 판을 닫고 보통 말로 받음(갇히지 않게)
+            val tm = talgotMok
+            if (p != null && p.jemok == "탈것" && tm != null) {
+                if (charoMal(z)) { dap("", false); talgotCha(tm, z.contains("택시")); return true }
+                var t0 = z
+                for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t0.startsWith(h)) { t0 = n + t0.drop(2); break }
+                val beonho = Regex("^([0-9]{1,2})(번|$)").containsMatchIn(t0)
+                val ireumMat = p.gari.any { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t0.contains(w) }
+                if (!beonho && !ireumMat && !z.contains("예매") && !motDeureumMal(z)) {
+                    Girok.namgi("talgot_pan_dakgi", mapOf("mal" to z.take(20)))
+                    YemaeDoumi.pan = null; talgotMok = null
+                    hwalseong?.get()?.cheotHwamyeonEuro(null)
+                    return false
+                }
+            }
             if (p != null && !p.mokrok) {
                 var t = z
                 for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t.startsWith(h)) { t = n + t.drop(2); break }
@@ -1929,7 +1944,7 @@ object MalHagi {
             else if (majimak == "jasehi") {
                 if (z.contains("다른곳") || z.contains("다른데")) { jasehiDaegi = null; dap("알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
                 // 빌드 12 (이사장님 12-24 15시 34분, 부산 신고) 「출발」「가자」「안내해 줘」— 그곳으로 바로 길 안내
-                if (gajaMal(z)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
+                if (gajaMal(z) && !saeIreumItda(z, jsd.j.ireum)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
                 if ((z.length <= 10 && (z.contains("자세히") || (ye && !ani))) || yeSijak(z)) { jasehiDap(true); return }
                 if (z.length <= 10 && (ani || z.contains("됐어") || z.contains("괜찮아"))) { jasehiDap(false); return }
             }
@@ -3343,15 +3358,43 @@ object MalHagi {
     private fun talgotMutgi(j: Jangso, l: List<TalgotJul>, apMal: String, dap: (String, Boolean) -> Unit) {
         val im = mapOf("gicha" to "기차", "gosok" to "고속버스", "siwoe" to "시외버스", "hanggong" to "비행기")
         Girok.namgi("talgot_mutgi", mapOf("mok" to j.ireum, "su" to l.size))
+        // 2.516.4 과제 15·16(이사장님 12-25, 아이폰과 같음) 새 목적지면 하던 여정(옛 목적지)은 끝내고, 보기에 자가용·택시를 넣음
+        YeojeongEngine.jigeum?.let { yy -> if (Wichi.geori(yy.mokjeok.lat, yy.mokjeok.lon, j.lat, j.lon) > 300) { Girok.namgi("mok_bakkwim", mapOf("yet" to yy.mokjeok.ireum.take(20), "sae" to j.ireum.take(20))); YeojeongEngine.kkeut() } }
+        talgotMok = j
+        val gari = l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") } +
+            listOf("자가용으로, ${j.ireum}까지 차 안 안내", "택시로, ${j.ireum}까지 차 안 안내")
         val p = YemaeDoumi.GoreugiPan("탈것", "${j.ireum}까지 무엇으로 가시겠습니까?",
-            l.map { x -> "${im[x.jong] ?: ""}, ${x.chulI}에서 ${x.dochakI}까지. 내리신 뒤 " + (if (x.km < 1) "1킬로미터 안" else "약 ${Math.round(x.km)}킬로미터") },
+            gari,
             false, { i ->
                 hwalseong?.get()?.cheotHwamyeonEuro(null)
-                talgotGoreum(j, l[i], { t, m -> nujeunDap(t, m) }, "")
+                if (i < l.size) talgotGoreum(j, l[i], { t, m -> nujeunDap(t, m) }, "") else talgotCha(j, i == l.size + 1)
             }, null)
         hwaginBiugi()
         YemaeDoumi.panYeolgi(p)
         dap(apMal + YemaeDoumi.panMal(p), true)
+    }
+    /** 2.516.4 과제 15 — 탈것 판에서 자가용·택시를 고르시거나 「차로」「차 탔어」「자가용으로」「운전해서」라고 하신 때: 그곳까지 바로 차 안 안내 */
+    private var talgotMok: Jangso? = null
+    private fun talgotCha(j: Jangso, taxi: Boolean) {
+        YemaeDoumi.pan = null; talgotMok = null
+        hwaginBiugi()
+        Girok.namgi("talgot_cha", mapOf("mok" to j.ireum.take(20), "taxi" to taxi))
+        if (taxi && AnnaeSeoljeong.deuraibingDoem) TaxiMiteo.sijak()
+        nujeunDap("네, ${j.ireum}까지 ${if (taxi) "택시" else "자가용"} 안내를 합니다.", false)
+        AnnaeEngine.chaTagi(j)
+    }
+    /** 2.516.4 과제 16(아이폰과 같음) — 가자는 말에 앞서 찾은 곳과 다른 이름이 들었는가(「대전 현충원까지 가자」) */
+    fun saeIreumItda(z: String, got: String): Boolean {
+        var n = z
+        for (w in listOf("출발해", "출발", "가자", "가요", "갈게", "갈래", "안내해줘", "안내해", "안내하", "데려가줘", "데려가", "데려다줘", "데려다", "길알려줘", "길알려", "길좀알려줘", "길안내", "가줘", "가주세요",
+                "그대로", "그리로", "거기로", "거기", "그곳으로", "그곳", "여기로", "이곳으로", "지금", "바로", "얼른", "빨리", "네", "예", "응", "그래", "좋아", "까지", "으로", "로")) n = n.replace(w, "")
+        if (n.length < 2) return false
+        val g = MalSajeon.ttuk(got)
+        return !g.contains(n) && !n.contains(g)
+    }
+    fun charoMal(z: String): Boolean {
+        if (listOf("기차", "열차", "고속버스", "시외버스", "버스", "지하철", "전철", "비행기", "배로", "여객선", "ktx", "케이티엑스", "srt").any { z.lowercase().contains(it) }) return false
+        return listOf("차로", "차타", "차에타", "차에탔", "차탔", "자가용", "승용차", "내차", "운전", "드라이브", "차가지고", "차몰고", "택시").any { z.contains(it) }
     }
     private fun talgotGoreum(j: Jangso, x: TalgotJul, dap: (String, Boolean) -> Unit, ap: String) {
         Girok.namgi("talgot_gol", mapOf("jong" to x.jong, "chul" to x.chul, "dochak" to x.dochak))

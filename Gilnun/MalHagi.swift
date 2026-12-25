@@ -923,6 +923,20 @@ final class MalHagi: ObservableObject {
                 return true
             }
             if z.count <= 10, z.contains("그만") || z.contains("예매끝") || z.contains("취소") || z.contains("닫") { dap("", false); yd.geumanDugi(); return true }
+            // 2.516.4 과제 15 탈것 판 — 차로 가신다는 말은 바로 차 안 안내, 보기에 없는 말은 판을 닫고 보통 말로 받음(갇히지 않게)
+            if let p = yd.pan, p.jemok == "탈것", let tm = talgotMok {
+                if MalHagi.charoMal(z) { dap("", false); talgotCha(tm, taxi: z.contains("택시")); return true }
+                var t0 = z
+                for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where t0.hasPrefix(h) { t0 = n + t0.dropFirst(2); break }
+                let beonho = t0.range(of: "^[0-9]{1,2}(번|$)", options: .regularExpression) != nil
+                let ireumMat = p.gari.contains { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t0.contains(w) }
+                if !beonho && !ireumMat && !z.contains("예매") && !MalHagi.motDeureumMal(z) {
+                    Girok.shared.namgi("talgot_pan_dakgi", ["mal": String(z.prefix(20))])
+                    yd.pan = nil; talgotMok = nil
+                    GilGil.shared.cheotHwamyeon()
+                    return false
+                }
+            }
             if let p = yd.pan, !p.mokrok {
                 var t = z
                 for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where t.hasPrefix(h) { t = n + t.dropFirst(2); break }
@@ -2633,13 +2647,25 @@ final class MalHagi: ObservableObject {
             }
         case .jasehi:
             // 2.504.0 (261210-I107) 「더 자세한 위치를 말씀드릴까요?」 — 예·자세히는 자세한 말, 아니요·됐어는 건너뜀, 다른 곳은 다음 곳
+            // 2.516.4 과제 16 「대전 쪽」, 「대전 거」, 「대전」처럼 함께 알려 드린 다른 지역 곳을 고르심
+            if z.count <= 12, let jg = jasehiGot, let i = hubo.firstIndex(where: { d in
+                let sd = MalSajeon.ttuk(MalHagi.sido(d)); let k = String(sd.prefix(2))
+                return d.id != jg.h.id && !sd.isEmpty && k.count == 2 && z.hasPrefix(k) && !MalSajeon.ttuk(MalHagi.sido(jg.h)).hasPrefix(k)
+            }) {
+                jasehiGot = nil
+                mureum = .eopseum
+                huboI = i
+                Girok.shared.namgi("jiyeok_goreum", ["mok": String(hubo[i].ireum.prefix(20))])
+                huboAnnae(dap, hwagin: false)
+                return
+            }
             if z.contains("다른곳") || z.contains("다른데") {
                 jasehiGot = nil
                 daeumHubo(dap)
                 return
             }
             // 빌드 12 「출발」「가자」「안내해 줘」— 자세한 말 없이 그곳으로 바로 길 안내(부산 신고)
-            if MalHagi.gajaMal(z), let jg = jasehiGot {
+            if MalHagi.gajaMal(z), let jg = jasehiGot, !MalHagi.saeIreumItda(z, jg.h.ireum) {   // 2.516.4 과제 16 「대전 현충원까지 가자」처럼 새 이름이면 새로 찾음
                 jasehiGot = nil
                 mureum = .eopseum
                 Girok.shared.namgi("chatgeun_gaja", ["mok": String(jg.h.ireum.prefix(20))])
@@ -2655,7 +2681,7 @@ final class MalHagi: ObservableObject {
                 return
             }
         case .hubo:
-            if huboHwagin && ((ye && !ani && jjalbeun) || MalHagi.yeSijak(z) || MalHagi.gajaMal(z)) && huboI < hubo.count {   // 빌드 12 「예 알려 주세요」「출발」도
+            if huboHwagin && ((ye && !ani && jjalbeun) || MalHagi.yeSijak(z) || (MalHagi.gajaMal(z) && !MalHagi.saeIreumItda(z, hubo[min(huboI, max(hubo.count - 1, 0))].ireum))) && huboI < hubo.count {   // 빌드 12 「예 알려 주세요」「출발」도
                 huboHwagin = false
                 mureum = .eopseum
                 let h = hubo[huboI]
@@ -3235,7 +3261,7 @@ final class MalHagi: ObservableObject {
                         + " 열차를 타셨으면 이번 역 이름을 말씀해 주십시오.", false)
                     return
                 }
-                self.hubo = rr
+                self.hubo = MalHagi.huboJeongni(rr, qA)   // 2.516.4 과제 16 교차로·정류장 같은 이름은 뒤로
                 self.huboMal = qA
                 self.huboI = 0
                 self.huboTalgeot = taltgeot
@@ -4336,8 +4362,8 @@ final class MalHagi: ObservableObject {
         //   첫 대답: 「네, 서울맹학교는 9시 방향 약 4킬로미터에 있습니다. (점지도가 있습니다.) 더 자세한 위치를 말씀드릴까요?」
         //   예: 직선 거리·차로 가는 거리와 지나는 큰길·걸리는 시간·근처 랜드마크. 아니요: 자세한 말 없이 안내(가자) 또는 「여기로 안내할까요?」
         //   말씀하신 구·군이 실제 주소와 다르면 먼저 바로잡음
-        var m = "네, " + h.ireum
-        let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso)
+        var m = "네, " + MalHagi.jiyeokBuchim(h, hubo, huboMal) + h.ireum   // 2.516.4 과제 16 다른 지역에 같은 이름이 있으면 지역을 붙임
+        let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso) + MalHagi.dareunJiyeokMal(h, hubo, huboMal)
         if let w = WichiEngine.shared.jigeum {
             let d = WichiEngine.geori(w.lat, w.lon, h.lat, h.lon)
             if d < 30 {
@@ -4485,15 +4511,43 @@ final class MalHagi: ObservableObject {
     }
 
     /// 2.509.0 (261220, 이사장님 0시 38분 「대전 국립묘지 가자 이렇게 말해도 그 장소에 맞는 기차로, 고속버스로 … 내가 있는 곳에서 대전 현충원이 가까운 터미널로」) 서버 talgot_gil.php 가 그곳에서 가까운 역·터미널과, 지금 계신 곳에서 가까운 역·터미널 가운데 실제로 차편이 있는 짝을 골라 줌
+    /// 2.516.4 과제 15 — 탈것 판에서 자가용·택시를 고르시거나 「차로」「차 탔어」「자가용으로」「운전해서」라고 하신 때: 그곳까지 바로 차 안 안내
+    private var talgotMok: Jangso?
+    func talgotCha(_ j: Jangso, taxi: Bool) {
+        YemaeDoumi.shared.pan = nil
+        talgotMok = nil
+        mureum = .eopseum
+        Girok.shared.namgi("talgot_cha", ["mok": String(j.ireum.prefix(20)), "taxi": taxi])
+        if taxi && Seoljeong.shared.deuraibingDoem { TaxiMiteo.shared.sijak() }
+        nujeunDap("네, \(j.ireum)까지 \(taxi ? "택시" : "자가용") 안내를 합니다.", false)
+        AnnaeEngine.shared.chaTagi(j)
+    }
+    /// 탈것 판에서 차로 가신다는 말인가(기차·버스·지하철·배·비행기 말은 아님)
+    static func charoMal(_ z: String) -> Bool {
+        if ["기차", "열차", "고속버스", "시외버스", "버스", "지하철", "전철", "비행기", "배로", "여객선", "ktx", "케이티엑스", "srt"].contains(where: { z.lowercased().contains($0) }) { return false }
+        return ["차로", "차타", "차에타", "차에탔", "차탔", "자가용", "승용차", "내차", "운전", "드라이브", "차가지고", "차몰고", "택시"].contains { z.contains($0) }
+    }
+
     private struct TalgotJul { let jong: String; let chul: String; let chulI: String; let dochak: String; let dochakI: String; let km: Double }
     private func talgotMutgi(_ j: Jangso, _ l: [TalgotJul], _ dap: @escaping (String, Bool) -> Void, _ apMal: String) {
         let im = ["gicha": "기차", "gosok": "고속버스", "siwoe": "시외버스", "hanggong": "비행기"]
         Girok.shared.namgi("talgot_mutgi", ["mok": j.ireum, "su": l.count])
+        // 2.516.4 과제 15·16(이사장님 12-25 12시 11분~17분 「차로」「자가용으로」「차에 탔어」를 받지 않고 옛 목적지로 가던 일)
+        //   ① 새 목적지를 정했으니 하던 여정(옛 목적지)은 끝내고 이곳을 가실 곳으로 둠 — 「차 탔어」가 옛 곳으로 가지 않게
+        if let yy = YeojeongEngine.shared.jigeum, WichiEngine.geori(yy.mokjeok.lat, yy.mokjeok.lon, j.lat, j.lon) > 300 {
+            Girok.shared.namgi("mok_bakkwim", ["yet": String(yy.mokjeok.ireum.prefix(20)), "sae": String(j.ireum.prefix(20))])
+            YeojeongEngine.shared.kkeut()
+        }
+        mok = j; mokTtae = Date(); talgotMok = j
+        //   ② 보기에 자가용·택시를 넣음(기차·버스·비행기 뒤에)
+        var gari = l.map { x in "\(im[x.jong] ?? ""), \(x.chulI)에서 \(x.dochakI)까지. 내리신 뒤 \(x.km < 1 ? "1킬로미터 안" : "약 \(Int(x.km.rounded()))킬로미터")" }
+        gari += ["자가용으로, \(j.ireum)까지 차 안 안내", "택시로, \(j.ireum)까지 차 안 안내"]
         let p = YemaeDoumi.GoreugiPan(jemok: "탈것", mureum: "\(j.ireum)까지 무엇으로 가시겠습니까?",
-            gari: l.map { x in "\(im[x.jong] ?? ""), \(x.chulI)에서 \(x.dochakI)까지. 내리신 뒤 \(x.km < 1 ? "1킬로미터 안" : "약 \(Int(x.km.rounded()))킬로미터")" },
+            gari: gari,
             mokrok: false, goreum: { i in
                 GilGil.shared.cheotHwamyeon()
-                MalHagi.shared.talgotGoreum(j, l[i], { t, m in MalHagi.shared.nujeunDap(t, m) }, "")
+                if i < l.count { MalHagi.shared.talgotGoreum(j, l[i], { t, m in MalHagi.shared.nujeunDap(t, m) }, ""); return }
+                MalHagi.shared.talgotCha(j, taxi: i == l.count + 1)
             }, dwiro: nil)
         mureum = .eopseum
         YemaeDoumi.shared.panYeolgi(p)
@@ -4999,6 +5053,45 @@ final class MalHagi: ObservableObject {
     }
 
     /// 빌드 12 곳을 찾은 바로 뒤 「출발」「가자」「안내해」「데려가」「길 알려 줘」— 그곳으로 길 안내
+    /// 2.516.4 과제 16(이사장님 12-25 12시 51분 「대전」 뒤 「대전 현충원까지 가자」에 대전역 동광장으로 간 일) — 가자는 말에 앞서 찾은 곳과 다른 이름이 들었는가
+    static func saeIreumItda(_ z: String, _ got: String) -> Bool {
+        var n = z
+        for w in ["출발해", "출발", "가자", "가요", "갈게", "갈래", "안내해줘", "안내해", "안내하", "데려가줘", "데려가", "데려다줘", "데려다", "길알려줘", "길알려", "길좀알려줘", "길안내", "가줘", "가주세요",
+                  "그대로", "그리로", "거기로", "거기", "그곳으로", "그곳", "여기로", "이곳으로", "지금", "바로", "얼른", "빨리", "네", "예", "응", "그래", "좋아", "까지", "으로", "로"] {
+            n = n.replacingOccurrences(of: w, with: "")
+        }
+        guard n.count >= 2 else { return false }
+        let g = MalSajeon.ttuk(got)
+        return !g.contains(n) && !n.contains(g)
+    }
+    /// 2.516.4 과제 16 — 말씀하신 말에 없는 교차로·사거리·정류장·입구 같은 이름은 뒤로(12-25 「국립 현충원」에 「국립현충원교차로」가 먼저 나온 일)
+    static func huboJeongni(_ l: [Jangso], _ q: String) -> [Jangso] {
+        let qz = MalSajeon.ttuk(q)
+        let dwi = ["교차로", "사거리", "삼거리", "오거리", "입구", "정류장", "정류소", "버스정류장", "주차장", "출구"]
+        func naeryeo(_ j: Jangso) -> Bool { let n = MalSajeon.ttuk(j.ireum); return dwi.contains { n.hasSuffix($0) && !qz.contains($0) } }
+        return l.filter { !naeryeo($0) } + l.filter { naeryeo($0) }
+    }
+    /// 시·도(주소 첫 낱말)
+    static func sido(_ j: Jangso) -> String { String(j.juso.split(separator: " ").first ?? "") }
+    static func jiyeokMalHaetna(_ q: String) -> Bool {
+        let qz = MalSajeon.ttuk(q)
+        return ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "충청", "전북", "전남", "전라", "경북", "경남", "경상", "제주",
+                "수원", "성남", "고양", "용인", "창원", "청주", "천안", "전주", "포항", "아산", "춘천", "원주", "강릉", "여수", "목포", "순천", "김해", "구미", "진주", "동작", "유성"].contains { qz.contains($0) }
+    }
+    /// 다른 시·도에 이름이 비슷한 곳이 함께 찾아졌고 지역을 말씀하지 않으셨으면 — 첫 곳 이름 앞에 「서울 동작구」처럼 지역을 붙임
+    static func jiyeokBuchim(_ h: Jangso, _ l: [Jangso], _ q: String) -> String {
+        guard !jiyeokMalHaetna(q), let d = l.first(where: { $0.id != h.id && sido($0) != sido(h) && !sido($0).isEmpty }), !sido(h).isEmpty else { return "" }
+        _ = d
+        let t = h.juso.split(separator: " ").prefix(2).joined(separator: " ")
+        return t.isEmpty ? "" : t + " "
+    }
+    /// 그리고 다른 지역의 비슷한 곳을 한 줄로 알려 드림 — 그곳이면 지역 이름을 말씀하시면 됨
+    static func dareunJiyeokMal(_ h: Jangso, _ l: [Jangso], _ q: String) -> String {
+        guard !jiyeokMalHaetna(q), let d = l.first(where: { $0.id != h.id && sido($0) != sido(h) && !sido($0).isEmpty }), !sido(h).isEmpty else { return "" }
+        let t = d.juso.split(separator: " ").prefix(2).joined(separator: " ")
+        return " \(t) \(d.ireum)도 있습니다. 그곳이시면 \(sido(d)) 쪽이라고 말씀해 주십시오."
+    }
+
     static func gajaMal(_ z: String) -> Bool {
         z.count <= 12 && ["출발", "가자", "가요", "갈게", "갈래", "안내해", "안내하", "데려가", "데려다", "길알려", "길좀알려", "길안내", "가줘", "가주세요", "출발해"].contains(where: { z.contains($0) })
     }
