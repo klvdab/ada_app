@@ -2189,6 +2189,9 @@ object MalHagi {
         // 4-8. 2.516.4 과제 21·22(이사장님 12-25 23시 19분, 아이폰과 같음) 번역·통역
         if ((z.contains("다시말해줘") || z.contains("다시들려줘")) && z.length <= 8 && Tongyeok.dasiOeguk()) { dap("", false); return }
         if (Tongyeok.malBatgi(z, t, BogiNun.majimak.ifEmpty { GeulIlgi.majimak }, dap)) return
+        // 2.516.4 과제 27 큰 눈 — 「자세히 봐 줘」, 「보행모드」·「드라이빙모드」·「상세모드」·「저절로 모드」(아이폰과 같음)
+        if (KeunNun.kyeojim && z.length <= 12 && (z.contains("자세히봐") || z.contains("자세히말해") || z.contains("자세히알려") || z.contains("자세히설명"))) { KeunNun.jasehi(); dap("자세히 봅니다.", false); return }
+        if (KeunNun.kyeojim && KeunNun.modeuMal(z)) { dap("", false); return }
         // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘
         if (bisangMal(z)) {
             bisangDaegi = now

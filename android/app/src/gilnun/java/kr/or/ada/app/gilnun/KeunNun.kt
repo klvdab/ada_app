@@ -1,0 +1,187 @@
+// 안드로이드 길눈 — 큰 눈(장면 해설) 2.516.4 과제 27 (대클, 이사장님 12-25 「안드로이드에도 큰 눈」, 아이폰 KeunNun.swift 사진 방식과 같은 서버·같은 잣대)
+//   카메라 눈(BogiNun)이 떠 있는 동안 장면을 나누어 받아, 장면이 바뀌면 사진 한 장을 협회 서버(keunnun.php)를 거쳐 재민에게 보내
+//   16대 원칙대로 엮은 해설을 받아 읽어 드림. 서버가 칸을 엮고 조각(false 등)을 거름.
+//   세 모드(아이폰과 같음): 보행모드(걸을 때 3초마다 걸어가는 쪽만 짧게), 드라이빙모드(차가 달릴 때 6초마다 새로 나타난 것만), 상세모드(멈추면 장면이 바뀔 때 자세히).
+//   「자세히 봐 줘」라고 하시면 곧바로 자세히. 20초 안에 거의 같은 해설은 다시 읽지 않음. 사진은 서버에 남기지 않음.
+package kr.or.ada.app.gilnun
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import kotlin.math.abs
+
+object KeunNun : KameraNunBupum {
+    override val ireum = "큰 눈"
+    @Volatile override var kyeojim = false
+        private set
+    private val main = Handler(Looper.getMainLooper())
+
+    enum class Modeu(val ireum: String) { BOHAENG("보행모드"), DEURAIBING("드라이빙모드"), SANGSE("상세모드") }
+    @Volatile var modeu = Modeu.SANGSE
+        private set
+    private var butdeum = false
+    private var meomchumT = 0L
+
+    @Volatile private var boneneunJung = false
+    @Volatile private var bonaenT = 0L
+    private var bonaenJimun: FloatArray? = null
+    private var apJimun: FloatArray? = null
+    @Volatile private var yocheong: String? = null
+    private var ijeon = ""
+    private var malhanMal = ""
+    private var malhanT = 0L
+    private var handoT = 0L
+
+    /** 카메라 눈이 뜨면(BogiNun) */
+    fun sijak() {
+        if (kyeojim) return
+        if (!GineungPan.doena("keunnun", false)) return
+        kyeojim = true
+        bonaenJimun = null; apJimun = null; ijeon = ""; butdeum = false; modeu = Modeu.SANGSE
+        BogiNun.ilkkunNeoki(this, 700L) { j -> jangBatgi(j) }
+        Girok.namgi("keunnun_sijak")
+    }
+
+    override fun kkeugi(malHagi: Boolean) {
+        if (!kyeojim) return
+        kyeojim = false
+        BogiNun.ilkkunPpaegi(this)
+        Girok.namgi("keunnun_kkeut")
+    }
+
+    /** 「자세히 봐 줘」 */
+    fun jasehi(): Boolean {
+        if (!kyeojim) return false
+        yocheong = "jasehi"
+        return true
+    }
+
+    /** 「보행모드」「드라이빙모드」「상세모드」「저절로 모드」 */
+    fun modeuMal(z: String): Boolean {
+        val m = when {
+            z.contains("드라이빙모드") && !z.contains("꺼") && !z.contains("끝") -> Modeu.DEURAIBING
+            z.contains("보행모드") || z.contains("걷기모드") || z.contains("길이동모드") -> Modeu.BOHAENG
+            z.contains("상세모드") || z.contains("자세히모드") -> Modeu.SANGSE
+            z.contains("저절로모드") || z.contains("자동모드") -> null
+            else -> return false
+        }
+        if (m == null) { butdeum = false; Sori.mal("걸으시면 보행모드, 차가 달리면 드라이빙모드, 10초 넘게 멈추시면 상세모드로 저절로 바꿉니다."); return true }
+        butdeum = true
+        if (modeu != m) { modeu = m; Girok.namgi("nun_modeu", mapOf("modeu" to m.name.lowercase(), "butdeum" to true)) }
+        Sori.mal(m.ireum + "입니다.")
+        return true
+    }
+
+    private fun modeuSalpigi() {
+        if (butdeum) return
+        val w = Wichi.jigeum
+        val sok = w?.sokdo ?: 0.0
+        val chaYeojeong = YeojeongEngine.jigeum?.talgeot == Talgeot.CHA
+        val sae = when {
+            sok > 4.0 || (chaYeojeong && sok > 1.5) -> Modeu.DEURAIBING
+            AnnaeEngine.namEunGeori != null || sok in 0.5..2.6 -> Modeu.BOHAENG
+            else -> null
+        }
+        val now = System.currentTimeMillis()
+        if (sae != null) {
+            meomchumT = 0L
+            if (sae != modeu) { modeu = sae; Sori.mal(sae.ireum + ".", MalGeup.JEONGBO); Girok.namgi("nun_modeu", mapOf("modeu" to sae.name.lowercase())) }
+        } else if (modeu != Modeu.SANGSE) {
+            if (meomchumT == 0L) meomchumT = now
+            if (now - meomchumT >= 10000) { modeu = Modeu.SANGSE; Sori.mal("상세모드.", MalGeup.JEONGBO); Girok.namgi("nun_modeu", mapOf("modeu" to "sangse")) }
+        }
+    }
+
+    /** 작은 회색 지문(12×12) */
+    private fun jimun(b: Bitmap): FloatArray {
+        val s = Bitmap.createScaledBitmap(b, 12, 12, true)
+        val f = FloatArray(144)
+        for (y in 0 until 12) for (x in 0 until 12) { val p = s.getPixel(x, y); f[y * 12 + x] = (((p shr 16) and 0xff) * 0.3f + ((p shr 8) and 0xff) * 0.59f + (p and 0xff) * 0.11f) / 255f }
+        if (s !== b) s.recycle()
+        return f
+    }
+    private fun dareum(a: FloatArray?, b: FloatArray): Double {
+        if (a == null) return 1.0
+        var t = 0.0
+        for (i in b.indices) t += abs(a[i] - b[i])
+        return t / b.size
+    }
+
+    private fun jangBatgi(j: KameraJang) {
+        try {
+            if (!kyeojim || boneneunJung) return
+            main.post { modeuSalpigi() }
+            val now = System.currentTimeMillis()
+            val jm = jimun(j.bitmap)
+            val umjik = dareum(apJimun, jm); apJimun = jm
+            val bakkwim = dareum(bonaenJimun, jm)
+            val yc = yocheong
+            val jong: String
+            if (yc == "jasehi") jong = "jasehi"
+            else when (modeu) {
+                Modeu.DEURAIBING -> { if (now - bonaenT < 6000) return; if (bonaenJimun != null && bakkwim <= 0.03) return; jong = "cha" }
+                Modeu.BOHAENG -> { if (now - bonaenT < 3000) return; if (bonaenJimun != null && bakkwim <= 0.03) return; jong = "gil" }
+                Modeu.SANGSE -> { if (now - bonaenT < 4000) return; if (umjik >= 0.12) return; if (bonaenJimun != null && bakkwim <= 0.05) return; jong = "gabyeoun" }
+            }
+            if (now - handoT < 600000) return
+            yocheong = null
+            val bb = j.baroBitmap()
+            val gin = maxOf(bb.width, bb.height)
+            val sc = if (gin > 768) Bitmap.createScaledBitmap(bb, bb.width * 768 / gin, bb.height * 768 / gin, true) else bb
+            val o = ByteArrayOutputStream(); sc.compress(Bitmap.CompressFormat.JPEG, 60, o)
+            boneneunJung = true; bonaenT = now; bonaenJimun = jm
+            bonaegi(o.toByteArray(), jong)
+        } finally { j.kkeut() }
+    }
+
+    private fun bonaegi(jpg: ByteArray, jong: String) {
+        val ij = if (jong == "jasehi") "" else ijeon
+        Thread {
+            var mal = ""; var ok = false; var why = ""
+            val t0 = System.currentTimeMillis()
+            try {
+                val b = "kn" + System.currentTimeMillis()
+                val c = (java.net.URL("https://lvd.ada.or.kr/jeom/keunnun.php").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"; doOutput = true; connectTimeout = 6000; readTimeout = 15000
+                    setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
+                }
+                c.outputStream.use { w ->
+                    for ((k, v) in listOf("dev" to Seoljeong.dev, "jong" to jong, "ijeon" to ij, "angyeong" to "0", "os" to "android"))
+                        w.write("--$b\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray())
+                    w.write("--$b\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
+                    w.write(jpg); w.write("\r\n--$b--\r\n".toByteArray())
+                }
+                val o = JSONObject(c.inputStream.bufferedReader().readText())
+                ok = o.optBoolean("ok"); mal = o.optString("mal"); why = o.optString("why")
+            } catch (e: Exception) { why = "tongsin" }
+            val ms = System.currentTimeMillis() - t0
+            main.post {
+                boneneunJung = false
+                Girok.namgi("keunnun", mapOf("ok" to ok, "jong" to jong, "ms" to ms, "kb" to jpg.size / 1024, "why" to why))
+                if (!kyeojim) return@post
+                if (!ok) {
+                    if (why == "hando" || why == "kkeojim" || why == "yeolsoe") { handoT = System.currentTimeMillis(); if (mal.isNotEmpty()) Sori.mal(mal) }
+                    return@post
+                }
+                if (mal.startsWith("그대로입니다") && jong != "jasehi") return@post
+                val m = mal.trim()
+                if (m.isEmpty()) return@post
+                ijeon = m.take(300)
+                val now = System.currentTimeMillis()
+                if (jong != "jasehi" && now - malhanT < 20000 && gatgi(m, malhanMal) >= 0.7) { Girok.namgi("keunnun_dasi", mapOf("why" to "doepuri")); return@post }
+                malhanMal = m; malhanT = now
+                Sori.mal(m, MalGeup.JEONGBO)
+            }
+        }.start()
+    }
+
+    /** 두 해설의 낱말이 얼마나 같은가(0~1, 아이폰과 같음) */
+    fun gatgi(a: String, b: String): Double {
+        fun nm(s: String) = s.split(' ', '.', ',').filter { it.length >= 2 }.toSet()
+        val x = nm(a); val y = nm(b)
+        if (x.isEmpty() || y.isEmpty()) return 0.0
+        return x.intersect(y).size.toDouble() / minOf(x.size, y.size)
+    }
+}
