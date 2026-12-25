@@ -55,7 +55,7 @@ struct SeoljeongView: View {
                 PyochangDanchu()   // 2.514.0 (이사장님 12-21) 협회가 적용을 켠 뒤에만 보임
                 DisclosureGroup("폰 펼치기 — 흔들면 자리 번호, 현 위치정보 말할 내용") {
                     VStack(alignment: .leading, spacing: 10) {
-                        NavigationLink { HeundeulView() } label: { Text("흔들면 자리 번호 — 영상통화 열기 또는 국가지점번호").accessibilityInputLabels(["흔들면 자리 번호"]) }
+                        NavigationLink { HeundeulView() } label: { Text("흔들면 자리 번호 — 보아드림 서비스 열기 또는 국가지점번호").accessibilityInputLabels(["흔들면 자리 번호"]) }
                             .buttonStyle(KeunDanchu())
                         NavigationLink { JariSeoljeongView() } label: { Text("현 위치정보 말할 내용") }
                             .buttonStyle(KeunDanchu())

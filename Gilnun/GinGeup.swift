@@ -224,7 +224,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             await MainActor.run {
                 guard self.sangtae == .yocheong, self.room == r else { return }
                 if !doem {
-                    self.kkeut(swim ? "영상통화를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." : "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
+                    self.kkeut(swim ? "보아드림 서비스를 연결하는 협회 서버가 지금 쉬고 있어 부르지 못했습니다. 다시 누르셔도 되지 않습니다. 급하시면 112나 119에, 아니면 가족이나 지인에게 전화하십시오." : "요청을 보내지 못했습니다. 통신을 확인하시고 다시 눌러 주십시오.")
                     return
                 }
                 self.jindoTimer?.invalidate()

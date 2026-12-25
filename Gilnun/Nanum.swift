@@ -518,7 +518,7 @@ final class Heundeul {
             Heundeul.jariBeonhoMal()
         } else {
             guard GinGeup.shared.sangtae == .eopseum else { return }
-            SoriEngine.shared.mal("흔드셨습니다. 영상통화서비스를 엽니다.", .gyeonggo)
+            SoriEngine.shared.mal("흔드셨습니다. 보아드림 서비스를 엽니다.", .gyeonggo)
             TabGil.shared.tab = 0
             GilGil.shared.cheotHwamyeon()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.gingeup) }

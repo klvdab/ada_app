@@ -110,7 +110,7 @@ final class Jiin: ObservableObject {
                 UserDefaults.standard.set(!self.mokrok.contains { $0.yeollim }, forKey: "gn.jiinGidarimEopseum")
                 for s in self.mokrok { for c in s.cheong where !self.allinCheong.contains(c.r) {
                     self.allinCheong.insert(c.r)
-                    SoriEngine.shared.mal("\(s.name) 님 전화번호로, \(c.name)라고 적으신 분이 영상통화 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
+                    SoriEngine.shared.mal("\(s.name) 님 전화번호로, \(c.name)라고 적으신 분이 보아드림 서비스 등록을 청하셨습니다. 설정 탭의 가족·지인 명단에서 예를 누르시면 연결됩니다.")
                 } }
             }
         }

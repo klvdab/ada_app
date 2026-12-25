@@ -255,7 +255,7 @@ final class MunChatgi: NSObject, ObservableObject, ARSessionDelegate {
                     mal("카메라로는 문을 찾지 못해, 찍어 두신 문 글자 \(g)로 찾겠습니다.")
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { GeulIlgi.shared.chatgiSijak(g, [g], munEseo: true) }
                 } else {
-                    mal("30초 동안 문을 찾지 못했습니다. 문패나 호수를 아시면 105호 찾아 줘처럼 말씀하십시오. 그 글자로 문을 찾아 드립니다. 사진 읽어 주기나 영상통화로 현장영상해설사에게 요청하실 수도 있습니다.")   // 2.86.0 / 2.56.0 「요청하실」
+                    mal("30초 동안 문을 찾지 못했습니다. 문패나 호수를 아시면 105호 찾아 줘처럼 말씀하십시오. 그 글자로 문을 찾아 드립니다. 사진 읽어 주기나 보아드림 서비스로 현장영상해설사에게 요청하실 수도 있습니다.")   // 2.86.0 / 2.56.0 「요청하실」
                 }
                 return
             }

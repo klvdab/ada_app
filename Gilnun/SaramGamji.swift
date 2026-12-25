@@ -39,7 +39,7 @@ final class SaramGamji: NSObject, ObservableObject {
         KameraNunIl.hollo()
         guard !kyeojim else { return }
         // 2.104.0 (261024-I58) 영상통화가 카메라를 쓰는 동안에는 켜지 않음(통화 영상을 빼앗지 않게, 안드로이드와 같음)
-        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("영상통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
+        if GinGeup.shared.kameraSseuneunJung { SoriEngine.shared.kkokMal("보아드림 통화 중에는 카메라 눈을 쓸 수 없습니다."); return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: sijak()
         case .notDetermined:

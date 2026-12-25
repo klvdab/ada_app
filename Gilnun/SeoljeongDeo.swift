@@ -271,14 +271,14 @@ struct HeundeulView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Button("폰 흔들기 — " + (s.heundeulKyeojim ? "켜져 있음 (누르면 끕니다)" : "꺼져 있음 (누르면 켭니다)")) {
                     s.heundeulKyeojim.toggle()
-                    SoriEngine.shared.mal(s.heundeulKyeojim ? "폰을 세게 두 번 흔드시면 \(s.heundeulIl == "jari" ? "지금 자리 번호를 말씀드립니다" : "영상통화서비스가 열립니다")."
+                    SoriEngine.shared.mal(s.heundeulKyeojim ? "폰을 세게 두 번 흔드시면 \(s.heundeulIl == "jari" ? "지금 자리 번호를 말씀드립니다" : "보아드림 서비스가 열립니다")."
                                                             : "폰 흔들기를 껐습니다.")
                 }
                 .buttonStyle(KeunDanchu())
-                Button("흔들면 하는 일 — 지금은 " + (s.heundeulIl == "jari" ? "내 자리 번호 말하기" : "영상통화 열기") + " (누르면 바뀝니다)") {
+                Button("흔들면 하는 일 — 지금은 " + (s.heundeulIl == "jari" ? "내 자리 번호 말하기" : "보아드림 서비스 열기") + " (누르면 바뀝니다)") {
                     s.heundeulIl = s.heundeulIl == "jari" ? "gingeup" : "jari"
                     SoriEngine.shared.mal(s.heundeulIl == "jari" ? "폰을 세게 흔드시면 지금 자리의 국가지점번호를 말해 드립니다."
-                                                                 : "폰을 세게 흔드시면 영상통화서비스가 곧바로 열립니다.")
+                                                                 : "폰을 세게 흔드시면 보아드림 서비스가 곧바로 열립니다.")
                 }
                 .buttonStyle(KeunDanchu())
                 Button("지금 자리 번호 듣기") { Heundeul.jariBeonhoMal() }.buttonStyle(KeunDanchu())
