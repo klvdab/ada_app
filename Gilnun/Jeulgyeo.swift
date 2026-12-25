@@ -82,11 +82,12 @@ final class Jeulgyeo: ObservableObject {
                    qz.range(of: "(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)", options: .regularExpression) == nil { continue }
                 var jeom = -1
                 if hz == qz { jeom = 100 }
-                else if jg && qz.count >= 3 && hz.contains(qz) { jeom = 80 - (hz.count - qz.count) }   // 이름 일부는 즐겨찾기에서만
+                else if qz.count >= (jg ? 3 : 4) && hz.contains(qz) { jeom = 80 - (hz.count - qz.count) }   // 이름 일부 — 다녀온 곳은 네 글자 넘게(「서울역」이 「수원역」으로 가지 않게)
                 else if jg && hz.count >= 3 && qz.contains(hz) { jeom = 70 }
                 else {
                     let d = Jeulgyeo.geori(Array(qz), Array(hz))
-                    let heo = max(qz.count, hz.count) >= 6 ? 2 : (max(qz.count, hz.count) >= 3 ? 1 : 0)
+                    let mx = max(qz.count, hz.count)
+                    let heo = mx >= 8 ? 2 : (mx >= 5 ? 1 : 0)
                     if d <= heo { jeom = 60 - d * 10 }
                 }
                 if jeom >= 0 { jeom += jg ? 5 : 0; if choe == nil || jeom > choe!.2 { choe = (h.jangso, jg, jeom) } }

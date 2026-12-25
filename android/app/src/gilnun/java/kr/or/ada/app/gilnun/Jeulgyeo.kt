@@ -127,9 +127,9 @@ object Jeulgyeo {
             if (GYOCHA.containsMatchIn(hz) && !GYOCHA_MAL.containsMatchIn(qz)) continue
             var jeom = -1
             if (hz == qz) jeom = 100
-            else if (jg && qz.length >= 3 && hz.contains(qz)) jeom = 80 - (hz.length - qz.length)
+            else if (qz.length >= (if (jg) 3 else 4) && hz.contains(qz)) jeom = 80 - (hz.length - qz.length)   // 다녀온 곳은 네 글자 넘게
             else if (jg && hz.length >= 3 && qz.contains(hz)) jeom = 70
-            else { val d = geori(qz, hz); val mx = maxOf(qz.length, hz.length); val heo = if (mx >= 6) 2 else if (mx >= 3) 1 else 0; if (d <= heo) jeom = 60 - d * 10 }
+            else { val d = geori(qz, hz); val mx = maxOf(qz.length, hz.length); val heo = if (mx >= 8) 2 else if (mx >= 5) 1 else 0; if (d <= heo) jeom = 60 - d * 10 }
             if (jeom >= 0) { jeom += if (jg) 5 else 0; if (choe == null || jeom > choe.third) choe = Triple(h.jangso, jg, jeom) }
         }
         return choe?.let { it.first to it.second }
