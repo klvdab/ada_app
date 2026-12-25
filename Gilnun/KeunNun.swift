@@ -32,6 +32,15 @@ final class KeunNun {
     // 빌드 12 살핌 숫자(jul) — 15초마다 기록해 무엇에 막혔는지 앎(12-24 14시 35분 빌드 11에서 한 장도 보내지 않은 일)
     private var sal = ["jang": 0, "eodum": 0, "jimun_mot": 0, "umjik": 0, "geudaero": 0, "gan": 0, "jpg_mot": 0, "bonaem": 0, "bappeum": 0, "heullim": 0, "live": 0]
     private var salT = Date()
+    // 2.516.2 큰 눈이 조용해지지 않게(이사장님 12-25 2시 4분 승인, 10시 59분 대클이 다시 만듦) — jul
+    private var dasiSajin = false            // 다음 장은 기다리지 않고 사진 방식으로 다시 물음
+    private var sajinKkaji = Date.distantPast // 이때까지는 실시간 통로 말고 사진 방식
+    private var liveNappeum = 0              // 실시간 통로에서 쓸 수 없는 대답이 이어진 수
+    private var malJimun: [UInt8]?           // 마지막으로 해설을 말한 장면
+    private var malTj = Date()               // 마지막으로 해설을 말한 때
+    private var bakkwimSijak: Date?          // 말한 장면과 달라지기 시작한 때
+    private var httpMot = 0                  // 사진 방식이 연달아 못 한 수
+    private var kyeoT = Date()
     private var majUmjik: Float = -1, majBakkwim: Float = -1
     // 아래는 메인에서만
     private(set) var kyeojim = false
@@ -39,6 +48,7 @@ final class KeunNun {
     private(set) var majimakT = Date.distantPast
     private var swim = false                // 열쇠 없음·협회가 쉬게 함 — 이번에 켠 동안은 다시 묻지 않음
     private var handoAllim = false
+    private var mothaeAllim = false          // 2.516.2 「큰 눈이 지금 대답하지 못합니다」는 한 번만
 
     /// 쓸 수 있나(관리 화면 스위치와 설정)
     var sseulSu: Bool { GineungPan.shared.kyeojim("keunnun") && Seoljeong.shared.keunNun && !swim }
@@ -48,7 +58,9 @@ final class KeunNun {
     func kyeogi() {
         guard !kyeojim, GineungPan.shared.kyeojim("keunnun"), Seoljeong.shared.keunNun else { return }
         kyeojim = true; swim = false; handoAllim = false
-        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.heullinJimun = nil; self.bonaenT = .distantPast; self.yocheong = nil; self.boneneunJung = false }
+        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.heullinJimun = nil; self.bonaenT = .distantPast; self.yocheong = nil; self.boneneunJung = false
+            self.dasiSajin = false; self.sajinKkaji = .distantPast; self.liveNappeum = 0; self.malJimun = nil; self.malTj = Date(); self.bakkwimSijak = nil; self.httpMot = 0; self.kyeoT = Date() }
+        mothaeAllim = false
         if GineungPan.shared.gapEo("keunnun_live", 1) >= 1 { KeunNunLive.shared.yeolgi() }
         Nun.shared.deul("keunnun", gan: 1, gakkai: false, jul: jul, jang: { [weak self] j in self?.jang(j) }) { ok in
             if !ok { self.kyeojim = false }
@@ -97,7 +109,19 @@ final class KeunNun {
         var bakkwim: Float = 9
         if let bj = bonaenJimun, let jm { bakkwim = cha(bj, jm) }
         majUmjik = umjik; majBakkwim = bakkwim
-        let live = KeunNunLive.shared.junbi
+        // 2.516.2 (6) 바뀐 장면에서 20초 동안 말이 없으면 스스로 알아채고 사진 방식으로
+        let now0 = Date()
+        if let jm {
+            let dareum = malJimun.map { cha($0, jm) > 0.08 } ?? (now0.timeIntervalSince(kyeoT) > 5)
+            if dareum && umjik < 0.12 { if bakkwimSijak == nil { bakkwimSijak = now0 } } else if !dareum { bakkwimSijak = nil }
+            if let bs = bakkwimSijak, now0.timeIntervalSince(bs) > 20, now0.timeIntervalSince(malTj) > 20, !dasiSajin {
+                bakkwimSijak = now0
+                dasiSajin = true; sajinKkaji = now0.addingTimeInterval(60)
+                Girok.shared.namgi("keunnun_dasi", ["why": "joyong20", "live": KeunNunLive.shared.junbi, "http_mot": httpMot])
+            }
+        }
+        let gangje = dasiSajin
+        let live = KeunNunLive.shared.junbi && !gangje && now0 >= sajinKkaji
         // 2.516.0 실시간 통로가 열려 있으면 장면이 조금이라도 바뀌었거나 4초가 지나면 한 장 흘려보냄(재민이 늘 최근 장면을 쥐고 있게)
         if live, let jm {
             let hc = heullinJimun.map { cha($0, jm) } ?? 9
@@ -109,7 +133,9 @@ final class KeunNun {
         let gan = gil ? GineungPan.shared.gapEo("keunnun_gan_gil", 3) : GineungPan.shared.gapEo("keunnun_gan", 4)
         let yc = yocheong
         let now = Date()
-        if yc == nil && gil {
+        if gangje {
+            // 2.516.2 다시 물음 — 간격·그대로를 따지지 않고 곧바로 사진 방식으로
+        } else if yc == nil && gil {
             // 빌드 12 길이동모드 — 걷는 동안은 장면이 늘 바뀌니 간격마다 한 장(제자리에 서서 그대로면 쉼)
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
             if bonaenJimun != nil && bakkwim <= 0.03 { sal["geudaero", default: 0] += 1; return }
@@ -124,7 +150,7 @@ final class KeunNun {
                 if bonaenJimun != nil && bakkwim <= 0.05 { sal["geudaero", default: 0] += 1; return }
             }
         }
-        yocheong = nil
+        yocheong = nil; dasiSajin = false
         let jong = yc == "jasehi" ? "jasehi" : (gil && yc == nil ? "gil" : "gabyeoun")
         if live {
             // 실시간 통로 — 방금 장면을 한 장 더 흘리고 글로 해설을 청함(사진을 올리고 기다리는 시간이 없음)
@@ -134,14 +160,35 @@ final class KeunNun {
             let ij = yc == nil ? ijeonJul : ""
             let bk = bakkwim == 9 ? -1 : Double(bakkwim)
             let t0 = Date()
+            let bonaen = jm
             KeunNunLive.shared.cheong(jong: jong, ijeon: ij, apMal: { [weak self] ap in
                 // 2.516.1 다칠 것과 곳·중심이 먼저 오면 다 끝나기를 기다리지 않고 바로 읽음
                 DispatchQueue.main.async { self?.apMalHagi(ap, jong: jong, ms: Int(Date().timeIntervalSince(t0) * 1000)) }
             }) { [weak self] mal, ms in
                 guard let self else { return }
-                self.jul.async { self.boneneunJung = false }
-                if let mal { DispatchQueue.main.async { self.badeum(["ok": true, "mal": mal], jong: jong, ms: ms, kb: 0, bakkwim: bk, live: true) } }
-                else { self.jul.async { self.bonaenT = .distantPast } }   // 통로가 끊겨 대답이 없으면 곧 예전 방식으로 한 장
+                self.jul.async {
+                    self.boneneunJung = false
+                    // 2.516.2 (1)(2)(3) 쓸 수 없는 대답은 받지 않고 곧바로 사진 방식으로 다시 물음
+                    var why = ""
+                    if let mal, let k = KeunNunLive.kanPulgi(mal) {
+                        let y = KeunNunLive.yeokgi(k, jong: jong)
+                        if y.mal.joined().trimmingCharacters(in: .whitespaces).isEmpty { why = "bin_kan" }
+                        else if y.mal.first == "그대로입니다.", jong != "jasehi", let mj = self.malJimun, let sj = bonaen, self.cha(mj, sj) > 0.12 { why = "geudaero_dareum" }
+                    } else { why = mal == nil ? "bin" : "kan_mot" }
+                    if why.isEmpty {
+                        self.liveNappeum = 0
+                        DispatchQueue.main.async { self.badeum(["ok": true, "mal": mal ?? ""], jong: jong, ms: ms, kb: 0, bakkwim: bk, live: true) }
+                        return
+                    }
+                    self.liveNappeum += 1
+                    self.dasiSajin = true; self.bonaenT = .distantPast
+                    Girok.shared.namgi("keunnun_dasi", ["why": why, "live": true, "naappeum": self.liveNappeum, "ms": ms, "geul": String((mal ?? "").prefix(120))])
+                    DispatchQueue.main.async { self.apHan = "" }
+                    if self.liveNappeum >= 2 {                               // 두 번 이어지면 이 통로를 버리고 새로(그동안 사진 방식)
+                        self.liveNappeum = 0; self.sajinKkaji = Date().addingTimeInterval(30)
+                        KeunNunLive.shared.beorigo(why)
+                    }
+                }
             }
             return
         }
@@ -245,6 +292,12 @@ final class KeunNun {
                                        "mal": String(mal.prefix(400)), "kan": kan, "wonchik": wc.joined(separator: ","), "ap_ms": ap.isEmpty ? -1 : apHanMs])
         guard kyeojim, BogiNun.shared.kyeojim else { return }
         guard ok else {
+            // 2.516.2 사진 방식도 연달아 못 하면 한 번 알림(인터넷 끊김 등)
+            jul.async {
+                self.httpMot += 1
+                Girok.shared.namgi("keunnun_dasi", ["why": "http_mot_" + (why.isEmpty ? "mot" : why), "http_mot": self.httpMot])
+                if self.httpMot >= 2 { DispatchQueue.main.async { if !self.mothaeAllim && self.kyeojim && why != "hando" && why != "yeolsoe" && why != "kkeojim" { self.mothaeAllim = true; SoriEngine.shared.kkokMal("큰 눈이 지금 대답하지 못합니다. 폰 눈은 그대로 봅니다.") } } }
+            }
             switch why {
             case "yeolsoe", "kkeojim": swim = true; kkeugi()                       // 준비되지 않았으면 이번에는 조용히 쉼
             case "hando": if !handoAllim { handoAllim = true; SoriEngine.shared.kkokMal(mal) }; swim = true; kkeugi()
@@ -253,7 +306,18 @@ final class KeunNun {
             return
         }
         majimakMal = mal; majimakT = Date()
-        if jong != "jasehi", mal.hasPrefix("그대로입니다") { return }
+        if mal.isEmpty {                                            // 2.516.2 빈 대답은 해설로 치지 않고 다시 물음
+            jul.async {
+                self.httpMot += 1                                    // 빈 대답이 이어지면 곧바로 다시 묻지 않고 간격대로(재민 한도 아낌)
+                if self.httpMot < 2 { self.dasiSajin = true; self.bonaenT = .distantPast }
+                Girok.shared.namgi("keunnun_dasi", ["why": "bin_http", "live": live, "http_mot": self.httpMot])
+            }
+            return
+        }
+        mothaeAllim = false
+        let geudaero = mal.hasPrefix("그대로입니다")
+        jul.async { self.httpMot = 0; if !geudaero { self.malJimun = self.bonaenJimun; self.malTj = Date(); self.bakkwimSijak = nil } }
+        if jong != "jasehi", geudaero { return }
         let jm = mal
         jul.async { self.ijeonJul = String(jm.prefix(300)) }
         let ilgeul = nameoji.trimmingCharacters(in: .whitespaces)
