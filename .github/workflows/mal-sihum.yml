@@ -24,7 +24,13 @@ jobs:
           python3 - <<'P'
           s=open('seolgye_gilnun.yml',encoding='utf-8').read()
           a='      - target: AdaWatch\n        embed: true\n'; assert a in s
-          open('seolgye_gilnun.yml','w',encoding='utf-8').write(s.replace(a,'',1))   # 흉내 기계에는 시계 앱을 빼고 지음
+          s=s.replace(a,'',1)   # 흉내 기계에는 시계 앱을 빼고 지음
+          # 261226 메타 안경 묶음이 흉내 기계용 짓기에서 읽히지 않아 시험이 모두 실패하던 일 — 시험에서만 메타를 뺌(메타 코드는 META_ANGYEONG 표가 없으면 짓지 않음)
+          import re
+          s,n=re.subn(r'      - package: MetaWearablesDAT[^\n]*\n        product: [^\n]*\n','',s); assert n==5,n
+          s,n=re.subn(r'  MetaWearablesDAT:[^\n]*\n    url:[^\n]*\n    exactVersion:[^\n]*\n','',s); assert n==1
+          s,n=re.subn(r'\$\(inherited\) META_ANGYEONG','$(inherited)',s); assert n==1
+          open('seolgye_gilnun.yml','w',encoding='utf-8').write(s)
           P
           xcodegen generate --spec seolgye_gilnun.yml
           set -o pipefail

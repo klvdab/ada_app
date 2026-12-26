@@ -1632,6 +1632,7 @@ object AnnaeEngine {
     }
 
     private var ttTongsinMot = 0
+    private var ttSijakGeori = 0.0   // 2.516.5 받은 길이 계신 곳에서 처음부터 떨어져 있던 거리(아이폰과 같음)
     private var dolagamMok: String? = null   // 2.503.0 돌아가는 길이라고 알린 목적지(한 번만)
     private fun ttBatgi(w: Jari, lat: Double, lon: Double, apMal: String, joyong: Boolean = false) {
         if (ttBatneun || System.currentTimeMillis() - ttMotTtae < 20000) return
@@ -1663,7 +1664,9 @@ object AnnaeEngine {
             ttPts = p; ttAn = l; ttI = 1; ttMok = Pair(lat, lon); ttYego = -1; ttBeoseo = 0
             ttMalTtae = System.currentTimeMillis()
             val jeon = o.optDouble("geori", 0.0)
+            ttSijakGeori = 0.0
             val w2 = Wichi.jigeum ?: return@json
+            ttSijakGeori = ttGeori(w2.lat, w2.lon)
             // 2.503.0 (261207 서울시의회 본관→의원회관: 곧은 거리 376미터에 길은 765미터) 길이 크게 돌아가면 한 번 알림
             val gok = Wichi.geori(w2.lat, w2.lon, lat, lon)
             var dolMal = ""
@@ -1688,8 +1691,9 @@ object AnnaeEngine {
         //   3분 안에 두 번 넘게 다시 찾았으면 벗어남 잣대를 50미터로 넓히고 조용히 다시 찾음
         ttDasiTtae.removeAll { now - it >= 180_000 }
         val jaju = ttDasiTtae.size >= 2
-        if (ttGeori(w.lat, w.lon) > max(if (jaju) 50.0 else 25.0, w.ochae * 1.5)) ttBeoseo += 1 else ttBeoseo = 0
-        if (ttBeoseo >= 3) {
+        if (ttGeori(w.lat, w.lon) > max(max(if (jaju) 50.0 else 25.0, w.ochae * 1.5), ttSijakGeori + 25)) ttBeoseo += 1 else ttBeoseo = 0
+        // 2.516.5 되풀이될 때는 1분에 한 번까지만 다시 찾음(12-26 임실 한 시간 563번, 아이폰과 같음)
+        if (ttBeoseo >= 3 && (!jaju || now - (ttDasiTtae.lastOrNull() ?: 0L) >= 60_000)) {
             // 2.503.0 (261208 대클, 이사장님 승인 「1」) 기차·지하철·고속버스로 가시거나 시속 22킬로미터 넘게 달리는 중에는 걷는 길을 다시 찾지 않음
             //   (12-07 KTX 안에서 걷는 길을 두 시간 동안 68번 다시 찾던 일 — 쓸데없이 통신·전지를 씀)
             val tal = TalgeotGamji.chujeong

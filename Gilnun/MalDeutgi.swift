@@ -497,6 +497,12 @@ final class MalDeutgi: NSObject {
         //   모두 길눈이 뒤에 있을 때였고, 대부분 아이폰이 「다른 소리를 끊고 들어갈 수 없다」(!int)며 거절한 것. 소리 방식이 이미 「듣고 말하기」인데도
         //   부름 기다리기(섞기)와 명령 듣기(낮추기)의 선택을 바꿔 다시 세우려다 뒤에서는 막힌 것 — 뒤에 있을 때는 소리 방식을 건드리지 않고 엔진만 다시 켜 봄
         if !MalDeutgi.apIda, AVAudioSession.sharedInstance().category == .playAndRecord {
+            // 2.516.5 (261226 15시, 블루투스 소리 길이 바뀐 바로 뒤 엔진이 멎고 새 엔진은 두 시간 내내 거절됨) 쓰던 엔진을 버리지 않고 먼저 그대로 다시 켜 봄
+            if geuEngineKyeogi() {
+                Girok.shared.namgi("maik_enginman", ["ok": true, "geu": true, "bangsik": b == .bureum ? "bureum" : "myeongryeong"])
+                yeollyeoya = true
+                return true
+            }
             if enginManKyeogi() {
                 Girok.shared.namgi("maik_enginman", ["ok": true, "bangsik": b == .bureum ? "bureum" : "myeongryeong"])
                 yeollyeoya = true
@@ -613,6 +619,16 @@ final class MalDeutgi: NSObject {
         return true
     }
 
+    /// 2.516.5 쓰던 엔진 그대로 귀만 다시 대고 켬
+    private func geuEngineKyeogi() -> Bool {
+        let inp = engine.inputNode
+        inp.removeTap(onBus: 0)
+        let fmt = inp.inputFormat(forBus: 0)
+        guard fmt.sampleRate > 0, fmt.channelCount > 0, tapDalgi(inp, fmt, "geu") else { return false }
+        engine.prepare()
+        do { try engine.start(); return true } catch { inp.removeTap(onBus: 0); return false }
+    }
+
     /// 2.515.0 빌드 5 — 소리 방식(세션)은 그대로 두고 엔진만 새로 세워 마이크에 귀를 댐. 뒤에 있어도 아이폰이 거절하지 않는 길
     private func enginManKyeogi() -> Bool {
         MeomchumJikim.jaguk("말 듣기 엔진만 켜기")   // 2.515.0 빌드 10 멈춤 지킴이 발자국
@@ -677,7 +693,8 @@ final class MalDeutgi: NSObject {
     }
 
     private func sijak(_ b: Bangsik) -> Bool {
-        BureumGamji.shared.junbiHagi()   // 2.515.0 빌드 5 처음 한 번 감지기를 읽고 스스로 대조
+        // 2.516.5 (261226 하루 기록) 전용 감지기가 2683번 울렸는데 진짜 부르신 8번에는 한 번도 울리지 않음 — 쓸모가 없어 다시 기를 때까지 끔(전지 아낌)
+        if GineungPan.shared.gapEo("bureum_gamji", 0) >= 1 { BureumGamji.shared.junbiHagi() }   // 2.515.0 빌드 5 처음 한 번 감지기를 읽고 스스로 대조
         // 2.27.0 새 알아듣기 부품 — 준비된 iOS 26 폰에서
         // 2.31.0 새 부품은 하이 길눈 부르기에만 씀 — 명령은 옛 받아쓰기가 곧바로 알아들음(10월 1일 기록)
         if b == .bureum, saeSseulSuItda, MalDeutgi.heorakItda {
@@ -848,7 +865,7 @@ final class MalDeutgi: NSObject {
             if kind == nil, !jegaMalham, !final {
                 let z = MalSajeon.ttuk(sae != nil ? saeModu : (ls.first ?? ""))
                 let m = u.isEmpty ? z : u
-                let apSori = ["하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누"].contains(where: { m.hasSuffix($0) }) && m.count <= 6
+                let apSori = ["하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누", "아이길", "아이킬"].contains(where: { m.hasSuffix($0) }) && m.count <= 6
                 if apSori {
                     swimSigye?.invalidate()
                     let f0 = meoriJigeum
