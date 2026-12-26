@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261226-A149"
+    const val bild = "261226-A150"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,9 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.6", "261226-A150", "2026-12-26", listOf(
+            "말씀하신 이름과 똑같은 곳이 먼저 — 「부산 중구청 가자」에 전기차충전소를 잡던 일(아이폰과 같음)"
+        )),
         Gochim("2.516.5", "261226-A149", "2026-12-26", listOf(
             "카메라 눈은 켤 때마다 「모두」로 시작 — 한 가지만 보기는 켠 동안만(아이폰과 같음)",
             "앞사람은 한 번만 말하고 벨도 한 번만(이사장님 12-26 건의, 아이폰과 같음)",

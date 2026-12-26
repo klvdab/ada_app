@@ -66,7 +66,15 @@ object Chatgi {
     }
     /** 2.509.0 (261220, 이사장님 1시 12분 시험 — 「버스 가는 고속버스는 없습니다」, 「박물관 가는 비행기는 없습니다」) 섬 이름만 말씀하시면 그 섬 */
     val SEOM_IREUM = mapOf("해운대" to Jangso("해운대", "부산광역시 해운대구", 35.1587, 129.1604), "제주도" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "제주" to Jangso("제주도", "제주특별자치도 제주시", 33.4996, 126.5312), "울릉도" to Jangso("울릉도", "경상북도 울릉군", 37.4845, 130.9057))
-    fun jangso(mal: String, kkeut: (List<Jangso>?) -> Unit) {
+    /** 2.516.6 (12-26 「부산 중구청 가자」에 전기차충전소를 잡던 일, 아이폰과 같음) 특별시·광역시를 뗀 이름이 말씀과 똑같은 곳이 맨 먼저, 말씀에 없는 충전소·주차장·교차로는 뒤로 */
+    private fun meonjeo(l: List<Jangso>, mal: String): List<Jangso> {
+        fun ppaen(s: String): String { var r = s.replace(" ", ""); for (k in listOf("특별자치시", "특별자치도", "특별시", "광역시")) r = r.replace(k, ""); return r }
+        val q = ppaen(mal)
+        val dwi = listOf("교차로", "사거리", "삼거리", "네거리", "정류장", "정류소", "주차장", "충전소", "별관", "영업점", "우체국")
+        return l.sortedBy { j -> val n = ppaen(j.ireum); if (n == q) 0 else if (dwi.any { n.endsWith(it) && !q.contains(it) }) 2 else 1 }
+    }
+    fun jangso(mal: String, kkeut0: (List<Jangso>?) -> Unit) {
+        val kkeut: (List<Jangso>?) -> Unit = { l -> kkeut0(l?.let { meonjeo(it, mal) }) }
         SEOM_IREUM[mal.replace(" ", "")]?.let { kkeut(listOf(it)); return }
         val namu = ArrayList<Pair<String, String>>(dasiMal(mal))
         for ((a, bs) in DAREUN) if (mal.contains(a)) for (b in bs) namu.add(mal.replace(a, b) to "")

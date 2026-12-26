@@ -151,7 +151,7 @@ final class KeunNun {
             }
         }
         // 2.516.5 고개를 드셨거나 숙이셨으면 사진 방식으로 — 실시간 통로는 작게 줄인 장면만 받아 먼 것·작은 것이 뭉개짐
-        let siseonBom = siseon != 0 && yocheong != "jasehi" && !NunModeu.shared.deuraibing
+        let siseonBom = siseon != 0 && yocheong != "jasehi"   // 2.516.6 차 안에서도(12-26 18시 34분 버스에서 고개를 드셔도 보지 않던 일)
         if siseonBom && siseonSae && ttoryeot == nil && Nun.shared.bakkatIneun && now0.timeIntervalSince(siseonT) < 1.5 { return }   // 또렷한 사진을 1.5초까지 기다림
         let gangje = dasiSajin || (siseonBom && siseonSae)
         let live = KeunNunLive.shared.junbi && !gangje && !siseonBom && now0 >= sajinKkaji
@@ -267,6 +267,22 @@ final class KeunNun {
         return Float(s) / Float(a.count) / 255
     }
 
+    /// 2.516.6 밤눈 — 어두운 장면은 줄여 보내기 전에 밝힘(사진으로 줄이고 나면 어두운 곳의 결이 사라짐). 가운데 밝기를 재어 모자란 만큼, 여덟 배까지
+    private func bamDadeum(_ im: CIImage) -> CIImage {
+        guard KeunNun.bam else { return im }
+        let e = im.extent
+        var b = [UInt8](repeating: 0, count: 4)
+        let p = im.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: e)])
+        ci.render(p, toBitmap: &b, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        let v = (Double(b[0]) * 0.3 + Double(b[1]) * 0.59 + Double(b[2]) * 0.11) / 255
+        guard v < 0.3 else { return im }
+        let bae = min(8, max(1, 0.1 / max(0.004, pow(v, 2.2))))      // 빛의 양으로 셈
+        return im.applyingFilter("CINoiseReduction", parameters: ["inputNoiseLevel": 0.03, "inputSharpness": 0.4])
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: log2(bae)])
+            .applyingFilter("CIHighlightShadowAdjust", parameters: ["inputHighlightAmount": 0.6, "inputShadowAmount": 0.5])
+            .cropped(to: e)
+    }
+
     /// 2.516.5 눈에 힘 주기 — 먼 곳은 가운데를, 발밑과 손 쪽은 온 장면을 되도록 줄이지 않고 보냄(긴 쪽 1536점까지, 1메가 아래)
     private func siseonJpeg(_ im0: CIImage, siseon s: Int) -> Data? {
         let e = im0.extent
@@ -277,6 +293,7 @@ final class KeunNun {
             let w = e.width * r, h = e.height * r
             im = im0.cropped(to: CGRect(x: e.midX - w / 2, y: e.midY - h / 2, width: w, height: h))
         }
+        im = bamDadeum(im)
         let gin = max(im.extent.width, im.extent.height)
         if gin > 1536 { let k = 1536 / gin; im = im.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
         for jil in [0.8, 0.6, 0.4] {
@@ -287,7 +304,7 @@ final class KeunNun {
 
     /// 긴 쪽 768점, 바로 세워 JPEG
     private func jpeg(_ j: NunJang, gin gn: CGFloat = 768, jil: Double = 0.6) -> Data? {
-        var im = CIImage(cvPixelBuffer: j.px).oriented(j.bang)
+        var im = bamDadeum(CIImage(cvPixelBuffer: j.px).oriented(j.bang))
         let gin = max(im.extent.width, im.extent.height)
         if gin > gn { let s = gn / gin; im = im.transformed(by: CGAffineTransform(scaleX: s, y: s)) }
         return ci.jpegRepresentation(of: im, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): jil])
@@ -297,7 +314,7 @@ final class KeunNun {
         let gyeong = "gn" + UUID().uuidString
         var b = Data()
         func kan(_ k: String, _ v: String) { b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
-        kan("dev", Girok.shared.dev); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0"); kan("bam", KeunNun.bam ? "1" : "0")
+        kan("dev", Girok.shared.dev); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0"); kan("mo", NunModeu.shared.deuraibing ? "cha" : ""); kan("bam", KeunNun.bam ? "1" : "0")
         b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
         b.append(jpg); b.append("\r\n--\(gyeong)--\r\n".data(using: .utf8)!)
         var r = URLRequest(url: url)
@@ -328,8 +345,11 @@ final class KeunNun {
     private var apHanMs = 0
 
     private func apMalHagi(_ ap: String, jong: String, ms: Int) {
-        guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty, siseonM == 0 || jong == "cha" || jong == "jasehi" else { return }
+        guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty, siseonM == 0 || jong == "jasehi" else { return }
         apHan = ap; apHanMs = ms
+        // 2.516.6 앞부분을 먼저 읽는 길에서도 되풀이를 거름 — 12-26 저녁 「어두운 밤길 운전 중이며」를 열네 번 말한 일
+        if jong != "jasehi", Date().timeIntervalSince(malhanT) < 60, KeunNun.gatgi(ap, malhanMal) >= 0.7 { return }
+        malhanMal = ap; malhanT = Date()
         if ap.hasPrefix("그대로입니다") && jong != "jasehi" { return }
         if jong == "gil" || jong == "cha" { SoriEngine.shared.bbareugeHagi(ap) }
         NunMal.shared.deo(ap, .jangmyeon)
@@ -364,7 +384,7 @@ final class KeunNun {
                                        "mal": String(mal.prefix(400)), "kan": kan, "wonchik": wc.joined(separator: ","), "ap_ms": ap.isEmpty ? -1 : apHanMs])
         guard kyeojim, BogiNun.shared.kyeojim else { return }
         // 2.516.5 대답이 오는 사이 고개를 옮기셨으면 지난 눈길의 해설은 읽지 않음(먼 곳 이야기를 발밑으로 알아들으실 수 있음)
-        if (jong == "meolli" && siseonM <= 0) || (jong == "gakkai" && siseonM >= 0) || (siseonM != 0 && !NunModeu.shared.deuraibing && (jong == "gabyeoun" || jong == "gil")) {
+        if (jong == "meolli" && siseonM <= 0) || (jong == "gakkai" && siseonM >= 0) || (siseonM != 0 && jong != "meolli" && jong != "gakkai" && jong != "jasehi") {
             Girok.shared.namgi("keunnun_dasi", ["why": "siseon_jinam", "jong": jong]); return
         }
         guard ok else {
@@ -400,7 +420,7 @@ final class KeunNun {
         let ilgeul = nameoji.trimmingCharacters(in: .whitespaces)
         guard !ilgeul.isEmpty else { return }
         // 2.516.4 과제 3 — 20초 안에 낱말이 70퍼센트 넘게 같은 해설은 다시 읽지 않음(자세히 봐 줘는 뺌)
-        if jong != "jasehi", Date().timeIntervalSince(malhanT) < 20, KeunNun.gatgi(ilgeul, malhanMal) >= 0.7 {
+        if jong != "jasehi", Date().timeIntervalSince(malhanT) < (jong == "cha" ? 60 : 20), KeunNun.gatgi(ilgeul, malhanMal) >= 0.7 {
             Girok.shared.namgi("keunnun_dasi", ["why": "doepuri", "geul": String(ilgeul.prefix(40))]); return
         }
         malhanMal = ilgeul; malhanT = Date()
