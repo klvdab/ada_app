@@ -94,6 +94,7 @@ final class MalHagi: ObservableObject {
     private var bureumYeyak = false
     private var bureumSilpae = 0   // 2.12.0 뒤에서 부름 기다리기를 거듭 못 열면 앱으로 돌아올 때까지 쉼
     private var swimAllimHam = false   // 2.515.0 빌드 4 하이 길눈이 쉰다는 알림을 이번에 이미 남겼는지(길눈을 열면 다시 남길 수 있음)
+    private var swimAllimT = Date.distantPast   // 2.516.5
     private var ijeonMal = ""
     /// 2.30.0 「다시 한번 말씀해 주세요」를 이미 했음(한 번만)
     private var dasiHanbeon = false
@@ -1689,8 +1690,9 @@ final class MalHagi: ObservableObject {
             //   통화를 막 마친 뒤(2분 안)에는 첫 실패에 곧바로, 그 밖에는 세 번째 실패에 「소리 나는」 알림을 한 번 남김(보이스오버가 읽음)
             let tonghwaDwi = Date().timeIntervalSince(JeonhwaGamsi.shared.kkeutT) < 120
             if UIApplication.shared.applicationState == .background && (self.bureumSilpae >= 3 || tonghwaDwi) {
-                if !self.swimAllimHam {
-                    self.swimAllimHam = true
+                // 2.516.5 (261226 15시~17시 한 번만 알리고 두 시간 동안 못 듣던 일) 계속 못 열면 30분마다 다시 알림
+                if !self.swimAllimHam || Date().timeIntervalSince(self.swimAllimT) > 1800 {
+                    self.swimAllimHam = true; self.swimAllimT = Date()
                     Girok.shared.namgi("bureum_swim", ["tonghwaDwi": tonghwaDwi, "silpae": self.bureumSilpae])
                     let c = UNMutableNotificationContent()
                     c.title = "하이 길눈이 쉬고 있습니다"

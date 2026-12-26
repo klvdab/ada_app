@@ -289,7 +289,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     private func jikimCho() {
         guard nunSseum || MetaNun.tonghwaGori.itda else { return }   // 카메라 눈을 감아 두신 동안
-        if heorakJung || dasiDaegi { return }
+        if heorakJung || dasiDaegi || keunSajinGidarim { return }
         if !boneunJung, UIApplication.shared.applicationState == .inactive { changNaom = true }
         let d = MetaNun.angyeong(angyeongId)
         let hal = jikim.cho(jang: boneunJung ? MetaNun.sang.jinan : nil,
@@ -641,7 +641,10 @@ final class MetaNun: ObservableObject, NunBakkat {
             Task { @MainActor in self?.cheotJangmyeonBatgi(w, h) }
         }.store(in: streamTok)
         // 2.515.0 빌드 6 전체 읽기 — 안경이 찍은 또렷한 사진
-        st.photoDataPublisher.listen { p in JeoncheIlgi.shared.sajinBatgi(p.data) }.store(in: streamTok)
+        st.photoDataPublisher.listen { p in
+            JeoncheIlgi.shared.sajinBatgi(p.data)
+            KeunNun.shared.sajinBatgi(p.data)     // 2.516.5 고개를 드셨거나 숙이셨을 때 큰 눈이 씀
+        }.store(in: streamTok)
         st.start()
     }
 
@@ -666,6 +669,7 @@ final class MetaNun: ObservableObject, NunBakkat {
     private func streamBakkwim(_ v: StreamState) {
         guard !kkeuneunJung else { return }
         Girok.shared.namgi("meta", ["stream": "\(v)"])   // 18시 7분 장면이 멎은 까닭을 기록에서 알 수 없던 일
+        if keunSajinGidarim { return }   // 2.516.5 큰 사진 때문에 우리가 멈춘 것
         switch v {
         case .paused:
             guard boneunJung, !meomchum else { return }
@@ -684,6 +688,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     private func streamOryu(_ e: StreamError) {
         Girok.shared.namgi("meta", ["stream_e": "\(e)"])
+        if case .photoCaptureFailed = e { return }   // 2.516.5 사진 한 장을 못 찍은 것 — 영상 장면으로 봄
         switch e {
         case .permissionDenied: jadongMak = true; mal("안경 카메라 허락이 없습니다. 메타 AI 앱에서 길눈의 카메라를 허락해 주십시오. 폰 카메라로 봅니다."); ppaegi(malHagi: false)
         case .localNetworkPermissionDenied:
@@ -707,6 +712,8 @@ final class MetaNun: ObservableObject, NunBakkat {
         sessionBeon += 1
         inputTask?.cancel(); inputTask = nil
         motionTask?.cancel(); motionTask = nil
+        keunSajinJung = false; keunTok.clear(); keunDoraT = .distantPast; siseonBeon += 1
+        if siseonJigeum != 0 { siseonJigeum = 0; Nun.shared.siseon(0) }
         danchuTok.clear()
         motion?.stop()
         if inputs != nil { try? session?.removeInputs() }
@@ -733,11 +740,102 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 고개를 드시면 멀리, 내리시면 가까이(카메라 눈 화면에서 끌 수 있음)
     nonisolated static let meoriKey = "gn.meoriMeolli"
-    private func meoriBakkwim(_ deulda: Bool) {
+    private func meoriBakkwim(_ s: Int) {
         guard boneunJung, UserDefaults.standard.object(forKey: MetaNun.meoriKey) as? Bool ?? true,
               !JeoncheIlgi.shared.jongyong, !GongganBogi.shared.jongyong else { return }
-        Nun.shared.meoriro(deulda)
+        siseonJigeum = s
+        Nun.shared.siseon(s)
+        if s != 0 { sajinJjikgi() }   // 2.516.5 영상보다 또렷한 사진 한 장(영상은 그대로 이어짐)
+        siseonBeon += 1
+        guard s > 0 else { if keunSajinJung { keunSajinKkeut("goge") }; return }
+        let beon = siseonBeon
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard let self, beon == self.siseonBeon, self.siseonJigeum > 0 else { return }
+            self.keunSajin()
+        }
     }
+
+    // MARK: 2.516.5 (261226, 이사장님 17시 31분 승인) 가장 센 눈 — 안경의 가장 큰 사진(3024×4032, 영상의 13배)
+    //   찍는 동안 영상을 멈춰야 해서, 걸음을 멈추고 고개를 3초 넘게 들고 계실 때만. 1분에 한 번까지, 두 번 안 되면 이번에 쓰시는 동안은 그만둠
+    //   걷기 시작하시거나 고개를 내리시면 곧바로 그만두고 영상으로 돌아감. 메타의 시험 기능이라 스토어에 내는 판에는 넣지 못함
+    private var siseonJigeum = 0
+    private var siseonBeon = 0
+    private var keunSajinJung = false
+    private var keunSajinCheong = false
+    private var keunSajinT = Date.distantPast
+    private var keunSajinMot = 0
+    private var keunSajinBeon = 0
+    private let keunTok = ListenerTokenBag()
+
+    private func keunSajin() {
+        guard boneunJung, !mouiJung, !meomchum, !keunSajinJung, keunSajinMot < 2, let c = camera,
+              GineungPan.shared.gapEo("keun_sajin", 1) >= 1, KeunNun.shared.kyeojim,
+              Date().timeIntervalSince(keunSajinT) > 60, !NunModeu.shared.umjigineunJung, !MetaNun.tonghwaGori.itda else { return }
+        keunSajinJung = true; keunSajinCheong = false; keunSajinT = Date(); keunSajinBeon += 1
+        MetaNun.sang.yeonJung = true
+        let beon = keunSajinBeon
+        Girok.shared.namgi("meta", ["keun_sajin": "sijak"])
+        c.photo.photoDataPublisher.listen { [weak self] p in
+            Task { @MainActor in
+                guard let self, self.keunSajinJung, beon == self.keunSajinBeon else { return }
+                Girok.shared.namgi("meta", ["keun_sajin": "wasseum", "kb": p.imageData.count / 1024, "ms": Int(Date().timeIntervalSince(self.keunSajinT) * 1000)])
+                KeunNun.shared.sajinBatgi(p.imageData, keun: true)
+                self.keunSajinMot = 0
+                self.keunSajinKkeut("doem")
+            }
+        }.store(in: keunTok)
+        c.photo.errorPublisher.listen { [weak self] e in
+            Task { @MainActor in
+                guard let self, self.keunSajinJung, beon == self.keunSajinBeon else { return }
+                self.keunSajinMot += 1
+                self.keunSajinKkeut("oryu \(e)")
+            }
+        }.store(in: keunTok)
+        c.photo.statePublisher.listen { [weak self] v in
+            Task { @MainActor in
+                guard let self, self.keunSajinJung, beon == self.keunSajinBeon, !self.keunSajinCheong else { return }
+                if case .started = v { self.keunSajinCheong = true; self.camera?.photo.capturePhoto(resolution: .full, quality: .medium) }
+            }
+        }.store(in: keunTok)
+        c.stream.stop()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 900_000_000)          // 카메라가 놓일 때까지(메타 개발자 자료: 멈춘 뒤 0.75초)
+            guard let self, self.keunSajinJung, beon == self.keunSajinBeon else { return }
+            self.camera?.photo.start()
+            for _ in 0..<80 {                                        // 16초 안에 안 오거나 걷기 시작하시면 그만둠
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                guard self.keunSajinJung, beon == self.keunSajinBeon else { return }
+                if NunModeu.shared.umjigineunJung { self.keunSajinKkeut("georeum"); return }
+            }
+            self.keunSajinMot += 1
+            self.keunSajinKkeut("neujeum")
+        }
+    }
+
+    /// 사진을 마치고(또는 그만두고) 영상으로 돌아감. 5초 안에 장면이 돌아오지 않으면 연결을 새로 함
+    private func keunSajinKkeut(_ iyu: String) {
+        guard keunSajinJung else { return }
+        keunSajinJung = false
+        keunTok.clear()
+        Girok.shared.namgi("meta", ["keun_sajin": "kkeut", "iyu": String(iyu.prefix(80))])
+        guard let c = camera else { return }
+        c.photo.stop()
+        keunDoraT = Date()
+        let beon = sessionBeon
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard let self, beon == self.sessionBeon, let c = self.camera else { return }
+            c.stream.start()
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard beon == self.sessionBeon, self.boneunJung, !self.keunSajinJung else { return }
+            self.keunDoraT = .distantPast
+            if MetaNun.sang.jinan > 4 { self.keunSajinMot = 9; self.dasiHagi("keun_sajin") } else { MetaNun.sang.yeonJung = false }
+        }
+    }
+    private var keunDoraT = Date.distantPast
+    /// 큰 사진을 찍는 중이거나 막 영상으로 돌아가는 중 — 이동안 장면이 없는 것은 끊긴 것이 아님
+    private var keunSajinGidarim: Bool { keunSajinJung || Date().timeIntervalSince(keunDoraT) < 6 }
 
     // MARK: 2.515.0 빌드 5 안경 단추 — 찍기 단추 짧게: 보이는 거 읽기, 두 번: 지금 어디, 길게: 영상통화(현장영상해설사)
 
@@ -935,7 +1033,7 @@ struct MetaNunDanchu: View {
     @AppStorage(MetaNun.meoriKey) private var meoriMeolli = true
     var body: some View {
         Text("안경 카메라").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-        Toggle(isOn: $meoriMeolli) { Text("고개를 들면 멀리, 내리면 가까이 보기").font(.title3.weight(.semibold)) }
+        Toggle(isOn: $meoriMeolli) { Text("고개를 들면 먼 곳, 숙이면 발밑과 손 쪽 보기").font(.title3.weight(.semibold)) }
             .padding(.horizontal, 4).frame(minHeight: 60)
         if m.kkiwojim {
             Button(m.mouiJung ? "모의 안경 끄기 — 폰 카메라로 돌아가기" : "메타 안경 끄기 — 폰 카메라로 돌아가기") { m.kkeuda() }
@@ -948,50 +1046,6 @@ struct MetaNunDanchu: View {
                     .buttonStyle(KeunDanchu())
             }
         }
-    }
-}
-/// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 안경의 가속도와 회전으로 고개와 몸 돌림을 잼. 축은 메타 견본 앱이 쓰고 잰 것 — X 하늘 쪽, Y 3시 쪽, Z 앞쪽
-final class MeoriSem: @unchecked Sendable {
-    private let jamgeum = NSLock()
-    private var gak: Double?            // 부드럽게 한 고개 각도(위 +, 도)
-    private var gijun: Double?          // 평소 고개 각도
-    private var cheoeum: [Double] = []
-    private var deulda = false
-    private var su = 0                  // 바뀐 쪽으로 이어진 표본 수
-    private var dol = 0.0, dolItda = false, apT = 0.0
-
-    func biugi() { jamgeum.lock(); gak = nil; gijun = nil; cheoeum = []; deulda = false; su = 0; dol = 0; dolItda = false; apT = 0; jamgeum.unlock() }
-    func dolSijak() { jamgeum.lock(); dol = 0; jamgeum.unlock() }
-    /// dolSijak 뒤로 돈 각도(3시 쪽 +). 안경이 회전을 보내지 않으면 nil
-    var dolGak: Double? { jamgeum.lock(); defer { jamgeum.unlock() }; return dolItda ? dol : nil }
-
-    /// 고개를 드셨거나(true) 내리셨으면(false) 바뀐 그때 한 번만
-    func neoki(_ a: (Double, Double, Double), _ g: (Double, Double, Double)?, _ t: Double) -> Bool? {
-        jamgeum.lock(); defer { jamgeum.unlock() }
-        let k = (a.0 * a.0 + a.1 * a.1 + a.2 * a.2).squareRoot()
-        guard k > 0.01 else { return nil }
-        let dt = apT > 0 ? min(0.5, max(0, t - apT)) : 0
-        apT = t
-        if let g = g {
-            dolItda = true
-            dol -= (g.0 * a.0 + g.1 * a.1 + g.2 * a.2) / k * dt * 180 / .pi   // 하늘 쪽 축으로 돈 만큼, 3시 쪽이 +
-        }
-        let p = asin(min(1, max(-1, a.2 / k))) * 180 / .pi
-        let m = gak.map { $0 + (p - $0) * 0.25 } ?? p
-        gak = m
-        guard let gj = gijun else {
-            cheoeum.append(m)
-            if cheoeum.count >= 30 { gijun = cheoeum.sorted()[cheoeum.count / 2] }   // 처음 3초의 고개를 평소로
-            return nil
-        }
-        let cha = m - gj
-        if abs(cha) < 8 { gijun = gj + cha * 0.002 }   // 평소 자세가 조금씩 달라지는 것을 천천히 따라감
-        let bakkwil = deulda ? cha < 6 : cha > 12
-        su = bakkwil ? su + 1 : 0
-        guard su >= 7 else { return nil }             // 0.7초 이어질 때만
-        su = 0
-        deulda.toggle()
-        return deulda
     }
 }
 /// 안경 장면을 통화로 넘기는 고리 — 안경 장면은 메타 도구의 줄에서 오므로 자물쇠로 지킴

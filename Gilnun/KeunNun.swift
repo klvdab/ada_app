@@ -41,6 +41,12 @@ final class KeunNun {
     private var bakkwimSijak: Date?          // 말한 장면과 달라지기 시작한 때
     private var httpMot = 0                  // 사진 방식이 연달아 못 한 수
     private var kyeoT = Date()
+    // 2.516.5 (이사장님 12-26) 고개로 정한 눈길 — 1 먼 곳, -1 발밑과 손 쪽, 0 평소(jul). 또렷한 사진은 안경이 찍어 줌
+    private var siseon = 0
+    private var siseonSae = false            // 막 바뀜 — 곧바로 한 장
+    private var siseonT = Date.distantPast
+    private var ttoryeot: (Data, Date)?
+    private var siseonM = 0                  // 메인 사본
     private var majUmjik: Float = -1, majBakkwim: Float = -1
     // 아래는 메인에서만
     private(set) var kyeojim = false
@@ -70,6 +76,7 @@ final class KeunNun {
 
     func kkeugi() {
         Nun.shared.naga("keunnun")
+        siseonM = 0; jul.async { self.siseon = 0; self.siseonSae = false; self.ttoryeot = nil }
         KeunNunLive.shared.datgi()
         guard kyeojim else { return }
         kyeojim = false
@@ -83,6 +90,29 @@ final class KeunNun {
     func jasehi() { jul.async { self.yocheong = "jasehi" } }
     /// 「뭐가 보여」 — 바뀌지 않았어도 바로 한 장
     func mureum() { jul.async { if self.yocheong == nil { self.yocheong = "mureum" } } }
+
+    /// 고개를 드시거나 숙이심(메인) — 말없이, 곧바로 그쪽을 봄
+    func siseonBakkwim(_ s: Int) {
+        siseonM = s
+        jul.async {
+            self.siseon = s; self.siseonSae = s != 0; self.siseonT = Date(); self.ttoryeot = nil
+            self.bonaenT = .distantPast; self.bonaenJimun = nil
+        }
+    }
+
+    /// 안경이 찍은 사진 — keun 이면 가장 큰 사진
+    func sajinBatgi(_ d: Data, keun: Bool = false) {
+        jul.async {
+            guard self.siseon != 0 else { return }
+            guard keun else { self.ttoryeot = (d, Date()); return }
+            // 가장 큰 사진은 영상이 돌아오기를 기다리지 않고 곧바로 보냄
+            guard self.siseon > 0, !self.boneneunJung, let im = CIImage(data: d, options: [.applyOrientationProperty: true]),
+                  let jpg = self.siseonJpeg(im, siseon: 1) else { return }
+            Girok.shared.namgi("keunnun_siseon", ["s": 1, "keun": true, "kb": jpg.count / 1024, "won": Int(max(im.extent.width, im.extent.height))])
+            self.boneneunJung = true; self.bonaenT = Date(); self.siseonSae = false
+            self.bonaegi(jpg, jong: "meolli", ijeon: "", angyeong: true, bakkwim: -1)
+        }
+    }
 
     // MARK: 장면 — jul
 
@@ -120,8 +150,11 @@ final class KeunNun {
                 Girok.shared.namgi("keunnun_dasi", ["why": "joyong20", "live": KeunNunLive.shared.junbi, "http_mot": httpMot])
             }
         }
-        let gangje = dasiSajin
-        let live = KeunNunLive.shared.junbi && !gangje && now0 >= sajinKkaji
+        // 2.516.5 고개를 드셨거나 숙이셨으면 사진 방식으로 — 실시간 통로는 작게 줄인 장면만 받아 먼 것·작은 것이 뭉개짐
+        let siseonBom = siseon != 0 && yocheong != "jasehi" && !NunModeu.shared.deuraibing
+        if siseonBom && siseonSae && ttoryeot == nil && Nun.shared.bakkatIneun && now0.timeIntervalSince(siseonT) < 1.5 { return }   // 또렷한 사진을 1.5초까지 기다림
+        let gangje = dasiSajin || (siseonBom && siseonSae)
+        let live = KeunNunLive.shared.junbi && !gangje && !siseonBom && now0 >= sajinKkaji
         // 2.516.0 실시간 통로가 열려 있으면 장면이 조금이라도 바뀌었거나 4초가 지나면 한 장 흘려보냄(재민이 늘 최근 장면을 쥐고 있게)
         if live, let jm {
             let hc = heullinJimun.map { cha($0, jm) } ?? 9
@@ -151,8 +184,8 @@ final class KeunNun {
                 if bonaenJimun != nil && bakkwim <= 0.05 { sal["geudaero", default: 0] += 1; return }
             }
         }
-        yocheong = nil; dasiSajin = false
-        let jong = yc == "jasehi" ? "jasehi" : (chaAn && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
+        yocheong = nil; dasiSajin = false; siseonSae = false
+        let jong = yc == "jasehi" ? "jasehi" : siseonBom ? (siseon > 0 ? "meolli" : "gakkai") : (chaAn && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
         // 2.516.4 과제 30 밤눈 — 어두우면 불빛과 밝은 길 위주로(이사장님 12-25 23시 28분 「밤눈이 밝은 길눈」)
         KeunNun.bam = (j.balgi ?? BitAlgi.jeomBalgi(j.px) ?? 5) < 0.5
         if live {
@@ -195,7 +228,15 @@ final class KeunNun {
             }
             return
         }
-        guard let jpg = jpeg(j) else { sal["jpg_mot", default: 0] += 1; return }
+        let jpg0: Data?
+        if siseonBom || jong == "jasehi" {
+            var im: CIImage?
+            if siseonBom, let t = ttoryeot, Date().timeIntervalSince(t.1) < 3 { im = CIImage(data: t.0, options: [.applyOrientationProperty: true]) }
+            jpg0 = siseonJpeg(im ?? CIImage(cvPixelBuffer: j.px).oriented(j.bang), siseon: siseonBom ? siseon : 0)
+            ttoryeot = nil
+        } else { jpg0 = jpeg(j) }
+        guard let jpg = jpg0 else { sal["jpg_mot", default: 0] += 1; return }
+        if siseonBom { Girok.shared.namgi("keunnun_siseon", ["s": siseon, "keun": false, "kb": jpg.count / 1024]) }
         sal["bonaem", default: 0] += 1
         boneneunJung = true; bonaenT = now; if let jm { bonaenJimun = jm }
         bonaegi(jpg, jong: jong, ijeon: yc == nil ? ijeonJul : "", angyeong: Nun.shared.bakkatIneun, bakkwim: bakkwim == 9 ? -1 : Double(bakkwim))
@@ -224,6 +265,24 @@ final class KeunNun {
         var s = 0
         for i in 0..<a.count { s += abs(Int(a[i]) - Int(b[i]) - d) }
         return Float(s) / Float(a.count) / 255
+    }
+
+    /// 2.516.5 눈에 힘 주기 — 먼 곳은 가운데를, 발밑과 손 쪽은 온 장면을 되도록 줄이지 않고 보냄(긴 쪽 1536점까지, 1메가 아래)
+    private func siseonJpeg(_ im0: CIImage, siseon s: Int) -> Data? {
+        let e = im0.extent
+        guard e.width > 10, e.height > 10 else { return nil }
+        var im = im0
+        if s > 0 {
+            let r: CGFloat = max(e.width, e.height) > 3000 ? 0.45 : 0.6   // 사진이 클수록 더 당김
+            let w = e.width * r, h = e.height * r
+            im = im0.cropped(to: CGRect(x: e.midX - w / 2, y: e.midY - h / 2, width: w, height: h))
+        }
+        let gin = max(im.extent.width, im.extent.height)
+        if gin > 1536 { let k = 1536 / gin; im = im.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+        for jil in [0.8, 0.6, 0.4] {
+            if let d = ci.jpegRepresentation(of: im, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): jil]), d.count < 1_000_000 { return d }
+        }
+        return nil
     }
 
     /// 긴 쪽 768점, 바로 세워 JPEG
@@ -269,7 +328,7 @@ final class KeunNun {
     private var apHanMs = 0
 
     private func apMalHagi(_ ap: String, jong: String, ms: Int) {
-        guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty else { return }
+        guard kyeojim, BogiNun.shared.kyeojim, !ap.isEmpty, siseonM == 0 || jong == "cha" || jong == "jasehi" else { return }
         apHan = ap; apHanMs = ms
         if ap.hasPrefix("그대로입니다") && jong != "jasehi" { return }
         if jong == "gil" || jong == "cha" { SoriEngine.shared.bbareugeHagi(ap) }
@@ -304,6 +363,10 @@ final class KeunNun {
         Girok.shared.namgi("keunnun", ["ok": ok, "jong": jong, "ms": ms, "kb": kb, "why": why, "geul": mal.count, "bakkwim": (bakkwim * 100).rounded() / 100, "live": live,
                                        "mal": String(mal.prefix(400)), "kan": kan, "wonchik": wc.joined(separator: ","), "ap_ms": ap.isEmpty ? -1 : apHanMs])
         guard kyeojim, BogiNun.shared.kyeojim else { return }
+        // 2.516.5 대답이 오는 사이 고개를 옮기셨으면 지난 눈길의 해설은 읽지 않음(먼 곳 이야기를 발밑으로 알아들으실 수 있음)
+        if (jong == "meolli" && siseonM <= 0) || (jong == "gakkai" && siseonM >= 0) || (siseonM != 0 && !NunModeu.shared.deuraibing && (jong == "gabyeoun" || jong == "gil")) {
+            Girok.shared.namgi("keunnun_dasi", ["why": "siseon_jinam", "jong": jong]); return
+        }
         guard ok else {
             // 2.516.2 사진 방식도 연달아 못 하면 한 번 알림(인터넷 끊김 등)
             jul.async {
@@ -333,7 +396,7 @@ final class KeunNun {
         jul.async { self.httpMot = 0; if !geudaero { self.malJimun = self.bonaenJimun; self.malTj = Date(); self.bakkwimSijak = nil } }
         if jong != "jasehi", geudaero { return }
         let jm = mal
-        jul.async { self.ijeonJul = String(jm.prefix(300)) }
+        if jong != "meolli" && jong != "gakkai" { jul.async { self.ijeonJul = String(jm.prefix(300)) } }
         let ilgeul = nameoji.trimmingCharacters(in: .whitespaces)
         guard !ilgeul.isEmpty else { return }
         // 2.516.4 과제 3 — 20초 안에 낱말이 70퍼센트 넘게 같은 해설은 다시 읽지 않음(자세히 봐 줘는 뺌)

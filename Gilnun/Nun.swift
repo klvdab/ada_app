@@ -158,10 +158,16 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     var bakkatIneun: Bool { bakkatItda }
     /// 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 말이나 단추로 멀리 보기를 정하셨으면, 고개를 내리셔도 저절로 바꾸지 않음
     private(set) var meolliGojeong = false
-    /// 고개를 들고 내리신 것으로 저절로 — 넓게·좁게를 골라 두셨거나 직접 멀리로 정하셨으면 그대로 둠
-    func meoriro(_ deulda: Bool) {
-        guard !meolliGojeong, neolbi == (deulda ? .botong : .meolli) else { return }
-        neolbiBakkugi(deulda ? .meolli : .botong, mal: true, jadong: true)
+    /// 2.516.5 (261226, 이사장님 17시 12분·23분 「고개를 들면 굳이 멀리 봅니다를 말할 필요는 없어. 기능이 그걸 해 달라는 거야」)
+    ///   고개를 드시면(1) 먼 곳을, 숙이시면(-1) 발밑과 손 쪽을 큰 눈이 자세히 봄. 바뀌었다는 말은 하지 않고, 본 것만 말함
+    ///   폰 눈(사람 찾기)은 드셨을 때 세 배로 당겨 봄. 직접 「멀리 봐 줘」·「넓게 봐 줘」로 정하셨으면 폰 눈의 넓이는 그대로 둠
+    func siseon(_ s: Int) {
+        if !meolliGojeong {
+            if s > 0, neolbi == .botong { neolbiBakkugi(.meolli, jadong: true) }
+            else if s <= 0, neolbi == .meolli { neolbiBakkugi(.botong, jadong: true) }
+        }
+        Girok.shared.namgi("nun_siseon", ["s": s])
+        KeunNun.shared.siseonBakkwim(s)
     }
 
     /// 멀리 보기를 말없이 풀고 전에 쓰시던 넓이로(카메라 눈을 끄거나 안경 연결이 끊길 때)
@@ -319,14 +325,15 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         let doen = ilkkun.filter { !$0.value.bappeum && now.timeIntervalSince($0.value.jiT) >= $0.value.gan * neurim }
             .sorted { now.timeIntervalSince($0.value.jiT) / $0.value.gan > now.timeIntervalSince($1.value.jiT) / $1.value.gan }
         guard !doen.isEmpty else { return }
-        let j = bakkat != nil && neolbiJ.bae > 1 ? jallaNaegi(j, neolbiJ.bae) : j
+        // 2.516.5 큰 눈에는 자르지 않은 온 장면을 — 어디를 볼지는 큰 눈이 정함
+        let jarin = bakkat != nil && neolbiJ.bae > 1 ? jallaNaegi(j, neolbiJ.bae) : j
         for (n, ik) in doen {
             guard dolgo < hanbeone else { break }
             ilkkun[n]?.jiT = now
             ilkkun[n]?.bappeum = true
             dolgo += 1
             ik.jul.async {
-                ik.jang(j)
+                ik.jang(n == "keunnun" ? j : jarin)
                 self.jul.async { self.dolgo -= 1; self.ilkkun[n]?.bappeum = false }
             }
         }

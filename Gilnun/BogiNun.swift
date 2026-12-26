@@ -173,7 +173,7 @@ final class BogiNun: ObservableObject {
 
     @Published private(set) var kyeojim = false
     @Published private(set) var majimak = ""
-    @Published private(set) var gwansim: Gwansim = Gwansim(rawValue: UserDefaults.standard.string(forKey: "gn.nunGwansim") ?? "") ?? .modu
+    @Published private(set) var gwansim: Gwansim = .modu   // 2.516.5 (이사장님 12-26) 늘 「모두」로 시작 — 12-26 10시 4분 「물건만」이 남아 큰 눈·사람·글자가 일곱 시간 꺼져 있던 일
     @Published private(set) var chaek = false
     /// 함께 볼 기능들을 켜고 끄는 사이 — 이때는 기능끼리 서로 끄지 않음
     private(set) var yeoneunJung = false
@@ -263,9 +263,9 @@ final class BogiNun: ObservableObject {
         if chaek { return "책 읽기입니다. 글을 끝까지 차례로 읽어 드립니다." }
         switch gwansim {
         case .modu: return "글자, 사람, 지폐, 상품, 물건을 보는 대로 알려 드립니다."
-        case .geul: return "글자만 읽어 드립니다."
-        case .saram: return "사람만 알려 드립니다."
-        case .mulgeon: return "상품과 지폐, 색깔, 물건을 알려 드립니다."
+        case .geul: return "글자만 읽어 드립니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
+        case .saram: return "사람만 알려 드립니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
+        case .mulgeon: return "상품과 지폐, 색깔, 물건만 알려 드립니다. 장면 해설과 사람, 글자는 쉽니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
         }
     }
 
@@ -306,13 +306,13 @@ final class BogiNun: ObservableObject {
         NunMal.shared.biugi()
         UIApplication.shared.isIdleTimerDisabled = false
         jadongIda = false
+        gwansim = .modu   // 2.516.5 한 가지만 보기는 이번에 켠 동안만
         if malHagi { SoriEngine.shared.kkokMal("카메라 눈을 감았습니다.", .jeongbo) }
     }
 
     func gwansimBakkugi(_ g: Gwansim, malHagi: Bool = true) {
         gwansim = g
         chaek = false
-        UserDefaults.standard.set(g.rawValue, forKey: "gn.nunGwansim")
         bakkwieosseum(malHagi)
     }
 

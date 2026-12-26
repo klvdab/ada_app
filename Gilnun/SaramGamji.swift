@@ -32,6 +32,8 @@ final class SaramGamji: NSObject, ObservableObject {
     private var sigye: Timer?
     private var ttak: Timer?
     private var ttakGan: Double = 0
+    /// 2.516.5 (이사장님 12-26 10시 12분 건의 「앞에 사람이 있으면 한 번만 이야기하고 벨 소리도 한 번만」) 이번 사람을 이미 알림 — 카메라 눈으로 함께 볼 때. 8초 넘게 아무도 없어야 새 사람
+    private var hanbeonHam = false
 
     // MARK: 켜기·끄기
 
@@ -133,6 +135,7 @@ final class SaramGamji: NSObject, ObservableObject {
         // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 멀리 보기에서는 40미터까지 — 「차도 건너편에 아는 사람이 지나가는데도 보지 못할 것」
         let kkeut: Double = Nun.shared.neolbi == .meolli ? 40 : 8
         guard let ga = saram.first, ga.0 <= kkeut else {
+            if now.timeIntervalSince(eopT) > 8 { hanbeonHam = false }
             if boim && now.timeIntervalSince(eopT) > 2.5 {
                 boim = false
                 ttakMeomchum()
@@ -156,17 +159,25 @@ final class SaramGamji: NSObject, ObservableObject {
         let m = (su > 1 ? "앞에 사람 \(su)명, 가장 가까운 사람 " : "") + "\(si)시 방향 사람, \(georeum)걸음"
         sangtae = m
         georiNow = ga.0
-        ttakMatchum(ga.0)
+        let hamkke = BogiNun.shared.kyeojim
+        if !hamkke { ttakMatchum(ga.0) }
         boim = true
         // 2.511.0 다가옴 — 12시 방향 사람까지의 거리가 1초 사이에 3분의 1 넘게 줄면 바로(4초에 한 번까지)
         georiJul.append((now, ga.0, si)); georiJul.removeAll { now.timeIntervalSince($0.0) > 1.2 }
-        if si == 12, ga.0 <= 5, let ye = georiJul.first, ye.2 == 12, now.timeIntervalSince(ye.0) >= 0.7, ga.0 <= ye.1 * 0.67, now.timeIntervalSince(dagaomT) > 4 {
+        if si == 12, ga.0 <= 5, let ye = georiJul.first, ye.2 == 12, now.timeIntervalSince(ye.0) >= 0.7, ga.0 <= ye.1 * 0.67, now.timeIntervalSince(dagaomT) > (hamkke ? 10 : 4) {
             dagaomT = now; malT = now; eopMal = false
             mal("12시 방향 사람이 다가옵니다.", jong: .wiheom)
             return
         }
         let teok = georeum <= 1 ? 1 : (georeum <= 3 ? 3 : (georeum <= 5 ? 5 : (georeum <= 13 ? 9 : (georeum <= 30 ? 30 : 60))))
         let gyeol = "\(min(su, 2))|\(si)|\(teok)"   // 사람 수(한 명·여럿), 시계 방향, 걸음 문턱
+        if hamkke {
+            guard !hanbeonHam else { return }
+            hanbeonHam = true; malT = now; majimakMal = gyeol; eopMal = false
+            if ga.0 < 3 { SoriEngine.shared.sori(.hwaksin) }
+            mal(m + ".")
+            return
+        }
         if gyeol != majimakMal && now.timeIntervalSince(malT) >= 3 {
             malT = now
             majimakMal = gyeol

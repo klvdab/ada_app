@@ -37,6 +37,7 @@ object SaramGamji : KameraNunBupum {
     private var dagaomT = 0L
     private var majimakMal = ""
     private var boim = false
+    private var hanbeonHam = false
     private var eopT = 0L
     private var eopMal = true
     private var saeT = 0L
@@ -166,6 +167,7 @@ object SaramGamji : KameraNunBupum {
         // 2.515.0 (261223-A143, 이사장님 12-23 15시 2분, 아이폰과 같음) 멀리 보기에서는 40미터까지
         val kkeut = if (Kamera.neolbi == Kamera.Neolbi.MEOLLI) 40.0 else 8.0
         if (ga == null || ga.first > kkeut) {
+            if (now - eopT > 8000) hanbeonHam = false
             if (boim && now - eopT > 2500) {
                 boim = false
                 ttakMeomchum()
@@ -188,18 +190,26 @@ object SaramGamji : KameraNunBupum {
         val m = (if (su > 1) "앞에 사람 ${su}명, 가장 가까운 사람 " else "") + "${si}시 방향 사람, ${georeum}걸음"
         sangtae = m
         georiNow = ga.first
-        ttakMatchum(ga.first)
+        val hamkke = BogiNun.kyeojim   // 2.516.5 (이사장님 12-26 10시 12분 건의, 아이폰과 같음) 함께 볼 때는 사람을 한 번만, 벨도 한 번만
+        if (!hamkke) ttakMatchum(ga.first)
         boim = true
         // 2.511.0 다가옴 — 12시 방향 사람까지의 거리가 1초 사이에 3분의 1 넘게 줄면 바로(4초에 한 번까지, 아이폰과 같음)
         georiJul.add(Triple(now, ga.first, si)); georiJul.removeAll { now - it.first > 1200 }
         val ye = georiJul.first()
-        if (si == 12 && ga.first <= 5 && ye.third == 12 && now - ye.first >= 700 && ga.first <= ye.second * 0.67 && now - dagaomT > 4000) {
+        if (si == 12 && ga.first <= 5 && ye.third == 12 && now - ye.first >= 700 && ga.first <= ye.second * 0.67 && now - dagaomT > (if (hamkke) 10000 else 4000)) {
             dagaomT = now; malT = now; eopMal = false
             mal("12시 방향 사람이 다가옵니다.", jong = NunJong.WIHEOM)
             return
         }
         val teok = if (georeum <= 1) 1 else if (georeum <= 3) 3 else if (georeum <= 5) 5 else if (georeum <= 13) 9 else if (georeum <= 30) 30 else 60
         val gyeol = "${minOf(su, 2)}|$si|$teok"   // 사람 수(한 명·여럿), 시계 방향, 걸음 문턱
+        if (hamkke) {
+            if (hanbeonHam) return
+            hanbeonHam = true; malT = now; majimakMal = gyeol; eopMal = false
+            if (ga.first < 3) Eum.naegi(EumJong.HWAKSIN)
+            mal("$m.")
+            return
+        }
         if (gyeol != majimakMal && now - malT >= 3000) {
             malT = now
             majimakMal = gyeol

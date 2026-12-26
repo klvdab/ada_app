@@ -324,8 +324,7 @@ object BogiNun : KameraNunBupum {
 
     private fun gwansimIlgi(c: Context) {
         if (malroJeonghaem) { malroJeonghaem = false; return }
-        val s = c.getSharedPreferences("gilnun", Context.MODE_PRIVATE).getString("nunGwansim", "") ?: ""
-        gwansim = Gwansim.values().firstOrNull { it.name == s } ?: Gwansim.MODU
+        gwansim = Gwansim.MODU   // 2.516.5 (이사장님 12-26) 늘 「모두」로 시작 — 한 가지만 보기는 켠 동안만
     }
     private var malroJeonghaem = false
 
@@ -338,7 +337,6 @@ object BogiNun : KameraNunBupum {
 
     fun gwansimBakkugi(c: Context?, g: Gwansim) {
         gwansim = g; chaek = false
-        c?.getSharedPreferences("gilnun", Context.MODE_PRIVATE)?.edit()?.putString("nunGwansim", g.name)?.apply()
         bakkwieosseum()
     }
 

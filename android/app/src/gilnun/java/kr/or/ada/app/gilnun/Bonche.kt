@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261226-A148"
+    const val bild = "261226-A149"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.5", "261226-A149", "2026-12-26", listOf(
+            "카메라 눈은 켤 때마다 「모두」로 시작 — 한 가지만 보기는 켠 동안만(아이폰과 같음)",
+            "앞사람은 한 번만 말하고 벨도 한 번만(이사장님 12-26 건의, 아이폰과 같음)",
+            "지도에 길이 없는 넓은 곳에서 길을 쉼 없이 다시 찾던 일 막기(아이폰과 같음)"
+        )),
         Gochim("2.516.4", "261226-A148", "2026-12-26", listOf(
             "영상통화의 이름을 보아드림 서비스로 바꿈 — 단추·화면·말·도움말 모두, 「보아드림 불러 줘」로도 부름(이사장님 12-26)",
             "하이 길눈 전용 감지기를 이사장님 녹음 95개로 다시 기름 — 아직은 기록만(과제 20)",

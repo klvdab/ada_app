@@ -1486,6 +1486,7 @@ final class AnnaeEngine: ObservableObject {
     private var ttBatneun = false
     private var ttMotTtae = Date.distantPast
     private var ttDasiTtae: [Date] = []   // 2.143.0 다시 길을 찾은 때
+    private var ttSijakGeori = 0.0         // 2.516.5 받은 길이 계신 곳에서 처음부터 떨어져 있던 거리
     private var ttBeoseo = 0
     private var ttYego = -1
     private var ttMalTtae = Date.distantPast
@@ -1636,7 +1637,8 @@ final class AnnaeEngine: ObservableObject {
                 self.ttBeoseo = 0
                 self.ttMalTtae = Date()
                 let jeon = Chatgi.su(o["geori"]) ?? 0
-                guard let w2 = WichiEngine.shared.jigeum else { return }
+                guard let w2 = WichiEngine.shared.jigeum else { self.ttSijakGeori = 0; return }
+                self.ttSijakGeori = self.ttGeori(w2.lat, w2.lon)
                 // 2.503.0 (261207 서울시의회 본관→의원회관: 곧은 거리 376미터에 길은 765미터, 80미터 앞에서도 166미터 떨어진 회전교차로로 이끔)
                 //   길이 곧은 거리보다 크게 돌아가면 한 번 알림 — 지도 자료에 가까운 입구·지름길이 빠졌을 수 있음
                 let gok = WichiEngine.geori(w2.lat, w2.lon, lat, lon)
@@ -1662,8 +1664,11 @@ final class AnnaeEngine: ObservableObject {
         //   3분 안에 두 번 넘게 다시 찾았으면 벗어남 잣대를 50미터로 넓히고, 다시 찾을 때 말하지 않음
         ttDasiTtae = ttDasiTtae.filter { now.timeIntervalSince($0) < 180 }
         let jaju = ttDasiTtae.count >= 2
-        if ttGeori(w.lat, w.lon) > max(jaju ? 50 : 25, w.ochae * 1.5) { ttBeoseo += 1 } else { ttBeoseo = 0 }
-        if ttBeoseo >= 3 {
+        // 2.516.5 (261226 임실, 이사장님 17시 23분 승인) 넓은 마당처럼 지도에 길이 없는 곳에서는 받은 길이 처음부터 50미터 넘게 떨어져 있어, 받자마자 벗어난 것으로 보고
+        //   한 시간에 563번 다시 찾던 일 — 처음 떨어져 있던 거리에서 25미터 더 멀어졌을 때만 벗어난 것으로 보고, 되풀이될 때는 1분에 한 번까지만
+        if ttGeori(w.lat, w.lon) > max(jaju ? 50 : 25, w.ochae * 1.5, ttSijakGeori + 25) { ttBeoseo += 1 } else { ttBeoseo = 0 }
+        if ttBeoseo >= 3, w.sokdo > 6 { ttBeoseo = 0; return true }   // 안드로이드와 같음 — 시속 22킬로미터 넘게 달리는 동안은 걷는 길을 다시 찾지 않음
+        if ttBeoseo >= 3, !jaju || now.timeIntervalSince(ttDasiTtae.last ?? .distantPast) >= 60 {
             ttJiugi()
             ttMotTtae = .distantPast
             ttDasiTtae.append(now)
