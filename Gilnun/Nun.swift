@@ -166,6 +166,8 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             if s > 0, neolbi == .botong { neolbiBakkugi(.meolli, jadong: true) }
             else if s <= 0, neolbi == .meolli { neolbiBakkugi(.botong, jadong: true) }
         }
+        // 2.516.6 (이사장님 12-26 18시 40분) 드시면 짧고 높은 음, 숙이시면 짧고 낮은 음 — 평소로 돌아오실 때는 소리 없음
+        if s != 0 { SoriEngine.shared.sori(.josaDan(s > 0 ? 7 : 0)) }
         Girok.shared.namgi("nun_siseon", ["s": s])
         KeunNun.shared.siseonBakkwim(s)
     }

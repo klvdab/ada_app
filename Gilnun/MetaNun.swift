@@ -609,8 +609,22 @@ final class MetaNun: ObservableObject, NunBakkat {
             if session === s { dasiHagi("heorak") }
             return   // 15시 48분 메타 AI 앱이 늦게 대답한 일
         }
+        // 2.516.6 안경 마이크 — 메타 AI 앱의 마이크 허락이 있어야 함. 한 번만 여쭙고, 안 되면 영상만
+        let d = UserDefaults.standard
+        var sori = !mouiJung && !soriMakhim && GineungPan.shared.gapEo("meta_sori", 1) >= 1 && Seoljeong.shared.haiGilnun
+        if sori, (try? await Wearables.shared.checkPermissionStatus(.microphone)) != .granted {
+            if !d.bool(forKey: "gn.metaMaikYeojjum"), UIApplication.shared.applicationState == .active {
+                d.set(true, forKey: "gn.metaMaikYeojjum")
+                mal("안경 마이크로 하이 길눈을 들으려고 메타 AI 앱으로 넘어갑니다. 마이크를 허락하고 돌아와 주십시오.")
+                heorakJung = true
+                sori = (try? await Wearables.shared.requestPermission(.microphone)) == .granted
+                heorakJung = false
+                if !sori { mal("안경 마이크 허락을 받지 못해 폰 마이크로 듣습니다.") }
+            } else { sori = false }
+        }
+        Girok.shared.namgi("meta", ["sori": sori])
         // 글자를 읽어야 하므로 큰 화면, 15장/초(전지·열 아낌)
-        let cfg = StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 15)
+        let cfg = StreamConfiguration(videoCodec: .raw, audioCodec: sori ? .pcm(sampleRate: .rate16000, numberOfChannels: 1) : nil, resolution: .high, frameRate: 15)
         let cam: MWDATCamera.Camera
         do {
             guard let c = try s.addCamera(config: cfg) else { dasiHagi("camera_eopseum"); return }
@@ -645,8 +659,10 @@ final class MetaNun: ObservableObject, NunBakkat {
             JeoncheIlgi.shared.sajinBatgi(p.data)
             KeunNun.shared.sajinBatgi(p.data)     // 2.516.5 고개를 드셨거나 숙이셨을 때 큰 눈이 씀
         }.store(in: streamTok)
+        if sori { st.audioFramePublisher.listen { f in MalDeutgi.shared.angyeongSori(f.pcmBuffer) }.store(in: streamTok) }
         st.start()
     }
+    private var soriMakhim = false   // 안경 소리 때문에 영상이 멎으면 이번에 켠 동안은 영상만
 
     /// 전체 읽기가 3초마다 부름 — 안경 장면을 보고 있을 때만
     func sajinJjikgi() {
@@ -688,6 +704,7 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     private func streamOryu(_ e: StreamError) {
         Girok.shared.namgi("meta", ["stream_e": "\(e)"])
+        if case .audioStreamingError = e { soriMakhim = true; dasiHagi("audio"); return }   // 2.516.6 소리를 빼고 다시 연결
         if case .photoCaptureFailed = e { return }   // 2.516.5 사진 한 장을 못 찍은 것 — 영상 장면으로 봄
         switch e {
         case .permissionDenied: jadongMak = true; mal("안경 카메라 허락이 없습니다. 메타 AI 앱에서 길눈의 카메라를 허락해 주십시오. 폰 카메라로 봅니다."); ppaegi(malHagi: false)
@@ -891,6 +908,7 @@ final class MetaNun: ObservableObject, NunBakkat {
             motionTask = Task.detached(priority: .utility) {
                 var cheot = true
                 var nal = true
+                var su = 0
                 for await x in smp {
                     // 2.515.0 빌드 6 (261223-I143, 이사장님 12-23 15시 2분) 12-23 14시 9분 진짜 안경은 합친 방향(orientation)이 오지 않은 것으로 보임 — 가속도와 회전만으로 고개와 몸 돌림을 잼
                     if nal {
@@ -898,6 +916,11 @@ final class MetaNun: ObservableObject, NunBakkat {
                         let a0 = x.accelerometer.map { "\(Int($0.x * 10)),\(Int($0.y * 10)),\(Int($0.z * 10))" } ?? "eopseum"
                         let r0 = "\(x.source)", h0 = x.gyroscope != nil, b0 = x.orientation != nil
                         Task { @MainActor in Girok.shared.namgi("meta", ["meori_nal": a0, "source": r0, "hoejeon": h0, "banghyang": b0]) }
+                    }
+                    su += 1
+                    if su % 300 == 0 {   // 2.516.6 30초마다 고개를 가장 숙이고 든 각도 — 기준을 맞추려고
+                        let b = MetaNun.meoriSem.beomIlgi()
+                        Task { @MainActor in Girok.shared.namgi("meori_beom", ["sugim": b.0, "deum": b.1]) }
                     }
                     if x.source == .glasses, let a = x.accelerometer {
                         let g = x.gyroscope.map { (Double($0.x), Double($0.y), Double($0.z)) }

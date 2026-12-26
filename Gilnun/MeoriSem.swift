@@ -1,11 +1,12 @@
 // 고개와 몸 돌림을 재는 셈 — 길눈 2.516.5 (261226, 대클, 이사장님 12-26 17시 12분·31분)
 // 안경의 가속도와 회전만 씀. 축은 메타 견본 앱이 쓰고 잰 것 — X 하늘 쪽, Y 3시 쪽, Z 앞쪽
+// 2.516.6 숙이는 기준 20도 → 13도(12-26 저녁 시험에서 숙이심이 한 번도 잡히지 않음)
 // 2.515.0 에서는 켠 뒤 처음 3초의 고개를 끝까지 「평소」로 삼고 0.7초만 넘어도 바꿔, 12-26 하루 205번(절반은 4.6초 안에) 오락가락함
 //   → 평소 고개는 지난 1분의 가운데 값으로 늘 새로 잡고, 1초 넘게 이어질 때만 바꾸며, 한 번 바꾸면 2초는 그대로 둠
 import Foundation
 
 final class MeoriSem: @unchecked Sendable {
-    static let deulGak = 14.0, sugimGak = -20.0, doraGak = 7.0, doraSugim = -11.0
+    static let deulGak = 14.0, sugimGak = -13.0, doraGak = 7.0, doraSugim = -7.0
     private let jamgeum = NSLock()
     private var gak: Double?            // 부드럽게 한 고개 각도(위 +, 도)
     private var gijun: Double?          // 평소 고개 각도
@@ -15,12 +16,15 @@ final class MeoriSem: @unchecked Sendable {
     private var siseon = 0              // 1 드심, 0 평소, -1 숙이심
     private var hubo = 0, huboT = 0.0   // 옮겨 가려는 쪽과 그때
     private var bakkunT = -99.0
+    private var beomA = 0.0, beomB = 0.0   // 지난 30초 동안 평소에서 가장 숙이고 가장 든 각도(기준을 맞추려고 기록)
     private var dol = 0.0, dolItda = false, apT = 0.0
 
     func biugi() {
         jamgeum.lock(); defer { jamgeum.unlock() }
         gak = nil; gijun = nil; cheoeum = []; moa = []; moaT = 0; siseon = 0; hubo = 0; huboT = 0; bakkunT = -99; dol = 0; dolItda = false; apT = 0
     }
+    /// 지난번에 읽은 뒤 가장 숙인 각도와 가장 든 각도
+    func beomIlgi() -> (Int, Int) { jamgeum.lock(); defer { jamgeum.unlock() }; let r = (Int(beomA), Int(beomB)); beomA = 0; beomB = 0; return r }
     func dolSijak() { jamgeum.lock(); dol = 0; jamgeum.unlock() }
     /// dolSijak 뒤로 돈 각도(3시 쪽 +). 안경이 회전을 보내지 않으면 nil
     var dolGak: Double? { jamgeum.lock(); defer { jamgeum.unlock() }; return dolItda ? dol : nil }
@@ -51,6 +55,7 @@ final class MeoriSem: @unchecked Sendable {
             if moa.count >= 20 { let c = moa.sorted()[moa.count / 2]; gj += max(-0.5, min(0.5, c - gj)); gijun = gj }
         }
         let cha = m - gj
+        beomA = min(beomA, cha); beomB = max(beomB, cha)
         let gal: Int
         switch siseon {
         case 1: gal = cha < MeoriSem.sugimGak ? -1 : (cha < MeoriSem.doraGak ? 0 : 1)

@@ -59,7 +59,7 @@ final class MalDeutgi: NSObject {
     private var _tapReqYet: SFSpeechAudioBufferRecognitionRequest?
     private var tapReq: SFSpeechAudioBufferRecognitionRequest? {
         get { jamgeum.lock(); defer { jamgeum.unlock() }; return _tapReq }
-        set { jamgeum.lock(); _tapReq = newValue; jamgeum.unlock() }
+        set { jamgeum.lock(); _tapReq = newValue; _qAngyeong = nil; jamgeum.unlock() }
     }
     // 2.12.4 마이크에서 소리 조각이 들어온 수 — 멎었는지 살피려고
     private var _beopeoSu = 0
@@ -76,6 +76,7 @@ final class MalDeutgi: NSObject {
     /// 2.515.0 빌드 5 부름말 녹음(BureumNokeum) 중 — 「하이 길눈」을 들어도 부르지 않음
     static var nokeumJung = false
     private var _malCho: Double = 0
+    private var _gwiKeugi: Float = 0, _gwiCho: Double = 0   // 2.516.6 50초마다 귀에 든 가장 큰 소리와 말소리 길이 — 못 듣는 까닭을 알려고
     /// 2.505.0 (261218) 점지도 앱이 걷는 동안 하는 말을 모두 녹음할 때 — 들어오는 소리 조각을 함께 받음(소리 줄에서 부름)
     private var _nokeumBatgi: ((AVAudioPCMBuffer) -> Void)?
     var nokeumBatgi: ((AVAudioPCMBuffer) -> Void)? {
@@ -90,8 +91,31 @@ final class MalDeutgi: NSObject {
         let ms = (CACurrentMediaTime() - mk) * 1000
         return mk > 0 && ms >= 0 && ms < 3000 ? Int(ms) : nil
     }
-    private func tapBatgi(_ buf: AVAudioPCMBuffer) {
+    // 2.516.6 (261226, 이사장님 18시 45분 「호출어 안 되는 건 진짜 머리 아프다」) 안경을 쓰고 계셔도 부름은 폰 마이크로 듣고 있었음(폰이 주머니나 가방에 있으면 못 들음)
+    //   → 안경 영상과 함께 오는 안경 마이크 소리를 귀에 넣음. 이 길은 아이폰 소리 자리와 따로라, 길눈이 뒤에 있어 마이크가 막혀도 들림
+    private var _angyeongT: Double = 0
+    /// 명령을 받아쓰는 이번 듣기가 안경 소리로 시작했는가 — 한 번 듣는 동안에는 한 마이크만(소리 모양이 섞이면 받아쓰기가 막힘)
+    private var _qAngyeong: Bool?
+    /// 안경 마이크 소리가 들어오고 있음(2초 안)
+    var angyeongDeulli: Bool { jamgeum.lock(); defer { jamgeum.unlock() }; return CACurrentMediaTime() - _angyeongT < 2 }
+    func angyeongSori(_ buf: AVAudioPCMBuffer) {
+        jamgeum.lock(); let cheot = CACurrentMediaTime() - _angyeongT > 2; _angyeongT = CACurrentMediaTime(); jamgeum.unlock()
+        tapBatgi(buf, angyeong: true)
+        if cheot {
+            let hz = Int(buf.format.sampleRate)
+            DispatchQueue.main.async { Girok.shared.namgi("angyeong_gwi", ["hz": hz]); MalHagi.shared.angyeongGwiYeollim() }
+        }
+    }
+
+    private func tapBatgi(_ buf: AVAudioPCMBuffer, angyeong: Bool = false) {
         var rms: Float = 0
+        if let ch = buf.int16ChannelData, buf.frameLength > 0 {
+            let n = Int(buf.frameLength), st = max(1, buf.stride)
+            var hap: Float = 0
+            var i = 0
+            while i < n { let v = Float(ch[0][i * st]) / 32768; hap += v * v; i += 2 }
+            rms = (hap / Float((n + 1) / 2)).squareRoot()
+        }
         if let ch = buf.floatChannelData, buf.frameLength > 0 {
             let n = Int(buf.frameLength)
             var hap: Float = 0
@@ -106,13 +130,22 @@ final class MalDeutgi: NSObject {
         let q = _tapReq
         let qYet = _tapReqYet
         let nb = _nokeumBatgi
+        // 안경 소리가 들어오는 동안 새 귀에는 안경 소리만(두 마이크가 섞이지 않게)
+        if q != nil, _qAngyeong == nil { _qAngyeong = angyeong || CACurrentMediaTime() - _angyeongT < 1 }
+        let qMat = _qAngyeong == angyeong
+        if !angyeong, CACurrentMediaTime() - _angyeongT < 1 {
+            jamgeum.unlock(); if qMat { q?.append(buf) }; nb?(buf); return
+        }
         let sg = _gwiDatim ? nil : _saeGeup
         if !_gwiDatim && (q != nil || sg != nil) {
             if rms > _choedae { _choedae = rms }
             if rms > MalDeutgi.malKeugi { _malCho += cho; _malKkeutT = CACurrentMediaTime() }
         }
+        if rms > _gwiKeugi { _gwiKeugi = rms }
+        if rms > MalDeutgi.malKeugi { _gwiCho += cho }
         jamgeum.unlock()
-        q?.append(buf)
+        if angyeong { sg?(buf); if qMat { q?.append(buf) }; return }
+        if qMat { q?.append(buf) }
         qYet?.append(buf)
         BureumGamji.shared.neoki(buf)   // 2.515.0 빌드 5 길눈 전용 부름말 감지기(지금은 기록만)
         sg?(buf)
@@ -121,6 +154,7 @@ final class MalDeutgi: NSObject {
     /// 2.27.0 새 알아듣기 부품(iOS 26) — 이번 듣기에 쓰는 것, 잇달아 막힌 수
     private var sae: AnyObject?
     private var saeSilpae = 0
+    private var gwiGeulja = 0      // 2.516.6 이번 귀가 알아들은 글자 수(무슨 말인지는 남기지 않음)
     private var saeSseulSuItda: Bool {
         guard Seoljeong.shared.saeDeutgi, saeSilpae < 3 else { return false }
         if #available(iOS 26.0, *) { return SaeDeutgi.junbi }
@@ -677,6 +711,7 @@ final class MalDeutgi: NSObject {
                 Girok.shared.namgi("maik_dasi", ["ok": true, "gwi": "geudaero"])
                 return
             }
+            if angyeongDeulli { return }   // 2.516.6 안경 마이크로 이어 들음
         }
         let b = bangsik
         let dd = aradeutneun
@@ -698,7 +733,7 @@ final class MalDeutgi: NSObject {
         // 2.27.0 새 알아듣기 부품 — 준비된 iOS 26 폰에서
         // 2.31.0 새 부품은 하이 길눈 부르기에만 씀 — 명령은 옛 받아쓰기가 곧바로 알아들음(10월 1일 기록)
         if b == .bureum, saeSseulSuItda, MalDeutgi.heorakItda {
-            guard maikYeolgi(b) else { return false }
+            guard maikYeolgi(b) || angyeongDeulli else { return false }   // 2.516.6 폰 마이크가 막혀도 안경 마이크가 들어오면 엶
             if #available(iOS 26.0, *) {
                 beon += 1
                 let s = saeMandeulgi(beon)
@@ -712,7 +747,7 @@ final class MalDeutgi: NSObject {
             Girok.shared.namgi("maldeutgi_mot", ["kkadak": "heorak_ttoneun_bappeum"])
             return false
         }
-        guard maikYeolgi(b) else { return false }
+        guard maikYeolgi(b) || angyeongDeulli else { return false }
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.shouldReportPartialResults = true
         if r.supportsOnDeviceRecognition { q.requiresOnDeviceRecognition = true }
@@ -742,6 +777,7 @@ final class MalDeutgi: NSObject {
                 guard let self = self, b0 == self.beon else { return }
                 self.saeSilpae = 0
                 self.saeModu = t
+                if self.bangsik == .bureum { self.gwiGeulja = max(self.gwiGeulja, t.count) }
                 // 부름을 기다릴 때는 끝부분만 봄(오래 쌓인 말에 걸리지 않게)
                 // 2.30.0 하이 길눈에 이어 듣는 명령은 하이 길눈 뒤의 말만
                 let tt = self.bangsik == .bureum ? String(t.suffix(30)) : (self.saeIeum ? self.myeongMal(t) : t)
@@ -793,7 +829,7 @@ final class MalDeutgi: NSObject {
                 let oryu = (err != nil)
                 DispatchQueue.main.async { self?.gyeolgwa(b0, ls, final, oryu) }
             }
-            jamgeum.lock(); _tapReqYet = yetReq; _tapReq = q; jamgeum.unlock()
+            jamgeum.lock(); _tapReqYet = yetReq; _tapReq = q; _qAngyeong = nil; jamgeum.unlock()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 if let self = self { self.jamgeum.lock(); if self._tapReqYet === yetReq { self._tapReqYet = nil }; self.jamgeum.unlock() }
                 yetReq.endAudio()
@@ -804,7 +840,9 @@ final class MalDeutgi: NSObject {
             bureumKkeunkim?()
             return
         }
-        Girok.shared.namgi("gwi_garakkium", ["sae": sae != nil])
+        jamgeum.lock(); let kg = _gwiKeugi, gc = _gwiCho; _gwiKeugi = 0; _gwiCho = 0; jamgeum.unlock()
+        Girok.shared.namgi("gwi_garakkium", ["sae": sae != nil, "db": kg > 0 ? Int(20 * log10(Double(kg))) : -160, "malcho": (gc * 10).rounded() / 10, "angyeong": angyeongDeulli, "geulja": gwiGeulja])
+        gwiGeulja = 0
         handoSigye?.invalidate()
         handoSigye = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.gwiGaraKkiugi() }
     }
@@ -845,7 +883,7 @@ final class MalDeutgi: NSObject {
             // 2.139.0 (261125 20시 48분 시험 — 라디오 중 「아이클」·「하이클론」·「아이론」으로 들려 세 번 놓침)
             //   라디오가 나오는 동안에만, 말머리가 「하이」·「아이」·「헤이」 + ㄱ·ㅋ·ㄴ·ㄹ로 시작하는 한두 글자(길·클·론·니 …)면 부름으로 받음.
             //   아이고·아이구처럼 흔한 말은 뺌
-            if kind == nil, !jegaMalham, BangsongEngine.shared.itda, MalDeutgi.radioBureum(u) { kind = "hai" }
+            if kind == nil, !jegaMalham, (BangsongEngine.shared.itda || angyeongDeulli), MalDeutgi.radioBureum(u) { kind = "hai" }   // 2.516.6 입 바로 옆 안경 마이크로 들을 때도
             if !jegaMalham, kind == nil, MalDeutgi.gilnunHanmadi(u) {
                 if final {
                     kind = "gilnun"

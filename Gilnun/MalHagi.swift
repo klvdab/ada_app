@@ -1652,6 +1652,12 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.516.6 안경 마이크 소리가 들어오기 시작함 — 폰 마이크가 막혀 쉬던 하이 길눈을 곧바로 엶
+    func angyeongGwiYeollim() {
+        guard Seoljeong.shared.haiGilnun, sangtae == .swim, !bureumDolgo else { return }
+        bureumDasi(0.2)
+    }
+
     /// 부름 기다리기를 다시 엶 — 길눈이 말하는 중이면 다 말한 뒤에
     private func bureumDasi(_ dwi: Double) {
         if sangtae == .swim { bureumSoriDollim() }   // 2.12.2 명령을 마쳤으면 멈췄던 소리를 되돌림
@@ -5097,9 +5103,13 @@ final class MalHagi: ObservableObject {
     /// 2.516.4 과제 16 — 말씀하신 말에 없는 교차로·사거리·정류장·입구 같은 이름은 뒤로(12-25 「국립 현충원」에 「국립현충원교차로」가 먼저 나온 일)
     static func huboJeongni(_ l: [Jangso], _ q: String) -> [Jangso] {
         let qz = MalSajeon.ttuk(q)
-        let dwi = ["교차로", "사거리", "삼거리", "오거리", "입구", "정류장", "정류소", "버스정류장", "주차장", "출구"]
+        let dwi = ["교차로", "사거리", "삼거리", "오거리", "입구", "정류장", "정류소", "버스정류장", "주차장", "출구", "네거리", "충전소", "별관", "영업점", "우체국", "대리점"]
         func naeryeo(_ j: Jangso) -> Bool { let n = MalSajeon.ttuk(j.ireum); return dwi.contains { n.hasSuffix($0) && !qz.contains($0) } }
-        return l.filter { !naeryeo($0) } + l.filter { naeryeo($0) }
+        // 2.516.6 (12-26 「부산 중구청 가자」에 전기차충전소를 잡던 일) 특별시·광역시를 뗀 이름이 말씀과 똑같은 곳이 맨 먼저
+        func ppaen(_ s: String) -> String { ["특별자치시", "특별자치도", "특별시", "광역시"].reduce(s) { $0.replacingOccurrences(of: $1, with: "") } }
+        func ttok(_ j: Jangso) -> Bool { ppaen(MalSajeon.ttuk(j.ireum)) == ppaen(qz) }
+        let na = l.filter { !ttok($0) }
+        return l.filter { ttok($0) } + na.filter { !naeryeo($0) } + na.filter { naeryeo($0) }
     }
     /// 시·도(주소 첫 낱말)
     static func sido(_ j: Jangso) -> String { String(j.juso.split(separator: " ").first ?? "") }
