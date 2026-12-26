@@ -63,7 +63,10 @@ data class JihaGil(
     val naeril: String,      // 내린 역에서 목적지에 가장 가까운 출구
     val ipguDochak: Boolean,
     val i: Int,
-    val kkeutnam: Boolean
+    val kkeutnam: Boolean,
+    /** 2.516.7 지나는 역의 자리와 역 사이 걸리는 초 — 폰이 잡은 자리와 맞대어 역을 바로잡음(앱을 다시 켜면 새로 받음) */
+    val jari: List<Pair<Double, Double>?>? = null,
+    val cho: List<Double>? = null
 )
 
 /** 버스 정류장 */

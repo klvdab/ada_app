@@ -263,6 +263,7 @@ object Wichi : SensorEventListener, LocationListener {
             Girok.namgi("wichi_jjimjak", mapOf("jj" to jjimjak, "va" to va, "sp" to (l.speed * 10).toInt(), "oc" to ochae0.toInt(),
                 "jiha" to TalgeotGamji.jiha, "la" to l.latitude, "lo" to l.longitude))
         }
+        if (heoJariKkadak(l) == null) JihacheolEngine.wichiMatchugi(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else -1.0)   // 2.516.7 역 맞추기
         val beorim = if (jjimjakWon) (jjimjakBeorimKkadak(l, now) ?: heoJariKkadak(l)) else null
         if (beorim != null) {
             Girok.namgi("wichi_beorim", mapOf("kkadak" to beorim, "oc" to ochae0.toInt(), "la" to l.latitude, "lo" to l.longitude))
@@ -354,6 +355,9 @@ object Wichi : SensorEventListener, LocationListener {
 
     /** 2.73.0 (261024-A61) 땅속에서 폰이 엉뚱하게 내놓는 것으로 확인된 자리 — 6호선 열차 안에서 신내차량기지(열차들이 밤에 서 있는 곳)가 두 번 나옴.
      *  위성이 마지막으로 확실히 잡은 자리가 3킬로미터 넘게 떨어져 있으면 버림(정말 그 근처에 계시면 위성이 다시 잡아 줌, 아이폰 2.105.0과 같음) */
+    /** 2.516.7 걸음일 수 없는 빠르기(시속 22킬로미터 넘게)로 가는 중인가 */
+    val tagoGaneunJung: Boolean
+        get() = jigeum?.let { !it.georeumChu && it.sokdo >= 6 && System.currentTimeMillis() - it.ttae < 20000 } ?: false
     private val heoJari: List<Triple<String, Double, Double>> = listOf(Triple("6호선 신내차량기지", 37.6128, 127.1034))
     private fun heoJariKkadak(l: Location): String? {
         for (h in heoJari) {

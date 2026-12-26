@@ -299,7 +299,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         sb.append(if (jm.gil != null) (if (jm.dochakHam) "D" else (if (jm.dwit) "R" else "G")) else "-")
         if (y != null) {
             sb.append(y.danggye.raw).append('|').append(y.mokjeok.ireum).append('|').append(YeojeongEngine.talgeot.raw)
-            y.jiha?.let { sb.append("|j").append(it.ipguDochak).append(it.kkeutnam).append(it.to) }
+            y.jiha?.let { sb.append("|j").append(it.ipguDochak).append(it.kkeutnam).append(JihacheolEngine.kkeutJjimjak).append(it.to) }
             y.beoseu?.let { sb.append("|b").append(it.dochak).append(it.jeongryujang.ireum) }
         }
         sb.append(if (TalgeotJikimi.naerimMureum) "N" else "-")   // 2.36.0 내리셨는지 여쭙기
@@ -372,8 +372,8 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                 t.danchu("열차에 탔습니다 — 지나는 역 알려 주기") { JihacheolEngine.tatda(false) }
             } else if (yj.danggye == Danggye.TANEUN_GOT_KKAJI) {
                 cheot = t.danchu("${g.ipgu.ireum}에 닿았습니다 — 열차에 탔습니다, 지나는 역 알려 주기") { JihacheolEngine.tatda(false) }
-            } else if (g.kkeutnam) {
-                cheot = t.danchu("${g.to}역에 닿았습니다 — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
+            } else if (g.kkeutnam || JihacheolEngine.kkeutJjimjak) {
+                cheot = t.danchu("${g.to}역에 ${if (g.kkeutnam) "닿았습니다" else "거의 오신 것 같습니다"} — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
             } else {
                 cheot = t.danchu("${g.to}역까지 지하철로 가는 중 — 몇 정거장 남았습니까") { a.hyeonhwang() }
             }

@@ -34,6 +34,8 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let mgr = CLLocationManager()
     private let pedo = CMPedometer()
     let saeWichi = PassthroughSubject<Wichi, Never>()
+    /// 2.516.7 거르기 전 자리 그대로 — 땅속에서 역 맞추기에만 씀(엉뚱한 자리로 확인된 곳은 뺌)
+    let nalWichi = PassthroughSubject<(lat: Double, lon: Double, ochae: Double), Never>()
 
     @Published private(set) var jigeum: Wichi?
     @Published private(set) var heorak: String = "아직 묻지 않음"
@@ -188,6 +190,7 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
             Girok.shared.namgi("wichi_jjimjak", ["jj": jjimjak, "va": Int(l.verticalAccuracy), "sp": Int(l.speed * 10), "oc": Int(l.horizontalAccuracy),
                                                  "jiha": TalgeotGamji.shared.jiha, "la": l.coordinate.latitude, "lo": l.coordinate.longitude])
         }
+        if heoJariKkadak(l) == nil { nalWichi.send((l.coordinate.latitude, l.coordinate.longitude, l.horizontalAccuracy)) }
         if jjimjakWon, let beorim = jjimjakBeorimKkadak(l) ?? heoJariKkadak(l) {
             Girok.shared.namgi("wichi_beorim", ["kkadak": beorim, "oc": Int(l.horizontalAccuracy), "la": l.coordinate.latitude, "lo": l.coordinate.longitude])
             return
@@ -284,6 +287,12 @@ final class WichiEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         sonJariTtae = Date()
         iegoGijun = georeumNujeok
         naegi(Wichi(lat: lat, lon: lon, ochae: 50, banghyang: nachimban, sokdo: 0, ttae: Date(), georeumChu: false, jjimjak: false, sonJari: true))
+    }
+
+    /// 2.516.7 걸음일 수 없는 빠르기(시속 22킬로미터 넘게)로 가는 중인가
+    var tagoGaneunJung: Bool {
+        guard let j = jigeum, !j.georeumChu else { return false }
+        return j.sokdo >= 6 && Date().timeIntervalSince(j.ttae) < 20
     }
 
     /// 2.105.0 지금 자리를 믿을 만한가 — 위성이 15초 안에 확실히 잡았거나, 알려 주신 자리이거나, 그 둘에서 걸음으로 이어 셈한 자리

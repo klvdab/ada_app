@@ -242,6 +242,12 @@ final class AnnaeEngine: ObservableObject {
         yj.danggyeBakkugi(.taneunGotKkaji)
         dasiSijak()
         if malEopsi { return }
+        // 2.516.7 (12-26 06시 46분 동호대교를 건너는 열차 안에서 옥수역까지 1.3킬로미터를 걸으라 한 일)
+        if WichiEngine.shared.tagoGaneunJung {
+            Girok.shared.namgi("jiha_tagoitda", [:])
+            malHagi("빠르게 움직이고 계셔서 걷는 안내는 하지 않습니다. 이미 열차를 타셨으면 지하철 탔어라고 말씀해 주십시오. 역으로 가시는 중이면 내리신 뒤에 역까지 안내합니다.")
+            return
+        }
         malHagi("\(g.ipgu.ireum)까지 위성으로 걷는 안내를 시작합니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오.")   // 261201 이사장님 결정 「2」 위성 걷기는 시작할 때 꼭 알림
         jigeumBoda()
     }
@@ -1244,10 +1250,10 @@ final class AnnaeEngine: ObservableObject {
         if let g = y.jiha {
             switch y.danggye {
             case .taneunGotKkaji:
-                if !g.ipguDochak { georeumAnnae(w, ireum: g.ipgu.ireum, lat: g.ipgu.lat, lon: g.ipgu.lon, jungan: true, y) }
+                if !g.ipguDochak && !WichiEngine.shared.tagoGaneunJung { georeumAnnae(w, ireum: g.ipgu.ireum, lat: g.ipgu.lat, lon: g.ipgu.lon, jungan: true, y) }
             case .taneunJung:
                 jihaChaBoda(w, y)   // 2.60.0 땅 위를 차 빠르기로 달리면 차로 바로잡음
-                if g.kkeutnam { naonGeotBoda(w) }
+                if g.kkeutnam || JihacheolEngine.shared.kkeutJjimjak { naonGeotBoda(w) }
             case .namEunGil:
                 let t = bgJari(w, y.mokjeok.lat, y.mokjeok.lon, y.mokjeok.ireum)   // 2.48.0 볼거리 자리
                 georeumAnnae(w, ireum: y.mokjeok.ireum, lat: t.0, lon: t.1, jungan: false, y)
@@ -1605,6 +1611,7 @@ final class AnnaeEngine: ObservableObject {
             let o = await Chatgi.json("gilchatgi.php", q)
             await MainActor.run {
                 self.ttBatneun = false
+                if self.yj.jigeum?.danggye == .taneunJung { return }   // 2.516.7 길을 받는 사이 타셨으면 걷는 안내를 하지 않음
                 guard let o = o, (o["ok"] as? Bool) == true,
                       let pts = o["pts"] as? [[Double]], let an = o["an"] as? [[String: Any]], pts.count >= 2 else {
                     self.ttMotTtae = Date()
