@@ -13,13 +13,13 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
-    static let bild = "261226-I157"
+    static let bild = "261226-I158"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
-        Gochim(pan: "2.516.7", bild: "261226-I157", nal: "2026-12-26", naeyong: [
+        Gochim(pan: "2.516.8", bild: "261226-I158", nal: "2026-12-26", naeyong: [
             "★지하철에서 폰이 잡은 위치를 가는 길의 역들과 계속 맞대어, 틀리면 앞으로든 뒤로든 바로잡음 — 12-26 새벽 신사역에서 「양재역입니다, 내리십시오」라고 한 일(이사장님 「실제 역 위치를 그때그때 확인하는 줄 알았더니」)",
             "흔들릴 때마다 40초면 한 역씩 넘기던 것을 역 사이 걸리는 시간보다 빨리 넘기지 않게",
             "★확인된 역은 「교대역입니다」, 짐작은 「교대역쯤입니다」 — 짐작만으로는 내리시라고 하지 않음",
