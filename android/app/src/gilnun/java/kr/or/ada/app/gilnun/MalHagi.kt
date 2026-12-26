@@ -410,7 +410,7 @@ object MalHagi {
     private val ANNAE_MAN_RE = Regex("^(네|예|응|어|내)?(다시|좀|길)?안내(를|좀)*(해|하)?(주세요|주십시오|주실래요|줘|줄래|부탁[가-힣]*|세요|해주세요|시작해?|해)?요?$")   // 2.501.0
     private val TAN_YEOK_RE = Regex("^(?:$HOSEON_PAT)?(.+?)(?:역)?에서(?:$HOSEON_PAT)?(?:탔|탈거|탈게|탈께|탈래|탑니다|타요|타고|타)")
     private const val YEOGI_KKEUT = "(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요|이다|다|이거든|거든)?$"
-    private val YEOGI_YEOK_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여기|지금은|지금|이번역은|이번역)(?:$HOSEON_PAT)?(.+?)역$YEOGI_KKEUT")
+    private val YEOGI_YEOK_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여긴|여기|지금역은|지금역이|지금은|지금이(?!대역|촌역|매역|수역|천역|태원역|문역)|지금|이번역은|이번역이|이번역)(?:$HOSEON_PAT)?(.+?)역$YEOGI_KKEUT")
     private val YEOGI_HOSEON_RE = Regex("^$HOSEON_PAT(.+?)역(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요)$")
     private val IBEON_YEOK_RE = Regex("^(?:이번역은|이번역이|이번역)(?:$HOSEON_PAT)?(.+?)(?:역)?$YEOGI_KKEUT")
     private val YEOGI_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가)(?:$HOSEON_PAT)?(.+?)$YEOGI_KKEUT")

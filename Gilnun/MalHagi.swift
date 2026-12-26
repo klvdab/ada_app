@@ -488,7 +488,7 @@ final class MalHagi: ObservableObject {
     static func yeogiMal(_ z: String, jihaAn: Bool = false) -> String? {
         let kkeut = "(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요|이다|다|이거든|거든)?$"
         if z.contains("역") || hoseonMal(z) != nil {
-            if let n = gureum(z, "^(?:지금여기는|지금여기가|여기는|여기가|여기|지금은|지금|이번역은|이번역)(?:\(hoseonPat))?(.+?)역" + kkeut) { return n }
+            if let n = gureum(z, "^(?:지금여기는|지금여기가|여기는|여기가|여긴|여기|지금역은|지금역이|지금은|지금이(?!대역|촌역|매역|수역|천역|태원역|문역)|지금|이번역은|이번역이|이번역)(?:\(hoseonPat))?(.+?)역" + kkeut) { return n }
             // 「6호선 용산역이라고」처럼 호선으로 시작해 알려 주시는 말(가자·가줘 같은 말은 받지 않음)
             if let n = gureum(z, "^\(hoseonPat)(.+?)역(?:이야|야|이라고|라고|이라니까|라니까|입니다|이에요|예요|에요)$") { return n }
             // 2.502.0 (261207, 이사장님 승인 「1」) 「이번 역은 충무로」처럼 끝에 역을 붙이지 않으신 말

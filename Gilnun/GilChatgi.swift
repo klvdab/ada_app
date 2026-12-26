@@ -418,8 +418,8 @@ struct YeojeongPan: View {
             Button("\(g.ipgu.ireum)에 닿았습니다 — 열차에 탔습니다, 지나는 역 알려 주기") { JihacheolEngine.shared.tatda(jadong: false) }
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)
-        } else if g.kkeutnam {
-            Button("\(g.to)역에 닿았습니다 — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
+        } else if g.kkeutnam || JihacheolEngine.shared.kkeutJjimjak {
+            Button("\(g.to)역에 \(g.kkeutnam ? "닿았습니다" : "거의 오신 것 같습니다") — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)
         } else {
