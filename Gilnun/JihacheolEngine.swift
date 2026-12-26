@@ -251,8 +251,17 @@ final class JihacheolEngine {
         for y in g.jina {
             let n = ireum(y)
             if alm[n] == nil, let j = jeon { await damgi(j[0], j[1]) }
+            // 2.516.8 가까운 역은 여덟 곳까지만 와서 강 건너 압구정처럼 빠지는 역이 있음 — 이름으로 찾아 앞 역에서 가장 가까운 것
+            if alm[n] == nil, let b = jeon, let o = await Chatgi.json("yeok.php", ["a": "chatgi", "q": n]), let rows = o["rows"] as? [[String: Any]] {
+                let l = rows.filter { ($0["nm"] as? String) == n }.compactMap { r -> [Double]? in
+                    guard let a = su(r["lat"]), let c = su(r["lon"]) else { return nil }
+                    return [a, c]
+                }
+                if let m = l.min(by: { YeokMatchum.geori(b[0], b[1], $0[0], $0[1]) < YeokMatchum.geori(b[0], b[1], $1[0], $1[1]) }),
+                   YeokMatchum.geori(b[0], b[1], m[0], m[1]) < 40_000 { alm[n] = m }
+            }
             let j = alm[n] ?? []
-            if j.count >= 2, let p = jeon { cho.append(60 * (1 + YeokMatchum.geori(p[0], p[1], j[0], j[1]) / 900)) } else { cho.append(0) }
+            if j.count >= 2, let p = jeon, jari.last.map({ $0.count >= 2 }) ?? true { cho.append(60 * (1 + YeokMatchum.geori(p[0], p[1], j[0], j[1]) / 900)) } else { cho.append(0) }
             jari.append(j)
             if j.count >= 2 { jeon = j }
         }

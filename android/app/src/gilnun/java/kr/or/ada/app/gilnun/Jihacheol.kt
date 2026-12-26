@@ -111,13 +111,33 @@ object JihacheolEngine : SensorEventListener {
             fun neoki() {
                 val j = alm[n]
                 val p = jeon
-                cho.add(if (j != null && p != null) 60 * (1 + YeokMatchum.geori(p.first, p.second, j.first, j.second) / 900) else 0.0)
+                cho.add(if (j != null && p != null && (jari.isEmpty() || jari.last() != null)) 60 * (1 + YeokMatchum.geori(p.first, p.second, j.first, j.second) / 900) else 0.0)
                 jari.add(j)
                 if (j != null) jeon = j
                 hana(k + 1)
             }
             val p = jeon
-            if (alm[n] == null && p != null) damgi(p.first, p.second) { neoki() } else neoki()
+            // 2.516.8 가까운 역은 여덟 곳까지만 와서 강 건너 압구정처럼 빠지는 역이 있음 — 이름으로 찾아 앞 역에서 가장 가까운 것
+            fun ireumeuro() {
+                val b = jeon
+                if (alm[n] != null || b == null) { neoki(); return }
+                Tongsin.json("yeok.php", mapOf("a" to "chatgi", "q" to n)) { o ->
+                    val a = o?.optJSONArray("rows")
+                    var best: Pair<Double, Double>? = null
+                    var bd = 40000.0
+                    if (a != null) for (i in 0 until a.length()) {
+                        val r = a.optJSONObject(i) ?: continue
+                        if (Jeomjido.gul(r, "nm") != n) continue
+                        val la = Jeomjido.su(r, "lat") ?: continue
+                        val lo = Jeomjido.su(r, "lon") ?: continue
+                        val d = YeokMatchum.geori(b.first, b.second, la, lo)
+                        if (d < bd) { bd = d; best = la to lo }
+                    }
+                    best?.let { alm[n] = it }
+                    neoki()
+                }
+            }
+            if (alm[n] == null && p != null) damgi(p.first, p.second) { ireumeuro() } else neoki()
         }
         val sijakHal = {
             damgi(y.mokjeok.lat, y.mokjeok.lon) {
