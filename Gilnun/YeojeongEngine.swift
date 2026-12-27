@@ -212,6 +212,13 @@ final class YeojeongEngine: ObservableObject {
             DispatchQueue.main.async { self.jikimSinho.send((jt, "\(jt.ireum) 안에서 목적지를 바꾸심")) }
         }
         Girok.shared.namgi("yeojeong_sijak", ["mok": m.ireum])
+        // 2.516.9 (할일장 대클 6번) 담아 두신 곳으로 가실 때, 곁에 이름이 한두 글자만 다른 정식 장소가 있으면 고칠지 한 번 여쭘
+        if Jeulgyeo.shared.mokrok.contains(where: { $0.ireum == m.ireum }) {
+            Task {
+                guard let b = await Chatgi.bareunIreum(m.ireum, m.lat, m.lon) else { return }
+                await MainActor.run { MalHagi.shared.ireumGochimYeojjugi(m.ireum, b.ireum) }
+            }
+        }
         Chajeun.shared.damgi(m)   // 2.93.0 요즘 찾으신 곳
         // 2.92.0 (261017-I46, 이사장님 승인 2026-10-17) 예상 도착 시간을 셈할 곧은 거리를 적어 두고,
         //   가는 길 둘레의 길 자료를 서버가 미리 받아 두게 함(웹 길눈 miribada.php — 걷는 도중 사거리 안내를 기다리지 않게)
@@ -317,6 +324,17 @@ final class YeojeongEngine: ObservableObject {
     }
 
     /// 지하철 길 담기(없애려면 nil)
+    /// 2.516.9 (할일장 대클 7번) 열차 안에서 목적지만 바꿈 — 단계·탈것·속도 짐작은 그대로(jeonghagi는 걷기부터 새로 시작해 지하철 상태를 지움)
+    func mokjeokMan(_ m: Mokjeok) {
+        guard var y = jigeum else { jeonghagi(m); return }
+        Jeulgyeo.shared.gatdeonGot(Jangso(ireum: m.ireum, juso: m.juso, lat: m.lat, lon: m.lon))
+        y.mokjeok = m
+        y.gaengsin = Date()
+        jigeum = y
+        jeojang()
+        Girok.shared.namgi("yeojeong_mok_bakkum", ["mok": m.ireum, "danggye": "\(y.danggye)"])
+    }
+
     func jihaNoki(_ g: JihaGil?) {
         guard var y = jigeum else { return }
         y.jiha = g
@@ -404,6 +422,14 @@ final class YeojeongEngine: ObservableObject {
         if let jt = jikimTalgeot { return jt }
         if sokdoChujeong != .georeum { return sokdoChujeong }
         return jigeum?.talgeot ?? .georeum
+    }
+
+    /// 2.516.9 (할일장 대클 6번) 가는 곳 이름만 바로잡음(자리는 그대로)
+    func ireumBarojapgi(_ nm: String) {
+        guard jigeum != nil, !nm.isEmpty else { return }
+        jigeum?.mokjeok.ireum = nm
+        jeojang()
+        Girok.shared.namgi("mok_ireum_barojapgi", ["ireum": String(nm.prefix(20))])
     }
 
     func jeojang() {

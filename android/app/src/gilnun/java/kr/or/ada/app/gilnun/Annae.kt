@@ -476,6 +476,20 @@ object AnnaeEngine {
         return true
     }
 
+    /** 2.516.9 (할일장 대클 15번, 아이폰과 같음) 화면의 「내렸습니다」 단추 — 시속 20킬로미터가 넘게 달리는 중이면 5초 안에 한 번 더 누르셔야 바꿈 */
+    private var naerimDanchuT = 0L
+    fun naeryeotdaDanchu() {
+        val sok = Wichi.jigeum?.sokdo ?: 0.0
+        val now = System.currentTimeMillis()
+        if (sok > 5.6 && now - naerimDanchuT > 5000) {
+            naerimDanchuT = now
+            Girok.namgi("naerim_danchu_hwagin", mapOf("sisok" to (sok * 3.6).toInt()))
+            Sori.mal("지금 차가 시속 ${Math.round(sok * 3.6)}킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 한 번 더 누르십시오.")
+            return
+        }
+        naerimDanchuT = 0L
+        naeryeotda()
+    }
     fun naeryeotda(jadong: Boolean = false, mal: String? = null) {
         mokBaro()
         if (yj.jigeum == null) return
@@ -636,7 +650,7 @@ object AnnaeEngine {
 
     /** 「여기는 ○○역이야」 — 지하철 안이면 그 역으로 맞추고, 아니면 그 역 자리를 지금 자리로 */
     fun jariBarojapgi(ireum0: String, hoseon: String? = null, dap: (String, Boolean) -> Unit) {
-        val ireum = ireum0.replace(" ", "")
+        val ireum = MalHagi.yeokByeolching(ireum0)   // 2.516.9 「고속버스 터미널」→「고속터미널」(아이폰과 같음)
         val m = JihacheolEngine.yeokMatchugi(ireum)
         if (m != null) { dap("알겠습니다. $m", false); return }
         // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 지하철 길로 가는 중인데 열차에 탄 것을 아직 알아채지 못했을 때 —

@@ -664,6 +664,45 @@ final class JihacheolEngine {
     }
 
     /// 지금 몇 정거장 남았습니까
+    /// 2.516.9 (할일장 대클 7번, 이사장님 12-27 18시 2분 「1」) 열차 안에서 목적지를 바꾸심 — 탄 열차와 센 역은 그대로 두고
+    ///   지금 역에서 새 목적지까지 다시 짬(26일 20시 8분 「약수역까지 가자」가 지하철 상태를 지우던 일). 그 뒤 물음은 새 목적지로 답함
+    func mokjeokBakkugi(_ mok: Jangso, _ dap: @escaping (String) -> Void) {
+        guard dolgo, let g = gil else { dap(""); return }
+        let jigeumYeok = g.i >= 0 && g.jina.indices.contains(g.i) ? JihacheolEngine.ireum(g.jina[g.i]) : g.from
+        let ho0 = hoseon, bang0 = kkeut
+        Girok.shared.namgi("jiha_mok_bakkum", ["yeok": jigeumYeok, "mok": String(mok.ireum.prefix(20))])
+        Task {
+            let (gg, k) = await JihacheolEngine.gilChatgi(mok, buteoYeok: jigeumYeok, hoseon: ho0.isEmpty ? nil : ho0)
+            await MainActor.run {
+                guard var g2 = gg, !g2.jina.isEmpty else {
+                    dap("\(mok.ireum)까지 가는 지하철 길을 찾지 못했습니다. \(k) 지금 타신 열차의 역 알림은 그대로 이어 갑니다."); return
+                }
+                g2.ipguDochak = true; g2.i = -1; g2.kkeutnam = false
+                self.yj.mokjeokMan(Mokjeok(ireum: mok.ireum, lat: mok.lat, lon: mok.lon, juso: mok.juso))
+                self.yj.jihaNoki(g2)
+                self.junbi(g2)
+                self.majimak = Date()
+                self.dolligi()
+                let n = g2.jina.count
+                let ga0 = g2.gugan.first
+                var mal = "가시는 곳을 \(mok.ireum)\(MalHagi.euro(mok.ireum)) 바꿨습니다. "
+                if let a = ga0, a.hoseon != ho0 {
+                    mal += "지금 역 \(jigeumYeok)역에서 내리셔서 \(a.hoseon) \(a.bangmyeon) 방면으로 갈아타십시오. "
+                } else if let a = ga0, !bang0.isEmpty, a.bangmyeon != bang0 {
+                    mal += "지금 열차와 반대쪽으로 가셔야 합니다. 다음 역에서 내리셔서 건너편 \(a.bangmyeon) 방면 열차를 타십시오. "
+                } else {
+                    mal += "지금 타신 열차 그대로 가시면 됩니다. "
+                }
+                if g2.gugan.count > 1, let b = g2.gugan.dropFirst().first, let hw = ga0?.jina.last {
+                    mal += "가다가 \(JihacheolEngine.ireum(hw))역에서 \(b.hoseon)으로 갈아타십니다. "
+                }
+                mal += "내리실 역은 \(g2.to)역, \(n) 정거장 뒤입니다." + (g2.bun > 0 ? " 약 \(g2.bun)분 걸립니다." : "")
+                Girok.shared.namgi("jiha_mok_bakkum_doem", ["to": g2.to, "su": n, "gugan": g2.gugan.count])
+                dap(mal)
+            }
+        }
+    }
+
     func hyeonhwang() -> String {
         guard let y = yj.jigeum, let g = y.jiha else { return "지금은 지하철로 가고 있지 않습니다." }
         switch y.danggye {

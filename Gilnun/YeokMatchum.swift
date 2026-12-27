@@ -57,7 +57,8 @@ struct YeokMatchum {
     /// 짐작(흔들림·시간)으로 다음 역 n 에 넘겨도 되는가 — jinan: 지난 역 뒤로 지난 초
     func neomgyeodo(_ n: Int, jinan: Double, gibon: Double, now: Double) -> Bool {
         let c = cho.indices.contains(n) && cho[n] > 0 ? cho[n] : gibon
-        if jinan < c * (n == 0 ? 0.5 : 0.75) { return false }
+        // 2.516.9 (할일장 대클 7번) 첫 역이 먼 구간(160초 넘게, 한강 다리 등)이면 첫 역도 0.75 — 26일 옥수→압구정을 1분 20초 일찍 짐작한 일
+        if jinan < c * (n == 0 ? (c >= 160 ? 0.75 : 0.5) : 0.75) { return false }
         if let j = jari0, now - j.ttae <= 30, let d = meo(n, j.la, j.lo), d > YeokMatchum.meolda, jinan < c * 1.8 { return false }
         return true
     }

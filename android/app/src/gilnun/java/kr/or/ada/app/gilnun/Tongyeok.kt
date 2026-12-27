@@ -23,12 +23,106 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 object Tongyeok {
+    // 2.516.9 (이사장님 12-27 14시 16분 「1」) 우리말 밖 85개 나라 말 — gj/eon/eon.py 에서 만듦(아이폰과 같음)
     val eonMok = listOf(
-        Triple("영어", "en", "en-US"), Triple("일본어", "ja", "ja-JP"), Triple("일어", "ja", "ja-JP"), Triple("중국어", "zh", "zh-CN"), Triple("스페인어", "es", "es-ES"),
-        Triple("프랑스어", "fr", "fr-FR"), Triple("독일어", "de", "de-DE"), Triple("러시아어", "ru", "ru-RU"), Triple("베트남어", "vi", "vi-VN"), Triple("태국어", "th", "th-TH"),
-        Triple("인도네시아어", "id", "id-ID"), Triple("아랍어", "ar", "ar-SA"), Triple("이탈리아어", "it", "it-IT"), Triple("포르투갈어", "pt", "pt-PT"), Triple("몽골어", "mn", "mn-MN"),
-        Triple("필리핀어", "tl", "fil-PH"), Triple("힌디어", "hi", "hi-IN"), Triple("터키어", "tr", "tr-TR"), Triple("한국어", "ko", "ko-KR"), Triple("우리말", "ko", "ko-KR")
+        Triple("영어", "en", "en-US"), Triple("영문", "en", "en-US"), Triple("미국말", "en", "en-US"), Triple("영국말", "en", "en-US"),
+        Triple("일본어", "ja", "ja-JP"), Triple("일본말", "ja", "ja-JP"), Triple("일어", "ja", "ja-JP"),
+        Triple("중국어", "zh", "zh-CN"), Triple("중국말", "zh", "zh-CN"), Triple("만다린어", "zh", "zh-CN"),
+        Triple("대만어", "zh-TW", "zh-TW"), Triple("대만말", "zh-TW", "zh-TW"), Triple("번체 중국어", "zh-TW", "zh-TW"),
+        Triple("광둥어", "yue", "zh-HK"), Triple("광동어", "yue", "zh-HK"), Triple("홍콩말", "yue", "zh-HK"), Triple("광둥말", "yue", "zh-HK"),
+        Triple("스페인어", "es", "es-ES"), Triple("스페인말", "es", "es-ES"), Triple("서반아어", "es", "es-ES"),
+        Triple("프랑스어", "fr", "fr-FR"), Triple("프랑스말", "fr", "fr-FR"), Triple("불어", "fr", "fr-FR"),
+        Triple("독일어", "de", "de-DE"), Triple("독일말", "de", "de-DE"), Triple("독어", "de", "de-DE"),
+        Triple("러시아어", "ru", "ru-RU"), Triple("러시아말", "ru", "ru-RU"),
+        Triple("베트남어", "vi", "vi-VN"), Triple("베트남말", "vi", "vi-VN"), Triple("월남어", "vi", "vi-VN"),
+        Triple("태국어", "th", "th-TH"), Triple("태국말", "th", "th-TH"), Triple("타이어", "th", "th-TH"),
+        Triple("인도네시아어", "id", "id-ID"), Triple("인도네시아말", "id", "id-ID"),
+        Triple("아랍어", "ar", "ar-SA"), Triple("아랍말", "ar", "ar-SA"), Triple("아라비아어", "ar", "ar-SA"),
+        Triple("이탈리아어", "it", "it-IT"), Triple("이탈리아말", "it", "it-IT"), Triple("이태리어", "it", "it-IT"), Triple("이태리말", "it", "it-IT"),
+        Triple("포르투갈어", "pt", "pt-PT"), Triple("포르투갈말", "pt", "pt-PT"),
+        Triple("브라질어", "pt-BR", "pt-BR"), Triple("브라질말", "pt-BR", "pt-BR"), Triple("브라질 포르투갈어", "pt-BR", "pt-BR"),
+        Triple("몽골어", "mn", "mn-MN"), Triple("몽골말", "mn", "mn-MN"),
+        Triple("필리핀어", "tl", "fil-PH"), Triple("필리핀말", "tl", "fil-PH"), Triple("타갈로그어", "tl", "fil-PH"),
+        Triple("힌디어", "hi", "hi-IN"), Triple("인도말", "hi", "hi-IN"), Triple("힌디말", "hi", "hi-IN"),
+        Triple("터키어", "tr", "tr-TR"), Triple("터키말", "tr", "tr-TR"), Triple("튀르키예어", "tr", "tr-TR"),
+        Triple("우즈베크어", "uz", "uz-UZ"), Triple("우즈벡어", "uz", "uz-UZ"), Triple("우즈베키스탄어", "uz", "uz-UZ"), Triple("우즈베크말", "uz", "uz-UZ"),
+        Triple("캄보디아어", "km", "km-KH"), Triple("캄보디아말", "km", "km-KH"), Triple("크메르어", "km", "km-KH"),
+        Triple("네팔어", "ne", "ne-NP"), Triple("네팔말", "ne", "ne-NP"),
+        Triple("미얀마어", "my", "my-MM"), Triple("미얀마말", "my", "my-MM"), Triple("버마어", "my", "my-MM"),
+        Triple("카자흐어", "kk", "kk-KZ"), Triple("카자흐스탄어", "kk", "kk-KZ"), Triple("카자흐말", "kk", "kk-KZ"),
+        Triple("말레이어", "ms", "ms-MY"), Triple("말레이시아어", "ms", "ms-MY"), Triple("말레이말", "ms", "ms-MY"),
+        Triple("우르두어", "ur", "ur-PK"), Triple("파키스탄어", "ur", "ur-PK"), Triple("우르두말", "ur", "ur-PK"),
+        Triple("라오스어", "lo", "lo-LA"), Triple("라오스말", "lo", "lo-LA"), Triple("라오어", "lo", "lo-LA"),
+        Triple("벵골어", "bn", "bn-BD"), Triple("방글라데시어", "bn", "bn-BD"), Triple("벵골말", "bn", "bn-BD"),
+        Triple("싱할라어", "si", "si-LK"), Triple("스리랑카어", "si", "si-LK"), Triple("스리랑카말", "si", "si-LK"), Triple("싱할라말", "si", "si-LK"),
+        Triple("타밀어", "ta", "ta-IN"), Triple("타밀말", "ta", "ta-IN"),
+        Triple("텔루구어", "te", "te-IN"), Triple("텔루구말", "te", "te-IN"),
+        Triple("마라티어", "mr", "mr-IN"), Triple("마라티말", "mr", "mr-IN"),
+        Triple("구자라트어", "gu", "gu-IN"), Triple("구자라트말", "gu", "gu-IN"),
+        Triple("펀자브어", "pa", "pa-IN"), Triple("펀자브말", "pa", "pa-IN"),
+        Triple("칸나다어", "kn", "kn-IN"), Triple("칸나다말", "kn", "kn-IN"),
+        Triple("말라얄람어", "ml", "ml-IN"), Triple("말라얄람말", "ml", "ml-IN"),
+        Triple("페르시아어", "fa", "fa-IR"), Triple("이란어", "fa", "fa-IR"), Triple("이란말", "fa", "fa-IR"), Triple("페르시아말", "fa", "fa-IR"),
+        Triple("파슈토어", "ps", "ps-AF"), Triple("아프가니스탄어", "ps", "ps-AF"), Triple("파슈토말", "ps", "ps-AF"),
+        Triple("히브리어", "he", "he-IL"), Triple("이스라엘어", "he", "he-IL"), Triple("이스라엘말", "he", "he-IL"), Triple("히브리말", "he", "he-IL"),
+        Triple("그리스어", "el", "el-GR"), Triple("그리스말", "el", "el-GR"), Triple("희랍어", "el", "el-GR"),
+        Triple("네덜란드어", "nl", "nl-NL"), Triple("네덜란드말", "nl", "nl-NL"), Triple("화란어", "nl", "nl-NL"),
+        Triple("스웨덴어", "sv", "sv-SE"), Triple("스웨덴말", "sv", "sv-SE"),
+        Triple("노르웨이어", "no", "nb-NO"), Triple("노르웨이말", "no", "nb-NO"),
+        Triple("덴마크어", "da", "da-DK"), Triple("덴마크말", "da", "da-DK"),
+        Triple("핀란드어", "fi", "fi-FI"), Triple("핀란드말", "fi", "fi-FI"),
+        Triple("아이슬란드어", "is", "is-IS"), Triple("아이슬란드말", "is", "is-IS"),
+        Triple("폴란드어", "pl", "pl-PL"), Triple("폴란드말", "pl", "pl-PL"),
+        Triple("체코어", "cs", "cs-CZ"), Triple("체코말", "cs", "cs-CZ"),
+        Triple("슬로바키아어", "sk", "sk-SK"), Triple("슬로바키아말", "sk", "sk-SK"),
+        Triple("헝가리어", "hu", "hu-HU"), Triple("헝가리말", "hu", "hu-HU"),
+        Triple("루마니아어", "ro", "ro-RO"), Triple("루마니아말", "ro", "ro-RO"),
+        Triple("불가리아어", "bg", "bg-BG"), Triple("불가리아말", "bg", "bg-BG"),
+        Triple("우크라이나어", "uk", "uk-UA"), Triple("우크라이나말", "uk", "uk-UA"),
+        Triple("벨라루스어", "be", "be-BY"), Triple("벨라루스말", "be", "be-BY"),
+        Triple("크로아티아어", "hr", "hr-HR"), Triple("크로아티아말", "hr", "hr-HR"),
+        Triple("세르비아어", "sr", "sr-RS"), Triple("세르비아말", "sr", "sr-RS"),
+        Triple("보스니아어", "bs", "bs-BA"), Triple("보스니아말", "bs", "bs-BA"),
+        Triple("슬로베니아어", "sl", "sl-SI"), Triple("슬로베니아말", "sl", "sl-SI"),
+        Triple("마케도니아어", "mk", "mk-MK"), Triple("마케도니아말", "mk", "mk-MK"),
+        Triple("알바니아어", "sq", "sq-AL"), Triple("알바니아말", "sq", "sq-AL"),
+        Triple("리투아니아어", "lt", "lt-LT"), Triple("리투아니아말", "lt", "lt-LT"),
+        Triple("라트비아어", "lv", "lv-LV"), Triple("라트비아말", "lv", "lv-LV"),
+        Triple("에스토니아어", "et", "et-EE"), Triple("에스토니아말", "et", "et-EE"),
+        Triple("카탈루냐어", "ca", "ca-ES"), Triple("카탈로니아어", "ca", "ca-ES"), Triple("카탈루냐말", "ca", "ca-ES"),
+        Triple("바스크어", "eu", "eu-ES"), Triple("바스크말", "eu", "eu-ES"),
+        Triple("갈리시아어", "gl", "gl-ES"), Triple("갈리시아말", "gl", "gl-ES"),
+        Triple("아일랜드어", "ga", "ga-IE"), Triple("아일랜드말", "ga", "ga-IE"),
+        Triple("웨일스어", "cy", "cy-GB"), Triple("웨일스말", "cy", "cy-GB"),
+        Triple("조지아어", "ka", "ka-GE"), Triple("그루지야어", "ka", "ka-GE"), Triple("조지아말", "ka", "ka-GE"),
+        Triple("아르메니아어", "hy", "hy-AM"), Triple("아르메니아말", "hy", "hy-AM"),
+        Triple("아제르바이잔어", "az", "az-AZ"), Triple("아제르바이잔말", "az", "az-AZ"),
+        Triple("키르기스어", "ky", "ky-KG"), Triple("키르기스스탄어", "ky", "ky-KG"), Triple("키르기스말", "ky", "ky-KG"),
+        Triple("타지크어", "tg", "tg-TJ"), Triple("타지키스탄어", "tg", "tg-TJ"), Triple("타지크말", "tg", "tg-TJ"),
+        Triple("투르크멘어", "tk", "tk-TM"), Triple("투르크멘말", "tk", "tk-TM"),
+        Triple("암하라어", "am", "am-ET"), Triple("에티오피아어", "am", "am-ET"), Triple("에티오피아말", "am", "am-ET"), Triple("암하라말", "am", "am-ET"),
+        Triple("스와힐리어", "sw", "sw-KE"), Triple("스와힐리말", "sw", "sw-KE"), Triple("케냐어", "sw", "sw-KE"),
+        Triple("소말리어", "so", "so-SO"), Triple("소말리아어", "so", "so-SO"), Triple("소말리말", "so", "so-SO"),
+        Triple("하우사어", "ha", "ha-NG"), Triple("하우사말", "ha", "ha-NG"),
+        Triple("요루바어", "yo", "yo-NG"), Triple("요루바말", "yo", "yo-NG"),
+        Triple("줄루어", "zu", "zu-ZA"), Triple("줄루말", "zu", "zu-ZA"),
+        Triple("아프리칸스어", "af", "af-ZA"), Triple("남아공어", "af", "af-ZA"), Triple("아프리칸스말", "af", "af-ZA"),
+        Triple("자바어", "jv", "jv-ID"), Triple("자바말", "jv", "jv-ID"),
+        Triple("라틴어", "la", "la"), Triple("라틴말", "la", "la"),
+        Triple("에스페란토어", "eo", "eo"), Triple("에스페란토", "eo", "eo"), Triple("에스페란토말", "eo", "eo"),
+        Triple("한국어", "ko", "ko-KR"), Triple("우리말", "ko", "ko-KR"), Triple("한국말", "ko", "ko-KR")
     )
+    /** 긴 이름부터 — 「중국어」가 「국어」보다 먼저 */
+    private val eonGilGoon = eonMok.sortedByDescending { it.first.length }
+    private val eonPat = eonGilGoon.map { e -> Regex(e.first.replace(" ", "").map { Regex.escape(it.toString()) }.joinToString("\\s*") + "\\s*(으로|로)") to e }
+    /** 2.516.9 말 이름 찾기 — 「프랑스 말로」「불어로」처럼 이름 뒤에 (으)로, 띄어 말해도 됨. 가장 앞에 나온 것: (코드, 이름, 자리) */
+    fun eonChatgi(t: String): Triple<String, String, IntRange>? {
+        var best: Triple<String, String, IntRange>? = null
+        for ((re, e) in eonPat) { val m = re.find(t) ?: continue; if (best == null || m.range.first < best.third.first) best = Triple(e.second, e.first, m.range) }
+        return best
+    }
+    /** 그 나라 목소리가 폰에 있나 */
+    fun moksoriItda(k: String): Boolean = try { (tts?.isLanguageAvailable(Locale.forLanguageTag(moksori(k))) ?: -1) >= TextToSpeech.LANG_AVAILABLE } catch (e: Exception) { false }
     fun ireum(k: String) = eonMok.firstOrNull { it.second == k }?.first ?: "외국어"
     private fun moksori(k: String) = eonMok.firstOrNull { it.second == k }?.third ?: "en-US"
 
@@ -116,9 +210,25 @@ object Tongyeok {
             val mok = eonMok.firstOrNull { it.second != "ko" && z.contains(it.first) }?.second ?: ""
             sijak(mok, dap); return true
         }
-        val eonItda = eonMok.any { it.second != "ko" && z.contains(it.first + "로") }
-        if (!((z.contains("번역") && !z.contains("번역가")) || (eonItda && (z.contains("뭐라고해") || z.contains("뭐라고하") || z.contains("어떻게말해") || z.contains("뭐야"))))) return false
-        if (listOf("방금", "이글", "읽은", "이거", "그거", "간판").any { z.contains(it) }) {
+        // 2.516.9 (할일장 대클 2번, 이사장님 12-27 14시 13~16분 「1」, 아이폰과 같음) 「번역」 없이도 — 「○○를 영어로 해 봐」「○○ 프랑스 말로 해 봐」「프랑스 말로」
+        val beonyeokMal = z.contains("번역") && !z.contains("번역가")
+        val ez = eonChatgi(z)
+        var eonMal = false
+        if (ez != null) {
+            val dwi = z.substring(ez.third.last + 1)
+            val haeMal = dwi.isEmpty() || listOf("해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘").any { dwi.contains(it) }
+            val dareunIl = listOf("된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정").any { dwi.startsWith(it) }
+            eonMal = haeMal && !dareunIl
+        }
+        if (!beonyeokMal && !eonMal) {
+            val p = gidarimMok
+            if (p != null && System.currentTimeMillis() < p.second && z.isNotEmpty() && z.length <= 100 && listOf("그만", "취소", "아니", "됐어", "됐다").none { z.contains(it) }) {
+                gidarimMok = null; beonyeokHagi(won.trim(), p.first, dap); return true
+            }
+            return false
+        }
+        gidarimMok = null
+        if ((ez == null || ez.first == "ko") && listOf("방금", "이글", "읽은", "이거", "그거", "간판").any { z.contains(it) }) {
             if (banggeum.isEmpty()) { dap("카메라 눈이 아직 읽은 글이 없습니다. 카메라를 글에 대고 글 읽어 줘라고 하신 뒤 번역해 줘라고 하십시오.", false); return true }
             Girok.namgi("beonyeok", mapOf("jong" to "banggeum"))
             dap("우리말로 옮기는 중입니다.", false)
@@ -128,24 +238,56 @@ object Tongyeok {
             }
             return true
         }
-        val e = eonMok.firstOrNull { it.second != "ko" && won.contains(it.first) }
-        var mok = e?.second ?: ""
-        if (mok.isEmpty() && (z.contains("한국어로") || z.contains("우리말로"))) mok = "ko"
-        var g = won
-        if (e != null) g = g.substring(0, g.indexOf(e.first))
-        else Regex("(한국어|우리말)").find(g)?.let { g = g.substring(0, it.range.first) }
-        g = g.replace(Regex("(을|를|은|는)?\\s*$"), "").replace(Regex("^(번역해\\s*줘|번역)\\s*"), "").trim()
-        if (mok.isEmpty()) { dap("어느 나라 말로 옮길까요? 예를 들어 감사합니다를 영어로 번역해 줘라고 말씀해 주십시오.", true); return true }
-        if (MalSajeon.ttuk(g).isEmpty()) { dap("옮길 말을 함께 말씀해 주십시오. 예를 들어 화장실이 어디예요를 ${ireum(if (mok == "ko") "en" else mok)}로 번역해 줘.", true); return true }
+        val ew = eonChatgi(won)
+        val e = ew ?: ez
+        if (e == null) { dap("어느 나라 말로 옮길까요? 예를 들어 감사합니다를 영어로 해 줘라고 말씀해 주십시오.", true); return true }
+        var g = if (ew != null) won.substring(0, ew.third.first) else ""
+        g = g.replace(Regex("(이라는\\s*말|라는\\s*말|이란\\s*말|란\\s*말|을|를|은|는)?\\s*$"), "").replace(Regex("^(번역해\\s*줘|번역)\\s*"), "").trim()
+        if (Regex("^(이|그|저|방금|방금\\s*그)\\s*(말|거|것|문장)$").matches(g)) g = ""   // 「이 말 중국어로」 — 방금 옮긴 말
+        if (MalSajeon.ttuk(g).isEmpty()) {
+            val m = majimakWon
+            if (m != null && System.currentTimeMillis() - m.second < 120000) g = m.first
+            else { gidarimMok = e.first to System.currentTimeMillis() + 30000; dap("무엇을 ${ireum(e.first)}로 옮길까요? 옮길 말을 말씀해 주십시오.", true); return true }
+        }
+        beonyeokHagi(g, e.first, dap)
+        return true
+    }
+    private var gidarimMok: Pair<String, Long>? = null
+    private var majimakWon: Pair<String, Long>? = null
+    /** 글을 mok 말로 옮겨 읽어 드림 — 목소리가 없으면 까닭을 말하고 화면에 크게 */
+    private fun beonyeokHagi(g: String, mok: String, dap: (String, Boolean) -> Unit) {
+        majimakWon = g to System.currentTimeMillis()
         Girok.namgi("beonyeok", mapOf("jong" to "geul", "mok" to mok, "geulja" to g.length))
         geul(g, mok) { r ->
             if (r == null || r.beon.isEmpty()) { dap("지금은 옮기지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false); return@geul }
             if (mok == "ko") { dap("우리말로는 ${r.beon}", false); return@geul }
-            dap("${ireum(mok)}로는 이렇습니다.", false)
+            val nm = ireum(mok)
             majimakOeguk = r.beon to mok
+            if (!moksoriItda(mok)) {
+                Girok.namgi("beonyeok_moksori_eopseum", mapOf("mok" to mok))
+                keugeBoyeo(nm, r.beon)
+                dap("${nm}로 옮겼습니다. 이 말은 폰에 목소리가 없어 소리로 읽어 드리지 못합니다. 화면에 크게 띄웠으니 상대분께 보여 주십시오." + (if (r.bareum.isEmpty()) "" else " 읽는 소리는 ${r.bareum}입니다."), false)
+                return@geul
+            }
+            dap("${nm}로는 이렇습니다.", false)
             oegukMal(r.beon, mok, 1600) { if (r.bareum.isNotEmpty()) Sori.mal("읽는 소리는 ${r.bareum}입니다. 다시 들으시려면 다시 말해 줘라고 하십시오.") }
         }
-        return true
+    }
+    /** 옮긴 글을 화면 가득 크게 — 상대에게 보여 주기(검은 바탕 흰 글자, 닫기 단추) */
+    private fun keugeBoyeo(ireum: String, geul: String) {
+        val a = MalHagi.hwalseong?.get() ?: return
+        a.runOnUiThread {
+            try {
+                val d = android.app.Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+                val bon = android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(android.graphics.Color.BLACK); setPadding(40, 40, 40, 40) }
+                bon.addView(android.widget.Button(a).apply { text = "닫기"; textSize = 22f; isAllCaps = false; setOnClickListener { d.dismiss(); Sori.mal("닫았습니다.") } })
+                bon.addView(android.widget.TextView(a).apply { text = ireum; textSize = 26f; setTextColor(android.graphics.Color.WHITE) })
+                val sc = android.widget.ScrollView(a)
+                sc.addView(android.widget.TextView(a).apply { text = geul; textSize = 44f; setTextColor(android.graphics.Color.WHITE); setTextIsSelectable(true) })
+                bon.addView(sc)
+                d.setContentView(bon); d.show()
+            } catch (e: Exception) { }
+        }
     }
 
     // MARK: 통역

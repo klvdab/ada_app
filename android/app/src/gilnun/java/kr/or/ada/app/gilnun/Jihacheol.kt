@@ -716,6 +716,42 @@ object JihacheolEngine : SensorEventListener {
     }
 
     /** 지금 몇 정거장 남았습니까 */
+    /** 2.516.9 (할일장 대클 7번, 이사장님 12-27 18시 2분 「1」, 아이폰과 같음) 열차 안에서 목적지를 바꾸심 —
+     *  탄 열차와 센 역은 그대로 두고 지금 역에서 새 목적지까지 다시 짬. 그 뒤 물음은 새 목적지로 답함 */
+    fun mokjeokBakkugi(mok: Jangso, dap: (String) -> Unit) {
+        val g = gil
+        if (!dolgo || g == null) { dap(""); return }
+        val jigeumYeok = if (g.i >= 0 && g.i < g.jina.size) ireum(g.jina[g.i]) else g.from
+        val ho0 = hoseon; val bang0 = kkeut
+        Girok.namgi("jiha_mok_bakkum", mapOf("yeok" to jigeumYeok, "mok" to mok.ireum.take(20)))
+        gilChatgi(mok, buteoYeok = jigeumYeok, hoseon = ho0.ifEmpty { null }) { gg, k ->
+            main.post {
+                if (gg == null || gg.jina.isEmpty()) {
+                    dap("${mok.ireum}까지 가는 지하철 길을 찾지 못했습니다. $k 지금 타신 열차의 역 알림은 그대로 이어 갑니다."); return@post
+                }
+                val g2 = gg.copy(ipguDochak = true, i = -1, kkeutnam = false)
+                yj.mokjeokMan(Mokjeok(mok.ireum, mok.lat, mok.lon, mok.juso))
+                yj.jihaNoki(g2)
+                junbi(g2)
+                majimak = System.currentTimeMillis()
+                dolligi()
+                val n = g2.jina.size
+                val ga0 = g2.gugan.firstOrNull()
+                var mal = "가시는 곳을 ${mok.ireum}${MalHagi.euro(mok.ireum)} 바꿨습니다. "
+                mal += when {
+                    ga0 != null && ga0.hoseon != ho0 -> "지금 역 ${jigeumYeok}역에서 내리셔서 ${ga0.hoseon} ${ga0.bangmyeon} 방면으로 갈아타십시오. "
+                    ga0 != null && bang0.isNotEmpty() && ga0.bangmyeon != bang0 -> "지금 열차와 반대쪽으로 가셔야 합니다. 다음 역에서 내리셔서 건너편 ${ga0.bangmyeon} 방면 열차를 타십시오. "
+                    else -> "지금 타신 열차 그대로 가시면 됩니다. "
+                }
+                val b = g2.gugan.getOrNull(1); val hw = ga0?.jina?.lastOrNull()
+                if (b != null && hw != null) mal += "가다가 ${ireum(hw)}역에서 ${b.hoseon}으로 갈아타십니다. "
+                mal += "내리실 역은 ${g2.to}역, $n 정거장 뒤입니다." + (if (g2.bun > 0) " 약 ${g2.bun}분 걸립니다." else "")
+                Girok.namgi("jiha_mok_bakkum_doem", mapOf("to" to g2.to, "su" to n, "gugan" to g2.gugan.size))
+                dap(mal)
+            }
+        }
+    }
+
     fun hyeonhwang(): String {
         val y = yj.jigeum ?: return "지금은 지하철로 가고 있지 않습니다."
         val g = y.jiha ?: return "지금은 지하철로 가고 있지 않습니다."

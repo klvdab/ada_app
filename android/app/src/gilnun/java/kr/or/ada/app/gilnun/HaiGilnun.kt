@@ -19,6 +19,10 @@ import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 
 object HaiGilnun {
+    /** 2.516.3·2.516.9 「하이 길눈」의 앞소리로 들린 말(아이폰 MalDeutgi.haiApSori 와 같음) */
+    val HAI_AP_SORI = listOf("하이기", "헤이기", "하이길", "헤이길", "하이기누", "하이기루", "아이기누", "아이길", "아이킬", "하이킬",
+        "아이기", "하이길로", "아이길로", "하이클", "아이클", "하이길누", "아이길누")
+
     private val main = Handler(Looper.getMainLooper())
     private var ctx: Context? = null
     private var sr: SpeechRecognizer? = null
@@ -300,9 +304,14 @@ object HaiGilnun {
             listOf("하이라이트", "하이브리드", "하이패스", "하이마트", "하이닉스", "하이킹").none { u.startsWith(it) }) kind = "hai_bisut"
         // 2.516.3 (261225, 이사장님 11시 16분 「하이 길눈 대답이 몹시 늦다」·11시 29분 「그래」, 아이폰과 같음)
         //   「하이기」·「하이길」 같은 부름 앞소리가 말머리에 들리고 0.5초 동안 말이 더 붙지 않으면 말끝을 기다리지 않고 바로 부름으로 받음
+        // 2.516.9 (할일장 대클 4번, 이사장님 12-27 14시 43분 「1」, 아이폰과 같음) 말을 끝맺은 뒤에 「아이길」「하이길로」만 남아도 부름 — 들린 말 전체가 그대로일 때만
+        if (kind == null && kkeut && !Sori.jegaBureumMal) {
+            val m = if (u.isEmpty()) MalSajeon.ttuk(ls.firstOrNull() ?: "") else u
+            if (m.length <= 6 && m in HAI_AP_SORI) kind = "hai_apsori_kkeut"
+        }
         if (kind == null && !kkeut && !Sori.jegaBureumMal) {
             val m = if (u.isEmpty()) MalSajeon.ttuk(ls.firstOrNull() ?: "") else u
-            if (m.length <= 6 && listOf("하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누").any { m.endsWith(it) }) {
+            if (m.length <= 6 && HAI_AP_SORI.any { m.endsWith(it) }) {
                 swimR?.let { main.removeCallbacks(it) }
                 val f0 = meoriJigeum
                 val rr = Runnable { if (sr === r && meoriJigeum == f0 && !Sori.jegaBureumMal) bureumBadeum("hai_apsori") }

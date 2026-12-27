@@ -10,12 +10,108 @@ import Foundation
 final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Tongyeok()
 
-    static let eonMok: [(String, String, String)] = [   // (말 이름, 서버 코드, 목소리 언어)
-        ("영어", "en", "en-US"), ("일본어", "ja", "ja-JP"), ("일어", "ja", "ja-JP"), ("중국어", "zh", "zh-CN"), ("스페인어", "es", "es-ES"),
-        ("프랑스어", "fr", "fr-FR"), ("독일어", "de", "de-DE"), ("러시아어", "ru", "ru-RU"), ("베트남어", "vi", "vi-VN"), ("태국어", "th", "th-TH"),
-        ("인도네시아어", "id", "id-ID"), ("아랍어", "ar", "ar-SA"), ("이탈리아어", "it", "it-IT"), ("포르투갈어", "pt", "pt-PT"), ("몽골어", "mn", "mn-MN"),
-        ("필리핀어", "tl", "fil-PH"), ("힌디어", "hi", "hi-IN"), ("터키어", "tr", "tr-TR"), ("한국어", "ko", "ko-KR"), ("우리말", "ko", "ko-KR")
+    // 2.516.9 (이사장님 12-27 14시 16분 「1」 「삼성 안경은 70개국어 … 우리도 그정도는」) 우리말 밖 85개 나라 말 — gj/eon/eon.py 에서 만듦(안드로이드와 같음)
+    static let eonMok: [(String, String, String)] = [   // (말 이름, 서버 코드, 목소리 언어) — 이름마다 한 줄, 첫 줄이 대표 이름
+        ("영어", "en", "en-US"), ("영문", "en", "en-US"), ("미국말", "en", "en-US"), ("영국말", "en", "en-US"),
+        ("일본어", "ja", "ja-JP"), ("일본말", "ja", "ja-JP"), ("일어", "ja", "ja-JP"),
+        ("중국어", "zh", "zh-CN"), ("중국말", "zh", "zh-CN"), ("만다린어", "zh", "zh-CN"),
+        ("대만어", "zh-TW", "zh-TW"), ("대만말", "zh-TW", "zh-TW"), ("번체 중국어", "zh-TW", "zh-TW"),
+        ("광둥어", "yue", "zh-HK"), ("광동어", "yue", "zh-HK"), ("홍콩말", "yue", "zh-HK"), ("광둥말", "yue", "zh-HK"),
+        ("스페인어", "es", "es-ES"), ("스페인말", "es", "es-ES"), ("서반아어", "es", "es-ES"),
+        ("프랑스어", "fr", "fr-FR"), ("프랑스말", "fr", "fr-FR"), ("불어", "fr", "fr-FR"),
+        ("독일어", "de", "de-DE"), ("독일말", "de", "de-DE"), ("독어", "de", "de-DE"),
+        ("러시아어", "ru", "ru-RU"), ("러시아말", "ru", "ru-RU"),
+        ("베트남어", "vi", "vi-VN"), ("베트남말", "vi", "vi-VN"), ("월남어", "vi", "vi-VN"),
+        ("태국어", "th", "th-TH"), ("태국말", "th", "th-TH"), ("타이어", "th", "th-TH"),
+        ("인도네시아어", "id", "id-ID"), ("인도네시아말", "id", "id-ID"),
+        ("아랍어", "ar", "ar-SA"), ("아랍말", "ar", "ar-SA"), ("아라비아어", "ar", "ar-SA"),
+        ("이탈리아어", "it", "it-IT"), ("이탈리아말", "it", "it-IT"), ("이태리어", "it", "it-IT"), ("이태리말", "it", "it-IT"),
+        ("포르투갈어", "pt", "pt-PT"), ("포르투갈말", "pt", "pt-PT"),
+        ("브라질어", "pt-BR", "pt-BR"), ("브라질말", "pt-BR", "pt-BR"), ("브라질 포르투갈어", "pt-BR", "pt-BR"),
+        ("몽골어", "mn", "mn-MN"), ("몽골말", "mn", "mn-MN"),
+        ("필리핀어", "tl", "fil-PH"), ("필리핀말", "tl", "fil-PH"), ("타갈로그어", "tl", "fil-PH"),
+        ("힌디어", "hi", "hi-IN"), ("인도말", "hi", "hi-IN"), ("힌디말", "hi", "hi-IN"),
+        ("터키어", "tr", "tr-TR"), ("터키말", "tr", "tr-TR"), ("튀르키예어", "tr", "tr-TR"),
+        ("우즈베크어", "uz", "uz-UZ"), ("우즈벡어", "uz", "uz-UZ"), ("우즈베키스탄어", "uz", "uz-UZ"), ("우즈베크말", "uz", "uz-UZ"),
+        ("캄보디아어", "km", "km-KH"), ("캄보디아말", "km", "km-KH"), ("크메르어", "km", "km-KH"),
+        ("네팔어", "ne", "ne-NP"), ("네팔말", "ne", "ne-NP"),
+        ("미얀마어", "my", "my-MM"), ("미얀마말", "my", "my-MM"), ("버마어", "my", "my-MM"),
+        ("카자흐어", "kk", "kk-KZ"), ("카자흐스탄어", "kk", "kk-KZ"), ("카자흐말", "kk", "kk-KZ"),
+        ("말레이어", "ms", "ms-MY"), ("말레이시아어", "ms", "ms-MY"), ("말레이말", "ms", "ms-MY"),
+        ("우르두어", "ur", "ur-PK"), ("파키스탄어", "ur", "ur-PK"), ("우르두말", "ur", "ur-PK"),
+        ("라오스어", "lo", "lo-LA"), ("라오스말", "lo", "lo-LA"), ("라오어", "lo", "lo-LA"),
+        ("벵골어", "bn", "bn-BD"), ("방글라데시어", "bn", "bn-BD"), ("벵골말", "bn", "bn-BD"),
+        ("싱할라어", "si", "si-LK"), ("스리랑카어", "si", "si-LK"), ("스리랑카말", "si", "si-LK"), ("싱할라말", "si", "si-LK"),
+        ("타밀어", "ta", "ta-IN"), ("타밀말", "ta", "ta-IN"),
+        ("텔루구어", "te", "te-IN"), ("텔루구말", "te", "te-IN"),
+        ("마라티어", "mr", "mr-IN"), ("마라티말", "mr", "mr-IN"),
+        ("구자라트어", "gu", "gu-IN"), ("구자라트말", "gu", "gu-IN"),
+        ("펀자브어", "pa", "pa-IN"), ("펀자브말", "pa", "pa-IN"),
+        ("칸나다어", "kn", "kn-IN"), ("칸나다말", "kn", "kn-IN"),
+        ("말라얄람어", "ml", "ml-IN"), ("말라얄람말", "ml", "ml-IN"),
+        ("페르시아어", "fa", "fa-IR"), ("이란어", "fa", "fa-IR"), ("이란말", "fa", "fa-IR"), ("페르시아말", "fa", "fa-IR"),
+        ("파슈토어", "ps", "ps-AF"), ("아프가니스탄어", "ps", "ps-AF"), ("파슈토말", "ps", "ps-AF"),
+        ("히브리어", "he", "he-IL"), ("이스라엘어", "he", "he-IL"), ("이스라엘말", "he", "he-IL"), ("히브리말", "he", "he-IL"),
+        ("그리스어", "el", "el-GR"), ("그리스말", "el", "el-GR"), ("희랍어", "el", "el-GR"),
+        ("네덜란드어", "nl", "nl-NL"), ("네덜란드말", "nl", "nl-NL"), ("화란어", "nl", "nl-NL"),
+        ("스웨덴어", "sv", "sv-SE"), ("스웨덴말", "sv", "sv-SE"),
+        ("노르웨이어", "no", "nb-NO"), ("노르웨이말", "no", "nb-NO"),
+        ("덴마크어", "da", "da-DK"), ("덴마크말", "da", "da-DK"),
+        ("핀란드어", "fi", "fi-FI"), ("핀란드말", "fi", "fi-FI"),
+        ("아이슬란드어", "is", "is-IS"), ("아이슬란드말", "is", "is-IS"),
+        ("폴란드어", "pl", "pl-PL"), ("폴란드말", "pl", "pl-PL"),
+        ("체코어", "cs", "cs-CZ"), ("체코말", "cs", "cs-CZ"),
+        ("슬로바키아어", "sk", "sk-SK"), ("슬로바키아말", "sk", "sk-SK"),
+        ("헝가리어", "hu", "hu-HU"), ("헝가리말", "hu", "hu-HU"),
+        ("루마니아어", "ro", "ro-RO"), ("루마니아말", "ro", "ro-RO"),
+        ("불가리아어", "bg", "bg-BG"), ("불가리아말", "bg", "bg-BG"),
+        ("우크라이나어", "uk", "uk-UA"), ("우크라이나말", "uk", "uk-UA"),
+        ("벨라루스어", "be", "be-BY"), ("벨라루스말", "be", "be-BY"),
+        ("크로아티아어", "hr", "hr-HR"), ("크로아티아말", "hr", "hr-HR"),
+        ("세르비아어", "sr", "sr-RS"), ("세르비아말", "sr", "sr-RS"),
+        ("보스니아어", "bs", "bs-BA"), ("보스니아말", "bs", "bs-BA"),
+        ("슬로베니아어", "sl", "sl-SI"), ("슬로베니아말", "sl", "sl-SI"),
+        ("마케도니아어", "mk", "mk-MK"), ("마케도니아말", "mk", "mk-MK"),
+        ("알바니아어", "sq", "sq-AL"), ("알바니아말", "sq", "sq-AL"),
+        ("리투아니아어", "lt", "lt-LT"), ("리투아니아말", "lt", "lt-LT"),
+        ("라트비아어", "lv", "lv-LV"), ("라트비아말", "lv", "lv-LV"),
+        ("에스토니아어", "et", "et-EE"), ("에스토니아말", "et", "et-EE"),
+        ("카탈루냐어", "ca", "ca-ES"), ("카탈로니아어", "ca", "ca-ES"), ("카탈루냐말", "ca", "ca-ES"),
+        ("바스크어", "eu", "eu-ES"), ("바스크말", "eu", "eu-ES"),
+        ("갈리시아어", "gl", "gl-ES"), ("갈리시아말", "gl", "gl-ES"),
+        ("아일랜드어", "ga", "ga-IE"), ("아일랜드말", "ga", "ga-IE"),
+        ("웨일스어", "cy", "cy-GB"), ("웨일스말", "cy", "cy-GB"),
+        ("조지아어", "ka", "ka-GE"), ("그루지야어", "ka", "ka-GE"), ("조지아말", "ka", "ka-GE"),
+        ("아르메니아어", "hy", "hy-AM"), ("아르메니아말", "hy", "hy-AM"),
+        ("아제르바이잔어", "az", "az-AZ"), ("아제르바이잔말", "az", "az-AZ"),
+        ("키르기스어", "ky", "ky-KG"), ("키르기스스탄어", "ky", "ky-KG"), ("키르기스말", "ky", "ky-KG"),
+        ("타지크어", "tg", "tg-TJ"), ("타지키스탄어", "tg", "tg-TJ"), ("타지크말", "tg", "tg-TJ"),
+        ("투르크멘어", "tk", "tk-TM"), ("투르크멘말", "tk", "tk-TM"),
+        ("암하라어", "am", "am-ET"), ("에티오피아어", "am", "am-ET"), ("에티오피아말", "am", "am-ET"), ("암하라말", "am", "am-ET"),
+        ("스와힐리어", "sw", "sw-KE"), ("스와힐리말", "sw", "sw-KE"), ("케냐어", "sw", "sw-KE"),
+        ("소말리어", "so", "so-SO"), ("소말리아어", "so", "so-SO"), ("소말리말", "so", "so-SO"),
+        ("하우사어", "ha", "ha-NG"), ("하우사말", "ha", "ha-NG"),
+        ("요루바어", "yo", "yo-NG"), ("요루바말", "yo", "yo-NG"),
+        ("줄루어", "zu", "zu-ZA"), ("줄루말", "zu", "zu-ZA"),
+        ("아프리칸스어", "af", "af-ZA"), ("남아공어", "af", "af-ZA"), ("아프리칸스말", "af", "af-ZA"),
+        ("자바어", "jv", "jv-ID"), ("자바말", "jv", "jv-ID"),
+        ("라틴어", "la", "la"), ("라틴말", "la", "la"),
+        ("에스페란토어", "eo", "eo"), ("에스페란토", "eo", "eo"), ("에스페란토말", "eo", "eo"),
+        ("한국어", "ko", "ko-KR"), ("우리말", "ko", "ko-KR"), ("한국말", "ko", "ko-KR")
     ]
+    /// 긴 이름부터 — 「중국어」가 「국어」보다, 「브라질 포르투갈어」가 「포르투갈어」보다 먼저
+    private static let eonGilGoon: [(String, String, String)] = eonMok.sorted { $0.0.count > $1.0.count }
+    /// 2.516.9 말 이름 찾기 — 「프랑스 말로」「불어로」「영어로」처럼 이름 뒤에 (으)로. 띄어 말하셔도 됨. 가장 앞에 나온 것
+    static func eonChatgi(_ t: String) -> (code: String, ireum: String, range: Range<String.Index>)? {
+        var best: (code: String, ireum: String, range: Range<String.Index>)?
+        for e in eonGilGoon {
+            let pat = e.0.replacingOccurrences(of: " ", with: "").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*") + "\\s*(으로|로)"
+            if let r = t.range(of: pat, options: .regularExpression), best == nil || r.lowerBound < best!.range.lowerBound { best = (e.1, e.0, r) }
+        }
+        return best
+    }
+    /// 그 나라 목소리가 폰에 있나
+    static func moksoriItda(_ k: String) -> Bool { AVSpeechSynthesisVoice(language: moksoriEon(k)) != nil }
     static func moksoriEon(_ k: String) -> String { eonMok.first { $0.1 == k }?.2 ?? "en-US" }
     static func ireum(_ k: String) -> String { eonMok.first { $0.1 == k }?.0 ?? "외국어" }
 
@@ -38,10 +134,28 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
             for e in Self.eonMok where e.1 != "ko" && z.contains(e.0) { mok = e.1; break }
             sijak(mok, dap); return true
         }
-        let eonItda = Self.eonMok.contains { $0.1 != "ko" && z.contains($0.0 + "로") }
-        guard (z.contains("번역") && !z.contains("번역가")) || (eonItda && (z.contains("뭐라고해") || z.contains("뭐라고하") || z.contains("어떻게말해") || z.contains("뭐야"))) else { return false }
-        // 방금 읽은 것 번역
-        if z.contains("방금") || z.contains("이글") || z.contains("읽은") || z.contains("이거") || z.contains("그거") || z.contains("간판") {
+        // 2.516.9 (할일장 대클 2번, 이사장님 12-27 14시 13~16분 「1」) 「번역」 없이도 — 「○○를 영어로 해 봐」「○○ 프랑스 말로 해 봐」「프랑스 말로」
+        let beonyeokMal = z.contains("번역") && !z.contains("번역가")
+        let ez = Self.eonChatgi(z)
+        var eonMal = false
+        if let e = ez {
+            let dwi = String(z[e.range.upperBound...])
+            let haeMal = dwi.isEmpty || ["해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘"].contains { dwi.hasPrefix($0) || dwi.contains($0) }
+            // 「영어로 된 간판 읽어 줘」「일본어로 된 메뉴」 같은 읽기·길 찾기는 번역이 아님
+            let dareunIl = ["된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정"].contains { dwi.hasPrefix($0) }
+            eonMal = haeMal && !dareunIl
+        }
+        if !beonyeokMal && !eonMal {
+            // 「무엇을 ○○어로 옮길까요?」 뒤 30초 안의 말은 옮길 말로 받음
+            if let p = gidarimMok, Date() < p.1, !z.isEmpty, z.count <= 100, !["그만", "취소", "아니", "됐어", "됐다"].contains(where: { z.contains($0) }) {
+                gidarimMok = nil
+                beonyeokHagi(won.trimmingCharacters(in: .whitespaces), p.0, dap); return true
+            }
+            return false
+        }
+        gidarimMok = nil
+        // 방금 읽은 것 번역(우리말로)
+        if (ez == nil || ez!.code == "ko") && (z.contains("방금") || z.contains("이글") || z.contains("읽은") || z.contains("이거") || z.contains("그거") || z.contains("간판")) {
             let g = BogiNun.shared.majimak
             guard !g.isEmpty else { dap("카메라 눈이 아직 읽은 글이 없습니다. 카메라를 글에 대고 글 읽어 줘라고 하신 뒤 번역해 줘라고 하십시오.", false); return true }
             Girok.shared.namgi("beonyeok", ["jong": "banggeum"])
@@ -52,30 +166,45 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
             }
             return true
         }
-        // 「○○를 영어로 번역해 줘」·「○○ 영어로 뭐라고 해」
-        var mok = ""
-        var eonMal = ""
-        for e in Self.eonMok where e.1 != "ko" && won.contains(e.0) { mok = e.1; eonMal = e.0; break }
-        if mok.isEmpty && (z.contains("한국어로") || z.contains("우리말로")) { mok = "ko" }
-        var g = won
-        if !eonMal.isEmpty, let r = g.range(of: eonMal) { g = String(g[..<r.lowerBound]) }
-        else if let r = g.range(of: "(한국어|우리말)", options: .regularExpression) { g = String(g[..<r.lowerBound]) }
-        g = g.replacingOccurrences(of: #"(을|를|은|는)?\s*$"#, with: "", options: .regularExpression)
+        guard let e = Self.eonChatgi(won) ?? ez else { dap("어느 나라 말로 옮길까요? 예를 들어 감사합니다를 영어로 해 줘라고 말씀해 주십시오.", true); return true }
+        var g = Self.eonChatgi(won).map { String(won[..<$0.range.lowerBound]) } ?? ""
+        g = g.replacingOccurrences(of: #"(이라는\s*말|라는\s*말|이란\s*말|란\s*말|을|를|은|는)?\s*$"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"^(번역해\s*줘|번역)\s*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
-        if mok.isEmpty { dap("어느 나라 말로 옮길까요? 예를 들어 감사합니다를 영어로 번역해 줘라고 말씀해 주십시오.", true); return true }
-        if MalSajeon.ttuk(g).isEmpty { dap("옮길 말을 함께 말씀해 주십시오. 예를 들어 화장실이 어디예요를 \(Self.ireum(mok == "ko" ? "en" : mok))로 번역해 줘.", true); return true }
+        if g.range(of: #"^(이|그|저|방금|방금\s*그)\s*(말|거|것|문장)$"#, options: .regularExpression) != nil { g = "" }   // 「이 말 중국어로」 — 방금 옮긴 말
+        if MalSajeon.ttuk(g).isEmpty {
+            // 「프랑스 말로」처럼 말 이름만 — 2분 안에 옮기려던 말이 있으면 그것을
+            if let m = majimakWon, Date().timeIntervalSince(m.1) < 120 { g = m.0 }
+            else {
+                gidarimMok = (e.code, Date().addingTimeInterval(30))
+                dap("무엇을 \(Self.ireum(e.code))로 옮길까요? 옮길 말을 말씀해 주십시오.", true); return true
+            }
+        }
+        beonyeokHagi(g, e.code, dap)
+        return true
+    }
+    private var gidarimMok: (String, Date)?
+    private var majimakWon: (String, Date)?
+    /// 글을 mok 말로 옮겨 읽어 드림 — 목소리가 없으면 까닭을 말하고 화면에 크게
+    private func beonyeokHagi(_ g: String, _ mok: String, _ dap: @escaping (String, Bool) -> Void) {
+        majimakWon = (g, Date())
         Girok.shared.namgi("beonyeok", ["jong": "geul", "mok": mok, "geulja": g.count])
         geul(g, mok: mok) { r in
             guard let r, !r.beon.isEmpty else { dap("지금은 옮기지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false); return }
             if mok == "ko" { dap("우리말로는 \(r.beon)", false); return }
-            dap("\(Self.ireum(mok))로는 이렇습니다.", false)
+            let nm = Self.ireum(mok)
+            self.majimakOeguk = (r.beon, mok)
+            if !Self.moksoriItda(mok) {
+                Girok.shared.namgi("beonyeok_moksori_eopseum", ["mok": mok])
+                SeoryuBoyeogi.shared.beonhoBoyeo(BeonhoJul(jemok: nm, gap: r.beon))
+                dap("\(nm)로 옮겼습니다. 이 말은 폰에 목소리가 없어 소리로 읽어 드리지 못합니다. 화면에 크게 띄웠으니 상대분께 보여 주십시오." + (r.bareum.isEmpty ? "" : " 읽는 소리는 \(r.bareum)입니다."), false)
+                return
+            }
+            dap("\(nm)로는 이렇습니다.", false)
             self.oegukMal(r.beon, mok, gidarim: 1.6) {
                 if !r.bareum.isEmpty { SoriEngine.shared.kkokMal("읽는 소리는 \(r.bareum)입니다. 다시 들으시려면 다시 말해 줘라고 하십시오.") }
             }
-            self.majimakOeguk = (r.beon, mok)
         }
-        return true
     }
     private(set) var majimakOeguk: (String, String)?
     func dasiOeguk() -> Bool {

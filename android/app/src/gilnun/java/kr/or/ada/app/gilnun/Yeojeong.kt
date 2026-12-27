@@ -261,8 +261,18 @@ object YeojeongEngine {
         }
     }
 
+    /** 2.516.9 (할일장 대클 6번, 아이폰과 같음) 가는 곳 이름만 바로잡음(자리는 그대로) */
+    fun ireumBarojapgi(nm: String) {
+        val y = jigeum ?: return
+        if (nm.isEmpty()) return
+        jigeum = y.copy(mokjeok = y.mokjeok.copy(ireum = nm))
+        jeojang()
+        Girok.namgi("mok_ireum_barojapgi", mapOf("ireum" to nm.take(20)))
+    }
     fun jeonghagi(m: Mokjeok) {
         Jeulgyeo.gatdeonGot(Jangso(m.ireum, m.juso, m.lat, m.lon))   // 2.516.4 과제 12 다녀온 곳
+        // 2.516.9 (할일장 대클 6번) 담아 두신 곳으로 가실 때 곁에 이름이 한두 글자만 다른 정식 장소가 있으면 고칠지 한 번 여쭘
+        if (Jeulgyeo.mokrok.any { it.ireum == m.ireum }) Chatgi.bareunIreum(m.ireum, m.lat, m.lon) { b -> if (b != null) main.post { MalHagi.ireumGochimYeojjugi(m.ireum, b.ireum) } }
         gieok()
         // 2.36.0 (261011-A1, 이사장님 승인 2026-10-11 「1」) 기차·배 안에서 목적지를 바꾸셔도 지킴은 그대로
         val jikimIeum: Talgeot? = if (jigeum?.danggye == Danggye.TANEUN_JUNG) jigeum?.jikim else null
@@ -368,6 +378,15 @@ object YeojeongEngine {
     }
 
     /** 지하철 길 담기(없애려면 null) */
+    /** 2.516.9 (할일장 대클 7번, 아이폰과 같음) 열차 안에서 목적지만 바꿈 — 단계·탈것·속도 짐작은 그대로 */
+    fun mokjeokMan(m: Mokjeok) {
+        val y = jigeum ?: run { jeonghagi(m); return }
+        Jeulgyeo.gatdeonGot(Jangso(m.ireum, m.juso, m.lat, m.lon))
+        jigeum = y.copy(mokjeok = m, gaengsin = System.currentTimeMillis())
+        jeojang()
+        Girok.namgi("yeojeong_mok_bakkum", mapOf("mok" to m.ireum, "danggye" to y.danggye.name))
+    }
+
     fun jihaNoki(g: JihaGil?) {
         val y = jigeum ?: return
         jigeum = y.copy(jiha = g, gaengsin = System.currentTimeMillis())

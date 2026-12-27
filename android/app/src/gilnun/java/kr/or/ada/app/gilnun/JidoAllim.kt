@@ -11,6 +11,8 @@ package kr.or.ada.app.gilnun
 import java.util.Locale
 
 object JidoAllim {
+    /** 2.516.9 (할일장 대클 5번, 아이폰과 같음) 고장 경계를 말한 때 */
+    @Volatile var gogangMalT = 0L
     private class Dari(val ireum: String, val gil: String, val cheol: Boolean, val m: Double, val mul: String, val goga: Boolean, val pt: List<Pair<Double, Double>>)
     private class Sim(val t: String, val n: String, val la: Double, val lo: Double)
 
@@ -286,7 +288,7 @@ object JidoAllim {
             gogangMutneun = false
             val ireum = gogangIreum(o?.optString("si")?.trim() ?: "", o?.optString("gu")?.trim() ?: "")
             if (ireum.isEmpty()) return@json
-            if (gogang.isNotEmpty() && ireum != gogang) mal("${ireum}에 들어섰습니다.")
+            if (gogang.isNotEmpty() && ireum != gogang) { mal("${ireum}에 들어섰습니다."); gogangMalT = System.currentTimeMillis() }   // 2.516.9 고장 자동과 겹치지 않게
             gogang = ireum
         }
     }

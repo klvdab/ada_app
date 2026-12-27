@@ -46,7 +46,8 @@ class YeokMatchum {
     /** 짐작(흔들림·시간)으로 다음 역 n 에 넘겨도 되는가 — jinan: 지난 역 뒤로 지난 초 */
     fun neomgyeodo(n: Int, jinan: Double, gibon: Double, now: Double): Boolean {
         val c = (cho.getOrNull(n) ?: 0.0).let { if (it > 0) it else gibon }
-        if (jinan < c * (if (n == 0) 0.5 else 0.75)) return false
+        // 2.516.9 (할일장 대클 7번, 아이폰과 같음) 첫 역이 먼 구간(160초 넘게)이면 첫 역도 0.75
+        if (jinan < c * (if (n == 0) (if (c >= 160) 0.75 else 0.5) else 0.75)) return false
         val j = jari0
         if (j != null && now - j.third <= 30) {
             val d = meo(n, j.first, j.second)
