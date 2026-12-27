@@ -100,6 +100,23 @@ object Chatgi {
             dara()
         }
     }
+    /** 2.516.9 (할일장 대클 6번, 아이폰과 같음) 둘레 400미터 안에서 이름이 한두 글자만 다른 정식 장소 — 받아쓰기가 잘못 들은 이름 바로잡기. 없으면 null */
+    fun bareunIreum(nm: String, la: Double, lo: Double, kkeut: (Jangso?) -> Unit) {
+        val z = nm.replace(" ", "")
+        if (z.length < 3) { kkeut(null); return }
+        val ap = z.take(maxOf(2, (z.length + 1) / 2))
+        val mok = ArrayList<Jangso>()
+        fun goreugi() {
+            val h = mok.mapNotNull { j ->
+                val g = Wichi.geori(la, lo, j.lat, j.lon)
+                val jz = j.ireum.replace(" ", "")
+                if (g > 400 || jz == z || kotlin.math.abs(jz.length - z.length) > 1) null
+                else { val d = Jeulgyeo.geori(z, jz); if (d < 1 || d > maxOf(1, z.length / 4)) null else Triple(j, d, g) }
+            }
+            kkeut(h.minWithOrNull(compareBy<Triple<Jangso, Int, Double>>({ it.second }, { it.third }))?.first)
+        }
+        jangso1(nm, la, lo) { a -> a?.let { mok.addAll(it) }; jangso1(ap, la, lo) { b -> b?.let { mok.addAll(it) }; goreugi() } }
+    }
     private fun jangso1(mal: String, gLa: Double? = null, gLo: Double? = null, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")
         val jeongsik = sicheongIreum[mal0]

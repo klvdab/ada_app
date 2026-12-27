@@ -101,6 +101,26 @@ enum Chatgi {
         for (a, bs) in DAREUN where mal.contains(a) { for b in bs { if let m = await jangso1(mal.replacingOccurrences(of: a, with: b)), !m.isEmpty { return m } } }
         return l
     }
+    /// 2.516.9 (할일장 대클 6번, 이사장님 12-27 14시 59분 「1」) 둘레 400미터 안에서 이름이 한두 글자만 다른 정식 장소 — 받아쓰기가 잘못 들은 이름 바로잡기
+    ///   (26일 국립외교원 옆에서 「국립괴교원」으로 담긴 일). 같은 이름이거나 없으면 nil
+    static func bareunIreum(_ nm: String, _ la: Double, _ lo: Double) async -> Jangso? {
+        let z = Array(nm.replacingOccurrences(of: " ", with: ""))
+        guard z.count >= 3 else { return nil }
+        let ap = String(z.prefix(max(2, (z.count + 1) / 2)))
+        var mok: [Jangso] = []
+        for q in [nm, ap] { if let r = await jangso1(q, la, lo) { mok += r } }
+        let hubo = mok.compactMap { j -> (Jangso, Int, Double)? in
+            let g = WichiEngine.geori(la, lo, j.lat, j.lon)
+            guard g <= 400 else { return nil }
+            let jz = Array(j.ireum.replacingOccurrences(of: " ", with: ""))
+            guard jz != z, abs(jz.count - z.count) <= 1 else { return nil }
+            let d = Jeulgyeo.geori(z, jz)
+            guard d >= 1, d <= max(1, z.count / 4) else { return nil }
+            return (j, d, g)
+        }
+        return hubo.min { $0.1 != $1.1 ? $0.1 < $1.1 : $0.2 < $1.2 }?.0
+    }
+
     private static func jangso1(_ mal: String, _ gLa: Double? = nil, _ gLo: Double? = nil) async -> [Jangso]? {
         let mal0 = mal.replacingOccurrences(of: " ", with: "")
         let jeongsik = sicheongIreum[mal0]

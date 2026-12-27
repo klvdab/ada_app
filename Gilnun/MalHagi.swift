@@ -2148,9 +2148,14 @@ final class MalHagi: ObservableObject {
                 if w.ochae > 30 { dap("지금은 위성이 흐려 자리가 \(Int(w.ochae))미터쯤 어긋날 수 있습니다. 밖으로 나가 다시 말씀해 주십시오.", false); return }
                 Task {
                     let juso = await Chatgi.juso(w.lat, w.lon) ?? ""
+                    // 2.516.9 (할일장 대클 6번) 둘레에 이름이 한두 글자만 다른 정식 장소가 있으면 정식 이름으로(받아쓰기 잘못 바로잡기)
+                    let bareun = await Chatgi.bareunIreum(nm0.trimmingCharacters(in: .whitespaces), w.lat, w.lon)
                     await MainActor.run {
-                        if Jeulgyeo.shared.damgi(Jangso(ireum: nm, juso: juso, lat: w.lat, lon: w.lon)) {
-                            dap("지금 자리를 \(nm)\(MalHagi.eul(nm)) 즐겨찾기에 담았습니다. 다음부터 \(nm)\(MalHagi.euro(nm)) 가자라고 말씀하시면 됩니다.", false)
+                        let nm2 = bareun?.ireum ?? nm
+                        let deureun = bareun == nil ? "" : " 들은 말은 \(nm0)이었는데, 바로 곁의 \(nm2)\(MalHagi.ro(nm2)) 바로잡았습니다."
+                        if bareun != nil { Girok.shared.namgi("jeulgyeo_mal_barojapgi", ["jeon": String(nm0.prefix(12)), "hu": String(nm2.prefix(12))]) }
+                        if Jeulgyeo.shared.damgi(Jangso(ireum: nm2, juso: juso, lat: w.lat, lon: w.lon)) {
+                            dap("지금 자리를 \(nm2)\(MalHagi.eul(nm2)) 즐겨찾기에 담았습니다.\(deureun) 다음부터 \(nm2)\(MalHagi.euro(nm2)) 가자라고 말씀하시면 됩니다.", false)
                         } else {
                             dap("같은 이름이나 같은 자리가 이미 즐겨찾기에 담겨 있습니다.", false)
                         }
@@ -2882,6 +2887,18 @@ final class MalHagi: ObservableObject {
         }
 
         // 2.516.4 과제 21·22(이사장님 12-25 23시 19분) 번역·통역 — 「○○를 영어로 번역해 줘」, 「방금 읽은 거 번역해 줘」, 「통역해 줘」
+        // 2.516.9 (할일장 대클 6번) 「담아 두신 이름 ○○을 ○○으로 고칠까요?」의 대답(1분 안)
+        if let g = ireumGochimDaegi, Date().timeIntervalSince(g.2) < 60 {
+            ireumGochimDaegi = nil
+            if MalHagi.yeSijak(z) || z.hasPrefix("고쳐") || z.hasPrefix("바꿔") {
+                hwaginBiugi(); Jeulgyeo.shared.ireumBakkugi(g.0, g.1)
+                if YeojeongEngine.shared.jigeum?.mokjeok.ireum == g.0 { YeojeongEngine.shared.ireumBarojapgi(g.1) }
+                dap("즐겨찾기 이름을 \(g.1)\(MalHagi.ro(g.1)) 고쳤습니다.", false); return
+            }
+            if z.hasPrefix("아니") || z.hasPrefix("그냥") || z.hasPrefix("놔둬") || z.hasPrefix("됐어") {
+                hwaginBiugi(); dap("네, \(g.0) 이름 그대로 둡니다.", false); return
+            }
+        }
         // 2.516.9 (할일장 대클 3번) 말벗 대답의 나머지 — 「더 말해 줘」「더 알려 줘」「계속해」(3분 안)
         if let n = malbeotNameun, Date().timeIntervalSince(n.1) < 180, z.count <= 10,
            ["더말해", "더알려", "계속해", "계속말해", "더들려", "나머지", "더얘기해"].contains(where: { z.contains($0) }) {
@@ -3294,6 +3311,18 @@ final class MalHagi: ObservableObject {
                     Girok.shared.namgi("gateun_mokjeok", ["mok": String(y.mokjeok.ireum.prefix(20))])
                     dap("지금 \(y.mokjeok.ireum)\(MalHagi.ro(y.mokjeok.ireum)) 지하철로 가는 중입니다. " + JihacheolEngine.shared.hyeonhwang()
                         + " 열차를 타셨으면 이번 역 이름을 말씀해 주십시오.", false)
+                    return
+                }
+                // 2.516.9 (할일장 대클 6번) 가는 중에 「국립 외교원이야」처럼 바로잡으시면 — 찾은 곳이 가는 곳에서 300미터 안이면 이름만 바로잡고 그대로 감
+                //   (26일 19시 13분 바로잡아 주셨는데도 「국립괴교원까지 14킬로미터」라고 계속 말한 일)
+                if let y = YeojeongEngine.shared.jigeum, let a = rr.first, MalSajeon.ttuk(a.ireum) != MalSajeon.ttuk(y.mokjeok.ireum),
+                   WichiEngine.geori(a.lat, a.lon, y.mokjeok.lat, y.mokjeok.lon) < 300,
+                   Jeulgyeo.geori(Array(MalSajeon.ttuk(a.ireum)), Array(MalSajeon.ttuk(y.mokjeok.ireum))) <= max(2, MalSajeon.ttuk(a.ireum).count / 3) {
+                    let jeon = y.mokjeok.ireum
+                    YeojeongEngine.shared.ireumBarojapgi(a.ireum)
+                    let jeul = Jeulgyeo.shared.mokrok.contains { $0.ireum == jeon }
+                    if jeul { self.ireumGochimDaegi = (jeon, a.ireum, Date()) }
+                    dap("네, 가시는 곳 이름을 \(a.ireum)\(MalHagi.ro(a.ireum)) 바로잡았습니다. 같은 곳이라 길은 그대로 갑니다." + (jeul ? " 즐겨찾기에 담긴 \(jeon)도 \(a.ireum)\(MalHagi.ro(a.ireum)) 고칠까요?" : ""), jeul)
                     return
                 }
                 self.hubo = MalHagi.huboJeongni(rr, qA)   // 2.516.4 과제 16 교차로·정류장 같은 이름은 뒤로
@@ -5586,6 +5615,18 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.516.9 (할일장 대클 6번) 즐겨찾기 이름 고칠지 여쭌 것 — (지금 이름, 바른 이름, 때)
+    private var ireumGochimDaegi: (String, String, Date)?
+    func ireumGochimYeojjugi(_ jeon: String, _ sae: String) {
+        ireumGochimDaegi = (jeon, sae, Date())
+        Girok.shared.namgi("jeulgyeo_ireum_yeojjum", ["jeon": String(jeon.prefix(12)), "hu": String(sae.prefix(12))])
+        // 길을 시작하는 말이 끝난 뒤에 여쭘
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, let g = self.ireumGochimDaegi, g.0 == jeon else { return }
+            self.ireumGochimDaegi = (jeon, sae, Date())
+            self.dapHagi("담아 두신 이름이 \(jeon)입니다. 바로 곁에 \(sae)\(MalHagi.i(sae)) 있습니다. 이름을 \(sae)\(MalHagi.ro(sae)) 고칠까요? 네 또는 아니요로 말씀해 주십시오.", true)
+        }
+    }
     /// 2.516.9 말벗 대답 나머지(「더 말해 줘」 때)
     private var malbeotNameun: (String, Date)?
     /// 2.516.9 긴 대답(세 문장 넘고 90자 넘음)을 앞 두 문장과 나머지로

@@ -1748,9 +1748,17 @@ object MalHagi {
                 if (w == null) { dap("아직 지금 자리를 잡는 중입니다. 잠시 뒤 다시 말씀해 주십시오.", false); return }
                 if (w.ochae > 30) { dap("지금은 위성이 흐려 자리가 ${w.ochae.toInt()}미터쯤 어긋날 수 있습니다. 밖으로 나가 다시 말씀해 주십시오.", false); return }
                 Chatgi.juso(w.lat, w.lon) { juso ->
-                    if (Jeulgyeo.damgi(Jangso(nm, juso ?: "", w.lat, w.lon)))
-                        dap("지금 자리를 $nm${eul(nm)} 즐겨찾기에 담았습니다. 다음부터 $nm${euro(nm)} 가자라고 말씀하시면 됩니다.", false)
-                    else dap("같은 이름이나 같은 자리가 이미 즐겨찾기에 담겨 있습니다.", false)
+                    // 2.516.9 (할일장 대클 6번, 아이폰과 같음) 둘레에 이름이 한두 글자만 다른 정식 장소가 있으면 정식 이름으로
+                    Chatgi.bareunIreum(nm, w.lat, w.lon) { b ->
+                        main.post {
+                            val nm2 = b?.ireum ?: nm
+                            val deureun = if (b == null) "" else " 들은 말은 ${nm}이었는데, 바로 곁의 $nm2${euro(nm2)} 바로잡았습니다."
+                            if (b != null) Girok.namgi("jeulgyeo_mal_barojapgi", mapOf("jeon" to nm.take(12), "hu" to nm2.take(12)))
+                            if (Jeulgyeo.damgi(Jangso(nm2, juso ?: "", w.lat, w.lon)))
+                                dap("지금 자리를 $nm2${eul(nm2)} 즐겨찾기에 담았습니다.$deureun 다음부터 $nm2${euro(nm2)} 가자라고 말씀하시면 됩니다.", false)
+                            else dap("같은 이름이나 같은 자리가 이미 즐겨찾기에 담겨 있습니다.", false)
+                        }
+                    }
                 }
                 return
             }
@@ -2187,6 +2195,18 @@ object MalHagi {
             }
         }
         // 4-8. 2.516.4 과제 21·22(이사장님 12-25 23시 19분, 아이폰과 같음) 번역·통역
+        // 2.516.9 (할일장 대클 6번, 아이폰과 같음) 「담아 두신 이름 ○○을 ○○으로 고칠까요?」의 대답(1분 안)
+        ireumGochimDaegi?.let { g ->
+            if (System.currentTimeMillis() - g.third < 60000) {
+                ireumGochimDaegi = null
+                if (yeSijak(z) || z.startsWith("고쳐") || z.startsWith("바꿔")) {
+                    Jeulgyeo.ireumBakkugi(g.first, g.second)
+                    if (YeojeongEngine.jigeum?.mokjeok?.ireum == g.first) YeojeongEngine.ireumBarojapgi(g.second)
+                    dap("즐겨찾기 이름을 ${g.second}${Annae.ro(g.second)} 고쳤습니다.", false); return
+                }
+                if (z.startsWith("아니") || z.startsWith("그냥") || z.startsWith("놔둬") || z.startsWith("됐어")) { dap("네, ${g.first} 이름 그대로 둡니다.", false); return }
+            }
+        }
         // 2.516.9 (할일장 대클 3번, 아이폰과 같음) 말벗 대답의 나머지 — 「더 말해 줘」「더 알려 줘」「계속해」(3분 안)
         malbeotNameun?.let { n ->
             if (System.currentTimeMillis() - n.second < 180000 && z.length <= 10 && listOf("더말해", "더알려", "계속해", "계속말해", "더들려", "나머지", "더얘기해").any { z.contains(it) }) {
@@ -3166,6 +3186,18 @@ object MalHagi {
                 " 열차를 타셨으면 이번 역 이름을 말씀해 주십시오.", false)
             return
         }
+        // 2.516.9 (할일장 대클 6번, 아이폰과 같음) 가는 중에 「국립 외교원이야」처럼 바로잡으시면 — 가는 곳에서 300미터 안이면 이름만 바로잡고 그대로 감
+        if (yg != null) {
+            val az = MalSajeon.ttuk(j.first); val mz = MalSajeon.ttuk(yg.mokjeok.ireum)
+            if (az != mz && Wichi.geori(j.second, j.third, yg.mokjeok.lat, yg.mokjeok.lon) < 300 && Jeulgyeo.geori(az, mz) <= maxOf(2, az.length / 3)) {
+                val jeon = yg.mokjeok.ireum
+                YeojeongEngine.ireumBarojapgi(j.first)
+                val jeul = Jeulgyeo.mokrok.any { it.ireum == jeon }
+                if (jeul) ireumGochimDaegi = Triple(jeon, j.first, System.currentTimeMillis())
+                dap("네, 가시는 곳 이름을 ${j.first}${Annae.ro(j.first)} 바로잡았습니다. 같은 곳이라 길은 그대로 갑니다." + (if (jeul) " 즐겨찾기에 담긴 ${jeon}도 ${j.first}${Annae.ro(j.first)} 고칠까요?" else ""), jeul)
+                return
+            }
+        }
         val w2 = Wichi.jigeum ?: w
         val jf = j
         val jb = Jangso(j.first, jusoB, j.second, j.third)
@@ -3944,6 +3976,18 @@ object MalHagi {
         }
         if (miri != null) { if (miri.doem) batgi(miri.o) else miri.gidarim = batgi }
         else Tongsin.json("malbeot.php", malbeotQ(t), (nameun + 1000).toInt()) { o -> batgi(o) }
+    }
+    /** 2.516.9 (할일장 대클 6번) 즐겨찾기 이름 고칠지 여쭌 것 — (지금 이름, 바른 이름, 때) */
+    private var ireumGochimDaegi: Triple<String, String, Long>? = null
+    fun ireumGochimYeojjugi(jeon: String, sae: String) {
+        ireumGochimDaegi = Triple(jeon, sae, System.currentTimeMillis())
+        Girok.namgi("jeulgyeo_ireum_yeojjum", mapOf("jeon" to jeon.take(12), "hu" to sae.take(12)))
+        main.postDelayed({
+            val g = ireumGochimDaegi ?: return@postDelayed
+            if (g.first != jeon) return@postDelayed
+            ireumGochimDaegi = Triple(jeon, sae, System.currentTimeMillis())
+            sedae += 1; dapHagi(sedae, "담아 두신 이름이 ${jeon}입니다. 바로 곁에 $sae${iGa(sae)} 있습니다. 이름을 $sae${Annae.ro(sae)} 고칠까요? 네 또는 아니요로 말씀해 주십시오.", true)
+        }, 6000)
     }
     /** 2.516.9 말벗 대답 나머지(「더 말해 줘」 때) */
     private var malbeotNameun: Pair<String, Long>? = null

@@ -66,6 +66,12 @@ object Jeulgyeo {
         jeojang()
     }
 
+    /** 2.516.9 (할일장 대클 6번, 아이폰과 같음) 담아 둔 이름만 바꿈(자리는 그대로) — 「예」라고 하신 뒤에만 */
+    fun ireumBakkugi(jeon: String, sae: String) {
+        val i = mokrok.indexOfFirst { it.ireum == jeon }
+        if (i >= 0) { val l = mokrok.toMutableList(); l[i] = l[i].copy(ireum = sae); mokrok = l; jeojang() }
+        Girok.namgi("jeulgyeo_ireum_gochim")
+    }
     private fun jeojang() {
         val f = pail ?: return
         val a = JSONArray()
@@ -110,7 +116,7 @@ object Jeulgyeo {
     private val GYOCHA = Regex("(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)$")
     private val GYOCHA_MAL = Regex("(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)")
     private fun ttuk(s: String) = s.replace(Regex("[\\s.,·()\\-]"), "")
-    private fun geori(a: String, b: String): Int {
+    fun geori(a: String, b: String): Int {
         if (a.isEmpty()) return b.length; if (b.isEmpty()) return a.length
         var p = IntArray(b.length + 1) { it }
         for (i in 1..a.length) { val c = IntArray(b.length + 1); c[0] = i

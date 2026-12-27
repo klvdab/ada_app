@@ -40,6 +40,17 @@ final class Jeulgyeo: ObservableObject {
         return true
     }
 
+    /// 2.516.9 담아 둔 이름만 바꿈(자리는 그대로) — 이사장님이 「예」라고 하신 뒤에만
+    func ireumBakkugi(_ jeon: String, _ sae: String) {
+        if let i = mokrok.firstIndex(where: { $0.ireum == jeon }) { mokrok[i].ireum = sae; jeojang() }
+        gatdeonBureogi()
+        if let i = gatdeon.firstIndex(where: { $0.ireum == jeon }) {
+            gatdeon[i].ireum = sae
+            if let d = try? JSONEncoder().encode(gatdeon) { try? d.write(to: gatdeonPail, options: .atomic) }
+        }
+        Girok.shared.namgi("jeulgyeo_ireum_gochim", [:])
+    }
+
     func jiugi(_ h: JeulgyeoHang) {
         mokrok.removeAll { $0.id == h.id }
         jeojang()
