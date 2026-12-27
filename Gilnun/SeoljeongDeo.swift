@@ -472,7 +472,7 @@ struct SeoryuhamView: View {
                             TextField("이 서류 이름 (예: 국가유공자증, 요양보호사 자격증)", text: $butin)
                                 .textFieldStyle(.roundedBorder).font(.title3)
                                 .onAppear { butin = Seoryuham.butinIreum(goreun) }
-                                .onChange(of: goreun) { _, k in butin = Seoryuham.butinIreum(k) }
+                                .onChange(of: goreun) { k in butin = Seoryuham.butinIreum(k) }   // 2.516.10 자봉(iOS 16)과 함께 쓰는 파일이라 옛 꼴로
                             Button("이름 붙이기") {
                                 Seoryuham.ireumButigi(goreun, butin.trimmingCharacters(in: .whitespaces))
                                 SoriEngine.shared.mal(butin.isEmpty ? "이름을 지웠습니다." : "\(butin) 이름을 붙였습니다. \(butin) 보여 줘라고 하시면 크게 띄워 드립니다.")
