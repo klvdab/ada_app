@@ -476,6 +476,20 @@ object AnnaeEngine {
         return true
     }
 
+    /** 2.516.9 (할일장 대클 15번, 아이폰과 같음) 화면의 「내렸습니다」 단추 — 시속 20킬로미터가 넘게 달리는 중이면 5초 안에 한 번 더 누르셔야 바꿈 */
+    private var naerimDanchuT = 0L
+    fun naeryeotdaDanchu() {
+        val sok = Wichi.jigeum?.sokdo ?: 0.0
+        val now = System.currentTimeMillis()
+        if (sok > 5.6 && now - naerimDanchuT > 5000) {
+            naerimDanchuT = now
+            Girok.namgi("naerim_danchu_hwagin", mapOf("sisok" to (sok * 3.6).toInt()))
+            Sori.mal("지금 차가 시속 ${Math.round(sok * 3.6)}킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 한 번 더 누르십시오.")
+            return
+        }
+        naerimDanchuT = 0L
+        naeryeotda()
+    }
     fun naeryeotda(jadong: Boolean = false, mal: String? = null) {
         mokBaro()
         if (yj.jigeum == null) return

@@ -373,7 +373,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
             } else if (yj.danggye == Danggye.TANEUN_GOT_KKAJI) {
                 cheot = t.danchu("${g.ipgu.ireum}에 닿았습니다 — 열차에 탔습니다, 지나는 역 알려 주기") { JihacheolEngine.tatda(false) }
             } else if (g.kkeutnam || JihacheolEngine.kkeutJjimjak) {
-                cheot = t.danchu("${g.to}역에 ${if (g.kkeutnam) "닿았습니다" else "거의 오신 것 같습니다"} — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
+                cheot = t.danchu("${g.to}역에 ${if (g.kkeutnam) "닿았습니다" else "거의 오신 것 같습니다"} — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotdaDanchu() }
             } else {
                 cheot = t.danchu("${g.to}역까지 지하철로 가는 중 — 몇 정거장 남았습니까") { a.hyeonhwang() }
             }
@@ -383,7 +383,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                     cheot = t.danchu("${mok}까지 걸어가는 중 — 지금 어떻게 가고 있습니까") { a.hyeonhwang() }
                 Danggye.TANEUN_JUNG -> {
                     val tn = Annae.talgeotIreum(YeojeongEngine.talgeot)   // 2.48.0 부른 콜이면 그 이름으로
-                    cheot = t.danchu("${mok}까지 $tn${Annae.ro(tn)} 가는 중 — 내렸습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
+                    cheot = t.danchu("${mok}까지 $tn${Annae.ro(tn)} 가는 중 — 내렸습니다, 남은 길 걸어서 안내") { a.naeryeotdaDanchu() }
                     t.danchu("지금 어떻게 가고 있습니까") { a.hyeonhwang() }
                 }
                 Danggye.DOCHAK ->
@@ -451,7 +451,7 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
                 if (yj.danggye == Danggye.TANEUN_JUNG || (g != null && yj.danggye == Danggye.TANEUN_GOT_KKAJI)) {
                     // 걷기(내렸습니다)는 지하철 안내 중일 때만 — 차·버스 안이면 맨 위 큰 단추가 이미 「내렸습니다」
                     if (g != null) {
-                        t.danchu((if (yj.danggye == Danggye.TANEUN_JUNG) "밖으로 나왔습니다" else "걸어서 갑니다") + " — 남은 길 걸어서 안내") { a.naeryeotda() }
+                        t.danchu((if (yj.danggye == Danggye.TANEUN_JUNG) "밖으로 나왔습니다" else "걸어서 갑니다") + " — 남은 길 걸어서 안내") { a.naeryeotdaDanchu() }
                     }
                     t.danchu("그 밖의 탈것 바로잡기 — 지금 ${Annae.talgeotIreum(YeojeongEngine.talgeot)}${Annae.ro(Annae.talgeotIreum(YeojeongEngine.talgeot))} 알고 있습니다") { t.yeolgi(TalgeotHwamyeon()) }
                 }

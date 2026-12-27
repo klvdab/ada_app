@@ -368,7 +368,7 @@ struct YeojeongPan: View {
                         if yj.danggye == .taneunJung || (yj.jiha != nil && yj.danggye == .taneunGotKkaji) {
                             // 걷기(내렸습니다)는 지하철 안내 중일 때만 — 차·버스 안이면 맨 위 큰 단추가 이미 「내렸습니다」
                             if yj.jiha != nil {
-                                Button((yj.danggye == .taneunJung ? "밖으로 나왔습니다" : "걸어서 갑니다") + " — 남은 길 걸어서 안내") { a.naeryeotda() }.buttonStyle(KeunDanchu())
+                                Button((yj.danggye == .taneunJung ? "밖으로 나왔습니다" : "걸어서 갑니다") + " — 남은 길 걸어서 안내") { a.naeryeotdaDanchu() }.buttonStyle(KeunDanchu())
                             }
                             NavigationLink(value: GilHwamyeon.talgeot) {
                                 Text("그 밖의 탈것 바로잡기 — 지금 \(Annae.talgeotIreum(YeojeongEngine.shared.talgeot))\(Annae.ro(Annae.talgeotIreum(YeojeongEngine.shared.talgeot))) 알고 있습니다")
@@ -419,7 +419,7 @@ struct YeojeongPan: View {
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)
         } else if g.kkeutnam || JihacheolEngine.shared.kkeutJjimjak {
-            Button("\(g.to)역에 \(g.kkeutnam ? "닿았습니다" : "거의 오신 것 같습니다") — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotda() }
+            Button("\(g.to)역에 \(g.kkeutnam ? "닿았습니다" : "거의 오신 것 같습니다") — 밖으로 나왔습니다, 남은 길 걸어서 안내") { a.naeryeotdaDanchu() }
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)
         } else {
@@ -439,7 +439,7 @@ struct YeojeongPan: View {
             case .taneunJung:
                 let tn = Annae.talgeotIreum(YeojeongEngine.shared.talgeot)   // 2.77.0 부른 콜이면 그 이름으로
                 Button("\(mok)까지 \(tn)\(Annae.ro(tn)) 가는 중 — 내렸습니다, 남은 길 걸어서 안내") {
-                    a.naeryeotda()
+                    a.naeryeotdaDanchu()
                 }
                 .buttonStyle(KeunDanchu())
                 .accessibilityFocused(chojeom)

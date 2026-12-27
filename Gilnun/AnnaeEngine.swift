@@ -439,6 +439,21 @@ final class AnnaeEngine: ObservableObject {
         return true
     }
 
+    /// 2.516.9 (할일장 대클 15번, 이사장님 12-27 15시 5분 「1」) 화면의 「내렸습니다」 단추 — 시속 20킬로미터가 넘게 달리는 중이면 5초 안에 한 번 더 누르셔야 바꿈
+    ///   (26일 19시 6분 시속 97킬로미터로 달리는 중 보이스오버 초점이 머문 단추가 눌려 차 안내가 끊긴 일)
+    private var naerimDanchuT = Date.distantPast
+    func naeryeotdaDanchu() {
+        let sok = WichiEngine.shared.jigeum?.sokdo ?? 0
+        if sok > 5.6 && Date().timeIntervalSince(naerimDanchuT) > 5 {
+            naerimDanchuT = Date()
+            Girok.shared.namgi("naerim_danchu_hwagin", ["sisok": Int(sok * 3.6)])
+            SoriEngine.shared.kkokMal("지금 차가 시속 \(Int((sok * 3.6).rounded()))킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 한 번 더 누르십시오.")
+            return
+        }
+        naerimDanchuT = .distantPast
+        naeryeotda()
+    }
+
     func naeryeotda(jadong: Bool = false, mal: String? = nil) {
         mokBaro()
         guard yj.jigeum != nil else { return }
