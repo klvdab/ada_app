@@ -167,9 +167,11 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             else if s <= 0, neolbi == .meolli { neolbiBakkugi(.botong, jadong: true) }
         }
         // 2.516.6 (이사장님 12-26 18시 40분) 드시면 짧고 높은 음, 숙이시면 짧고 낮은 음 — 평소로 돌아오실 때는 소리 없음
-        if s != 0 { SoriEngine.shared.sori(.josaDan(s > 0 ? 7 : 0)) }
-        Girok.shared.namgi("nun_siseon", ["s": s])
-        KeunNun.shared.siseonBakkwim(s)
+        // 2.516.10 (이사장님 12-27 21시 16분) 앞의 장면이 그대로(같은 사람이 그대로 앞에 있는 등)면 소리도 새로 보기도 하지 않음 — 다른 장면일 때 한 번만
+        let sae = s == 0 ? true : KeunNun.shared.siseonSaeJangmyeon()
+        if s != 0 && sae { SoriEngine.shared.sori(.josaDan(s > 0 ? 7 : 0)) }
+        Girok.shared.namgi("nun_siseon", ["s": s, "sae": sae])
+        KeunNun.shared.siseonBakkwim(s, gateun: !sae)
     }
 
     /// 멀리 보기를 말없이 풀고 전에 쓰시던 넓이로(카메라 눈을 끄거나 안경 연결이 끊길 때)
@@ -315,9 +317,25 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     }
 
     /// 오래 기다린 일꾼부터, 한꺼번에 둘까지. 폰이 뜨거우면 띄엄띄엄
+    /// 2.516.10 (이사장님 12-27 21시 45분·48분) 길눈이 지금 보고 있는 장면을 화면에 — 1초에 한 번, 작게 줄여서(폰이 버벅이지 않게)
+    @Published private(set) var bogiSajin: UIImage?
+    private var bogiT = Date.distantPast
+    private lazy var bogiCi = CIContext(options: [.useSoftwareRenderer: false])
+    private func bogiNaegi(_ j: NunJang, _ now: Date) {
+        guard now.timeIntervalSince(bogiT) >= 1, UIApplication.shared.applicationState != .background else { return }
+        bogiT = now
+        var ci = CIImage(cvPixelBuffer: j.px).oriented(j.bang)
+        let k = 360 / max(ci.extent.width, ci.extent.height)
+        if k < 1 { ci = ci.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+        guard let cg = bogiCi.createCGImage(ci, from: ci.extent) else { return }
+        let u = UIImage(cgImage: cg)
+        DispatchQueue.main.async { self.bogiSajin = u }
+    }
+
     private func nanugi(_ j: NunJang) {
         let now = Date()
         jangSu += 1; jangT = now
+        bogiNaegi(j, now)
         let neurim: Double
         switch ProcessInfo.processInfo.thermalState {
         case .serious: neurim = 2

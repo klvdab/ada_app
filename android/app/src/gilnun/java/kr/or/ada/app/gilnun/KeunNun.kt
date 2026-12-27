@@ -85,18 +85,23 @@ object KeunNun : KameraNunBupum {
         return true
     }
 
+    private var ppareunT = 0L   // 2.516.10 빠르기가 초속 4미터를 넘기 시작한 때
     private fun modeuSalpigi() {
         if (butdeum) return
         val now = System.currentTimeMillis()
         if (now - salpinT < 1000) return
         salpinT = now
-        val sok = Wichi.jigeum?.sokdo ?: 0.0
+        // 2.516.10 (아이폰과 같음) 오차 30미터 안의 위성 자리 빠르기만 믿고, 초속 4미터를 4초 넘게 이어야 차로 봄(지하·건물 안 튄 자리로 차라 하던 일)
+        val w = Wichi.jigeum
+        val sok = if (w != null && w.ochae > 0 && w.ochae <= 30 && !w.jjimjak && !w.georeumChu) w.sokdo else 0.0
+        if (sok > 4.0) { if (ppareunT == 0L) ppareunT = now } else ppareunT = 0L
+        val ppareum = ppareunT != 0L && now - ppareunT >= 4000
         val yj = YeojeongEngine.jigeum
         val chaYeojeong = yj != null && yj.talgeot == Talgeot.CHA && yj.danggye != Danggye.DOCHAK
         val chaDochak = yj != null && yj.talgeot == Talgeot.CHA && yj.danggye == Danggye.DOCHAK
         val annae = AnnaeEngine.namEunGeori != null
         val georeum = sok in 0.5..2.6
-        val chaSinho = sok > 4.0 || (chaYeojeong && sok > 1.5)
+        val chaSinho = ppareum || (chaYeojeong && sok > 1.5)
         if (georeum) { if (georeumT == 0L) georeumT = now } else georeumT = 0L
         val georeumGan = if (georeumT == 0L) 0L else now - georeumT
         // ① 차 안 — 드라이빙모드를 붙듦(신호·막힘으로 서도 그대로)
@@ -121,9 +126,8 @@ object KeunNun : KameraNunBupum {
         if (m == modeu) return
         val jeon = modeu
         modeu = m
-        // ③ 이름은 차에 탈 때·내릴 때만 말함, 걷기·멈춤 사이는 늘 높은 띵 소리만(이사장님 12-27 14시 7분 「1」) — 궁금하시면 「무슨 모드」
-        val cha = m == Modeu.DEURAIBING || jeon == Modeu.DEURAIBING
-        if (cha) Sori.mal(m.ireum + ".", MalGeup.JEONGBO) else Eum.naegi(EumJong.JEOMOK)
+        // ③ 2.516.10 (이사장님 12-27 21시 16분, 아이폰과 같음) 저절로 바뀔 때는 어떤 때도 이름을 말하지 않고 띵 소리만 — 궁금하시면 「무슨 모드」
+        Eum.naegi(EumJong.JEOMOK)
         Girok.namgi("nun_modeu", mapOf("modeu" to m.name.lowercase(), "jeon" to jeon.name.lowercase()))
     }
 

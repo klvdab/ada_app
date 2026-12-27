@@ -674,8 +674,12 @@ class JabongDaegiService : Service() {
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentIntent(yeolgi).setOngoing(true).build()
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            // 2.516.10 (이사장님 12-27 21시 45분) 통화 중에는 마이크도 씀으로 밝힘 — 지도 앱을 열어 자봉이 뒤로 가도 받는 분 목소리가 이어지게
+            val maik = tonghwaMaik && androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT >= 34) startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or (if (maik) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0))
+            else if (Build.VERSION.SDK_INT >= 30 && maik) startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(3, n)
+            if (intent?.action == TONGHWA) Girok.namgi("jb_tonghwa_maik", mapOf("on" to tonghwaMaik, "maik" to maik))
         } catch (e: Exception) {
             Girok.namgi("jb_daegi_service", mapOf("ok" to false, "e" to (e.message ?: "")))
             stopSelf()
@@ -719,6 +723,17 @@ class JabongDaegiService : Service() {
 
     companion object {
         const val SALPIM = "kr.or.ada.jabong.SALPIM"
+        const val TONGHWA = "kr.or.ada.jabong.TONGHWA"
+        @Volatile var tonghwaMaik = false
+        /** 2.516.10 통화 시작·끝 — 기다림 일꾼을 「마이크 씀」으로 다시 밝히거나 되돌림(앱이 앞에 있을 때 부름) */
+        fun tonghwa(c: Context, on: Boolean) {
+            tonghwaMaik = on
+            if (!JabongDaegi.kyeojim && !on) return
+            try {
+                val i = Intent(c, JabongDaegiService::class.java).setAction(TONGHWA)
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            } catch (e: Exception) { Girok.namgi("jb_tonghwa_maik", mapOf("ok" to false, "e" to (e.message ?: ""))) }
+        }
 
         /** 배터리 사용 제한에서 빠졌는지(제한 없음이면 true) */
         fun baeteoriPulrim(c: Context): Boolean = try {

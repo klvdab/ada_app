@@ -506,7 +506,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         naeVSrc = nil
         naeVTrack = nil
         naeATrack = nil
-        kameraGidarim = false
+        kameraGidarim = false; kameraGidarimTimer?.invalidate(); kameraGidarimTimer = nil   // 2.516.10
         if let o = apGwanchal { NotificationCenter.default.removeObserver(o); apGwanchal = nil }
         kameraSangtae = ""
         kameraJunbiMal = ""
@@ -669,15 +669,16 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         kameraJikim = nil
         kameraGwanchalHaeje()
         // 아이폰은 앱이 앞에 있을 때만 카메라를 열어 줌 — 화면이 잠겼거나 다른 앱이 앞에 있으면 기다렸다가 앞으로 오면 켬(다음 차례로 넘기지 않음)
-        if UIApplication.shared.applicationState != .active {
-            kameraGidarim = true
-            if let old = capturer { old.stopCapture(); capturer = nil }
-            Girok.shared.namgi("gingeup_kamera", ["dan": "gidarim", "chasu": chasu])
-            kameraMotham("화면이 잠겨 있어 카메라를 켜지 못했습니다. 화면을 켜고 길눈을 여시면 바로 영상이 갑니다.")
-            kameraAllimHam = false
+        // 2.516.10 (이사장님 12-27 21시 34분 「두 번째 통화에 왜 카메라가 켜지지 않았는지 확실히」) 18시 55분 전화를 끊고 12초 뒤 청하신 통화에서
+        //   앱이 뒤로 가지도 잠기지도 않은 「멈칫한 상태(inactive)」였는데 기다리기만 하다 3분 동안 영상이 없던 일
+        //   — 완전히 뒤로 간 때만 기다리고, 멈칫한 상태면 먼저 켜 봄. 기다리는 동안은 1초마다 살펴 앞에 오는 순간 켬
+        let apSt = UIApplication.shared.applicationState
+        if apSt == .background {
+            kameraGidarimSijak(chasu, apSt)
             return
         }
-        kameraGidarim = false
+        if apSt == .inactive { Girok.shared.namgi("gingeup_kamera", ["dan": "meomchit_sido", "chasu": chasu]) }
+        kameraGidarim = false; kameraGidarimTimer?.invalidate(); kameraGidarimTimer = nil
         // 앞 카메라 세션이 다 멈춘 뒤에 새로 켬(두 세션이 겹치지 않게)
         if let old = capturer {
             capturer = nil
@@ -725,7 +726,9 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             DispatchQueue.main.async {
                 guard let self = self, self.capturer === cap else { return }
                 if let err = err {
-                    Girok.shared.namgi("gingeup_kamera", ["dan": "kyeogi_silpae", "chasu": chasu, "e": err.localizedDescription])
+                    Girok.shared.namgi("gingeup_kamera", ["dan": "kyeogi_silpae", "chasu": chasu, "e": err.localizedDescription, "ap": GinGeup.apSangtae()])
+                    // 2.516.10 앱이 앞에 있지 않아 못 켠 것이면 다음 카메라로 넘기지 않고 기다렸다 다시
+                    if UIApplication.shared.applicationState != .active { self.capturer = nil; self.kameraGidarimSijak(chasu, UIApplication.shared.applicationState); return }
                     self.daeumKamera()
                     return
                 }
@@ -737,7 +740,9 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
                     if n > 0 {
                         self.kameraDoem(dwiYeobu, n)
                     } else {
-                        Girok.shared.namgi("gingeup_kamera", ["dan": "jang_eopseum", "chasu": chasu])
+                        Girok.shared.namgi("gingeup_kamera", ["dan": "jang_eopseum", "chasu": chasu, "ap": GinGeup.apSangtae()])
+                        // 2.516.10 앱이 가려져 찍히지 않는 것이면 다른 카메라로 넘기지 않고 기다렸다 같은 카메라로
+                        if UIApplication.shared.applicationState != .active { self.capturer?.stopCapture(); self.capturer = nil; self.kameraGidarimSijak(chasu, UIApplication.shared.applicationState); return }
                         self.daeumKamera()
                     }
                 }
@@ -766,6 +771,32 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         Girok.shared.namgi("gingeup_kamera", ["dan": "jang_doem", "dwi": dwi, "jang": n, "chasu": kameraChasu])
         let mal = dwi ? "카메라가 켜졌습니다. 뒤쪽 카메라로 비추고 있습니다." : "뒤쪽 카메라가 켜지지 않아 앞쪽 카메라로 비추고 있습니다."
         if sangtae == .tonghwa { kameraAllim(mal) } else { kameraJunbiMal = mal }
+    }
+
+    // 2.516.10 기다림 — 1초마다 앱이 앞에 왔는지 살펴 곧바로 켬, 15초마다 보이스오버로 짧게 알림(통화 중엔 길눈 말소리를 내지 않으므로)
+    private var kameraGidarimTimer: Timer?
+    static func apSangtae() -> String { switch UIApplication.shared.applicationState { case .active: return "active"; case .inactive: return "inactive"; case .background: return "background"; @unknown default: return "moreum" } }
+    private func kameraGidarimSijak(_ chasu: Int, _ st: UIApplication.State) {
+        kameraGidarim = true
+        if let old = capturer { old.stopCapture(); capturer = nil }
+        Girok.shared.namgi("gingeup_kamera", ["dan": "gidarim", "chasu": chasu, "ap": GinGeup.apSangtae()])
+        let mal = st == .background ? "길눈이 뒤로 가 있어 영상이 가지 않습니다. 화면을 켜고 길눈을 여시면 바로 영상이 갑니다." : "길눈 화면이 가려져 영상이 가지 않습니다. 화면을 한 번 눌러 주십시오."
+        kameraAllimHam = false
+        kameraMotham(mal)
+        kameraGidarimTimer?.invalidate()
+        var cho = 0
+        kameraGidarimTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
+            guard let self = self, self.pc != nil, self.kameraGidarim else { t.invalidate(); return }
+            cho += 1
+            let st2 = UIApplication.shared.applicationState
+            if st2 == .active || (st2 == .inactive && cho % 5 == 0) {
+                Girok.shared.namgi("gingeup_kamera", ["dan": "gidarim_kkeut", "ap": GinGeup.apSangtae(), "cho": cho])
+                t.invalidate(); self.kameraGidarimTimer = nil
+                self.kameraKyeogi(chasu)
+                return
+            }
+            if cho % 15 == 0 { UIAccessibility.post(notification: .announcement, argument: st2 == .background ? "길눈을 열어 주십시오. 영상이 가지 않습니다." : "길눈 화면을 한 번 눌러 주십시오. 영상이 가지 않습니다.") }
+        }
     }
 
     private func kameraMotham(_ mal: String) {

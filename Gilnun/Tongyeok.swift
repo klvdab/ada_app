@@ -7,7 +7,7 @@
 import AVFoundation
 import Foundation
 
-final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
+final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     static let shared = Tongyeok()
 
     // 2.516.9 (이사장님 12-27 14시 16분 「1」 「삼성 안경은 70개국어 … 우리도 그정도는」) 우리말 밖 85개 나라 말 — gj/eon/eon.py 에서 만듦(안드로이드와 같음)
@@ -110,8 +110,12 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
         }
         return best
     }
-    /// 그 나라 목소리가 폰에 있나
-    static func moksoriItda(_ k: String) -> Bool { AVSpeechSynthesisVoice(language: moksoriEon(k)) != nil }
+    /// 2.516.10 (이사장님 12-27 22시 1분·16분) 서버 목소리(파이퍼, jeom/moksori.php)가 내는 말 — 폰에 그 나라 목소리가 없어도 원어민 목소리로 읽음
+    static let seobeoEon: Set<String> = ["af","ar","bg","bn","ca","cs","cy","da","de","el","en","es","et","eu","fa","fi","fr","gu","he","hi","hu","hy","id","is","it","ja","ka","kk","kn","lt","lv","ml","mr","ne","nl","no","pl","pt","pt-BR","ro","ru","si","sk","sl","sq","sr","sv","sw","ta","te","th","tr","uk","ur","vi","zh","zh-TW"]
+    static let moksoriJuso = "https://lvd.ada.or.kr/jeom/moksori.php?k=moksori-ffd32522be63"
+    /// 그 나라 목소리가 폰에 있거나 서버가 낼 수 있나
+    static func moksoriItda(_ k: String) -> Bool { seobeoEon.contains(k) || AVSpeechSynthesisVoice(language: moksoriEon(k)) != nil }
+    static func ponMoksoriItda(_ k: String) -> Bool { AVSpeechSynthesisVoice(language: moksoriEon(k)) != nil }
     static func moksoriEon(_ k: String) -> String { eonMok.first { $0.1 == k }?.2 ?? "en-US" }
     static func ireum(_ k: String) -> String { eonMok.first { $0.1 == k }?.0 ?? "외국어" }
 
@@ -200,10 +204,9 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
                 dap("\(nm)로 옮겼습니다. 이 말은 폰에 목소리가 없어 소리로 읽어 드리지 못합니다. 화면에 크게 띄웠으니 상대분께 보여 주십시오." + (r.bareum.isEmpty ? "" : " 읽는 소리는 \(r.bareum)입니다."), false)
                 return
             }
-            dap("\(nm)로는 이렇습니다.", false)
-            self.oegukMal(r.beon, mok, gidarim: 1.6) {
-                if !r.bareum.isEmpty { SoriEngine.shared.kkokMal("읽는 소리는 \(r.bareum)입니다. 다시 들으시려면 다시 말해 줘라고 하십시오.") }
-            }
+            // 2.516.10 (이사장님 12-27 22시 36분) 「○○로는 이렇습니다」·「읽는 소리는」 같은 말 없이 옮긴 말만 그 나라 목소리로
+            dap("", false)
+            self.oegukMal(r.beon, mok, gidarim: 0.2) {}
         }
     }
     private(set) var majimakOeguk: (String, String)?
@@ -257,7 +260,32 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
     private var oegukIhu: (() -> Void)?
     /// 외국말을 그 나라 목소리로 크게. 길눈 말이 끝나기를 gidarim 초까지 기다린 뒤
     func oegukMal(_ t: String, _ eon: String, gidarim: Double, _ ihu: @escaping () -> Void) {
+        // 2.516.10 서버 목소리는 기다리는 동안 미리 받아 둠(8초 안에 못 받으면 폰 목소리)
+        var seobeoSori: Data?; var seobeoKkeut = !Self.seobeoEon.contains(eon)
+        if !seobeoKkeut, var c = URLComponents(string: Self.moksoriJuso) {
+            c.queryItems = (c.queryItems ?? []) + [URLQueryItem(name: "eon", value: eon), URLQueryItem(name: "t", value: String(t.prefix(800)))]
+            var rq = URLRequest(url: c.url!); rq.timeoutInterval = 8
+            let t0 = Date()
+            URLSession.shared.dataTask(with: rq) { d, r, _ in
+                let ok = (r as? HTTPURLResponse)?.statusCode == 200 && (d?.count ?? 0) > 100
+                DispatchQueue.main.async {
+                    seobeoSori = ok ? d : nil; seobeoKkeut = true
+                    Girok.shared.namgi("moksori_seobeo", ["eon": eon, "ok": ok, "cho": Int(Date().timeIntervalSince(t0) * 10)])
+                }
+            }.resume()
+        }
         func malhagi() {
+            if let d = seobeoSori, let pl = try? AVAudioPlayer(data: d) {
+                pl.delegate = self; pl.volume = 1.0
+                oegukPlayer = pl; oegukIhu = ihu; oegukMalJung = true
+                if pl.play() { return }
+                oegukPlayer = nil; oegukMalJung = false
+            }
+            if !Self.ponMoksoriItda(eon) {
+                SoriEngine.shared.kkokMal("지금은 그 나라 목소리를 받지 못해 소리로 읽어 드리지 못합니다. 인터넷 연결을 확인해 주십시오.")
+                SeoryuBoyeogi.shared.beonhoBoyeo(BeonhoJul(jemok: Self.ireum(eon), gap: t))
+                ihu(); return
+            }
             let u = AVSpeechUtterance(string: t)
             u.voice = AVSpeechSynthesisVoice(language: Self.moksoriEon(eon))
             u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
@@ -268,11 +296,14 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate {
         }
         var n = 0
         func gidarigi() {
-            if SoriEngine.shared.malhaneunJung && Double(n) * 0.2 < 8 { n += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { gidarigi() }; return }
+            if (SoriEngine.shared.malhaneunJung || !seobeoKkeut) && Double(n) * 0.2 < 8 { n += 1; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { gidarigi() }; return }
             malhagi()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + gidarim) { gidarigi() }
     }
+    private var oegukPlayer: AVAudioPlayer?
+    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully f: Bool) { oegukPlayer = nil; oegukKkeut() }
+    func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) { oegukPlayer = nil; oegukKkeut() }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { oegukKkeut() }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { oegukKkeut() }
     private func oegukKkeut() {

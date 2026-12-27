@@ -98,11 +98,32 @@ final class KeunNun {
     func mureum() { jul.async { if self.yocheong == nil { self.yocheong = "mureum" } } }
 
     /// 고개를 드시거나 숙이심(메인) — 말없이, 곧바로 그쪽을 봄
-    func siseonBakkwim(_ s: Int) {
+    ///   2.516.10 (이사장님 12-27 21시 16분) 같은 장면(앞에 같은 사람이 그대로 있는 등)이면 새로 보내지 않음
+    func siseonBakkwim(_ s: Int, gateun: Bool = false) {
         siseonM = s
         jul.async {
-            self.siseon = s; self.siseonSae = s != 0; self.siseonT = Date(); self.ttoryeot = nil
+            self.siseon = s; self.siseonT = Date(); self.ttoryeot = nil
+            if gateun { self.siseonSae = false; return }
+            self.siseonSae = s != 0
             self.bonaenT = .distantPast; self.bonaenJimun = nil
+        }
+    }
+
+    // 2.516.10 (이사장님 12-27 21시 16분 「사람이 앞에 있을 때 그것도 같은 사람이면 딱 한 번만 내고 같은 사람이라 판단되면 내지 않도록」)
+    //   고개 소리를 낸 때의 장면 지문 — 2분 안에 같은 장면(같은 사람이 그대로 앞에 있음)이면 소리도, 새로 보내기도 하지 않음
+    private var siseonSoriJimun: [UInt8]?
+    private var siseonSoriT = Date.distantPast
+    /// 고개를 움직였을 때 소리를 낼 만큼 장면이 바뀌었나(메인에서 부름)
+    func siseonSaeJangmyeon() -> Bool {
+        jul.sync {
+            let now = Date()
+            guard let jm = apJimun else { siseonSoriT = now; return true }
+            if let sj = siseonSoriJimun, now.timeIntervalSince(siseonSoriT) < 120, cha(sj, jm) <= 0.08 {
+                Girok.shared.namgi("nun_siseon_gateun", ["cha": Double(Int(cha(sj, jm) * 1000)) / 1000])
+                return false
+            }
+            siseonSoriJimun = jm; siseonSoriT = now
+            return true
         }
     }
 
@@ -185,14 +206,16 @@ final class KeunNun {
             if now.timeIntervalSince(siseonT) < 1.0 { sal["siseon_gidarim", default: 0] += 1; return }
             if bonaenJimun != nil && bakkwim <= 0.03 { sal["geudaero", default: 0] += 1; return }
         } else if yc == nil {
-            if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
+            // 2.516.10 (이사장님 12-27 저녁 70분에 761번) 서 계실 때 안경이면 고개만 살짝 움직여도 장면이 바뀌어 자주 보냈음 — 6초 간격, 더 크게 바뀔 때만
+            let seoGan = Nun.shared.bakkatIneun ? max(gan, 6) : gan
+            if now.timeIntervalSince(bonaenT) < seoGan { sal["gan", default: 0] += 1; return }
             if jm == nil {
                 // 장면 지문을 못 만드는 눈이면 20초마다 한 장(빌드 12)
                 guard now.timeIntervalSince(bonaenT) >= 20 else { sal["geudaero", default: 0] += 1; return }
             } else {
                 // 움직이는 중이면 멈출 때까지, 그대로면 보내지 않음 — 2.516.0 작은 사진 차이(0~1) 기준: 앞 장과 0.12 넘게 다르면 움직이는 중, 보낸 장과 0.05 아래면 그대로
                 if umjik >= 0.12 { sal["umjik", default: 0] += 1; return }
-                if bonaenJimun != nil && bakkwim <= 0.05 { sal["geudaero", default: 0] += 1; return }
+                if bonaenJimun != nil && bakkwim <= (Nun.shared.bakkatIneun ? 0.08 : 0.05) { sal["geudaero", default: 0] += 1; return }
             }
         }
         yocheong = nil; dasiSajin = false; siseonSae = false

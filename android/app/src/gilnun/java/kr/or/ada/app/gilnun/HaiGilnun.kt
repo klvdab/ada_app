@@ -21,7 +21,7 @@ import androidx.core.content.ContextCompat
 object HaiGilnun {
     /** 2.516.3·2.516.9 「하이 길눈」의 앞소리로 들린 말(아이폰 MalDeutgi.haiApSori 와 같음) */
     val HAI_AP_SORI = listOf("하이기", "헤이기", "하이길", "헤이길", "하이기누", "하이기루", "아이기누", "아이길", "아이킬", "하이킬",
-        "아이기", "하이길로", "아이길로", "하이클", "아이클", "하이길누", "아이길누")
+        "아이기", "하이길로", "아이길로", "하이클", "아이클", "하이길누", "아이길누", "아이너", "아이자")   // 2.516.10 아이폰과 같음
 
     private val main = Handler(Looper.getMainLooper())
     private var ctx: Context? = null

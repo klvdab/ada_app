@@ -79,6 +79,8 @@ class JabongActivity : AppCompatActivity() {
     private var tonghwaGeul: TextView? = null
     private var jariGeulView: TextView? = null   // 자봉 2.26.0
     private var jidoDanchu: View? = null
+    private var jidoWeb: android.webkit.WebView? = null   // 2.516.10 통화 화면 아래 작은 지도
+    private var jidoTeul: View? = null
     private var tonghwaDwi: (() -> Unit)? = null
     private var maikDwi: ((Boolean) -> Unit)? = null
 
@@ -167,6 +169,8 @@ class JabongActivity : AppCompatActivity() {
         JabongTonghwa.jariByeonhwa = { runOnUiThread {   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             jariGeulView?.text = JabongTonghwa.jariGeul
             jidoDanchu?.visibility = if (JabongTonghwa.jariIsseum) View.VISIBLE else View.GONE
+            jidoTeul?.visibility = if (JabongTonghwa.jariIsseum) View.VISIBLE else View.GONE   // 2.516.10
+            if (JabongTonghwa.jariIsseum) jidoWeb?.evaluateJavascript("jari(" + JabongTonghwa.jariLa + "," + JabongTonghwa.jariLo + ",-1)", null)
         } }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -528,7 +532,7 @@ class JabongActivity : AppCompatActivity() {
         deopgaeJong = jong
         deopgae.removeAllViews()
         tonghwaGeul = null
-        jariGeulView = null; jidoDanchu = null
+        jariGeulView = null; jidoDanchu = null; jidoWeb?.destroy(); jidoWeb = null; jidoTeul = null
         if (jong.isEmpty()) {
             deopgae.visibility = View.GONE
             bon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -560,13 +564,35 @@ class JabongActivity : AppCompatActivity() {
             val v = SurfaceViewRenderer(this).apply {
                 contentDescription = "길손님 카메라 화면"
             }
-            deoh(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            // 2.516.10 (이사장님 12-27 21시 45분·48분) 위에 길손 카메라를 크게, 아래 지도를 작게 — 지도를 누르면 반쯤으로, 영상을 누르면 다시 영상을 크게.
+            //   지도는 자봉 안에 그림(카카오맵 앱으로 나가면 자봉이 뒤로 가 받는 분 목소리가 끊기던 일)
+            val vLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 3f)
+            deoh(v, vLp)
             JabongTonghwa.hwamyeonBuchigi(v)
-            // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17) 길손님 자리 — 주소·국가지점번호·바라보는 쪽·빠르기, 지도로 열기
+            val jLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            val jw = android.webkit.WebView(this)
+            jw.settings.javaScriptEnabled = true
+            jw.isVerticalScrollBarEnabled = false
+            jw.loadUrl("https://lvd.ada.or.kr/jabong/jari_jido.html?la=" + JabongTonghwa.jariLa + "&lo=" + JabongTonghwa.jariLo)
+            val jt = FrameLayout(this)
+            jt.addView(jw, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val dop = View(this).apply { contentDescription = "길손이 자리 지도 — 누르면 지도를 크게"; isClickable = true }
+            jt.addView(dop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            fun keugi(jidoKeuge: Boolean) {
+                vLp.weight = if (jidoKeuge) 1f else 3f; v.layoutParams = vLp
+                dop.contentDescription = if (jidoKeuge) "길손이 자리 지도 — 크게 보는 중" else "길손이 자리 지도 — 누르면 지도를 크게"
+                jw.evaluateJavascript("keugi()", null)
+            }
+            dop.setOnClickListener { keugi(true) }
+            v.setOnClickListener { keugi(false) }
+            jt.visibility = if (JabongTonghwa.jariIsseum) View.VISIBLE else View.GONE
+            jidoWeb = jw; jidoTeul = jt
+            deoh(jt, jLp)
+            // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17) 길손님 자리 — 주소·국가지점번호·바라보는 쪽·빠르기
             val jg = geulView(JabongTonghwa.jariGeul, false)
             jariGeulView = jg
             deoh(jg)
-            val jd = danchuView("지도로 열기 — 카카오맵에 길손이 표시") {
+            val jd = danchuView("카카오맵 앱으로 크게 보기 — 지도 앱이 열려도 통화는 이어집니다") {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(JabongTonghwa.jidoJuso()))) } catch (x: Exception) {}
             }
             jd.visibility = if (JabongTonghwa.jariIsseum) View.VISIBLE else View.GONE
@@ -1765,7 +1791,7 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "탭 넷" to "화면 아래에 그리기, 나눔, 내 기록, 알림·설정 탭이 있고, 속 화면에서도 늘 보입니다. 속 화면의 뒤로 단추는 위에 하나 있고, 폰의 뒤로 동작을 하셔도 앞 화면으로 갑니다. 첫 화면에서는 앱 밖으로 나가지 않고 여기가 첫 화면이라고 알려 드립니다. 같은 탭을 한 번 더 누르시면 그 탭의 첫 화면으로 갑니다.",
             "프로그램 끝내기" to "알림·설정 탭의 도움말 바로 아래에 프로그램 끝내기 단추가 있습니다. 누르시면 그리던 길을 저장하고 위치, 걸음 세기, 안내 말소리를 모두 멈춘 뒤 자봉 앱을 닫습니다. 보아드림 받기를 켜 두셨으면 계속 켜 둘지 한 번 여쭙니다. 네를 고르시면 앱을 닫아도 알림 칸의 자봉이 남아 길손님이 부르실 때 폰이 울리고, 아니요를 고르시면 받기까지 꺼져 다시 함께하기를 누르실 때까지 울리지 않습니다. 그리던 중이셨으면 잠깐 멈춤으로 저장되어, 다시 여시면 이어 그리실 수 있습니다.",
             "보아드림 받기" to "그리기 탭 맨 위에 있습니다. 가족·지인, 자원봉사자, 현장영상해설사 가운데 받으실 역할을 체크하시면 됩니다. 여럿을 함께 체크하셔도 되고, 전체 허락을 체크하시면 셋이 한꺼번에 켜집니다. 앱을 처음 여시면 같은 화면이 허락 창으로 한 번 뜨며, 그 뒤로는 여기서 언제든 바꾸실 수 있습니다. 가족·지인은 밤낮없이 언제든 울립니다. 자원봉사자와 현장영상해설사는 받으실 요일을 체크하고 시작 시각과 끝 시각을 정하셔야 하며, 그 시간에만 울립니다. 하루 내내를 체크하실 수도 있고, 끝 시각을 시작보다 이르게 정하시면 밤을 넘겨 다음 날까지 받습니다. 자원봉사자는 수료 번호로, 해설사는 협회에 등록한 전화번호로 처음 한 번 확인합니다. 다 고르신 뒤 이대로 저장하기를 누르십시오. 누르지 않고 화면을 나가시면 저절로 저장됩니다. 정한 시간이 아닌데 받고 싶으시면 지금부터 받기를 누르십시오. 2시간 동안 받습니다. 정한 시간인데 쉬고 싶으시면 오늘은 쉬기를 누르십시오. 자원봉사와 해설 요청만 오늘 자정까지 쉬고, 가족·지인의 요청은 그대로 울립니다. 되돌리시려면 정한 시간대로 돌아가기를 누르십시오. 자원봉사자와 해설사로 받으신 보아드림 서비스는 연결된 때부터 끊긴 때까지의 시간이 협회 서버의 실적 장부에 저절로 쌓입니다. 내 보아드림 서비스 봉사 실적 듣기를 누르시면 이번 달과 모두의 건수와 시간을 들으실 수 있습니다. 통화 내용과 길손님 이름은 남기지 않습니다. 이때 카메라와 마이크, 알림 허락도 한 번에 받아 두고, 배터리 아끼기에서 자봉을 빼 달라고 한 번 여쭙니다. 그 뒤로는 길손님이 도움을 청하면 폰이 잠겨 있어도 벨소리와 진동이 울리고 받기와 거절이 뜹니다. 받기를 누르시면 곧바로 길손님 카메라 화면과 말소리가 이어집니다. 다른 길눈님이 먼저 받으시면 벨이 멈추고 다른 분께 연결되었다고 알려 드립니다. 실명과 전화번호는 화면에 나오지 않고 별명만 씁니다. 보아드림 서비스는 이 자봉 앱으로만 받습니다. 자원봉사자와 현장영상해설사는 누구를 고를 수 없게 되어 있고, 받을 수 있는 분 가운데 먼저 받는 분이 연결됩니다. 기회가 고르게 가도록 처음 15초는 최근에 덜 받으신 다섯 분께 먼저 울리고, 그래도 아무도 안 받으면 모든 분께 울립니다. 통화료는 들지 않고 데이터만 씁니다(와이파이에서는 따로 드는 돈이 없음). 곧바로 연결하지 못할 때 거치는 영상 다리 주소는 협회 서버에서 받아 쓰므로, 다리를 옮겨도 앱을 새로 받으실 필요가 없습니다.",
-            "보아드림 서비스 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 지도로 열기를 누르시면 카카오맵에 길손이로 표시됩니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
+            "보아드림 서비스 — 길손님 자리 보기" to "길손님 길눈이 보내는 자리를 통화 화면의 카메라 화면 아래에 5초마다 새로 보여 드립니다. 주소, 국가지점번호, 지도 위쪽을 12시로 둔 길손님이 바라보시는 쪽, 움직이시는 빠르기나 멈춰 계신지, 위성 오차, 몇 초 전에 받은 자리인지가 나옵니다. 통화 화면은 위에 길손님 카메라를 크게, 아래에 길손이 자리 지도를 작게 함께 보여 드립니다. 지도를 누르시면 지도가 화면 반쯤으로 커지고, 카메라 영상을 누르시면 다시 영상이 커집니다. 지도는 자봉 안에서 그리므로 통화 소리가 끊기지 않습니다. 더 큰 지도가 필요하시면 카카오맵 앱으로 크게 보기를 누르십시오. 지도 앱이 열려도 내 목소리는 길손님께 계속 갑니다. 길손님이 내 자리 보내기를 멈추시면 마지막으로 받은 자리와 몇 초 전인지가 남습니다.",   // 자봉 2.26.0 (261017-A22, 이사장님 승인 2026-10-17)
             // 261019 이사장님 승인 「1」 — 실제 시간(100초·30초·45초)에 맞춤, 겹친 100초 말을 하나로
             "보아드림 서비스 — 거절과 끊김" to "울리는 보아드림 서비스를 거절하시면 길손님께 곧바로 알려 드려 다른 분께 넘어가게 합니다. 100초 안에 받지 않으시면 울림이 저절로 멈추고 닫힙니다. 받으신 뒤 30초 안에 길손님 쪽 연결이 오지 않거나 45초 안에 연결되지 않으면 연결되지 않았습니다라고 알려 드리고 닫습니다. 길눈과 자봉을 한 폰에 함께 깔아 두셨으면, 그 폰에서 보낸 보아드림 서비스 요청은 그 폰의 자봉으로 울리지 않습니다. 받으시면 길손님께 별명, 없으면 등록한 이름으로 알려 드립니다. 여러 분이 함께 받으시면 먼저 받으신 한 분만 이어지고, 다른 분은 다른 분이 먼저 받으셨습니다를 듣고 전화 화면이 닫힙니다. 길손님이 통화를 마치시면 곧바로 닫힙니다. 통화 중에 새 요청이 오면 자봉이 대신 지금 받기 어렵다고 알려 길손님이 곧바로 다른 분께 넘어가시며, 받기를 누른 뒤 8초 안에 연결이 확인되지 않거나 그사이 끊으시면 받기가 풀려 길손님이 오래 기다리지 않으십니다.",   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09)
             "마이크·카메라 켜기 — 설정에 다녀오기" to "점지도를 그리며 하시는 말을 녹음하려면 마이크가, 승강장 문 번호를 읽거나 카메라로 보폭을 재려면 카메라가 켜져 있어야 합니다. 꺼져 있으면 앱이 알려 드리고 켜는 곳을 바로 엽니다. 켜시면 앱이 저절로 앞으로 나옵니다. 폰에 따라 저절로 나오지 못하면 돌아가기 알림을 누르시거나 뒤로 가기를 하십시오. 돌아오시면 무엇이 바뀌었는지 한 번 말씀드립니다.",

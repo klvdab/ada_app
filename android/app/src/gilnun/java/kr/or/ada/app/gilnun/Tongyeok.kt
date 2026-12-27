@@ -121,8 +121,12 @@ object Tongyeok {
         for ((re, e) in eonPat) { val m = re.find(t) ?: continue; if (best == null || m.range.first < best.third.first) best = Triple(e.second, e.first, m.range) }
         return best
     }
-    /** 그 나라 목소리가 폰에 있나 */
-    fun moksoriItda(k: String): Boolean = try { (tts?.isLanguageAvailable(Locale.forLanguageTag(moksori(k))) ?: -1) >= TextToSpeech.LANG_AVAILABLE } catch (e: Exception) { false }
+    /** 2.516.10 (이사장님 12-27 22시 1분·16분) 서버 목소리(파이퍼, jeom/moksori.php)가 내는 말 — 폰에 그 나라 목소리가 없어도 원어민 목소리로 읽음 */
+    val seobeoEon = setOf("af","ar","bg","bn","ca","cs","cy","da","de","el","en","es","et","eu","fa","fi","fr","gu","he","hi","hu","hy","id","is","it","ja","ka","kk","kn","lt","lv","ml","mr","ne","nl","no","pl","pt","pt-BR","ro","ru","si","sk","sl","sq","sr","sv","sw","ta","te","th","tr","uk","ur","vi","zh","zh-TW")
+    private const val MOKSORI_JUSO = "https://lvd.ada.or.kr/jeom/moksori.php?k=moksori-ffd32522be63"
+    /** 그 나라 목소리가 폰에 있거나 서버가 낼 수 있나 */
+    fun moksoriItda(k: String): Boolean = seobeoEon.contains(k) || ponMoksoriItda(k)
+    fun ponMoksoriItda(k: String): Boolean = try { (tts?.isLanguageAvailable(Locale.forLanguageTag(moksori(k))) ?: -1) >= TextToSpeech.LANG_AVAILABLE } catch (e: Exception) { false }
     fun ireum(k: String) = eonMok.firstOrNull { it.second == k }?.first ?: "외국어"
     private fun moksori(k: String) = eonMok.firstOrNull { it.second == k }?.third ?: "en-US"
 
@@ -149,9 +153,45 @@ object Tongyeok {
     private fun kkeutOeguk(id: String?) { main.post { oegukMalJung = false; oegukKkeutT = System.currentTimeMillis(); id?.let { ihuJul.remove(it) }?.invoke() } }
 
     /** 외국말을 그 나라 목소리로 — 길눈 말이 끝나기를 기다린 뒤 */
+    private var oegukPl: android.media.MediaPlayer? = null
     fun oegukMal(t: String, eon: String, gidarimMs: Long, ihu: () -> Unit) {
         var n = 0
+        // 2.516.10 서버 목소리는 기다리는 동안 미리 받아 둠(8초 안에 못 받으면 폰 목소리)
+        val seobeoPail = java.util.concurrent.atomic.AtomicReference<java.io.File?>(null)
+        val seobeoKkeut = java.util.concurrent.atomic.AtomicBoolean(!seobeoEon.contains(eon))
+        if (!seobeoKkeut.get()) Thread {
+            val t0 = System.currentTimeMillis(); var ok = false
+            try {
+                val u = java.net.URL(MOKSORI_JUSO + "&eon=" + java.net.URLEncoder.encode(eon, "UTF-8") + "&t=" + java.net.URLEncoder.encode(t.take(800), "UTF-8"))
+                val c = u.openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 5000; c.readTimeout = 8000
+                if (c.responseCode == 200) {
+                    val b = c.inputStream.use { it.readBytes() }
+                    if (b.size > 100) { val f = java.io.File(ctx?.cacheDir, "oeguk_moksori.wav"); f.writeBytes(b); seobeoPail.set(f); ok = true }
+                }
+                c.disconnect()
+            } catch (e: Exception) {}
+            Girok.namgi("moksori_seobeo", mapOf("eon" to eon, "ok" to ok, "cho" to ((System.currentTimeMillis() - t0) / 100).toInt()))
+            seobeoKkeut.set(true)
+        }.start()
         fun malhagi() {
+            val f = seobeoPail.get()
+            if (f != null) {
+                try {
+                    oegukPl?.release()
+                    val pl = android.media.MediaPlayer()
+                    pl.setDataSource(f.absolutePath)
+                    pl.setOnCompletionListener { it.release(); if (oegukPl === it) oegukPl = null; main.post { oegukMalJung = false; oegukKkeutT = System.currentTimeMillis(); ihu() } }
+                    pl.setOnErrorListener { mp, _, _ -> mp.release(); if (oegukPl === mp) oegukPl = null; main.post { oegukMalJung = false; ihu() }; true }
+                    pl.prepare(); oegukPl = pl; oegukMalJung = true; pl.start()
+                    return
+                } catch (e: Exception) { oegukPl = null; oegukMalJung = false }
+            }
+            if (!ponMoksoriItda(eon)) {
+                Sori.mal("지금은 그 나라 목소리를 받지 못해 소리로 읽어 드리지 못합니다. 인터넷 연결을 확인해 주십시오.")
+                keugeBoyeo(ireum(eon), t)
+                ihu(); return
+            }
             val tt = tts
             if (tt == null || !ttsJunbi) { Sori.mal(t); ihu(); return }
             tt.language = Locale.forLanguageTag(moksori(eon))
@@ -161,7 +201,7 @@ object Tongyeok {
             tt.speak(t, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
         }
         fun gidarigi() {
-            if (Sori.malhaneunJung && n < 40) { n += 1; main.postDelayed({ gidarigi() }, 200); return }
+            if ((Sori.malhaneunJung || !seobeoKkeut.get()) && n < 40) { n += 1; main.postDelayed({ gidarigi() }, 200); return }
             malhagi()
         }
         main.postDelayed({ gidarigi() }, gidarimMs)
@@ -269,8 +309,9 @@ object Tongyeok {
                 dap("${nm}로 옮겼습니다. 이 말은 폰에 목소리가 없어 소리로 읽어 드리지 못합니다. 화면에 크게 띄웠으니 상대분께 보여 주십시오." + (if (r.bareum.isEmpty()) "" else " 읽는 소리는 ${r.bareum}입니다."), false)
                 return@geul
             }
-            dap("${nm}로는 이렇습니다.", false)
-            oegukMal(r.beon, mok, 1600) { if (r.bareum.isNotEmpty()) Sori.mal("읽는 소리는 ${r.bareum}입니다. 다시 들으시려면 다시 말해 줘라고 하십시오.") }
+            // 2.516.10 (이사장님 12-27 22시 36분) 「○○로는 이렇습니다」·「읽는 소리는」 같은 말 없이 옮긴 말만 그 나라 목소리로
+            dap("", false)
+            oegukMal(r.beon, mok, 200) {}
         }
     }
     /** 옮긴 글을 화면 가득 크게 — 상대에게 보여 주기(검은 바탕 흰 글자, 닫기 단추) */
