@@ -69,7 +69,7 @@
         <service
             android:name="kr.or.ada.app.jabong.JabongDaegiService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone"><!-- 2.516.10 통화 중 마이크 — 지도 앱을 열어도 목소리가 이어지게 -->
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="긴급통화 받기 — 시각장애인(길손님)이 도움을 청하면 자원봉사자 폰을 전화처럼 울리기 위해 협회 서버에 부름을 살핌" />

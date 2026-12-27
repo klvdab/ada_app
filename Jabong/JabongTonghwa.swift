@@ -388,16 +388,24 @@ struct YeongsangView: UIViewRepresentable {
 struct TonghwaView: View {
     @ObservedObject private var t = JabongTonghwa.shared
     @AccessibilityFocusState private var cheot: Bool
+    @State private var jidoKeuge = false   // 2.516.10 지도를 누르면 반쯤으로, 영상을 누르면 다시 영상을 크게
     var body: some View {
+        GeometryReader { geo in
         VStack(spacing: 12) {
             Text(t.geul).font(.title3).accessibilityFocused($cheot)
             if !t.mok.isEmpty { Text("길손님의 목적지 — \(t.mok)").font(.body) }
             YeongsangView(track: t.yeongsang)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation { jidoKeuge = false } }
                 .accessibilityLabel("길손님 카메라 화면")
-            JariBogi(t: t)   // 자봉 2.25.0
+                .accessibilityHint(jidoKeuge ? "두 번 누르면 영상을 크게" : "")
+                .accessibilityAddTraits(.isButton)
+            // 2.516.10 (이사장님 12-27 21시 45분·48분) 위에 카메라를 크게, 아래 지도를 작게 — 처음부터 함께 보임
+            JariBogi(t: t, jidoNopi: jidoKeuge ? geo.size.height * 0.42 : geo.size.height * 0.18) { withAnimation { jidoKeuge = true } }
             Button("통화 마치기") { t.kkeutnaegi() }.buttonStyle(KeunDanchu())
+        }
         }
         .padding()
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cheot = true } }
@@ -441,6 +449,8 @@ struct JariBatgi: Identifiable {
 
 struct JariBogi: View {
     @ObservedObject var t: JabongTonghwa
+    var jidoNopi: CGFloat = 160
+    var keuge: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t.jariGeul).font(.body).fixedSize(horizontal: false, vertical: true)
@@ -450,10 +460,13 @@ struct JariBogi: View {
                     annotationItems: [j]) { p in
                     MapMarker(coordinate: CLLocationCoordinate2D(latitude: p.la, longitude: p.lo), tint: .red)
                 }
-                .frame(height: 160)
+                .frame(height: jidoNopi)
+                .simultaneousGesture(TapGesture().onEnded { keuge() })
                 .accessibilityLabel("길손이 자리 지도")
+                .accessibilityHint("두 번 누르면 지도를 크게")
+                .accessibilityAddTraits(.isButton)
                 if let u = j.jidoJuso {
-                    Link("지도로 열기 — 카카오맵", destination: u).buttonStyle(KeunDanchu())
+                    Link("카카오맵 앱으로 크게 보기 — 통화는 이어집니다", destination: u).buttonStyle(KeunDanchu())
                 }
             }
         }

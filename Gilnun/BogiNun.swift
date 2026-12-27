@@ -611,9 +611,25 @@ struct BogiView: View {
     @ObservedObject private var gb = GongganBogi.shared
     @AccessibilityFocusState private var chojeom: Bool
 
+    @ObservedObject private var nun = Nun.shared   // 2.516.10 보고 있는 장면
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                // 2.516.10 (이사장님 12-27 21시 45분·48분) 화면에 아무것도 없어 무엇을 보는지 알 수 없던 일 — 보고 있는 장면과 마지막으로 알린 말을 크게
+                if b.kyeojim {
+                    if let im = nun.bogiSajin {
+                        Image(uiImage: im).resizable().scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: 280)
+                            .background(Color.black)
+                            .accessibilityHidden(true)
+                    }
+                    if !b.majimak.isEmpty {
+                        Text(b.majimak).font(.title.weight(.bold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8).background(Color.yellow.opacity(0.25))
+                            .accessibilityLabel("마지막으로 알린 것 — \(b.majimak)")
+                    }
+                }
                 Button(b.kyeojim ? "멈추기 — 보는 중" : "이어 보기 — 카메라 눈 뜨기") { if b.kyeojim { TonghwaDwi.shared.chwiso(); b.kkeugi() } else { b.kyeogi() } }
                     .buttonStyle(KeunDanchu())
                     .accessibilityFocused($chojeom)

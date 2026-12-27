@@ -126,6 +126,7 @@ object JabongTonghwa {
         geul = "길손님과 연결 중입니다."
         Sori.meomchugi()
         Sori.tonghwaJung = true
+        JabongDaegiService.tonghwa(c.applicationContext, true)   // 2.516.10 통화 동안 「마이크 씀」을 밝힘 — 다른 앱을 열어도 목소리가 끊기지 않게(이사장님 12-27 21시 45분)
         val f = factoryJunbi(c.applicationContext)
         if (f == null) { geul = "통화를 열지 못했습니다."; byeonhwa?.invoke(); kkeunki(true); return }
         val ice = IceJuso.servers()   // 자봉 2.5.0 나스 설정 쪽지에서(길눈 GinGeup.kt 의 IceJuso)
@@ -278,6 +279,7 @@ object JabongTonghwa {
     /** 통화를 정리. bonaegi 면 길손님 쪽에 끊었다고 알림 */
     fun kkeunki(bonaegi: Boolean) {
         if (!tonghwaJung) return
+        ctx?.let { JabongDaegiService.tonghwa(it, false) }   // 2.516.10
         if (bonaegi && !byeEopsi) sigPut(JSONObject().put("t", "bye"))   // 2.17.0 (261009-A13, 이사장님 승인 2026-10-09) 남의 통화·닫힌 방이면 보내지 않음
         val gil = (System.currentTimeMillis() - sijakT) / 1000
         val eojeotna = iEojim

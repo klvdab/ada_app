@@ -571,6 +571,27 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
     override fun juljul(t: GilnunActivity): View {
         val b = BogiNun
         val kb = t.danchu(kGeul()) { if (b.kyeojim) b.kkeugi(true) else b.kyeogi(t) }
+        // 2.516.10 (이사장님 12-27 21시 45분·48분) 화면에 아무것도 없어 무엇을 보는지 알 수 없던 일 — 보고 있는 장면과 마지막으로 알린 말을 크게
+        bogiNeoki(t, kb)
+        val mg = t.geul(if (b.majimak.isEmpty()) "" else b.majimak, true)
+        mg.textSize = 26f
+        mg.setTypeface(mg.typeface, android.graphics.Typeface.BOLD)
+        mg.setBackgroundColor(0x40FFD600)
+        mg.visibility = if (b.kyeojim && b.majimak.isNotEmpty()) View.VISIBLE else View.GONE
+        val mgH = Handler(Looper.getMainLooper())
+        val mgR = object : Runnable {
+            override fun run() {
+                if (!mg.isAttachedToWindow) return
+                val m = b.majimak
+                if (mg.text.toString() != m) { mg.text = m; mg.contentDescription = "마지막으로 알린 것 — $m" }
+                mg.visibility = if (b.kyeojim && m.isNotEmpty()) View.VISIBLE else View.GONE
+                mgH.postDelayed(this, 1000)
+            }
+        }
+        mg.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(x: View) { mgH.removeCallbacks(mgR); mgH.post(mgR) }
+            override fun onViewDetachedFromWindow(x: View) { mgH.removeCallbacks(mgR) }
+        })
         t.danchu("지금 앞에 무엇이 있는지 모두 듣기") { b.jigeumBoda { Sori.mal(it) } }
         val gdd = t.danchu(ggGeul()) { if (GongganBogi.dolgo) GongganBogi.kkeutnaegi() else if (b.kyeojim) GongganBogi.sijak() else { GongganBogi.yeyak = true; b.kyeogi(t) } }
         val jd = t.danchu(jGeul()) { if (JeoncheIlgi.moeuneun) JeoncheIlgi.kkeutnaegi() else if (b.kyeojim) JeoncheIlgi.sijak() else { JeoncheIlgi.yeyak = true; b.kyeogi(t) } }
@@ -586,6 +607,7 @@ class BogiHwamyeon : KameraHwamyeon("카메라 눈") {
                 bakku(gdd, ggGeul())
                 for ((g, d) in gd) bakku(d, gGeul(g))
                 bakku(cb, chaekGeul())
+                bogiIeum()   // 2.516.10 켜지면 이 화면의 카메라 화면을 붙임
             }
         }
         malsoriDanchu(t)

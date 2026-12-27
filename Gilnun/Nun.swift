@@ -317,9 +317,25 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     }
 
     /// 오래 기다린 일꾼부터, 한꺼번에 둘까지. 폰이 뜨거우면 띄엄띄엄
+    /// 2.516.10 (이사장님 12-27 21시 45분·48분) 길눈이 지금 보고 있는 장면을 화면에 — 1초에 한 번, 작게 줄여서(폰이 버벅이지 않게)
+    @Published private(set) var bogiSajin: UIImage?
+    private var bogiT = Date.distantPast
+    private lazy var bogiCi = CIContext(options: [.useSoftwareRenderer: false])
+    private func bogiNaegi(_ j: NunJang, _ now: Date) {
+        guard now.timeIntervalSince(bogiT) >= 1, UIApplication.shared.applicationState != .background else { return }
+        bogiT = now
+        var ci = CIImage(cvPixelBuffer: j.px).oriented(j.bang)
+        let k = 360 / max(ci.extent.width, ci.extent.height)
+        if k < 1 { ci = ci.transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+        guard let cg = bogiCi.createCGImage(ci, from: ci.extent) else { return }
+        let u = UIImage(cgImage: cg)
+        DispatchQueue.main.async { self.bogiSajin = u }
+    }
+
     private func nanugi(_ j: NunJang) {
         let now = Date()
         jangSu += 1; jangT = now
+        bogiNaegi(j, now)
         let neurim: Double
         switch ProcessInfo.processInfo.thermalState {
         case .serious: neurim = 2
