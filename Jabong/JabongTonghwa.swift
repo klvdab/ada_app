@@ -310,7 +310,7 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
             DispatchQueue.main.async {
                 guard let self = self, r == self.room, self.tonghwaJung else { return }
                 if jang == 0 {
-                    self.geul = "길손님과 연결되었습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 말소리는 연결되어 있습니다."
+                    self.geul = "길손님과 연결되었습니다. 길손님 카메라 영상은 아직 오지 않았습니다. 길손님 폰의 길눈 화면이 가려져 있으면 카메라를 기다립니다. 화면을 한 번 눌러 달라고 말씀해 주십시오. 말소리는 연결되어 있습니다."
                 } else if self.geul.contains("영상은 아직") {
                     self.geul = "길손님과 연결되었습니다."
                 }
