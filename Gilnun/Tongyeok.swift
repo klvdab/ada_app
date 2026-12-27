@@ -129,9 +129,16 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     // MARK: 말 알아듣기(MalHagi 에서)
 
     /// 번역·통역 말이면 처리하고 true
+    /// 2.516.11 (이사장님 12-28 0시 20분 「통역끝을 잘 못 알아듣고」) 통역을 마치는 말 — 띄어 쓴 것·비슷하게 들린 것까지(ttuk 한 글)
+    static func kkeutMal(_ z: String) -> Bool {
+        let tong = ["통역", "토역", "통영", "통녁", "통연", "통약"]
+        let kk = ["끝", "그만", "멈춰", "꺼", "종료", "마쳐", "마치", "중지", "닫아"]
+        if tong.contains(where: { t in kk.contains(where: { z.contains(t + $0) }) }) { return true }
+        return ["그만", "그만해", "끝", "끝내", "끝내줘", "멈춰", "다멈춰", "모두멈춰", "그만해줘", "끝났어"].contains(z)
+    }
     func malBatgi(_ z: String, _ won: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
         if dolda {
-            if z.contains("통역끝") || z.contains("통역그만") || z.contains("통역멈춰") || z.contains("통역꺼") { kkeut("말씀"); dap("통역을 마칩니다.", false); return true }
+            if Self.kkeutMal(z) { kkeut("말씀"); dap("통역을 마칩니다.", false); return true }
         }
         if z.contains("통역") && !z.contains("통역사") && (z.contains("해줘") || z.contains("시작") || z.contains("켜") || z.contains("하자") || z.hasSuffix("통역")) && !z.contains("끝") && !z.contains("그만") {
             var mok = ""
@@ -418,7 +425,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
             Girok.shared.namgi("tongyeok_hanmadi", ["eon": g.eon, "geulja": g.won.count])
             if g.eon == "ko" {
                 let z = MalSajeon.ttuk(g.won)
-                if z.contains("통역끝") || z.contains("통역그만") || z.contains("통역멈춰") { self.kkeut("mal"); SoriEngine.shared.kkokMal("통역을 마칩니다."); return }
+                if Self.kkeutMal(z) { self.kkeut("mal"); SoriEngine.shared.kkokMal("통역을 마칩니다."); return }   // 2.516.11 마치는 말 넓힘
                 // 이사장님 말씀 — 상대의 말로 옮겨 크게
                 let mok = self.sangdae.isEmpty ? "en" : self.sangdae
                 self.bonaeneunJung = true

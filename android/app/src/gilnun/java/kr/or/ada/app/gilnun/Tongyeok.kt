@@ -121,6 +121,13 @@ object Tongyeok {
         for ((re, e) in eonPat) { val m = re.find(t) ?: continue; if (best == null || m.range.first < best.third.first) best = Triple(e.second, e.first, m.range) }
         return best
     }
+    /** 2.516.11 (이사장님 12-28 0시 20분 「통역끝을 잘 못 알아듣고」) 통역을 마치는 말 — 띄어 쓴 것·비슷하게 들린 것까지(ttuk 한 글, 아이폰과 같음) */
+    fun kkeutMal(z: String): Boolean {
+        val tong = listOf("통역", "토역", "통영", "통녁", "통연", "통약")
+        val kk = listOf("끝", "그만", "멈춰", "꺼", "종료", "마쳐", "마치", "중지", "닫아")
+        if (tong.any { t -> kk.any { z.contains(t + it) } }) return true
+        return z in setOf("그만", "그만해", "끝", "끝내", "끝내줘", "멈춰", "다멈춰", "모두멈춰", "그만해줘", "끝났어")
+    }
     /** 2.516.10 (이사장님 12-27 22시 1분·16분) 서버 목소리(파이퍼, jeom/moksori.php)가 내는 말 — 폰에 그 나라 목소리가 없어도 원어민 목소리로 읽음 */
     val seobeoEon = setOf("af","ar","bg","bn","ca","cs","cy","da","de","el","en","es","et","eu","fa","fi","fr","gu","he","hi","hu","hy","id","is","it","ja","ka","kk","kn","lt","lv","ml","mr","ne","nl","no","pl","pt","pt-BR","ro","ru","si","sk","sl","sq","sr","sv","sw","ta","te","th","tr","uk","ur","vi","zh","zh-TW")
     private const val MOKSORI_JUSO = "https://lvd.ada.or.kr/jeom/moksori.php?k=moksori-ffd32522be63"
@@ -256,7 +263,7 @@ object Tongyeok {
     // MARK: 말 알아듣기(MalHagi 에서)
 
     fun malBatgi(z: String, won: String, banggeum: String, dap: (String, Boolean) -> Unit): Boolean {
-        if (dolda && (z.contains("통역끝") || z.contains("통역그만") || z.contains("통역멈춰") || z.contains("통역꺼"))) { kkeut("malsseum"); dap("통역을 마칩니다.", false); return true }
+        if (dolda && kkeutMal(z)) { kkeut("malsseum"); dap("통역을 마칩니다.", false); return true }
         if (z.contains("통역") && !z.contains("통역사") && (z.contains("해줘") || z.contains("시작") || z.contains("켜") || z.contains("하자") || z.endsWith("통역")) && !z.contains("끝") && !z.contains("그만")) {
             val mok = eonMok.firstOrNull { it.second != "ko" && z.contains(it.first) }?.second ?: ""
             sijak(mok, dap); return true
@@ -434,7 +441,7 @@ object Tongyeok {
             Girok.namgi("tongyeok_hanmadi", mapOf("eon" to g.eon, "geulja" to g.won.length))
             if (g.eon == "ko") {
                 val z = MalSajeon.ttuk(g.won)
-                if (z.contains("통역끝") || z.contains("통역그만") || z.contains("통역멈춰")) { kkeut("mal"); Sori.mal("통역을 마칩니다."); return@bonae }
+                if (kkeutMal(z)) { kkeut("mal"); Sori.mal("통역을 마칩니다."); return@bonae }
                 val mok = if (sangdae.isEmpty()) "en" else sangdae
                 bonaeneunJung = true
                 geul(g.won, mok) { r ->

@@ -46,6 +46,9 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
         var kanEuro = false
         /** 2.502.0 하던 일 멈추기 첫 누름 때 — 10초 안에 한 번 더 누르셔야 멈춤 */
         var meomchumHwaginTtae = 0L
+        /** 2.516.11 (이사장님 12-28 0시 21분 「왜 키보드가 열려서 버튼을 다 가리는건지」) 하던 일 멈추기를 누른 때 — 편집창을 닫고 2초 동안 「글로 적어 찾기」를 받지 않음(아이폰과 같음) */
+        var meomchumKkeutTtae = 0L
+        var pyeonjipDatgi = false
     }
     private var mal = ""
     private var jeokgi = false   // 2.516.0 (이사장님 12-24 16시 46분, 아이폰과 같음) 편집창은 「글로 적어 찾기」를 누를 때만 엶
@@ -144,8 +147,11 @@ class GilChatgiSae : Hwamyeon("길 찾기") {
             jm.gil != null -> ttaraPan(t)
             y != null -> yeojeongPan(t, y)
             else -> {
+              if (pyeonjipDatgi) { pyeonjipDatgi = false; jeokgi = false; mal = ""; try { (t.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(t.window.decorView.windowToken, 0) } catch (x: Exception) {} }
               if (!jeokgi && mal.isEmpty()) {
-                t.danchu("어디로 가실까요 — 글로 적어 찾기") { jeokgi = true; jeokgiYeolja = true; kanEuro = true; t.dasiGeurigi() }
+                t.danchu("어디로 가실까요 — 글로 적어 찾기") {
+                    if (System.currentTimeMillis() - meomchumKkeutTtae < 2000) { Girok.namgi("jeokgi_mageum", mapOf("dwi" to "meomchum")); return@danchu }
+                    jeokgi = true; jeokgiYeolja = true; kanEuro = true; t.dasiGeurigi() }
               } else {
                 val e = t.ipryeok("어디로 가실까요 — 이름이나 주소를 넣고 엔터", false)
                 e.setText(mal)

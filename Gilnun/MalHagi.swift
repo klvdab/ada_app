@@ -595,14 +595,6 @@ final class MalHagi: ObservableObject {
     static let neMal = false
     private func myeongryeongYeolgi(sori: Bool) {
         guard GinGeup.shared.sangtae == .eopseum else { return }
-        // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 말로 하기 명령을 열지 않음 —
-        //   12-28 0시 2분~3분 통역 중에 「뭐래」가 곳 찾기로, 다른 말이 말벗으로 튀어 든 일. 통역을 마치는 「통역 끝」은 통역이 직접 알아들음
-        if Tongyeok.shared.dolda {
-            if sangtae == .deutneun { myeongryeongChwiso() }
-            jadongYeolim = 0
-            Girok.shared.namgi("malhagi_tongyeok_mageum", ["sori": sori])
-            return
-        }
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 전화 중이면 어떤 길로도 마이크를 열지 않음(이어 듣기·하이 길눈·지킴이·단추 모두)
         if JeonhwaGamsi.shared.jeonhwaJung {
             if sangtae == .deutneun { myeongryeongChwiso() }
@@ -1772,7 +1764,7 @@ final class MalHagi: ObservableObject {
 
     /// 2.140.0 (261125, 이사장님 승인 「1」) 대답을 기다리는 동안 부름 듣기를 엶 — 「길눈아」·「하이 길눈」을 하시면 기다리던 대답을 버림
     private func araboBureumYeolgi() {
-        guard !Tongyeok.shared.dolda, Seoljeong.shared.haiGilnun, sangtae == .araboneun, !bureumDolgo, !pyeonjipJung, MalDeutgi.heorakItda,
+        guard Seoljeong.shared.haiGilnun, sangtae == .araboneun, !bureumDolgo, !pyeonjipJung, MalDeutgi.heorakItda,
               !JeonhwaGamsi.shared.jeonhwaJung, GinGeup.shared.sangtae == .eopseum, !watchMal else { return }
         SoriEngine.shared.deutgiKyeojim = true
         let ok = MalDeutgi.shared.bureum(deureum: { [weak self] in
@@ -1970,6 +1962,13 @@ final class MalHagi: ObservableObject {
             }
         }
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
+        // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 말로 하기가 들은 말 가운데 통역을 마치는 말만 받고
+        //   다른 말(곳 찾기·말벗 등)은 버림 — 12-28 0시 2분~3분 「뭐래」가 곳 찾기로, 다른 말이 말벗으로 들어간 일
+        if Tongyeok.shared.dolda {
+            if alts.contains(where: { Tongyeok.kkeutMal(MalSajeon.ttuk($0)) }) { hwaginBiugi(); Tongyeok.shared.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
+            Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30))])
+            hwaginBiugi(); dap("", false); return
+        }
         if let md = malsoriDaegi {
             malsoriDaegi = nil
             if Date().timeIntervalSince(md.ttae) < 60, let h = MalHagi.hwaginDap1(t) ?? (MalSajeon.ttuk(t).hasPrefix("켜") ? .ye : nil) {

@@ -227,7 +227,8 @@ object AnnaeEngine {
         MunIkkeulgi.meomchugi()    // 2.38.0 문까지 이끌기도 멈춤
         for (f in ArrayList(meomchumHooks)) try { f() } catch (e: Exception) {}
         Sori.meomchugi()
-        GilChatgiSae.kanEuro = true   // 2.44.0 아이폰과 같게 — 멈춘 뒤 커서를 「어디로 가실까요」 칸으로
+        // 2.516.11 (이사장님 12-28 0시 21분) 멈춘 뒤 커서를 편집 칸으로 옮기지 않고 편집창·자판을 닫음(아이폰과 같음)
+        GilChatgiSae.kanEuro = false; GilChatgiSae.pyeonjipDatgi = true; GilChatgiSae.meomchumKkeutTtae = System.currentTimeMillis()
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
         Girok.namgi("haneunil_meomchum")
         Sori.mal("하던 일을 멈췄습니다. 어디로 가실까요?")
