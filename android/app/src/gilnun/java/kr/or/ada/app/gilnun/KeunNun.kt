@@ -23,6 +23,13 @@ object KeunNun : KameraNunBupum {
         private set
     private var butdeum = false
     private var meomchumT = 0L
+    // 2.516.9 (대클, 할일장 대클 1번, 이사장님 12-27 13시 59분 「1」) 차 안에서 신호마다 바뀌며 떠들던 것 고침 — 아이폰 NunModeu 와 같은 규칙
+    private var hubo: Modeu? = null
+    private var huboT = 0L
+    private var naerimT = 0L
+    private var georeumT = 0L
+    private var salpinT = 0L
+    private val malhanT = HashMap<Modeu, Long>()
 
     @Volatile private var boneneunJung = false
     @Volatile private var bonaenT = 0L
@@ -58,16 +65,16 @@ object KeunNun : KameraNunBupum {
         return true
     }
 
-    /** 「보행모드」「드라이빙모드」「상세모드」「저절로 모드」 */
+    /** 「보행모드」「드라이빙모드」「상세모드」「자동모드」(옛 말 「저절로모드」도 알아들음) */
     fun modeuMal(z: String): Boolean {
         val m = when {
             z.contains("드라이빙모드") && !z.contains("꺼") && !z.contains("끝") -> Modeu.DEURAIBING
             z.contains("보행모드") || z.contains("걷기모드") || z.contains("길이동모드") -> Modeu.BOHAENG
             z.contains("상세모드") || z.contains("자세히모드") -> Modeu.SANGSE
-            z.contains("저절로모드") || z.contains("자동모드") -> null
+            z.contains("자동모드") || z.contains("저절로모드") -> null
             else -> return false
         }
-        if (m == null) { butdeum = false; Sori.mal("걸으시면 보행모드, 차가 달리면 드라이빙모드, 10초 넘게 멈추시면 상세모드로 저절로 바꿉니다."); return true }
+        if (m == null) { butdeum = false; hubo = null; naerimT = 0L; Sori.mal("자동모드입니다. 걸으시면 보행모드, 차를 타시면 드라이빙모드, 멈추시면 상세모드로 바꿉니다. 차 안에서는 신호에 서도 드라이빙모드 그대로입니다."); return true }
         butdeum = true
         if (modeu != m) { modeu = m; Girok.namgi("nun_modeu", mapOf("modeu" to m.name.lowercase(), "butdeum" to true)) }
         Sori.mal(m.ireum + "입니다.")
@@ -76,22 +83,45 @@ object KeunNun : KameraNunBupum {
 
     private fun modeuSalpigi() {
         if (butdeum) return
-        val w = Wichi.jigeum
-        val sok = w?.sokdo ?: 0.0
-        val chaYeojeong = YeojeongEngine.jigeum?.talgeot == Talgeot.CHA
-        val sae = when {
-            sok > 4.0 || (chaYeojeong && sok > 1.5) -> Modeu.DEURAIBING
-            AnnaeEngine.namEunGeori != null || sok in 0.5..2.6 -> Modeu.BOHAENG
-            else -> null
-        }
         val now = System.currentTimeMillis()
-        if (sae != null) {
-            meomchumT = 0L
-            if (sae != modeu) { modeu = sae; Sori.mal(sae.ireum + ".", MalGeup.JEONGBO); Girok.namgi("nun_modeu", mapOf("modeu" to sae.name.lowercase())) }
-        } else if (modeu != Modeu.SANGSE) {
-            if (meomchumT == 0L) meomchumT = now
-            if (now - meomchumT >= 10000) { modeu = Modeu.SANGSE; Sori.mal("상세모드.", MalGeup.JEONGBO); Girok.namgi("nun_modeu", mapOf("modeu" to "sangse")) }
+        if (now - salpinT < 1000) return
+        salpinT = now
+        val sok = Wichi.jigeum?.sokdo ?: 0.0
+        val yj = YeojeongEngine.jigeum
+        val chaYeojeong = yj != null && yj.talgeot == Talgeot.CHA && yj.danggye != Danggye.DOCHAK
+        val chaDochak = yj != null && yj.talgeot == Talgeot.CHA && yj.danggye == Danggye.DOCHAK
+        val annae = AnnaeEngine.namEunGeori != null
+        val georeum = sok in 0.5..2.6
+        val chaSinho = sok > 4.0 || (chaYeojeong && sok > 1.5)
+        if (georeum) { if (georeumT == 0L) georeumT = now } else georeumT = 0L
+        val georeumGan = if (georeumT == 0L) 0L else now - georeumT
+        // ① 차 안 — 드라이빙모드를 붙듦(신호·막힘으로 서도 그대로)
+        if (modeu == Modeu.DEURAIBING) {
+            hubo = null
+            if (chaSinho) { naerimT = 0L; return }
+            if (naerimT == 0L) naerimT = now
+            val gan = now - naerimT
+            if ((georeumGan >= 20000 && gan >= 20000) || (chaDochak && gan >= 8000)) { naerimT = 0L; bakkugi(if (georeum || annae) Modeu.BOHAENG else Modeu.SANGSE) }
+            else if (!georeum && gan >= 120000) { naerimT = 0L; bakkugi(Modeu.SANGSE) }
+            return
         }
+        naerimT = 0L
+        // ② 그 밖 — 새 상태가 이어져야 바꿈(걷기·차 8초, 상세 10초)
+        val sae = when { chaSinho -> Modeu.DEURAIBING; annae || georeum -> Modeu.BOHAENG; else -> Modeu.SANGSE }
+        if (sae == modeu) { hubo = null; return }
+        if (hubo != sae) { hubo = sae; huboT = now; return }
+        if (now - huboT >= (if (sae == Modeu.SANGSE) 10000 else 8000)) { hubo = null; bakkugi(sae) }
+    }
+
+    private fun bakkugi(m: Modeu) {
+        if (m == modeu) return
+        val jeon = modeu
+        modeu = m
+        // ③ 차에 탈 때·내릴 때는 늘 말함, 그 밖은 같은 모드를 3분 안에 또 말하지 않고 짧은 소리만
+        val now = System.currentTimeMillis()
+        val cha = m == Modeu.DEURAIBING || jeon == Modeu.DEURAIBING
+        if (cha || now - (malhanT[m] ?: 0L) >= 180000) { malhanT[m] = now; Sori.mal(m.ireum + ".", MalGeup.JEONGBO) } else Eum.naegi(EumJong.JEOMOK)
+        Girok.namgi("nun_modeu", mapOf("modeu" to m.name.lowercase(), "jeon" to jeon.name.lowercase()))
     }
 
     /** 작은 회색 지문(12×12) */
