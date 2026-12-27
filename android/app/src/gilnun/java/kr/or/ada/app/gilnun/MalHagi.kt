@@ -2187,6 +2187,12 @@ object MalHagi {
             }
         }
         // 4-8. 2.516.4 과제 21·22(이사장님 12-25 23시 19분, 아이폰과 같음) 번역·통역
+        // 2.516.9 (할일장 대클 3번, 아이폰과 같음) 말벗 대답의 나머지 — 「더 말해 줘」「더 알려 줘」「계속해」(3분 안)
+        malbeotNameun?.let { n ->
+            if (System.currentTimeMillis() - n.second < 180000 && z.length <= 10 && listOf("더말해", "더알려", "계속해", "계속말해", "더들려", "나머지", "더얘기해").any { z.contains(it) }) {
+                malbeotNameun = null; malbeotIeo = !ilhaneunJung; Girok.namgi("malbeot_deo"); dap(n.first, false); return
+            }
+        }
         if ((z.contains("다시말해줘") || z.contains("다시들려줘")) && z.length <= 8 && Tongyeok.dasiOeguk()) { dap("", false); return }
         if (Tongyeok.malBatgi(z, t, BogiNun.majimak.ifEmpty { GeulIlgi.majimak }, dap)) return
         // 2.516.4 과제 27 큰 눈 — 「자세히 봐 줘」, 「보행모드」·「드라이빙모드」·「상세모드」·「저절로 모드」(아이폰과 같음)
@@ -3055,6 +3061,8 @@ object MalHagi {
             else dap("가실 곳의 이름을 말씀해 주십시오.", true)
             return
         }
+        // 2.516.9 (할일장 대클 3번, 이사장님 12-27 14시 31분 「1」, 아이폰과 같음) 곳 찾기와 말벗 묻기를 함께 — 곳이 아니면 이미 와 있는 말벗 대답을 바로
+        if (!gagiMal && GineungPan.kyeojim("malbeot") && !jangsoGateunMal(t) && t.trim().split(Regex("\\s+")).size >= 2) malbeotMiri(t)
         val w = Wichi.jigeum
         if (w == null) {
             dap("아직 위치를 잡는 중이라 가까운 점지도를 찾지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false)
@@ -3873,7 +3881,16 @@ object MalHagi {
     }
 
     /** 2.17.0 말벗 — 명령이 아닌 질문은 협회 리눅스 서버의 인공지능(엑사원)에게. 지금 자리·가는 곳·앞의 대화 넉 마디를 함께 넘김 */
-    private fun malbeotMutgi(t: String, kkeut: (String?) -> Unit) {
+    /** 2.516.9 말벗에게 미리 묻기 — 곳 찾기와 함께 시작해 두고, 말벗으로 넘어오면 그 대답을 씀(15초 안, 같은 말일 때만) */
+    private class MiriMalbeot(val t: String, val ttae: Long) { var doem = false; var o: org.json.JSONObject? = null; var gidarim: ((org.json.JSONObject?) -> Unit)? = null }
+    private var miriMalbeot: MiriMalbeot? = null
+    private fun malbeotMiri(t: String) {
+        val m = MiriMalbeot(t, System.currentTimeMillis())
+        miriMalbeot = m
+        Girok.namgi("malbeot_miri")
+        Tongsin.json("malbeot.php", malbeotQ(t), 7000) { o -> main.post { m.o = o; m.doem = true; m.gidarim?.invoke(o); m.gidarim = null } }
+    }
+    private fun malbeotQ(t: String): HashMap<String, String> {
         val q = HashMap<String, String>()
         q["mal"] = t
         if (AnnaeEngine.majimakGil.isNotEmpty()) q["juso"] = AnnaeEngine.majimakGil
@@ -3882,6 +3899,12 @@ object MalHagi {
         for (p in daehwaGirok.takeLast(4)) ij.put(org.json.JSONArray().put(p.first).put(p.second))
         q["ijeon"] = ij.toString()
         q["dev"] = Seoljeong.dev   // 2.503.0 (261209, 이사장님 승인 「1」) 말벗 제미나이 시험 — 시험 폰만 가르려고 폰 구별 번호(8자리)를 함께
+        return q
+    }
+    private fun malbeotMutgi(t: String, kkeut: (String?) -> Unit) {
+        val miri = miriMalbeot?.takeIf { it.t == t && System.currentTimeMillis() - it.ttae < 15000 }
+        miriMalbeot = null
+        if (miri != null) Girok.namgi("malbeot_miri_sseum")
         // 2.31.0 (이사장님 승인 2026-10-09 남산) 대답이 20초 넘게 걸리는 동안 아무 말이 없던 일 —
         //   3초가 지나도 대답이 없으면 "알아보는 중입니다"를 한 번, 10초가 넘으면 그만두고 다시 여쭘(아이폰과 같음)
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「알아보는 중입니다」는 말씀을 마치신 때부터 셈(deureum 에서). 통신 기다림과 따로,
@@ -3900,15 +3923,18 @@ object MalHagi {
                 kkeut(null)
             }
         }, nameun)
-        Tongsin.json("malbeot.php", q, (nameun + 1000).toInt()) { o ->
-            if (malbeotGidarim != beon) return@json   // 마감이 이미 대답했거나, 전화로 거둔 물음
+        val batgi: (org.json.JSONObject?) -> Unit = batgi@{ o ->
+            if (malbeotGidarim != beon) return@batgi   // 마감이 이미 대답했거나, 전화로 거둔 물음
             malbeotGidarim = 0
             val d = malbeotSsitgi(o?.optString("dap", "") ?: "")
             if (o != null && o.optBoolean("ok", false) && d.isNotEmpty()) {
                 daehwaGirok.add(Pair(t, d))
                 if (daehwaGirok.size > 6) daehwaGirok.removeAt(0)
-                Girok.namgi("malbeot", mapOf("cho" to o.optDouble("cho", 0.0)))
-                kkeut(d)
+                Girok.namgi("malbeot", mapOf("cho" to o.optDouble("cho", 0.0), "miri" to (miri != null), "geulja" to d.length))
+                // 2.516.9 (할일장 대클 3번) 긴 대답은 두 문장만 먼저 — 나머지는 「더 말해 줘」
+                val (ap, dwi) = malbeotNanugi(d)
+                malbeotNameun = if (dwi.isEmpty()) null else dwi to System.currentTimeMillis()
+                kkeut(if (dwi.isEmpty()) d else "$ap 더 들으시려면 더 말해 줘라고 하십시오.")
             } else {
                 // 2.503.0 (261207, 아이폰과 같음) 나스가 「말벗 서버가 쉼」을 바로 알려 주면 그대로 말씀드림
                 malbeotSwim = o != null && !o.optBoolean("ok", false) && o.has("msg")
@@ -3916,6 +3942,16 @@ object MalHagi {
                 kkeut(null)
             }
         }
+        if (miri != null) { if (miri.doem) batgi(miri.o) else miri.gidarim = batgi }
+        else Tongsin.json("malbeot.php", malbeotQ(t), (nameun + 1000).toInt()) { o -> batgi(o) }
+    }
+    /** 2.516.9 말벗 대답 나머지(「더 말해 줘」 때) */
+    private var malbeotNameun: Pair<String, Long>? = null
+    /** 2.516.9 긴 대답(세 문장 넘고 90자 넘음)을 앞 두 문장과 나머지로 */
+    fun malbeotNanugi(d: String): Pair<String, String> {
+        val mun = d.replace(Regex("([.!?。])\\s+"), "$1\n").split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        if (mun.size <= 2 || d.length <= 90) return d to ""
+        return mun.take(2).joinToString(" ") to mun.drop(2).joinToString(" ")
     }
 
     /** 2.105.0 (아이폰 2.140.0과 같음) 말벗 대답의 ** # 같은 기호를 걷어 냄(소리로 「별표」를 읽지 않게) */

@@ -2882,6 +2882,12 @@ final class MalHagi: ObservableObject {
         }
 
         // 2.516.4 과제 21·22(이사장님 12-25 23시 19분) 번역·통역 — 「○○를 영어로 번역해 줘」, 「방금 읽은 거 번역해 줘」, 「통역해 줘」
+        // 2.516.9 (할일장 대클 3번) 말벗 대답의 나머지 — 「더 말해 줘」「더 알려 줘」「계속해」(3분 안)
+        if let n = malbeotNameun, Date().timeIntervalSince(n.1) < 180, z.count <= 10,
+           ["더말해", "더알려", "계속해", "계속말해", "더들려", "나머지", "더얘기해"].contains(where: { z.contains($0) }) {
+            malbeotNameun = nil; hwaginBiugi(); mureum = .eopseum; malbeotIeo = !MalHagi.ilhaneunJung
+            Girok.shared.namgi("malbeot_deo", [:]); dap(n.0, false); return
+        }
         if (z.contains("다시말해줘") || z.contains("다시들려줘")) && z.count <= 8, Tongyeok.shared.dasiOeguk() { hwaginBiugi(); dap("", false); return }
         if Tongyeok.shared.malBatgi(z, t, { m, q in dap(m, q) }) { hwaginBiugi(); return }
         // 5. 영상통화 — 가장 급한 일
@@ -3204,6 +3210,9 @@ final class MalHagi: ObservableObject {
             }
             return
         }
+        // 2.516.9 (할일장 대클 3번, 이사장님 12-27 14시 31분 「1」) 곳 찾기와 말벗 묻기를 함께 — 곳이 아니면 이미 와 있는 말벗 대답을 바로
+        //   (26일 말씀을 마치신 뒤 「명령이 아니다」까지 가운데값 3.2초, 말벗 대답까지 4.7초 걸리던 것)
+        if malbeotGa, GineungPan.shared.kyeojim("malbeot"), !MalHagi.jangsoGateunMal(t), t.split(separator: " ").count >= 2 { malbeotMiri(t) }
         let qA = q
         let qB0 = qB
         Task {
@@ -5502,7 +5511,18 @@ final class MalHagi: ObservableObject {
     private var malbeotIeo = false
 
     /// 2.49.0 말벗 — 명령이 아닌 질문은 협회 리눅스 서버의 인공지능(엑사원)에게. 지금 자리·가는 곳·앞의 대화 넉 마디를 함께 넘김
-    private func malbeotMutgi(_ t: String, _ kkeut: @escaping (String?) -> Void) {
+    /// 2.516.9 말벗에게 미리 묻기 — 곳 찾기와 함께 시작해 두고, 말벗으로 넘어오면 그 대답을 씀(15초 안, 같은 말일 때만)
+    private var miriMalbeot: (t: String, tk: Task<[String: Any]?, Never>, ttae: Date)?
+    private func malbeotMiri(_ t: String) {
+        guard let r = malbeotYocheong(t, 7) else { return }
+        miriMalbeot = (t, Task { await MalHagi.malbeotBatgi(r) }, Date())
+        Girok.shared.namgi("malbeot_miri", [:])
+    }
+    static func malbeotBatgi(_ r: URLRequest) async -> [String: Any]? {
+        guard let dr = try? await URLSession.shared.data(for: r) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: dr.0)) as? [String: Any]
+    }
+    private func malbeotYocheong(_ t: String, _ gidarim: Double) -> URLRequest? {
         var c = URLComponents(string: "https://lvd.ada.or.kr/jeom/malbeot.php")
         var q = [URLQueryItem(name: "mal", value: t)]
         if !AnnaeEngine.shared.majimakGil.isEmpty { q.append(URLQueryItem(name: "juso", value: AnnaeEngine.shared.majimakGil)) }
@@ -5512,15 +5532,23 @@ final class MalHagi: ObservableObject {
         }
         q.append(URLQueryItem(name: "dev", value: Girok.shared.dev))   // 2.503.0 (261209, 이사장님 승인 「1」) 말벗 제미나이 시험 — 시험 폰만 가르려고 폰 구별 번호(8자리)를 함께
         c?.queryItems = q
-        guard let u = c?.url else { kkeut(nil); return }
+        guard let u = c?.url else { return nil }
+        var r = URLRequest(url: u)
+        r.timeoutInterval = gidarim
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        return r
+    }
+    private func malbeotMutgi(_ t: String, _ kkeut: @escaping (String?) -> Void) {
         // 2.60.0 (261009-I14, 이사장님 승인 2026-10-09 남산) 대답이 20초 넘게 걸리는 동안 아무 말이 없던 일 — 10초가 넘으면 그만두고 다시 여쭘
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「알아보는 중입니다」는 말씀을 마치신 때부터 셈(deureum 에서).
         //   URLRequest 의 기다림은 「소식이 끊긴 동안」만 세므로, 부른 때부터 10초가 넘으면 꼭 그만두는 마감을 따로 둠
         // 2.140.0 (261125, 이사장님 승인 2026-11-25 「1」 「10초 이상은 나도 못기다려」) 마감을 10초에서 6초로 — 말씀을 마치신 때부터 셈
         let nameun = max(1.5, 6.0 - Date().timeIntervalSince(deureunTtae))
-        var r = URLRequest(url: u)
-        r.timeoutInterval = nameun + 1
-        r.cachePolicy = .reloadIgnoringLocalCacheData
+        let miri = miriMalbeot.flatMap { $0.t == t && Date().timeIntervalSince($0.ttae) < 15 ? $0.tk : nil }
+        miriMalbeot = nil
+        guard miri != nil || malbeotYocheong(t, nameun + 1) != nil else { kkeut(nil); return }
+        let r = malbeotYocheong(t, nameun + 1)
+        if miri != nil { Girok.shared.namgi("malbeot_miri_sseum", [:]) }
         malbeotBeon += 1
         let beon = malbeotBeon
         malbeotGidarim = beon
@@ -5534,8 +5562,8 @@ final class MalHagi: ObservableObject {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + nameun, execute: magam)
         Task {
-            let dr = try? await URLSession.shared.data(for: r)
-            let o = dr.flatMap { (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] }
+            let o: [String: Any]?
+            if let m = miri { o = await m.value } else if let r = r { o = await MalHagi.malbeotBatgi(r) } else { o = nil }
             await MainActor.run {
                 magam.cancel()
                 guard self.malbeotGidarim == beon else { return }   // 마감이 이미 대답했거나, 전화로 거둔 물음
@@ -5543,8 +5571,11 @@ final class MalHagi: ObservableObject {
                 if let o = o, (o["ok"] as? Bool) == true, let d0 = o["dap"] as? String, case let d = MalHagi.malbeotSsitgi(d0), !d.isEmpty {
                     self.daehwaGirok.append([t, d])
                     if self.daehwaGirok.count > 6 { self.daehwaGirok.removeFirst() }
-                    Girok.shared.namgi("malbeot", ["cho": Chatgi.su(o["cho"]) ?? 0])
-                    kkeut(d)
+                    Girok.shared.namgi("malbeot", ["cho": Chatgi.su(o["cho"]) ?? 0, "miri": miri != nil, "geulja": d.count])
+                    // 2.516.9 (할일장 대클 3번) 긴 대답은 두 문장만 먼저 — 나머지는 「더 말해 줘」
+                    let (ap, dwi) = MalHagi.malbeotNanugi(d)
+                    self.malbeotNameun = dwi.isEmpty ? nil : (dwi, Date())
+                    kkeut(dwi.isEmpty ? d : ap + " 더 들으시려면 더 말해 줘라고 하십시오.")
                 } else {
                     // 2.503.0 (261207) 나스가 「말벗 서버가 쉼」을 바로 알려 주면 기다림 없이 그대로 말씀드림
                     self.malbeotSwim = (o?["ok"] as? Bool) == false && o?["msg"] != nil
@@ -5555,6 +5586,14 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.516.9 말벗 대답 나머지(「더 말해 줘」 때)
+    private var malbeotNameun: (String, Date)?
+    /// 2.516.9 긴 대답(세 문장 넘고 90자 넘음)을 앞 두 문장과 나머지로
+    static func malbeotNanugi(_ d: String) -> (String, String) {
+        let mun = d.replacingOccurrences(of: #"([.!?。])\s+"#, with: "$1\n", options: .regularExpression).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard mun.count > 2, d.count > 90 else { return (d, "") }
+        return (mun.prefix(2).joined(separator: " "), mun.dropFirst(2).joined(separator: " "))
+    }
     /// 2.140.0 (261125, 이사장님 승인 「1」) 말벗 대답의 ** # 같은 기호를 걷어 냄(소리로 「별표」를 읽지 않게)
     static func malbeotSsitgi(_ d: String) -> String {
         var s = d.replacingOccurrences(of: "[*#`_>|~\\[\\]]+", with: "", options: .regularExpression)
