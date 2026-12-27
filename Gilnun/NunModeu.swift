@@ -65,6 +65,7 @@ final class NunModeu {
         butdeum = false; hubo = nil; huboT = nil; naerimT = nil
     }
 
+    private var ppareunT: Date?   // 2.516.10 빠르기가 초속 4미터를 넘기 시작한 때
     private func salpigi() {
         guard dolgo, !butdeum else { return }
         let now = Date()
@@ -72,8 +73,15 @@ final class NunModeu {
         let yj = YeojeongEngine.shared.jigeum
         let chaYeojeong = yj.map { $0.talgeot == .cha && $0.danggye != .dochak } ?? false
         let chaDochak = yj.map { $0.talgeot == .cha && $0.danggye == .dochak } ?? false
-        let sok = WichiEngine.shared.jigeum?.sokdo ?? 0
-        let chaSinho = chaAn || sok > 4 || (chaYeojeong && !georeum && sok > 1.5)
+        // 2.516.10 (이사장님 12-27 21시 9분 기록) 건물 안·지하에서 위치가 튀면(오차 245미터) 빠르기가 크게 잡혀 차로 잘못 봄
+        //   — 오차 30미터 안의 위성 자리 빠르기만 믿고, 초속 4미터를 4초 넘게 이어야 차로 봄
+        let w = WichiEngine.shared.jigeum
+        let sok0 = w?.sokdo ?? 0
+        let mideum = w.map { $0.ochae > 0 && $0.ochae <= 30 && !$0.jjimjak && !$0.georeumChu } ?? false
+        let sok = mideum ? sok0 : 0
+        if sok > 4 { if ppareunT == nil { ppareunT = now } } else { ppareunT = nil }
+        let ppareum = ppareunT.map { now.timeIntervalSince($0) >= 4 } ?? false
+        let chaSinho = chaAn || ppareum || (chaYeojeong && !georeum && sok > 1.5)
         if georeum { if georeumT == nil { georeumT = now } } else { georeumT = nil }
         let georeumGan = georeumT.map { now.timeIntervalSince($0) } ?? 0
         // ① 차 안 — 드라이빙모드를 붙듦
@@ -115,9 +123,9 @@ final class NunModeu {
         }
         KeunNun.shared.modeuBakkwim()
         if sori {
-            // ③ 이름은 차에 탈 때·내릴 때만 말함, 걷기·멈춤 사이는 늘 높은 띵 소리만(이사장님 12-27 14시 7분 「1」) — 궁금하시면 「무슨 모드」
-            if m == .deuraibing || jeonModeu == .deuraibing { SoriEngine.shared.kkokMal(m.ireum + ".", .jeongbo) }
-            else { SoriEngine.shared.sori(.jeomOk) }
+            // ③ 2.516.10 (이사장님 12-27 21시 16분 「드라이빙모드니 보행모드니 말하지 않기로 했는데」) 저절로 바뀔 때는 어떤 때도 이름을 말하지 않고 띵 소리만
+            //   — 궁금하시면 「무슨 모드」, 말로 정하시면 그때만 이름을 대답함(malBatgi)
+            SoriEngine.shared.sori(.jeomOk)
         }
         Girok.shared.namgi("nun_modeu", ["modeu": m.rawValue, "butdeum": butdeum, "georeum": georeum, "annae": AnnaeEngine.shared.namEunGeori != nil, "jeon": jeonModeu.rawValue, "chaAn": chaAn])
     }
@@ -137,17 +145,17 @@ final class NunModeu {
         guard z.count <= 12 else { return false }
         if z.contains("드라이빙모드") && !z.contains("꺼") && !z.contains("끝") {
             butdeum = true
-            if modeu == .deuraibing { SoriEngine.shared.kkokMal("드라이빙모드입니다.") } else { bakkugi(.deuraibing, sori: true) }
+            if modeu == .deuraibing { SoriEngine.shared.kkokMal("드라이빙모드입니다.") } else { bakkugi(.deuraibing, sori: false); SoriEngine.shared.kkokMal("드라이빙모드입니다.") }   // 말로 정하셨을 때만 이름을 대답
             return true
         }
         if z.contains("보행모드") || z.contains("걷기모드") || z.contains("길이동모드") || z.contains("이동모드") || z.contains("길모드") {
             butdeum = true
-            if modeu == .gilIdong { SoriEngine.shared.kkokMal("보행모드입니다.") } else { bakkugi(.gilIdong, sori: true) }
+            if modeu == .gilIdong { SoriEngine.shared.kkokMal("보행모드입니다.") } else { bakkugi(.gilIdong, sori: false); SoriEngine.shared.kkokMal("보행모드입니다.") }   // 말로 정하셨을 때만 이름을 대답
             return true
         }
         if z.contains("상세모드") || z.contains("자세히모드") {
             butdeum = true
-            if modeu == .sangse { SoriEngine.shared.kkokMal("상세모드입니다.") } else { bakkugi(.sangse, sori: true) }
+            if modeu == .sangse { SoriEngine.shared.kkokMal("상세모드입니다.") } else { bakkugi(.sangse, sori: false); SoriEngine.shared.kkokMal("상세모드입니다.") }   // 말로 정하셨을 때만 이름을 대답
             return true
         }
         if z.contains("자동모드") || z.contains("저절로모드") {

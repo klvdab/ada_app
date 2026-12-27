@@ -167,9 +167,11 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
             else if s <= 0, neolbi == .meolli { neolbiBakkugi(.botong, jadong: true) }
         }
         // 2.516.6 (이사장님 12-26 18시 40분) 드시면 짧고 높은 음, 숙이시면 짧고 낮은 음 — 평소로 돌아오실 때는 소리 없음
-        if s != 0 { SoriEngine.shared.sori(.josaDan(s > 0 ? 7 : 0)) }
-        Girok.shared.namgi("nun_siseon", ["s": s])
-        KeunNun.shared.siseonBakkwim(s)
+        // 2.516.10 (이사장님 12-27 21시 16분) 앞의 장면이 그대로(같은 사람이 그대로 앞에 있는 등)면 소리도 새로 보기도 하지 않음 — 다른 장면일 때 한 번만
+        let sae = s == 0 ? true : KeunNun.shared.siseonSaeJangmyeon()
+        if s != 0 && sae { SoriEngine.shared.sori(.josaDan(s > 0 ? 7 : 0)) }
+        Girok.shared.namgi("nun_siseon", ["s": s, "sae": sae])
+        KeunNun.shared.siseonBakkwim(s, gateun: !sae)
     }
 
     /// 멀리 보기를 말없이 풀고 전에 쓰시던 넓이로(카메라 눈을 끄거나 안경 연결이 끊길 때)

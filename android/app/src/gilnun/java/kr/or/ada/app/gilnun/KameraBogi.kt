@@ -507,7 +507,7 @@ object BogiNun : KameraNunBupum {
         }
         // 2.514.0 (아이폰과 같음) 「읽어」만 하셔도 앞의 글을 모두 읽음
         if (ilgiMal(z)) {
-            if (kyeojim) { geulIlgeo { m -> dap("", false); Sori.mal(m) }; return true }
+            if (kyeojim) { geulIlgeo { m -> dap(m, false) }; return true }   // 2.516.10 (아이폰과 같음) 대답은 말씀에 대한 대답으로
             if (Hanmadi.kyeojim || SaramGamji.kyeojim || SangpumIlgi.kyeojim || JipyeSaek.kyeojim) { chaek = false; gwansim = Gwansim.GEUL; malroJeonghaem = true; yeolgi(a, dap); return true }
         }
         if (z.contains("책읽기")) {

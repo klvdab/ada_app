@@ -666,6 +666,9 @@ final class MetaNun: ObservableObject, NunBakkat {
 
     /// 전체 읽기가 3초마다 부름 — 안경 장면을 보고 있을 때만
     func sajinJjikgi() {
+        // 2.516.10 (이사장님 12-27 21시 19분 「찰칵 소리는 무조건 빼야 돼. 사람들이 불법 사진을 찍는 줄 알고 시비 붙겠어」)
+        //   안경 사진은 찍을 때 안경이 찰칵 소리를 내므로 어떤 때도 찍지 않음 — 큰 눈·글 읽기는 소리 없는 영상 장면만 씀
+        guard MetaNun.sajinHeorak else { return }
         guard boneunJung, let c = camera else { return }
         if !c.stream.capturePhoto(format: .jpeg) { Girok.shared.namgi("meta", ["sajin": "mot_jjikeum"]) }
     }
@@ -785,7 +788,11 @@ final class MetaNun: ObservableObject, NunBakkat {
     private var keunSajinBeon = 0
     private let keunTok = ListenerTokenBag()
 
+    /// 2.516.10 안경 사진(찰칵 소리)을 찍어도 되는가 — 이사장님 말씀으로 늘 아니오
+    static let sajinHeorak = false
+
     private func keunSajin() {
+        guard MetaNun.sajinHeorak else { return }   // 2.516.10 찰칵 소리 빼기(위 sajinJjikgi 참조)
         guard boneunJung, !mouiJung, !meomchum, !keunSajinJung, keunSajinMot < 2, let c = camera,
               GineungPan.shared.gapEo("keun_sajin", 1) >= 1, KeunNun.shared.kyeojim,
               Date().timeIntervalSince(keunSajinT) > 60, !NunModeu.shared.umjigineunJung, !MetaNun.tonghwaGori.itda else { return }

@@ -20,8 +20,11 @@ final class NunMal {
     private var daAllim = true
     private var sigye: Timer?
 
+    /// 2.516.10 (이사장님 12-27 20시 53분 「간판 읽어」에 대답이 없던 일) 말씀하신 일에 대답하는 동안은 눈의 장면 말이 끼어들지 않음(위험은 그대로)
+    var daedapKkaji = Date.distantPast
     func deo(_ t: String, _ jong: NunHubo.Jong, _ g: MalGeup = .annae, sseuGi: Bool = false) {
         if (JeoncheIlgi.shared.jongyong || GongganBogi.shared.jongyong) && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
+        if Date() < daedapKkaji && jong != .wiheom { return }
         let b = BogiNun.shared
         guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else {
             SoriEngine.shared.kkokMal(t, jong == .wiheom ? .gyeonggo : g)
@@ -519,7 +522,8 @@ final class BogiNun: ObservableObject {
         }
         // 2.514.0 (261220, 이사장님 17시 40분 「글씨가 보인다 해서 읽으라 해도 읽지는 않는데」) 「읽어」만 하셔도 앞의 글을 모두 읽음
         if BogiNun.ilgiMal(z) {
-            if kyeojim { geulIlgeo { m in dap("", false); SoriEngine.shared.kkokMal(m) }; return true }
+            // 2.516.10 대답하는 동안 장면 말을 멈추고, 대답은 말씀에 대한 대답으로(놓치지 않게)
+            if kyeojim { NunMal.shared.daedapKkaji = Date().addingTimeInterval(12); geulIlgeo { m in NunMal.shared.daedapKkaji = Date().addingTimeInterval(4); dap(m, false) }; return true }
             if Hanmadi.shared.kyeojim || SaramGamji.shared.kyeojim || SangpumIlgi.shared.kyeojim || JipyeSaek.shared.kyeojim { chaek = false; gwansim = .geul; yeolgi(dap); return true }
         }
         if z.contains("책읽기") {
