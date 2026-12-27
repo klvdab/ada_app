@@ -147,8 +147,13 @@ final class AnnaeEngine: ObservableObject {
         namEunGeori = nil
     }
 
-    /// 2.12.6 하던 일 멈추기 — 안내, 따라 걷기, 묻던 말, 신호기 찾기, 길눈의 말을 모두 멈추고 첫 화면으로(음악·방송은 그대로)
+    /// 2.12.6 하던 일 멈추기 — 안내, 따라 걷기, 묻던 말, 신호기 찾기, 길눈의 말을 모두 멈추고 첫 화면으로(2.516.11부터 통역·음악·방송도 끝냄)
     func haneunIlMeomchum() {
+        // 2.516.11 (이사장님 12-28 0시 20분 「도저히 끝내지 않고 버티는 것들 확실한 끝내기 버튼이 있어야해」) 통역·외국말 소리·라디오·TV·음악 방송·걸으며 듣는 음악도 모두 끝냄
+        if Tongyeok.shared.dolda { Tongyeok.shared.kkeut("danchu") }
+        Tongyeok.shared.oegukGeuman()
+        BangsongEngine.shared.geuman(malHagi: false)
+        GeoneunEumak.shared.meomchugi()
         BeoseuTagi.shared.kkeut()   // 2.502.0 버스 지켜보기·버스 안 안내도 멈춤
         if DoeEngine.shared.sangtae == .annae { DoeEngine.shared.annaeGeuman() }   // 2.13.0 되짚어 나가기 안내도 멈춤(기억한 길은 그대로)
         JeomEngine.shared.yeojeongKkeut()

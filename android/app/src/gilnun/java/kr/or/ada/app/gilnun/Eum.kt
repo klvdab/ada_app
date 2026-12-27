@@ -17,7 +17,7 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, TTINGTTING, TTAENGTTAENG, NAERIM, BUJEO0, BUJEO1, BUJEO2, BUJEO3, BUJEO4 }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
+enum class EumJong { HWAKSIN, GYEONGGO, DOCHAK, JEOMOK, BIKYEO, BEOSEO, DORAOM, DINGDONG, TTAENG, TTINGTTING, TTAENGTTAENG, NAERIM, TONGYEOK, BUJEO0, BUJEO1, BUJEO2, BUJEO3, BUJEO4 }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(NAERIM)
 
 object Eum {
     private const val SR = 22050
@@ -45,6 +45,7 @@ object Eum {
         EumJong.TTINGTTING -> listOf(1568.0 to 0.07, 0.0 to 0.06, 1568.0 to 0.07)
         EumJong.TTAENGTTAENG -> listOf(784.0 to 0.1, 0.0 to 0.06, 784.0 to 0.1)
         EumJong.NAERIM -> listOf(880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.15, 0.0 to 0.12, 880.0 to 0.15, 0.0 to 0.05, 1175.0 to 0.25)   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람(아이폰 naerimAllam 과 같은 값)
+        EumJong.TONGYEOK -> listOf(466.0 to 0.25)   // 2.516.11 (이사장님 12-28 「1음자리로해」) 통역 한 음, 아이폰과 같은 값
     }
 
     private fun mandeulgi(jg: List<Pair<Double, Double>>): ShortArray {
@@ -80,6 +81,8 @@ object Eum {
     fun naegi(j: EumJong) {
         main.post {
             if (Sori.malAnham) return@post   // 2.6.0 긴급통화 중에는 알림 소리도 내지 않음(아이폰과 같음)
+            // 2.516.11 통역 중에는 통역 소리와 위험·벗어남·도착·내리기 알림만(아이폰과 같음)
+            if (Tongyeok.dolda && j.ordinal < EumJong.BUJEO0.ordinal && j !in setOf(EumJong.TONGYEOK, EumJong.GYEONGGO, EumJong.BEOSEO, EumJong.DORAOM, EumJong.TTINGTTING, EumJong.TTAENGTTAENG, EumJong.DOCHAK, EumJong.NAERIM)) return@post
             if (Sori.deutneunJung && j.ordinal < EumJong.BUJEO0.ordinal && j != EumJong.GYEONGGO && j != EumJong.BEOSEO && j != EumJong.DINGDONG && j != EumJong.TTAENG && j != EumJong.NAERIM) return@post
             val s = gotgan.getOrPut(j) { mandeulgi(jogak(j)) }
             val t = teulgi(s)

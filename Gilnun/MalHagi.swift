@@ -1962,6 +1962,13 @@ final class MalHagi: ObservableObject {
             }
         }
         guard let t = alts.first else { dap("말씀이 들리지 않았습니다.", false); return }
+        // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 말로 하기가 들은 말 가운데 통역을 마치는 말만 받고
+        //   다른 말(곳 찾기·말벗 등)은 버림 — 12-28 0시 2분~3분 「뭐래」가 곳 찾기로, 다른 말이 말벗으로 들어간 일
+        if Tongyeok.shared.dolda {
+            if alts.contains(where: { Tongyeok.kkeutMal(MalSajeon.ttuk($0)) }) { hwaginBiugi(); Tongyeok.shared.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
+            Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30))])
+            hwaginBiugi(); dap("", false); return
+        }
         if let md = malsoriDaegi {
             malsoriDaegi = nil
             if Date().timeIntervalSince(md.ttae) < 60, let h = MalHagi.hwaginDap1(t) ?? (MalSajeon.ttuk(t).hasPrefix("켜") ? .ye : nil) {

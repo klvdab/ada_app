@@ -91,6 +91,7 @@ struct GilChatgiView: View {
     @State private var jeokgi = false   // 2.516.0 (이사장님 12-24 16시 46분 「주소를 쓰는 편집창이 열려서 많이 불편」) 편집창은 「글로 적어 찾기」를 누를 때만 엶
     @State private var geuBakkPyeol = false   // 2.87.0 / 2.57.0 (261016-I41 / 261016-A45, 이사장님 승인 2026-10-16) 그 밖에 펼치기·접기 — 안드로이드처럼 글자가 바뀜
     @AccessibilityFocusState private var meoriChojeom: Bool
+    @State private var meomchumKkeutTtae = Date.distantPast   // 2.516.11 하던 일 멈추기를 누른 때
     @State private var meomchumHwaginTtae = Date.distantPast   // 2.502.0 길 안내 중 「하던 일 멈추기」는 한 번 더 눌러야 멈춤
     // 2.60.0 (261009-I14, 이사장님 승인 2026-10-09 남산) 편집창에 글자를 넣으시는 동안 화면을 굳혀 둠 —
     //   위아래 줄이 새로 생기거나 사라지지 않고, 편집창이 여정 칸으로 바뀌지 않으며, 마이크 듣기도 쉼
@@ -135,8 +136,10 @@ struct GilChatgiView: View {
                     }
                     meomchumHwaginTtae = .distantPast
                     AnnaeEngine.shared.haneunIlMeomchum()
-                    meoriChojeom = false   // 멈춘 뒤 커서를 목적지 적는 칸으로
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { meoriChojeom = true }
+                    // 2.516.11 (이사장님 12-28 0시 21분 「왜 키보드가 열려서 버튼을 다 가리는건지」) 멈춘 뒤 커서를 「글로 적어 찾기」로 옮기던 것을 뺌 —
+                    //   12-28 0시 17분 26초 멈춘 그 순간 편집창이 열림(커서가 옮겨 간 자리를 이어 누르심). 편집창도 닫고, 2초 동안은 「글로 적어 찾기」를 받지 않음
+                    mal = ""; pyeonjip = false; jeokgi = false
+                    meomchumKkeutTtae = Date()
                 }
                 .buttonStyle(KeunDanchu())
                 if boim(\.cheot, !cheotNajung && !sj.bopokJaem) {
@@ -172,6 +175,7 @@ struct GilChatgiView: View {
                     if !jeokgi {
                         // 2.516.0 (이사장님 12-24 16시 46분) 첫 화면에는 편집창을 두지 않음 — 말로 하기가 먼저, 글로 적으실 때만 이 단추로 엶
                         Button("어디로 가실까요 — 글로 적어 찾기") {
+                            if Date().timeIntervalSince(meomchumKkeutTtae) < 2 { Girok.shared.namgi("jeokgi_mageum", ["dwi": "meomchum"]); return }   // 2.516.11 멈춘 바로 뒤 이어 누른 것은 받지 않음
                             jeokgi = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { pyeonjip = true }
                         }

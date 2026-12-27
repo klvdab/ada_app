@@ -204,6 +204,11 @@ object AnnaeEngine {
 
     /** 하던 일 멈추기 — 안내, 따라 걷기, 묻던 말, 신호기 찾기, 길눈의 말을 모두 멈추고 첫 화면으로(음악·방송은 그대로) */
     fun haneunIlMeomchum() {
+        // 2.516.11 (이사장님 12-28 0시 20분 「확실한 끝내기 버튼」) 통역·외국말 소리·라디오·TV·음악 방송·걸으며 듣는 음악도 모두 끝냄(아이폰과 같음)
+        if (Tongyeok.dolda) Tongyeok.kkeut("danchu")
+        Tongyeok.oegukGeuman()
+        Bangsong.geuman(false)
+        GeoneunEumak.meomchugi()
         BeoseuTagi.kkeut()   // 2.502.0 버스 지켜보기·버스 안 안내도 멈춤
         jeomKkeut()
         JihacheolEngine.meomchugi()
@@ -222,7 +227,8 @@ object AnnaeEngine {
         MunIkkeulgi.meomchugi()    // 2.38.0 문까지 이끌기도 멈춤
         for (f in ArrayList(meomchumHooks)) try { f() } catch (e: Exception) {}
         Sori.meomchugi()
-        GilChatgiSae.kanEuro = true   // 2.44.0 아이폰과 같게 — 멈춘 뒤 커서를 「어디로 가실까요」 칸으로
+        // 2.516.11 (이사장님 12-28 0시 21분) 멈춘 뒤 커서를 편집 칸으로 옮기지 않고 편집창·자판을 닫음(아이폰과 같음)
+        GilChatgiSae.kanEuro = false; GilChatgiSae.pyeonjipDatgi = true; GilChatgiSae.meomchumKkeutTtae = System.currentTimeMillis()
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
         Girok.namgi("haneunil_meomchum")
         Sori.mal("하던 일을 멈췄습니다. 어디로 가실까요?")

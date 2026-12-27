@@ -1572,6 +1572,12 @@ object MalHagi {
         }
         val t = alts.firstOrNull()
         if (t == null) { dap("말씀이 들리지 않았습니다.", false); return }
+        // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 통역을 마치는 말만 받고 다른 말은 버림(아이폰과 같음)
+        if (Tongyeok.dolda) {
+            if (alts.any { Tongyeok.kkeutMal(MalSajeon.ttuk(it)) }) { hwaginBiugi(); Tongyeok.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
+            Girok.namgi("malhagi_tongyeok_mageum", mapOf("mal" to t.take(30)))
+            hwaginBiugi(); dap("", false); return
+        }
         // 2.505.0 (261218, 이사장님 12-18) 나만의 길 — 시작·표시·도착·이름·따라 걷기
         NaeGeurigi.malDap(alts0.firstOrNull() ?: t, hwalseong?.get(), ctx)?.let { (m, ieo) -> hwaginBiugi(); dap(m, ieo); return }
         val s = MalSajeon
