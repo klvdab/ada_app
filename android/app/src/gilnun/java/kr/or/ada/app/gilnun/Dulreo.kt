@@ -432,6 +432,8 @@ object GojangEngine {
             if (key == majimakKey && now - majimakTtae < 900000) return@gojang
             majimakKey = key
             majimakTtae = now
+            // 2.516.9 (할일장 대클 5번, 아이폰과 같음) 지도 알림이 2분 안에 고장 경계를 말했으면 되풀이하지 않음
+            if (now - JidoAllim.gogangMalT < 120000) { Girok.namgi("gojang_jadong_geureum"); return@gojang }
             Sori.mal(mal, MalGeup.JEONGBO)
             Girok.namgi("gojang_jadong")
         }

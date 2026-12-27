@@ -10,6 +10,8 @@ import Foundation
 
 final class JidoAllim {
     static let shared = JidoAllim()
+    /// 2.516.9 (할일장 대클 5번) 고장 경계를 말한 때 — 고장 자동이 2분 안에 같은 말을 되풀이하지 않게
+    static var gogangMalT = Date.distantPast
 
     private struct Dari { let ireum: String; let gil: String; let cheol: Bool; let m: Double; let mul: String; let goga: Bool; let pt: [(Double, Double)] }
     private struct Sim { let t: String; let n: String; let la: Double; let lo: Double }
@@ -289,7 +291,7 @@ final class JidoAllim {
                 let gu = ((o?["gu"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
                 let ireum = Self.gogangIreum(si, gu)
                 guard !ireum.isEmpty else { return }
-                if !self.gogang.isEmpty && ireum != self.gogang { self.mal("\(ireum)에 들어섰습니다.") }
+                if !self.gogang.isEmpty && ireum != self.gogang { self.mal("\(ireum)에 들어섰습니다."); JidoAllim.gogangMalT = Date() }   // 2.516.9 고장 자동과 겹치지 않게 때를 남김
                 self.gogang = ireum
             }
         }

@@ -121,13 +121,29 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
     static func yeokgi(_ k: [String: Any], jong: String) -> (mal: [String], apSu: Int) {
         if k["geudaero"] as? Bool == true { return (["그대로입니다."], 1) }
         var mal: [String] = []
-        for w in k["wiheom"] as? [String] ?? [] { let m = dadeum(w); if haeseolInga(m) { mal.append(m) } }
+        // 2.516.9 (할일장 대클 5번) 재민이 틀을 조금 다르게 줘도 받음 — 26일 빈 대답 25번의 까닭:
+        //   위험이 글 하나(「어두워 알 수 없음」)로, 시계 칸이 글 목록·{"12시 방향": "…"} 모음·si 없는 {"mal": "…"}으로 온 것
+        var wl: [String] = k["wiheom"] as? [String] ?? []
+        if let w = k["wiheom"] as? String, !["없음", "false", "아니오", "없습니다"].contains(w.trimmingCharacters(in: .whitespaces)) { wl = [w] }
+        for w in wl { let m = dadeum(w); if haeseolInga(m), !m.hasPrefix("어두워 알"), !m.hasPrefix("어두운 상태") { mal.append(m) } }
         if let c = k["cheot"] as? String { let m = dadeum(c); if haeseolInga(m) { mal.append(m) } }
         let apSu = mal.count
         var sg: [(Int, Int, String)] = []
-        for (i, x) in (k["sigye"] as? [[String: Any]] ?? []).enumerated() {
-            let si = (x["si"] as? Int) ?? Int((x["si"] as? Double) ?? 0)
-            var m = dadeum(x["mal"] as? String ?? "")
+        func siChatgi(_ t: String) -> Int { (t.range(of: #"^(1[0-2]|[1-9])시"#, options: .regularExpression).flatMap { Int(t[$0].dropLast()) }) ?? 0 }
+        var kanDeul: [[String: Any]] = []
+        if let a = k["sigye"] as? [Any] {
+            for x in a {
+                if let d = x as? [String: Any] { kanDeul.append(d) }
+                else if let t = x as? String { kanDeul.append(["si": siChatgi(t), "mal": t]) }
+            }
+        } else if let d = k["sigye"] as? [String: Any] {
+            for (ky, v) in d.sorted(by: { siChatgi($0.key) < siChatgi($1.key) }) { if let t = v as? String { kanDeul.append(["si": siChatgi(ky), "mal": t.hasPrefix(ky) ? t : "\(ky)에 " + t]) } }
+        }
+        for (i, x) in kanDeul.enumerated() {
+            let mw = x["mal"] as? String ?? (x.values.first { $0 is String } as? String ?? "")
+            var si = (x["si"] as? Int) ?? Int((x["si"] as? Double) ?? 0)
+            if si == 0 { si = siChatgi(mw); if si == 0 { si = 12 } }
+            var m = dadeum(mw)
             guard haeseolInga(m), (1...12).contains(si) else { continue }
             if m.range(of: #"^\d{1,2}시 방향"#, options: .regularExpression) == nil { m = "\(si)시 방향에 " + m }
             sg.append((si % 12, i, m))

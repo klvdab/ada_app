@@ -83,6 +83,12 @@ final class KeunNun {
         Girok.shared.namgi("keunnun", ["kkeugi": true])
     }
 
+    /// 2.516.9 다칠 수 있는 것을 말하는 해설인가
+    static func dachilMal(_ m: String) -> Bool {
+        ["조심", "멈추", "멈춰", "계단", "턱이", "턱 ", "다가오", "차가", "차량", "자전거", "오토바이", "킥보드", "구덩", "공사", "내리막", "낭떠러지", "장애물", "부딪", "위험"].contains { m.contains($0) }
+    }
+    /// 2.516.9 몸·폰이 도는 각도 기록(0.5초 안에 많이 돌면 사진을 보내지 않음)
+    private var dolGirok: [(Date, Double)] = []
     /// 빌드 12 모드가 바뀌면 곧 한 장(길이동모드로 들어서면 진행 방향부터)
     func modeuBakkwim() { jul.async { self.bonaenT = .distantPast; self.bonaenJimun = nil } }
 
@@ -172,6 +178,11 @@ final class KeunNun {
         } else if yc == nil && gil {
             // 빌드 12 길이동모드 — 걷는 동안은 장면이 늘 바뀌니 간격마다 한 장(제자리에 서서 그대로면 쉼)
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
+            // 2.516.9 (할일장 대클 5번) 폰이 빠르게 도는 중(0.5초에 15도 넘게)이거나 고개를 막 드시고 숙이신 뒤 1초 안이면 기다렸다 보냄 — 대답이 와도 버리게 되던 일(26일 70번)
+            let dn = MomSensor.shared.nujeokDol
+            dolGirok.append((now, dn)); dolGirok.removeAll { now.timeIntervalSince($0.0) > 1.0 }
+            if let ap = dolGirok.first(where: { now.timeIntervalSince($0.0) <= 0.6 }), abs(dn - ap.1) > 15 { sal["dolgo", default: 0] += 1; return }
+            if now.timeIntervalSince(siseonT) < 1.0 { sal["siseon_gidarim", default: 0] += 1; return }
             if bonaenJimun != nil && bakkwim <= 0.03 { sal["geudaero", default: 0] += 1; return }
         } else if yc == nil {
             if now.timeIntervalSince(bonaenT) < gan { sal["gan", default: 0] += 1; return }
@@ -385,7 +396,14 @@ final class KeunNun {
         guard kyeojim, BogiNun.shared.kyeojim else { return }
         // 2.516.5 대답이 오는 사이 고개를 옮기셨으면 지난 눈길의 해설은 읽지 않음(먼 곳 이야기를 발밑으로 알아들으실 수 있음)
         if (jong == "meolli" && siseonM <= 0) || (jong == "gakkai" && siseonM >= 0) || (siseonM != 0 && jong != "meolli" && jong != "gakkai" && jong != "jasehi") {
-            Girok.shared.namgi("keunnun_dasi", ["why": "siseon_jinam", "jong": jong]); return
+            // 2.516.9 (할일장 대클 5번, 이사장님 12-27 14시 47분 「1」) 다칠 수 있는 것이면 버리지 않고 「방금 보던 쪽에」를 붙여 읽음
+            if ok, KeunNun.dachilMal(mal) {
+                Girok.shared.namgi("keunnun_siseon_dachim", ["jong": jong])
+                mal = "방금 보던 쪽에 " + mal
+                if !nameoji.isEmpty { nameoji = "방금 보던 쪽에 " + nameoji }
+            } else {
+                Girok.shared.namgi("keunnun_dasi", ["why": "siseon_jinam", "jong": jong]); return
+            }
         }
         guard ok else {
             // 2.516.2 사진 방식도 연달아 못 하면 한 번 알림(인터넷 끊김 등)

@@ -266,6 +266,8 @@ final class GojangEngine {
                 if key == self.majimakKey && Date().timeIntervalSince(self.majimakTtae) < 900 { return }
                 self.majimakKey = key
                 self.majimakTtae = Date()
+                // 2.516.9 (할일장 대클 5번, 이사장님 12-27 14시 47분 「1」) 지도 알림이 2분 안에 고장 경계를 말했으면 되풀이하지 않음(26일 평택에서 두 번 말한 일)
+                if Date().timeIntervalSince(JidoAllim.gogangMalT) < 120 { Girok.shared.namgi("gojang_jadong_geureum", [:]); return }
                 SoriEngine.shared.mal(mal, .jeongbo)
                 Girok.shared.namgi("gojang_jadong", [:])
             }
