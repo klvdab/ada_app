@@ -106,14 +106,13 @@ enum Chatgi {
     static func bareunIreum(_ nm: String, _ la: Double, _ lo: Double) async -> Jangso? {
         let z = Array(nm.replacingOccurrences(of: " ", with: ""))
         guard z.count >= 3 else { return nil }
-        let ap = String(z.prefix(max(2, (z.count + 1) / 2)))
         var mok: [Jangso] = []
-        for q in [nm, ap] { if let r = await jangso1(q, la, lo) { mok += r } }
+        for q in Set([nm, String(z.prefix(2)), String(z.prefix(max(2, z.count / 2)))]) { if let r = await jangso1(q, la, lo) { mok += r } }
         let hubo = mok.compactMap { j -> (Jangso, Int, Double)? in
             let g = WichiEngine.geori(la, lo, j.lat, j.lon)
             guard g <= 400 else { return nil }
             let jz = Array(j.ireum.replacingOccurrences(of: " ", with: ""))
-            guard jz != z, abs(jz.count - z.count) <= 1 else { return nil }
+            guard jz != z, jz.count == z.count else { return nil }   // 글자 수가 같고 한두 글자만 바뀐 것(「약수역더시티」→「약수더시티」처럼 빠진 것은 그대로 둠)
             let d = Jeulgyeo.geori(z, jz)
             guard d >= 1, d <= max(1, z.count / 4) else { return nil }
             return (j, d, g)

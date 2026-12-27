@@ -104,18 +104,19 @@ object Chatgi {
     fun bareunIreum(nm: String, la: Double, lo: Double, kkeut: (Jangso?) -> Unit) {
         val z = nm.replace(" ", "")
         if (z.length < 3) { kkeut(null); return }
-        val ap = z.take(maxOf(2, (z.length + 1) / 2))
+        val qs = linkedSetOf(nm, z.take(2), z.take(maxOf(2, z.length / 2))).toList()
         val mok = ArrayList<Jangso>()
         fun goreugi() {
             val h = mok.mapNotNull { j ->
                 val g = Wichi.geori(la, lo, j.lat, j.lon)
                 val jz = j.ireum.replace(" ", "")
-                if (g > 400 || jz == z || kotlin.math.abs(jz.length - z.length) > 1) null
+                if (g > 400 || jz == z || jz.length != z.length) null
                 else { val d = Jeulgyeo.geori(z, jz); if (d < 1 || d > maxOf(1, z.length / 4)) null else Triple(j, d, g) }
             }
             kkeut(h.minWithOrNull(compareBy<Triple<Jangso, Int, Double>>({ it.second }, { it.third }))?.first)
         }
-        jangso1(nm, la, lo) { a -> a?.let { mok.addAll(it) }; jangso1(ap, la, lo) { b -> b?.let { mok.addAll(it) }; goreugi() } }
+        fun dara(i: Int) { if (i >= qs.size) { goreugi(); return }; jangso1(qs[i], la, lo) { a -> a?.let { mok.addAll(it) }; dara(i + 1) } }
+        dara(0)
     }
     private fun jangso1(mal: String, gLa: Double? = null, gLo: Double? = null, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")
