@@ -309,8 +309,9 @@ object Tongyeok {
                 dap("${nm}로 옮겼습니다. 이 말은 폰에 목소리가 없어 소리로 읽어 드리지 못합니다. 화면에 크게 띄웠으니 상대분께 보여 주십시오." + (if (r.bareum.isEmpty()) "" else " 읽는 소리는 ${r.bareum}입니다."), false)
                 return@geul
             }
-            dap("${nm}로는 이렇습니다.", false)
-            oegukMal(r.beon, mok, 1600) { if (r.bareum.isNotEmpty()) Sori.mal("읽는 소리는 ${r.bareum}입니다. 다시 들으시려면 다시 말해 줘라고 하십시오.") }
+            // 2.516.10 (이사장님 12-27 22시 36분) 「○○로는 이렇습니다」·「읽는 소리는」 같은 말 없이 옮긴 말만 그 나라 목소리로
+            dap("", false)
+            oegukMal(r.beon, mok, 200) {}
         }
     }
     /** 옮긴 글을 화면 가득 크게 — 상대에게 보여 주기(검은 바탕 흰 글자, 닫기 단추) */
