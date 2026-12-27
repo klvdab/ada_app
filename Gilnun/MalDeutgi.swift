@@ -900,10 +900,17 @@ final class MalDeutgi: NSObject {
             // 2.516.3 (261225, 이사장님 11시 16분 「하이 길눈을 불렀을 때 대답이 몹시 늦다」·11시 29분 「그래」)
             //   「하이기」·「하이길」 같은 부름 앞소리가 말머리에 들리고 0.5초 동안 말이 더 붙지 않으면, 받아쓰기가 말을 끝맺기(1~2초)를 기다리지 않고 바로 부름으로 받음.
             //   12-25 아침 기록: 「하이기」·「하이기이사…」로만 들려 놓친 일, 말끝을 기다리느라 늦은 일
+            // 2.516.9 (할일장 대클 4번, 이사장님 12-27 14시 43분 「1」) 받아쓰기가 말을 끝맺은 뒤(마지막 글자)에 「아이길」「하이길로」만 남아도 부름 —
+            //   25일 「하이길」 5번, 26일 「아이길」「아이길로」「아이클」「아이기」를 놓친 일. 들린 말 전체가 이 말 그대로일 때만(「아이기저귀」「아이클론 접어」는 아님)
+            if kind == nil, !jegaMalham, final {
+                let z = MalSajeon.ttuk(sae != nil ? saeModu : (ls.first ?? ""))
+                let m = u.isEmpty ? z : u
+                if m.count <= 6, MalDeutgi.haiApSori.contains(m) { kind = "hai_apsori_kkeut" }
+            }
             if kind == nil, !jegaMalham, !final {
                 let z = MalSajeon.ttuk(sae != nil ? saeModu : (ls.first ?? ""))
                 let m = u.isEmpty ? z : u
-                let apSori = ["하이기", "헤이기", "하이길", "하이기누", "하이기루", "아이기누", "아이길", "아이킬"].contains(where: { m.hasSuffix($0) }) && m.count <= 6
+                let apSori = MalDeutgi.haiApSori.contains(where: { m.hasSuffix($0) }) && m.count <= 6
                 if apSori {
                     swimSigye?.invalidate()
                     let f0 = meoriJigeum
@@ -1130,6 +1137,9 @@ final class MalDeutgi: NSObject {
     /// 「하이 길눈」 — 말 어디에 있어도 부름(전과 같음). 끝부분만 보고, 발음이 조금 달라도 알아들음
     /// 2.12.1 아이폰이 잘못 적는 말(하이론 등)도 받아들임
     /// 2.139.0 라디오 중 말머리 부름 — 하이·아이·헤이 + 첫소리 ㄱ·ㅋ·ㄴ·ㄹ 글자(3~5자), 흔한 말(아이고·아이구·아이가) 뺌
+    /// 2.516.3·2.516.9 「하이 길눈」의 앞소리로 들린 말(안드로이드 HaiGilnun 과 같음)
+    static let haiApSori: [String] = ["하이기", "헤이기", "하이길", "헤이길", "하이기누", "하이기루", "아이기누", "아이길", "아이킬", "하이킬",
+                                      "아이기", "하이길로", "아이길로", "하이클", "아이클", "하이길누", "아이길누"]
     static func radioBureum(_ u: String) -> Bool {
         let z = Array(u)
         guard z.count >= 3, z.count <= 5 else { return false }
