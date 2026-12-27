@@ -154,6 +154,17 @@ object Tongyeok {
 
     /** 외국말을 그 나라 목소리로 — 길눈 말이 끝나기를 기다린 뒤 */
     private var oegukPl: android.media.MediaPlayer? = null
+    /** 2.516.11 (이사장님 12-28 0시 20분) 하던 일 멈추기 — 나오던 외국말 소리를 곧바로 멈춤(아이폰과 같음) */
+    fun oegukGeuman() {
+        main.post {
+            ihuJul.clear()
+            try { oegukPl?.stop() } catch (e: Exception) {}
+            try { oegukPl?.release() } catch (e: Exception) {}
+            oegukPl = null
+            try { tts?.stop() } catch (e: Exception) {}
+            oegukMalJung = false
+        }
+    }
     fun oegukMal(t: String, eon: String, gidarimMs: Long, ihu: () -> Unit) {
         var n = 0
         // 2.516.10 서버 목소리는 기다리는 동안 미리 받아 둠(8초 안에 못 받으면 폰 목소리)
