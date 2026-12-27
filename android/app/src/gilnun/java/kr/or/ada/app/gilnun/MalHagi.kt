@@ -620,6 +620,8 @@ object MalHagi {
     private fun yeolgi(sori: Boolean) {
         val c = ctx ?: return
         if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) return   // 2.6.0 긴급통화 중에는 마이크를 통화에 내어 줌(아이폰과 같음)
+        // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 말로 하기 명령을 열지 않음(아이폰과 같음)
+        if (Tongyeok.dolda) { Girok.namgi("malhagi_tongyeok_mageum", mapOf("sori" to sori)); return }
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 전화 중이면 어떤 길로도 마이크를 열지 않음(이어 듣기·하이 길눈·단추 모두, 아이폰과 같음)
         if (JeonhwaGamsi.jeonhwaJung) {
             if (sangtae == MalSangtae.DEUTNEUN) chwiso()
