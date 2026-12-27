@@ -7,7 +7,7 @@
 //   - 「길이동모드」「상세모드」라고 하시면 바로 바꾸고, 바꾼 쪽으로 붙들어 둠(「자동모드」라고 하시면 다시 저절로 — 2.516.9 이사장님 12-27 「저절로모드보다는 자동모드가 낫겠다」, 옛 말도 알아들음)
 // 2.516.9 (대클, 할일장 대클 1번, 이사장님 12-27 13시 59분 「1」) 26일 차 안에서 129번 바뀌며 떠들던 것 고침:
 //   ① 차에 타면 드라이빙모드를 붙듦 — 신호·막힘으로 서도 그대로. 차가 아니고 걷는 신호가 20초 이어지거나, 차 여정이 도착이거나, 차 신호 없이 2분 멈춰 있어야 내림
-//   ② 걷기·멈춤은 새 상태가 8초(상세는 10초) 이어져야 바꿈 ③ 말은 차에 탈 때·내릴 때만, 그 밖은 같은 모드를 3분 안에 또 말하지 않고 짧은 소리만
+//   ② 걷기·멈춤은 새 상태가 8초(상세는 10초) 이어져야 바꿈 ③ 이름은 차에 탈 때·내릴 때만 말하고 걷기·멈춤 사이는 높은 띵 소리만 ④ 「무슨 모드」라고 물으시면 지금 모드를 답함
 //   - 10월 27일에 정한 「길 안내를 시작하면 카메라 눈을 끔」은 이 정의로 바뀜(늘 보는 눈일 때)
 import Foundation
 import CoreMotion
@@ -31,7 +31,6 @@ final class NunModeu {
     private var huboT: Date?
     private var georeumT: Date?          // 2.516.9 걷는 신호가 끊김 없이 시작된 때
     private var naerimT: Date?           // 2.516.9 드라이빙 중 차에서 내린 신호가 시작된 때
-    private var malhanT: [Modeu: Date] = [:]
     private var sigye: Timer?
     private var dolgo = false
     private var jeonNeolbi: Nun.Neolbi?
@@ -116,13 +115,21 @@ final class NunModeu {
         }
         KeunNun.shared.modeuBakkwim()
         if sori {
-            // ③ 차에 탈 때·내릴 때는 늘 말함, 그 밖은 같은 모드를 3분 안에 또 말하지 않고 짧은 소리만
-            let cha = m == .deuraibing || jeonModeu == .deuraibing
-            if cha || malhanT[m].map({ Date().timeIntervalSince($0) >= 180 }) ?? true {
-                malhanT[m] = Date(); SoriEngine.shared.kkokMal(m.ireum + ".", .jeongbo)
-            } else { SoriEngine.shared.sori(.jeomOk) }
+            // ③ 이름은 차에 탈 때·내릴 때만 말함, 걷기·멈춤 사이는 늘 높은 띵 소리만(이사장님 12-27 14시 7분 「1」) — 궁금하시면 「무슨 모드」
+            if m == .deuraibing || jeonModeu == .deuraibing { SoriEngine.shared.kkokMal(m.ireum + ".", .jeongbo) }
+            else { SoriEngine.shared.sori(.jeomOk) }
         }
         Girok.shared.namgi("nun_modeu", ["modeu": m.rawValue, "butdeum": butdeum, "georeum": georeum, "annae": AnnaeEngine.shared.namEunGeori != nil, "jeon": jeonModeu.rawValue, "chaAn": chaAn])
+    }
+
+    /// 2.516.9 「무슨 모드」「지금 모드」「어떤 모드」 — 물음인가(눈을 새로 뜨지 않음)
+    static func mureum(_ z: String) -> Bool {
+        z.count <= 12 && (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드") || z.contains("모드뭐") || z.contains("몇모드"))
+    }
+    /// 지금 모드를 답함
+    func dapHagi() {
+        if !dolgo { SoriEngine.shared.kkokMal("카메라 눈이 감겨 있어 지금은 모드가 없습니다. 눈 떠 줘라고 하시면 자동모드로 봅니다."); return }
+        SoriEngine.shared.kkokMal("지금 " + modeu.ireum + "입니다. " + (butdeum ? "말로 정하신 모드입니다. 자동모드라고 하시면 저절로 바꿉니다." : "자동모드라 걷기, 차, 멈춤에 따라 저절로 바뀝니다."))
     }
 
     /// 말로 바꾸기 — 「보행모드」「드라이빙모드」「상세모드」「자동모드」. 알아들었으면 true

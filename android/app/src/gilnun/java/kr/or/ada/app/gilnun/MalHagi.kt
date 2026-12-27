@@ -2191,6 +2191,7 @@ object MalHagi {
         if (Tongyeok.malBatgi(z, t, BogiNun.majimak.ifEmpty { GeulIlgi.majimak }, dap)) return
         // 2.516.4 과제 27 큰 눈 — 「자세히 봐 줘」, 「보행모드」·「드라이빙모드」·「상세모드」·「저절로 모드」(아이폰과 같음)
         if (KeunNun.kyeojim && z.length <= 12 && (z.contains("자세히봐") || z.contains("자세히말해") || z.contains("자세히알려") || z.contains("자세히설명"))) { KeunNun.jasehi(); dap("자세히 봅니다.", false); return }
+        if (!KeunNun.kyeojim && (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드")) && z.length <= 12) { Sori.mal("카메라 눈이 감겨 있어 지금은 모드가 없습니다. 눈 떠 줘라고 하시면 자동모드로 봅니다."); dap("", false); return }   // 2.516.9
         if (KeunNun.kyeojim && KeunNun.modeuMal(z)) { dap("", false); return }
         // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘
         if (bisangMal(z)) {

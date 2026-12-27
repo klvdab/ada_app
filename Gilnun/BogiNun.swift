@@ -483,6 +483,7 @@ final class BogiNun: ObservableObject {
         #if META_ANGYEONG
         if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
         #endif
+        if NunModeu.mureum(z) { NunModeu.shared.dapHagi(); dap("", false); return true }   // 2.516.9 「무슨 모드」 — 눈을 새로 뜨지 않음
         if NunModeu.shared.malBatgi(z) {   // 빌드 12 「길이동모드」「상세모드」「자동모드」
             dap("", false)
             if !kyeojim { chaek = false; gwansim = .modu; kyeogi() }

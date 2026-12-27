@@ -29,7 +29,6 @@ object KeunNun : KameraNunBupum {
     private var naerimT = 0L
     private var georeumT = 0L
     private var salpinT = 0L
-    private val malhanT = HashMap<Modeu, Long>()
 
     @Volatile private var boneneunJung = false
     @Volatile private var bonaenT = 0L
@@ -67,6 +66,11 @@ object KeunNun : KameraNunBupum {
 
     /** 「보행모드」「드라이빙모드」「상세모드」「자동모드」(옛 말 「저절로모드」도 알아들음) */
     fun modeuMal(z: String): Boolean {
+        // 2.516.9 「무슨 모드」「지금 모드」「어떤 모드」 — 지금 모드를 답함
+        if (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드") || z.contains("모드뭐") || z.contains("몇모드")) {
+            Sori.mal("지금 " + modeu.ireum + "입니다. " + (if (butdeum) "말로 정하신 모드입니다. 자동모드라고 하시면 저절로 바꿉니다." else "자동모드라 걷기, 차, 멈춤에 따라 저절로 바뀝니다."))
+            return true
+        }
         val m = when {
             z.contains("드라이빙모드") && !z.contains("꺼") && !z.contains("끝") -> Modeu.DEURAIBING
             z.contains("보행모드") || z.contains("걷기모드") || z.contains("길이동모드") -> Modeu.BOHAENG
@@ -117,10 +121,9 @@ object KeunNun : KameraNunBupum {
         if (m == modeu) return
         val jeon = modeu
         modeu = m
-        // ③ 차에 탈 때·내릴 때는 늘 말함, 그 밖은 같은 모드를 3분 안에 또 말하지 않고 짧은 소리만
-        val now = System.currentTimeMillis()
+        // ③ 이름은 차에 탈 때·내릴 때만 말함, 걷기·멈춤 사이는 늘 높은 띵 소리만(이사장님 12-27 14시 7분 「1」) — 궁금하시면 「무슨 모드」
         val cha = m == Modeu.DEURAIBING || jeon == Modeu.DEURAIBING
-        if (cha || now - (malhanT[m] ?: 0L) >= 180000) { malhanT[m] = now; Sori.mal(m.ireum + ".", MalGeup.JEONGBO) } else Eum.naegi(EumJong.JEOMOK)
+        if (cha) Sori.mal(m.ireum + ".", MalGeup.JEONGBO) else Eum.naegi(EumJong.JEOMOK)
         Girok.namgi("nun_modeu", mapOf("modeu" to m.name.lowercase(), "jeon" to jeon.name.lowercase()))
     }
 
