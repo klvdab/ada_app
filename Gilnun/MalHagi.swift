@@ -498,6 +498,30 @@ final class MalHagi: ObservableObject {
         return gureum(z, "^(?:지금여기는|지금여기가|여기는|여기가)(?:\(hoseonPat))?(.+?)" + kkeut)
     }
 
+    /// 2.516.9 (할일장 대클 7번) 「여기는 고속버스 터미널 역이야 약수역까지 가자」 → ("고속터미널", "약수역까지가자") — 지금 역 말과 가실 곳 말이 한 말에
+    static func yeogiGaja(_ z: String, _ won: String = "") -> (String, String)? {
+        guard z.contains("역"), let r = z.range(of: #"^(?:지금여기는|지금여기가|여기는|여기가|여긴|지금역은|지금은|이번역은)(.+?)역(?:이야|야|이고|인데|이라고|이니까|이거든|입니다|이에요|예요)"#, options: .regularExpression) else { return nil }
+        let ap = String(z[r]); var dwi = String(z[r.upperBound...])
+        // 원래 말(띄어쓰기 있는)에서 같은 자리부터 뒤를 잘라 냄 — 곳 찾기가 띄어쓰기를 쓰므로
+        if !won.isEmpty {
+            var n = ap.count, k = won.startIndex
+            while n > 0, k < won.endIndex { if !" \t\n.,!?~·'\"".contains(won[k]) { n -= 1 }; k = won.index(after: k) }
+            let d2 = won[k...].trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
+            if !d2.isEmpty { dwi = d2 }
+        }
+        let dz = MalSajeon.ttuk(dwi)
+        guard dz.count >= 3, ["가자", "가줘", "갈래", "갈게", "가려", "가야", "가고싶", "까지", "으로", "로가"].contains(where: { dz.contains($0) }) else { return nil }
+        guard let yeok = gureum(ap, #"^(?:지금여기는|지금여기가|여기는|여기가|여긴|지금역은|지금은|이번역은)(?:\#(hoseonPat))?(.+?)역"#) else { return nil }
+        return (yeokByeolching(yeok), dwi)
+    }
+    /// 2.516.9 사람들이 부르는 역 이름 → 노선도 이름(「고속버스 터미널」→「고속터미널」)
+    static func yeokByeolching(_ y0: String) -> String {
+        let y = y0.replacingOccurrences(of: " ", with: "")
+        let m = ["고속버스터미널": "고속터미널", "강남고속터미널": "고속터미널", "강남고속버스터미널": "고속터미널", "서울고속버스터미널": "고속터미널", "센트럴시티": "고속터미널",
+                 "동서울터미널": "강변", "동서울": "강변", "서울역사": "서울", "남부버스터미널": "남부터미널", "김포공항역": "김포공항", "인천공항": "인천공항1터미널"]
+        return m[y] ?? y
+    }
+
     /// 타신 역을 여쭌 뒤의 대답 — 「약수역」「약수」「6호선 약수역이요」
     static func yeokMalBon(_ z: String) -> String? {
         if ["아니", "아니요", "아니오", "아냐", "몰라", "모르겠어", "모르겠다", "모르겠습니다", "그만", "취소", "멈춰", "됐어"].contains(where: { z.hasPrefix($0) }) { return nil }
@@ -2283,6 +2307,22 @@ final class MalHagi: ObservableObject {
         }
         // 「여기는 ○○이야」처럼 역 없이 하시는 말은 지하철을 타고 가시거나 타신 역을 여쭌 때만 받음
         let jihaAn = mureum == .tanYeok || (y?.danggye == .taneunJung && YeojeongEngine.shared.talgeot == .jihacheol)
+        // 2.516.9 (할일장 대클 7번) 「여기는 고속버스 터미널 역이야 약수역까지 가자」 — 지금 역과 가실 곳을 한 말에(26일 20시 8분 못 알아들은 일)
+        if let yg = MalHagi.yeogiGaja(z, t) {
+            hwaginBiugi()
+            if let h = MalHagi.hoseonMal(z) { JihacheolEngine.shared.hoseonHint = h }
+            Girok.shared.namgi("yeogi_gaja", ["yeok": yg.0])
+            AnnaeEngine.shared.jariBarojapgi(yg.0, hoseon: MalHagi.hoseonMal(z)) { m, _ in if !m.isEmpty { SoriEngine.shared.kkokMal(m) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.cheoriSok([yg.1], dap) }
+            return
+        }
+        // 2.516.9 (할일장 대클 7번) 지하철 안에서 「실시간」「왜 안내 안 해」「어디쯤이야」 — 지금 형편으로(26일 말벗으로 넘기던 일)
+        if JihacheolEngine.shared.dolgo, z.count <= 20,
+           ["실시간", "왜안내", "안내안해", "안내를안", "안내안하", "어디쯤", "몇정거장", "몇정거장남", "얼마나남", "언제내려", "어디서내려", "어디에서내려"].contains(where: { z.contains($0) }) {
+            hwaginBiugi(); Girok.shared.namgi("jiha_hyeonhwang_mal", [:])
+            let mk = YeojeongEngine.shared.jigeum?.mokjeok.ireum ?? ""
+            dap((mk.isEmpty ? "" : "지금 \(mk)\(MalHagi.ro(mk)) 지하철로 가는 중입니다. ") + JihacheolEngine.shared.hyeonhwang(), false); return
+        }
         if let yeok = MalHagi.yeogiMal(z, jihaAn: jihaAn) {
             hwaginBiugi()
             let hoMal = MalHagi.hoseonMal(z)
@@ -4745,6 +4785,14 @@ final class MalHagi: ObservableObject {
     }
 
     private func gagi(_ j: Jangso, _ tg0: Talgeot?, _ dap: @escaping (String, Bool) -> Void, apMal: String = "") {
+        // 2.516.9 (할일장 대클 7번, 이사장님 12-27 18시 2분 「1」) 지하철을 타고 가시는 중에 목적지를 바꾸시면 — 지하철 상태를 이어 가며 새 목적지로
+        if (tg0 == nil || tg0 == .jihacheol), let y = YeojeongEngine.shared.jigeum, y.danggye == .taneunJung, y.talgeot == .jihacheol, JihacheolEngine.shared.dolgo {
+            mok = j; mokTtae = Date(); hwaginBiugi()
+            Jeulgyeo.shared.sseum(j)
+            dap(apMal + "지금 타신 열차에서 \(j.ireum)까지 길을 다시 찾습니다.", false)
+            JihacheolEngine.shared.mokjeokBakkugi(j) { m in if !m.isEmpty { SoriEngine.shared.kkokMal(m) } }
+            return
+        }
         mok = j
         mokTtae = Date()
         Jeulgyeo.shared.sseum(j)

@@ -21,7 +21,7 @@ class M:
         return None
     def neom(s,n,jin,now):
         c=CHO[n]
-        if jin<c*(.5 if n==0 else .75):return False
+        if jin<c*((.75 if c>=160 else .5) if n==0 else .75):return False   # 2.516.9 첫 역이 먼 구간이면 0.75
         if s.j and now-s.j[2]<=30 and ge(s.j[0],s.j[1],*J[n])>600 and jin<c*1.8:return False
         return True
 def T(x): h,m,s=map(int,x.split(':'));return h*3600+m*60+s

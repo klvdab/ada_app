@@ -435,6 +435,33 @@ object MalHagi {
     fun tanYeokMal(z: String): String? = gureum(z, TAN_YEOK_RE)
 
     /** 「여기는 삼각지역이야」「지금 약수역」「여기 6호선 용산역이라고」 → "삼각지". 역이나 호선이 없으면 「여기는/여기가」로 시작할 때만 */
+    /** 2.516.9 (할일장 대클 7번, 아이폰과 같음) 「여기는 고속버스 터미널 역이야 약수역까지 가자」 → ("고속터미널", "약수역까지 가자") */
+    fun yeogiGaja(z: String, won: String = ""): Pair<String, String>? {
+        if (!z.contains("역")) return null
+        val m = YEOGI_GAJA_RE.find(z) ?: return null
+        val ap = m.value
+        var dwi = z.substring(m.range.last + 1)
+        if (won.isNotEmpty()) {
+            var n = ap.length; var k = 0
+            while (n > 0 && k < won.length) { if (!TTUK_BBAEGI.contains(won[k])) n--; k++ }
+            val d2 = won.substring(k).trim(' ', ',', '.')
+            if (d2.isNotEmpty()) dwi = d2
+        }
+        val dz = MalSajeon.ttuk(dwi)
+        if (dz.length < 3 || listOf("가자", "가줘", "갈래", "갈게", "가려", "가야", "가고싶", "까지", "으로", "로가").none { dz.contains(it) }) return null
+        val yeok = YEOGI_GAJA_YEOK_RE.find(ap)?.groupValues?.get(1) ?: return null
+        return Pair(yeokByeolching(yeok), dwi)
+    }
+    private const val TTUK_BBAEGI = " \t\n.,!?~·'\""
+    private val YEOGI_GAJA_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여긴|지금역은|지금은|이번역은)(.+?)역(?:이야|야|이고|인데|이라고|이니까|이거든|입니다|이에요|예요)")
+    private val YEOGI_GAJA_YEOK_RE = Regex("^(?:지금여기는|지금여기가|여기는|여기가|여긴|지금역은|지금은|이번역은)(?:$HOSEON_PAT)?(.+?)역")
+    /** 2.516.9 사람들이 부르는 역 이름 → 노선도 이름(아이폰과 같음) */
+    fun yeokByeolching(y0: String): String {
+        val y = y0.replace(" ", "")
+        return mapOf("고속버스터미널" to "고속터미널", "강남고속터미널" to "고속터미널", "강남고속버스터미널" to "고속터미널", "서울고속버스터미널" to "고속터미널", "센트럴시티" to "고속터미널",
+            "동서울터미널" to "강변", "동서울" to "강변", "서울역사" to "서울", "남부버스터미널" to "남부터미널", "김포공항역" to "김포공항", "인천공항" to "인천공항1터미널")[y] ?: y
+    }
+
     fun yeogiMal(z: String, jihaAn: Boolean = false): String? {
         if (z.contains("역") || hoseonMal(z) != null) {
             gureum(z, YEOGI_YEOK_RE)?.let { return it }
@@ -1834,6 +1861,24 @@ object MalHagi {
         }
         // 「여기는 ○○이야」처럼 역 없이 하시는 말은 지하철을 타고 가시거나 타신 역을 여쭌 때만 받음(아이폰과 같음)
         val jihaAn = tanYeokMutneunJung || (yj0?.danggye == Danggye.TANEUN_JUNG && YeojeongEngine.talgeot == Talgeot.JIHACHEOL)
+        // 2.516.9 (할일장 대클 7번, 아이폰과 같음) 「여기는 고속버스 터미널 역이야 약수역까지 가자」 — 지금 역과 가실 곳을 한 말에
+        val yg = yeogiGaja(z, t)
+        if (yg != null) {
+            hwaginBiugi()
+            val hm = hoseonMal(z)
+            hm?.let { JihacheolEngine.hoseonHint = it }
+            Girok.namgi("yeogi_gaja", mapOf("yeok" to yg.first))
+            AnnaeEngine.jariBarojapgi(yg.first, hm) { m, _ -> if (m.isNotEmpty()) Sori.mal(m) }
+            main.postDelayed({ cheoriSok(listOf(yg.second), dap) }, 400)
+            return
+        }
+        // 2.516.9 (할일장 대클 7번) 지하철 안에서 「실시간」「왜 안내 안 해」「어디쯤이야」 — 지금 형편으로
+        if (JihacheolEngine.dolgo && z.length <= 20 &&
+            listOf("실시간", "왜안내", "안내안해", "안내를안", "안내안하", "어디쯤", "몇정거장", "얼마나남", "언제내려", "어디서내려", "어디에서내려").any { z.contains(it) }) {
+            hwaginBiugi(); Girok.namgi("jiha_hyeonhwang_mal", emptyMap())
+            val mk = YeojeongEngine.jigeum?.mokjeok?.ireum ?: ""
+            dap((if (mk.isEmpty()) "" else "지금 $mk${roTo(mk)} 지하철로 가는 중입니다. ") + JihacheolEngine.hyeonhwang(), false); return
+        }
         val yeogi0 = yeogiMal(z, jihaAn)
         if (yeogi0 != null) {
             hwaginBiugi()

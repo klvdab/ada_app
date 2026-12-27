@@ -378,6 +378,15 @@ object YeojeongEngine {
     }
 
     /** 지하철 길 담기(없애려면 null) */
+    /** 2.516.9 (할일장 대클 7번, 아이폰과 같음) 열차 안에서 목적지만 바꿈 — 단계·탈것·속도 짐작은 그대로 */
+    fun mokjeokMan(m: Mokjeok) {
+        val y = jigeum ?: run { jeonghagi(m); return }
+        Jeulgyeo.gatdeonGot(Jangso(m.ireum, m.juso, m.lat, m.lon))
+        jigeum = y.copy(mokjeok = m, gaengsin = System.currentTimeMillis())
+        jeojang()
+        Girok.namgi("yeojeong_mok_bakkum", mapOf("mok" to m.ireum, "danggye" to y.danggye.name))
+    }
+
     fun jihaNoki(g: JihaGil?) {
         val y = jigeum ?: return
         jigeum = y.copy(jiha = g, gaengsin = System.currentTimeMillis())

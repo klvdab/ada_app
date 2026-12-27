@@ -324,6 +324,17 @@ final class YeojeongEngine: ObservableObject {
     }
 
     /// 지하철 길 담기(없애려면 nil)
+    /// 2.516.9 (할일장 대클 7번) 열차 안에서 목적지만 바꿈 — 단계·탈것·속도 짐작은 그대로(jeonghagi는 걷기부터 새로 시작해 지하철 상태를 지움)
+    func mokjeokMan(_ m: Mokjeok) {
+        guard var y = jigeum else { jeonghagi(m); return }
+        Jeulgyeo.shared.gatdeonGot(Jangso(ireum: m.ireum, juso: m.juso, lat: m.lat, lon: m.lon))
+        y.mokjeok = m
+        y.gaengsin = Date()
+        jigeum = y
+        jeojang()
+        Girok.shared.namgi("yeojeong_mok_bakkum", ["mok": m.ireum, "danggye": "\(y.danggye)"])
+    }
+
     func jihaNoki(_ g: JihaGil?) {
         guard var y = jigeum else { return }
         y.jiha = g

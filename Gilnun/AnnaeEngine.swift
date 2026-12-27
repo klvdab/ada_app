@@ -614,7 +614,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 「여기는 ○○역이야」 — 지하철 안이면 그 역으로 맞추고, 아니면 그 역 자리를 지금 자리로
     func jariBarojapgi(_ ireum0: String, hoseon: String? = nil, _ dap: @escaping (String, Bool) -> Void) {
-        let ireum = ireum0.replacingOccurrences(of: " ", with: "")
+        let ireum = MalHagi.yeokByeolching(ireum0)   // 2.516.9 「고속버스 터미널」→「고속터미널」
         if let m = JihacheolEngine.shared.yeokMatchugi(ireum) {
             dap("알겠습니다. " + m, false)
             return

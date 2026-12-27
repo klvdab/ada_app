@@ -350,6 +350,15 @@ object YeojeongMal {
 
     /** 탈것에 맞춰 안내 시작 — 대답을 먼저 하고 안내 엔진을 움직임(말 차례가 맞게). tg0 이 없으면 말 속에서 찾은 것이나 기억한 것 */
     fun gagi(j: Jangso, tg0: Talgeot?, dap: (String, Boolean) -> Unit, apMal: String = "") {
+        // 2.516.9 (할일장 대클 7번, 아이폰과 같음) 지하철을 타고 가시는 중에 목적지를 바꾸시면 — 지하철 상태를 이어 가며 새 목적지로
+        val yj0 = YeojeongEngine.jigeum
+        if ((tg0 == null || tg0 == Talgeot.JIHACHEOL) && yj0 != null && yj0.danggye == Danggye.TANEUN_JUNG && YeojeongEngine.talgeot == Talgeot.JIHACHEOL && JihacheolEngine.dolgo) {
+            mok = j; mokTtae = System.currentTimeMillis()
+            Jeulgyeo.sseum(j)
+            dap(apMal + "지금 타신 열차에서 ${j.ireum}까지 길을 다시 찾습니다.", false)
+            JihacheolEngine.mokjeokBakkugi(j) { m -> if (m.isNotEmpty()) Sori.mal(m) }
+            return
+        }
         mok = j
         mokTtae = System.currentTimeMillis()
         Jeulgyeo.sseum(j)
