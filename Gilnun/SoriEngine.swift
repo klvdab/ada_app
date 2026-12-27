@@ -32,6 +32,8 @@ enum SoriJong: Equatable {
     case josaKkeut     // 다 찾음 — 오르는 세 음
     // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 오르는 두 음을 두 번(지하철·버스·기차)
     case naerimAllam
+    // 2.516.11 (이사장님 12-28 0시 15분·16분 「1음자리로해」) 통역 — 한 마디를 알아듣고 보낼 때 한 번, 다른 소리와 다른 한 음
+    case tongyeok
 }
 
 final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
@@ -827,10 +829,13 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             data = SoriEngine.wav([(gyeong[max(0, min(7, d))], 0.12)]); gil = 0.15
         case .josaKkeut: data = SoriEngine.wav([(1046.5, 0.1), (0, 0.03), (1318.5, 0.1), (0, 0.03), (1568.0, 0.25)]); gil = 0.55
         case .naerimAllam: data = SoriEngine.wav([(880, 0.15), (0, 0.05), (1175, 0.15), (0, 0.12), (880, 0.15), (0, 0.05), (1175, 0.25)]); gil = 1.0
+        case .tongyeok: data = SoriEngine.wav([(466, 0.25)]); gil = 0.3   // 2.516.11 통역 한 음(라♯/시♭) — 길눈에 없는 높이
         }
         DispatchQueue.main.async {
             // 명령을 듣는 동안에는 걷는 안내의 작은 소리를 내지 않음(마이크를 지킴) — 경고와 말로 하기 소리는 냄
             var buj = false; if case .bujeo = j { buj = true }
+            // 2.516.11 (이사장님 12-28 0시 15분) 통역 중에는 통역 소리와 위험·벗어남·도착·내리기 알림만 — 띵·딩동·확신음 같은 다른 소리는 내지 않음
+            if Tongyeok.shared.dolda && !buj && ![SoriJong.tongyeok, .gyeonggo, .beoseo, .doraom, .ttingTting, .ttaengTtaeng, .dochak, .naerimAllam].contains(j) { return }
             if self.myeongryeongDeutneunJung && !buj && j != .gyeonggo && j != .deutgi && j != .ttaeng && j != .dingdong && j != .naerimAllam { return }
             // 2.12.0 짧은 확신음은 하이 길눈 듣기를 닫지 않고, 듣는 중이면 소리 자리도 건드리지 않음
             var jjalbeun = (j == .jeomOk || j == .bikyeo || j == .hwaksin || j == .ttingTting || j == .ttaengTtaeng)

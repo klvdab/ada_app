@@ -398,7 +398,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         majimakMalT = Date()
         guard let wav = Self.wav16k(a, r) else { return }
         bonaeneunJung = true
-        SoriEngine.shared.sori(.deutgi)
+        SoriEngine.shared.sori(.tongyeok)   // 2.516.11 통역에만 쓰는 한 음
         sori(wav, mok: "ko", eon: sangdae) { [weak self] g, why in
             guard let self else { return }
             self.bonaeneunJung = false

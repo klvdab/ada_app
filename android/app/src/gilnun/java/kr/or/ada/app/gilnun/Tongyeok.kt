@@ -414,7 +414,7 @@ object Tongyeok {
     private fun hanmadi(pcm: ByteArray) {
         majimakMalT = System.currentTimeMillis()
         bonaeneunJung = true
-        Eum.naegi(EumJong.HWAKSIN)
+        Eum.naegi(EumJong.TONGYEOK)   // 2.516.11 통역에만 쓰는 한 음
         bonae(mapOf("dev" to Seoljeong.dev, "a" to "sori", "mok" to "ko", "eon" to sangdae), wav(pcm)) { g, why ->
             bonaeneunJung = false
             if (!dolda) return@bonae
