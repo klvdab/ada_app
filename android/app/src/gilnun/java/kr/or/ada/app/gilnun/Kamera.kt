@@ -362,6 +362,7 @@ object Kamera {
             hwamyeonKeojiAnke(true)
             gwanchal()
             Girok.namgi("kamera_kyeom", mapOf("bupum" to b.ireum, "bogi" to (bogi != null)))
+            hwagakGirok(a)   // 2.516.12 할일장 43
             dwe(true)
         }, ContextCompat.getMainExecutor(a))
     }
@@ -537,6 +538,34 @@ object Kamera {
     }
 
     // MARK: 시야
+
+    /** 2.516.12 할일장 43(이사장님 12-28 11시 12분, 아이폰과 같음) — 기종별 화각 표를 쌓으려고 앱이 켜진 뒤 한 번만 뒤 카메라 화각을 남김(개인정보 없음) */
+    @Volatile private var hwagakNamgim = false
+    private fun hwagakGirok(c: Context) {
+        if (hwagakNamgim) return
+        hwagakNamgim = true
+        try {
+            val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            for (id in cm.cameraIdList) {
+                val ch = cm.getCameraCharacteristics(id)
+                if (ch.get(CameraCharacteristics.LENS_FACING) != CameraCharacteristics.LENS_FACING_BACK) continue
+                val fl = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: continue
+                val sz = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: continue
+                if (fl <= 0f) continue
+                val gin = 2 * atan(sz.width / (2.0 * fl)) * 180 / PI
+                val jjalb = 2 * atan(sz.height / (2.0 * fl)) * 180 / PI
+                val r = { x: Double -> Math.round(x * 10) / 10.0 }
+                val ip = { d: Double, g: Double -> r(2 * d * Math.tan(g * PI / 360)) }
+                val mf = ch.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f   // 디옵터(1/미터)
+                Girok.namgi("kamera_hwagak", mapOf("gijong" to (Build.MANUFACTURER + " " + Build.MODEL), "kamera_id" to id,
+                    "chojeom_mm" to r(fl.toDouble()), "senseo_mm" to "${r(sz.width.toDouble())}x${r(sz.height.toDouble())}",
+                    "gin_do" to r(gin), "jjalbeun_do" to r(jjalb),
+                    "cm30" to "${ip(30.0, gin)}x${ip(30.0, jjalb)}", "cm40" to "${ip(40.0, gin)}x${ip(40.0, jjalb)}",
+                    "chojeom_choeso_cm" to (if (mf > 0f) r(100.0 / mf) else 0.0)))
+                break
+            }
+        } catch (e: Exception) {}
+    }
 
     /** 뒤 카메라의 가로(누운 쪽, 센서 긴 쪽) 시야 도 — 폰을 세우면 세로 시야. 모르면 63 */
     fun garoSijya(c: Context): Double {
