@@ -24,13 +24,21 @@ final class KeoseoIlgi: ObservableObject {
     private var julT = Date.distantPast
     private var majimakJul = ""
     private var majimakJulT = Date.distantPast
+    private var majimakJulXY = CGPoint(x: -1, y: -1)   // 2.516.16 마지막으로 읽은 자리
+    /// 2.516.16 두 글의 두 글자 묶음이 얼마나 겹치나(0~1) — 카메라로 읽은 같은 줄이 조금씩 달라도 같은 줄로 봄
+    static func bisut(_ a: String, _ b: String) -> Double {
+        func mukeum(_ s: String) -> Set<String> { let c = Array(s.replacingOccurrences(of: " ", with: "")); return c.count < 2 ? Set(c.map { String($0) }) : Set((0..<(c.count - 1)).map { String(c[$0]) + String(c[$0 + 1]) }) }
+        let x = mukeum(a), y = mukeum(b)
+        guard !x.isEmpty, !y.isEmpty else { return 0 }
+        return Double(x.intersection(y).count) / Double(min(x.count, y.count))
+    }
     private var chatgiAllimT = Date.distantPast
     private var sijakT = Date()
 
     /// 커서 따라 읽는 동안에는 다른 눈의 말이 끼어들지 않게(위험 경고는 그대로)
     var jongyong: Bool { kyeojim }
 
-    static let oyeon = ["고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘"]
+    static let oyeon = ["고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘", "콘서", "컨서"]
     static func mal(_ z: String) -> Bool {
         guard z.count <= 16 else { return false }
         if z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽") { return true }
@@ -131,7 +139,12 @@ final class KeoseoIlgi: ObservableObject {
         let gateun = t == majimakJul
         if gateun && now.timeIntervalSince(majimakJulT) < 15 { return }
         if gateun && choT < majimakJulT { return }   // 커서가 그대로면 같은 줄을 되풀이하지 않음
-        majimakJul = t; majimakJulT = now
+        // 2.516.16 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」) 23시 12분 같은 자리 줄을 13초에 10번 넘게 되읽은 일 —
+        //   깜박이는 커서 자리에서 10초 안에 글이 거의 같거나(80퍼센트 넘게) 2자 아래로 짧게 읽힌 것은 다시 읽지 않음
+        let gateunJari = abs(c.x - majimakJulXY.x) < 0.02 && abs(c.y - majimakJulXY.y) < 0.02
+        if gateunJari && now.timeIntervalSince(majimakJulT) < 10 && (t.count < 3 || KeoseoIlgi.bisut(t, majimakJul) >= 0.8) { return }
+        if t.count < 3 && !majimakJul.isEmpty && now.timeIntervalSince(majimakJulT) < 10 { return }
+        majimakJul = t; majimakJulT = now; majimakJulXY = c
         Girok.shared.namgi("keoseo_jul", ["geulja": t.count, "x": Int(c.x * 100), "y": Int(c.y * 100)])
         DispatchQueue.main.async {
             guard self.kyeojim else { return }

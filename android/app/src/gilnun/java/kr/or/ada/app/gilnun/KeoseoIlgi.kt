@@ -25,13 +25,21 @@ object KeoseoIlgi {
     private var ilgunT = 0L
     private var majimakJul = ""
     private var majimakJulT = 0L
+    private var majimakJulX = -1.0; private var majimakJulY = -1.0   // 2.516.16 마지막으로 읽은 자리
+    /** 2.516.16 두 글의 두 글자 묶음이 얼마나 겹치나(0~1, 아이폰과 같음) */
+    fun bisut(a: String, b: String): Double {
+        fun mukeum(s: String): Set<String> { val c = s.replace(" ", ""); return if (c.length < 2) c.map { it.toString() }.toSet() else (0 until c.length - 1).map { c.substring(it, it + 2) }.toSet() }
+        val x = mukeum(a); val y = mukeum(b)
+        if (x.isEmpty() || y.isEmpty()) return 0.0
+        return x.intersect(y).size.toDouble() / minOf(x.size, y.size)
+    }
     private var chatgiAllimT = 0L
     private var sijakT = 0L
 
     /** 커서 따라 읽는 동안에는 다른 눈의 말이 끼어들지 않게 */
     val jongyong: Boolean get() = kyeojim
 
-    private val OYEON = listOf("고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘")
+    private val OYEON = listOf("고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘", "콘서", "컨서")
     fun mal(z: String): Boolean {
         if (z.length > 16) return false
         if (z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽")) return true
@@ -124,7 +132,11 @@ object KeoseoIlgi {
         val gateun = t == majimakJul
         if (gateun && now - majimakJulT < 15000) return
         if (gateun && choT < majimakJulT) return
-        majimakJul = t; majimakJulT = now
+        // 2.516.16 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」, 아이폰과 같음) 깜박이는 커서 자리에서 10초 안에 거의 같은 글·2자 아래 짧은 글은 다시 읽지 않음
+        val gateunJari = kotlin.math.abs(cx - majimakJulX) < 0.02 && kotlin.math.abs(cy - majimakJulY) < 0.02
+        if (gateunJari && now - majimakJulT < 10000 && (t.length < 3 || bisut(t, majimakJul) >= 0.8)) return
+        if (t.length < 3 && majimakJul.isNotEmpty() && now - majimakJulT < 10000) return
+        majimakJul = t; majimakJulT = now; majimakJulX = cx; majimakJulY = cy
         majimak = t
         Girok.namgi("keoseo_jul", mapOf("geulja" to t.length, "x" to (cx * 100).toInt(), "y" to (cy * 100).toInt()))
         BogiNun.bangeum(t)
