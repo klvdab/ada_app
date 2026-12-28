@@ -70,6 +70,7 @@ final class TabGil: ObservableObject {
     func goreum(_ v: Int) {
         let gateun = v == tab
         if !gateun { tab = v }
+        if v != 1 { NunGwanri.gamgi("tab") }   // 2.516.14 할일장 50 둘러보기를 떠나시면 감음(걷는 중이면 그대로)
         beon += 1
         let b = beon
         Girok.shared.namgi("tab_goreum", ["tab": v, "gateun": gateun, "vo": UIAccessibility.isVoiceOverRunning])

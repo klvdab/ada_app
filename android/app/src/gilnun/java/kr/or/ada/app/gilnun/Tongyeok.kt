@@ -382,6 +382,7 @@ object Tongyeok {
         if (ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { dap("마이크를 쓸 수 없습니다. 설정 탭의 마이크 허락을 눌러 길눈의 마이크를 켜 주십시오.", false); return }
         if (mok.isNotEmpty()) sangdae = mok
         if (dolda) { dap("통역 중입니다." + if (sangdae.isEmpty()) "" else " 상대는 ${ireum(sangdae)}입니다.", false); return }
+        NunGwanri.gamgi("tongyeok", georeumDo = true)   // 2.516.14 할일장 50
         dolda = true
         majimakMalT = System.currentTimeMillis()
         Girok.namgi("tongyeok_sijak", mapOf("mok" to sangdae))

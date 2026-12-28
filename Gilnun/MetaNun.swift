@@ -265,7 +265,7 @@ final class MetaNun: ObservableObject, NunBakkat {
                 guard let self = self else { return }
                 let sseum = self.sseugoGyesim
                 defer { jeon = sseum }
-                guard sseum, !jeon, Seoljeong.shared.neulBogi, self.neul, self.swimTask == nil,
+                guard sseum, !jeon, Seoljeong.shared.neulBogi, NunGwanri.georeumJung, self.neul, self.swimTask == nil,
                       UIApplication.shared.applicationState == .active, !BogiNun.shared.kyeojim,
                       !GinGeup.shared.tonghwaJung, !MetaNun.tonghwaGori.itda, GineungPan.shared.kyeojim("kamera") else { continue }
                 Girok.shared.namgi("meta", ["neul_sseum": true])

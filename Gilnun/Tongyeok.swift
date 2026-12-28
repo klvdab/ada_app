@@ -369,6 +369,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         guard AVAudioSession.sharedInstance().recordPermission == .granted else { dap("마이크를 쓸 수 없습니다. 설정에서 길눈의 마이크를 켜 주십시오.", false); return }
         if !mok.isEmpty { sangdae = mok }
         if dolda { dap("통역 중입니다." + (sangdae.isEmpty ? "" : " 상대는 \(Self.ireum(sangdae))입니다."), false); return }
+        NunGwanri.gamgi("tongyeok", georeumDo: true)   // 2.516.14 할일장 50
         dolda = true
         majimakMalT = Date()
         Girok.shared.namgi("tongyeok_sijak", ["mok": sangdae])

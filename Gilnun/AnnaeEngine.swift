@@ -171,7 +171,7 @@ final class AnnaeEngine: ObservableObject {
         MunChatgi.shared.kkeugi(malHagi: false)   // 2.15.0 문 찾기도 멈춤
         MunIkkeulgi.shared.meomchugi()            // 2.66.0 문까지 이끌기도 멈춤
         // 빌드 12 늘 보는 눈을 켜 두셨으면 카메라 눈은 하던 일을 멈춰도 그대로(눈 감아로 감음) — 그 일꾼들(글자·사람·상품·물건)도 함께 둠
-        let nunDum = Seoljeong.shared.neulBogi && BogiNun.shared.kyeojim
+        let nunDum = false   // 2.516.14 할일장 50 하던 일 멈추기는 카메라 눈도 감음(기본은 감은 눈)
         if !nunDum {
         BogiNun.shared.kkeugi(malHagi: false)     // 2.511.0 카메라 눈(함께 보기)도 멈춤
         GeulIlgi.shared.kkeugi(malHagi: false)    // 2.16.0 즉석 글자 읽기도 멈춤
@@ -394,6 +394,7 @@ final class AnnaeEngine: ObservableObject {
         dasiSijak()
         // 2.50.0 흰지팡이 당부, 보폭을 재기 전이면 미터로 안내한다고 알림(이사장님 승인)
         malHagi("위성으로 걷는 안내를 시작합니다. 위성은 몇 미터씩 틀릴 수 있습니다. 흰지팡이를 꼭 짚고 발밑을 살펴 주십시오." + (Seoljeong.shared.bopokJaem ? "" : " 보폭을 아직 재지 않으셔서 걸음 수 대신 미터로 알려 드립니다."))
+        NunGwanri.georeumTteugi("geotgi")   // 2.516.14 할일장 50 걸을 때는 카메라 눈을 뜸
         jigeumBoda()
     }
 
@@ -473,6 +474,7 @@ final class AnnaeEngine: ObservableObject {
         dasiSijak()
         // 2.77.0 (261015-I31, 이사장님 승인 2026-10-15 「1」) 내리시면 점지도가 있는지 먼저 살핌 — 있으면 바로 문까지, 없으면 방향으로
         malHagi(mal ?? (jadong ? "차에서 내리신 것 같습니다. 점지도가 있는지 확인해 드리겠습니다." : "내리셨습니다. 점지도가 있는지 확인해 드리겠습니다."))
+        NunGwanri.georeumTteugi("naerim")   // 2.516.14 할일장 50 내려 걸으시면 카메라 눈을 뜸
         Girok.shared.namgi("naerim", ["jadong": jadong])
         naerimJeomBoda()
     }
@@ -531,6 +533,7 @@ final class AnnaeEngine: ObservableObject {
         namEunGeori = nil
         dasiSijak()
         malHagi("여정을 끝냈습니다.")
+        NunGwanri.gamgi("kkeut", georeumDo: true)   // 2.516.14
     }
 
     /// 2.142.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」) 여정 계획의 비행기 차례 — 공항까지의 안내를 말없이 끝내고 쉼(내리는 공항 둘레에서 여정 계획이 다음 차례를 시작)
@@ -1916,6 +1919,7 @@ final class AnnaeEngine: ObservableObject {
         let mk = y.mokjeok
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { MunIkkeulgi.shared.sijak(lat: mk.lat, lon: mk.lon, kamera: kamera) }
         Girok.shared.namgi("dochak", ["m": Int(d), "ochae": Int(w.ochae)])
+        NunGwanri.gamgi("dochak", georeumDo: true)   // 2.516.14 할일장 50 도착하면 감음(문 찾기는 따로 카메라를 엶)
     }
 
     // MARK: 차 안

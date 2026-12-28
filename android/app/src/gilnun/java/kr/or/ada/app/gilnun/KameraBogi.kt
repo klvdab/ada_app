@@ -274,10 +274,10 @@ object BogiNun : KameraNunBupum {
                     hwamyeon = java.lang.ref.WeakReference(t)
                     saeT = System.currentTimeMillis(); eodumSu = 0
                     matchugi()
-                    val kkeojyeo = !KameraNun.kameraMal   // 꺼 두셨어도 보아 달라고 하셨으니 켜고 알림
+                    val kkeojyeo = !KameraNun.kameraMal && !NunGwanri.jadongIda   // 꺼 두셨어도 보아 달라고 하셨으니 켜고 알림(2.516.14 걸을 때 저절로 뜬 눈은 그대로)
                     if (kkeojyeo) KameraNun.kameraMal = true
                     sijakT = System.currentTimeMillis(); saeT = sijakT; cho = 0; bolSu = 0; joyongAllim = false; jangAllim = false
-                    Sori.mal("카메라 눈을 떴습니다. " + (if (kkeojyeo) "꺼 두셨던 카메라 눈 말소리도 켰습니다." else ""))
+                    Sori.mal(if (NunGwanri.jadongIda) "걸으시는 동안 카메라 눈을 떴습니다." else "카메라 눈을 떴습니다. " + (if (kkeojyeo) "꺼 두셨던 카메라 눈 말소리도 켰습니다." else ""))
                     Girok.namgi("kameranun", mapOf("kyeogi" to true, "gwansim" to gwansim.name.lowercase(), "chaek" to chaek))
                     main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
                     if (chaek || gwansim != Gwansim.KEOSEO) KeunNun.sijak()   // 2.516.4 과제 27 큰 눈(장면 해설)도 함께(2.516.12 커서 따라 읽기일 때는 쉼)
@@ -291,6 +291,7 @@ object BogiNun : KameraNunBupum {
     }
 
     override fun kkeugi(malHagi: Boolean) {
+        NunGwanri.kkeojim()   // 2.516.14
         Kamera.kkeugi(this)
         main.removeCallbacks(sigye)
         JeoncheIlgi.kkeugi(); GongganBogi.kkeugi()
@@ -408,8 +409,11 @@ object BogiNun : KameraNunBupum {
         han?.invoke(KameraJang(j.bitmap, j.dolim, j.ttae, j.noChul) {})
     }
 
+    private var kkamkkamSijak = 0L
     private fun eodumBoda(eodum: Boolean) {
         if (!kyeojim) return
+        // 2.516.14 할일장 50 30초 넘게 캄캄하면(주머니·가방) 눈을 감음
+        if (eodum) { if (kkamkkamSijak == 0L) kkamkkamSijak = System.currentTimeMillis() else if (System.currentTimeMillis() - kkamkkamSijak > 30000) { kkamkkamSijak = 0L; NunGwanri.gamgi("eodum", georeumDo = true); return } } else kkamkkamSijak = 0L
         eodumSu = if (eodum) eodumSu + 1 else 0
         val now = System.currentTimeMillis()
         if (eodumSu >= 2 && now - eodumT > 30000) { eodumT = now; Sori.mal("너무 어둡거나 카메라가 가려졌습니다.") }

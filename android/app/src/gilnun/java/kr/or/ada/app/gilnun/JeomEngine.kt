@@ -506,6 +506,7 @@ object JeomEngine {
     }
 
     fun sijak(c: Context, g0: JeomGil, dw: Boolean, mok: JeomMokjeok? = null, ieumYuji: Boolean = false) {
+        main.postDelayed({ NunGwanri.georeumTteugi("jeomjido") }, 500)   // 2.516.14 할일장 50 점지도 따라 걷기를 시작하면 카메라 눈을 뜸
         if (!GineungPan.doena("jeomjido")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 걷지 않음
         junbi(c)
         muleumJiugi()
@@ -2522,6 +2523,7 @@ object JeomEngine {
             return
         }
         dochakHam = true
+        NunGwanri.gamgi("jeom_dochak", georeumDo = true)   // 2.516.14
         if (garikiBonaen != null) { WatchLink.garikiBonae(null); garikiBonaen = null }   // 2.5.0 도착하면 손목 가리키기 쉼
         munOn = false
         ieogaJiugi()

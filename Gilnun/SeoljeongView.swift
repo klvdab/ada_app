@@ -131,7 +131,7 @@ struct MalSeoljeongView: View {
                 Toggle(isOn: $s.kyeolBalgi) { Text("켤 때 밝기 알림").font(.title3.weight(.semibold)) }
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
-                Toggle(isOn: $s.neulBogi) { Text("늘 보는 눈 — 켜거나 안경을 쓰면 저절로 보기").font(.title3.weight(.semibold)) }
+                Toggle(isOn: $s.neulBogi) { Text("걸을 때 저절로 눈 뜨기 — 걷는 안내나 점지도 따라 걷기를 시작하면 카메라 눈을 뜸").font(.title3.weight(.semibold)) }   // 2.516.14 할일장 50 늘 보는 눈의 새 뜻
                     .padding(.horizontal, 4)
                     .frame(minHeight: 60)
                 // 2.515.0 빌드 11 큰 눈 — 협회가 켠 폰에만 보임

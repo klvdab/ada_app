@@ -33,10 +33,8 @@ final class JodoAllim {
         var nunTteum = false
         let d = UIDevice.current; d.isBatteryMonitoringEnabled = true
         let jeonjiMojaram = d.batteryState == .unplugged && d.batteryLevel >= 0 && d.batteryLevel < 0.2
-        if s.neulBogi, kamera, !jeonjiMojaram, UIApplication.shared.applicationState == .active, !BogiNun.shared.kyeojim {
-            BogiNun.shared.kyeogi(jadong: true)
-            nunTteum = true
-        }
+        // 2.516.14 할일장 50 (이사장님 12-28 16시 5분) 켤 때는 밝기와 때만 알리고 눈은 감아 둠 — 늘 보는 눈은 걸을 때만(NunGwanri)
+        _ = jeonjiMojaram
         Girok.shared.namgi("jodo", ["sijak": true, "balgi": s.kyeolBalgi, "neul": s.neulBogi, "kamera": kamera])
         guard s.kyeolBalgi else { return }
         guard kamera else { malHagi(nil, nunTteum: false); return }   // 카메라를 못 쓰면 때만

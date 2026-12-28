@@ -390,7 +390,10 @@ final class BogiNun: ObservableObject {
 
     func dasiDeutgi() { SoriEngine.shared.kkokMal(majimak.isEmpty ? "아직 알려 드린 것이 없습니다." : majimak) }
 
+    private var kkamkkamSijak: Date?
     private func balgiBoda(_ b: Double) {
+        // 2.516.14 할일장 50 30초 넘게 캄캄하면(주머니·가방) 눈을 감음
+        if kyeojim, b < -2.5 { if kkamkkamSijak == nil { kkamkkamSijak = Date() } else if let k = kkamkkamSijak, Date().timeIntervalSince(k) > 30 { kkamkkamSijak = nil; NunGwanri.gamgi("eodum", georeumDo: true); return } } else { kkamkkamSijak = nil }
         guard kyeojim, !jadongIda else { return }   // 늘 보는 눈은 주머니에 넣으셔도 말없이 쉼
         eodumSu = b < -2.5 ? eodumSu + 1 : 0
         if eodumSu >= 2, Date().timeIntervalSince(eodumT) > 30 {
@@ -401,7 +404,7 @@ final class BogiNun: ObservableObject {
 
     private func salpigi() {
         // 2.515.0 빌드 10 늘 보는 눈 — 10분 말이 없어도 끄지 않음. 폰 카메라로 볼 때 전지가 20퍼센트 아래로 내려가면(충전 중이 아니면) 쉼
-        if kyeojim, Seoljeong.shared.neulBogi {
+        if kyeojim, jadongIda {   // 2.516.14 걸을 때 저절로 뜬 눈
             let d = UIDevice.current
             d.isBatteryMonitoringEnabled = true
             if !Nun.shared.bakkatIneun, d.batteryState == .unplugged, d.batteryLevel >= 0, d.batteryLevel < 0.2 {
@@ -712,7 +715,7 @@ struct BogiView: View {
             b.kyeogi()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chojeom = true }
         }
-        .onDisappear { if !(Seoljeong.shared.neulBogi && b.jadongIda) { b.kkeugi(malHagi: false) } }   // 2.515.0 빌드 10 늘 보는 눈은 화면을 떠나도 계속 봄
+        .onDisappear { if !(b.jadongIda && NunGwanri.georeumJung) { b.kkeugi(malHagi: false) } }   // 2.516.14 걷는 중 저절로 뜬 눈만 화면을 떠나도 계속 봄   // 2.515.0 빌드 10 늘 보는 눈은 화면을 떠나도 계속 봄
     }
 }
 
