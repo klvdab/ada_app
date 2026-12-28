@@ -64,7 +64,7 @@ final class KeunNun {
     func kyeogi() {
         guard !kyeojim, GineungPan.shared.kyeojim("keunnun"), Seoljeong.shared.keunNun else { return }
         kyeojim = true; swim = false; handoAllim = false
-        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.heullinJimun = nil; self.bonaenT = .distantPast; self.yocheong = nil; self.boneneunJung = false
+        jul.async { self.bonaenJimun = nil; self.apJimun = nil; self.heullinJimun = nil; self.bonaenT = .distantPast; self.yocheong = Date().timeIntervalSince(self.daegiJasehiT) < 10 ? "jasehi" : nil; self.daegiJasehiT = .distantPast; self.boneneunJung = false
             self.dasiSajin = false; self.sajinKkaji = .distantPast; self.liveNappeum = 0; self.malJimun = nil; self.malTj = Date(); self.bakkwimSijak = nil; self.httpMot = 0; self.kyeoT = Date() }
         mothaeAllim = false
         if GineungPan.shared.gapEo("keunnun_live", 1) >= 1 { KeunNunLive.shared.yeolgi() }
@@ -93,7 +93,9 @@ final class KeunNun {
     func modeuBakkwim() { jul.async { self.bonaenT = .distantPast; self.bonaenJimun = nil } }
 
     /// 「자세히 봐 줘」 — 다음 장을 빠른 모델로 자세히
-    func jasehi() { jul.async { self.yocheong = "jasehi" } }
+    ///   2.516.16 (이사장님 12-28 22시 23분 직접 시험) 눈이 감겨 있을 때 「자세히 봐 줘」 — 눈을 뜨며 켜는 쪽이 요청을 지워 보통 해설만 나오던 일. 켤 때 10초 안의 요청은 남김
+    private var daegiJasehiT = Date.distantPast   // jul 에서만
+    func jasehi() { let kk = kyeojim; jul.async { self.yocheong = "jasehi"; if !kk { self.daegiJasehiT = Date() } } }
     /// 「뭐가 보여」 — 바뀌지 않았어도 바로 한 장
     func mureum() { jul.async { if self.yocheong == nil { self.yocheong = "mureum" } } }
 

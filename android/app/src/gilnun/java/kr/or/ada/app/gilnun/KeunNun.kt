@@ -46,6 +46,8 @@ object KeunNun : KameraNunBupum {
         if (!GineungPan.doena("keunnun", false)) return
         kyeojim = true
         bonaenJimun = null; apJimun = null; ijeon = ""; butdeum = false; modeu = Modeu.SANGSE
+        if (System.currentTimeMillis() - daegiJasehiT < 10_000) yocheong = "jasehi"   // 2.516.16
+        daegiJasehiT = 0L
         BogiNun.ilkkunNeoki(this, 700L) { j -> jangBatgi(j) }
         Girok.namgi("keunnun_sijak")
     }
@@ -63,6 +65,9 @@ object KeunNun : KameraNunBupum {
         yocheong = "jasehi"
         return true
     }
+    /** 2.516.16 (이사장님 12-28 22시 23분 직접 시험, 아이폰과 같음) 눈이 감겨 있을 때 「자세히 봐 줘」 — 눈을 뜬 뒤 10초 안에 큰 눈이 켜지면 첫 장을 자세히 */
+    @Volatile private var daegiJasehiT = 0L
+    fun jasehiDaegi() { daegiJasehiT = System.currentTimeMillis() }
 
     /** 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」, 아이폰과 같음) 「지금은 큰 눈이 보는 거니」 — 물음인가 */
     fun keunNunMureum(z: String): Boolean =
