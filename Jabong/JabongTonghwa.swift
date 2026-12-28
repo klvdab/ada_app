@@ -422,6 +422,8 @@ struct TonghwaView: View {
                     Text(t.geul).font(.title3).accessibilityFocused($cheot)
                     if !t.mok.isEmpty { Text("길손님의 목적지 — \(t.mok)").font(.body) }
                     yeongsang.frame(width: geo.size.width, height: min(geo.size.width / max(bi, 0.3), geo.size.height * 0.62))
+                    // 2.516.14 (이사장님 12-28 15시 58분) 받은 해설사께 — 가로로 돌리면 더 크게
+                    if bi > 1 { Text("폰을 가로로 돌리시면 길손님 영상이 더 크게 보입니다.").font(.body.weight(.semibold)) }
                     JariBogi(t: t, jidoNopi: jidoKeuge ? geo.size.height * 0.42 : geo.size.height * 0.18) { withAnimation { jidoKeuge = true } }
                     Button("통화 마치기") { t.kkeutnaegi() }.buttonStyle(KeunDanchu())
                     Spacer(minLength: 0)
