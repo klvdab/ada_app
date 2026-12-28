@@ -31,9 +31,12 @@ object KeoseoIlgi {
     /** 커서 따라 읽는 동안에는 다른 눈의 말이 끼어들지 않게 */
     val jongyong: Boolean get() = kyeojim
 
+    private val OYEON = listOf("고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘")
     fun mal(z: String): Boolean {
         if (z.length > 16) return false
         if (z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽")) return true
+        // 2.516.16 (할일장 대클 42번, 아이폰과 같음) 받아쓰기가 「커서」를 「고속」「고서」로 적던 일 — 비슷한 소리도 커서로
+        if (OYEON.any { z.contains(it) } && (z.contains("따라읽") || z.contains("따라서읽") || z.contains("따라가") || (z.length <= 8 && (z.contains("그만") || z.contains("꺼"))))) return true
         return listOf("모니터따라", "화면따라읽", "집중하는곳", "포커스따라", "포커스읽").any { z.contains(it) }
     }
 
