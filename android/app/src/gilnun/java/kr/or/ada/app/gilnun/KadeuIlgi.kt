@@ -4,7 +4,7 @@
 //   카드 번호는 끝자리 셈(룬 셈)이 맞는 것만 받음 — 잘못 읽은 번호를 담지 않게.
 package kr.or.ada.app.gilnun
 
-internal object KadeuIlgi {
+object KadeuIlgi {
     class Gyeol(var beonho: String = "", var yuhyo: String = "", var cvc: String = "", var ireum: String = "") {
         val binna get() = beonho.isEmpty() && yuhyo.isEmpty() && cvc.isEmpty()
         fun hapchigi(o: Gyeol) {
