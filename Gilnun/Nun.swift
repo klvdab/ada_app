@@ -277,7 +277,25 @@ final class Nun: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
         let bon = Double(k.activeFormat.videoFieldOfView) * .pi / 180
         sijya = 2 * atan(tan(bon / 2) / Double(bae)) * 180 / .pi
         kkin = n
+        hwagakGirok(k, n, bae)
         return true
+    }
+
+    /// 2.516.12 할일장 43(이사장님 12-28 11시 12분) — 기종별 화각 표를 쌓으려고 카메라마다 한 번만 화각을 남김(개인정보 없음)
+    private var hwagakNamgin = Set<String>()
+    private func hwagakGirok(_ k: AVCaptureDevice, _ n: Neolbi, _ bae: CGFloat) {
+        let ki = k.deviceType.rawValue + "|" + String(describing: n)
+        guard !hwagakNamgin.contains(ki) else { return }
+        hwagakNamgin.insert(ki)
+        let d = CMVideoFormatDescriptionGetDimensions(k.activeFormat.formatDescription)
+        let gin = Double(k.activeFormat.videoFieldOfView)   // 긴 쪽 화각(도)
+        let jjalb = d.width > 0 ? 2 * atan(tan(gin * .pi / 360) * Double(d.height) / Double(d.width)) * 180 / .pi : 0
+        let r = { (x: Double) in (x * 10).rounded() / 10 }
+        let ip = { (dd: Double, g: Double) in r(2 * dd * tan(g * .pi / 360) / Double(bae)) }   // 그 거리에서 보이는 길이(센티)
+        Girok.shared.namgi("kamera_hwagak", ["kamera": k.deviceType.rawValue, "neolbi": String(describing: n), "bae": Double(bae),
+            "gin_do": r(gin), "jjalbeun_do": r(jjalb), "garo": Int(d.width), "sero": Int(d.height),
+            "cm30": "\(ip(30, gin))x\(ip(30, jjalb))", "cm40": "\(ip(40, gin))x\(ip(40, jjalb))",
+            "chojeom_choeso_mm": Int(k.minimumFocusDistance)])
     }
 
     /// 손에 든 것만 보는 일들뿐이면 가까운 초점으로, 하나라도 먼 것을 보는 일이 있으면 두루
