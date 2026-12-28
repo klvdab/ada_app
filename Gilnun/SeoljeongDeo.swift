@@ -412,6 +412,11 @@ struct SeoryuhamView: View {
     @State private var hoe: [String: String] = [:]
     @State private var jiulGeot: String?
     @State private var butin = ""
+    @State private var damgiPyeol = false
+    @State private var ireumPyeol = false
+    @State private var butinDeul: [String: String] = [:]
+    @State private var dwiMureum: String?      // 2.516.14 앞면을 담은 뒤 「뒷면을 찍으시겠습니까」
+    @State private var bakkuMureum: String?    // 2.516.14 이미 담긴 서류를 다시 찍을 때 먼저 여쭘
 
     private var kolDeul: [KolBeonho] { MalSajeon.shared.kolDeul() }
 
@@ -458,34 +463,35 @@ struct SeoryuhamView: View {
                             .buttonStyle(KeunDanchu())
                     }
                 }
-                DisclosureGroup("서류 담기 펼치기 — 사진 찍기, 사진에서 고르기") {
+                // 2.516.14 할일장 47 (이사장님 12-28 15시 36분 「뒷면을 찍는 기능이 나타나질 않네」) 고르기 메뉴 대신 서류마다 찍기 단추 —
+                //   담김·아직 없음을 함께 읽고, 앞면을 담으면 뒷면으로 이어 가며, 담은 뒤에도 펼친 칸이 접히지 않음
+                DisclosureGroup("서류 담기 펼치기 — 서류마다 찍기", isExpanded: $damgiPyeol) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Picker("어떤 서류입니까", selection: $goreun) {
-                            ForEach(Seoryuham.jongryu, id: \.0) { x in
-                                let b = Seoryuham.butinIreum(x.0)
-                                Text(x.0.hasPrefix("geubak") && !b.isEmpty ? "\(x.1) — \(b)" : x.1).tag(x.0)
+                        Text("찍을 서류를 누르십시오. 길눈이 서류가 화면에 맞는지 소리로 알려 드리고, 맞으면 저절로 찍습니다. 이미 찍어 둔 사진에서 고르시려면 서류 이름에서 위아래로 쓸어 사진에서 고르기를 고르십시오.").font(.body)
+                        ForEach(Seoryuham.jongryu, id: \.0) { x in
+                            let it = Seoryuham.itna(x.0)
+                            Button("\(Seoryuham.ireum(x.0)) 찍기 — \(it ? "담김" : "아직 없음")") { jjikgiMureum(x.0) }
+                                .buttonStyle(KeunDanchu())
+                                .accessibilityAction(named: "사진에서 고르기") { goreun = x.0; sajinham = true }
+                                .contextMenu { Button("사진에서 고르기") { goreun = x.0; sajinham = true } }
+                        }
+                        // 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
+                        DisclosureGroup("그 밖의 서류 이름 붙이기 펼치기", isExpanded: $ireumPyeol) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(["geubak", "geubak2", "geubak3"], id: \.self) { k in
+                                    TextField("\(Seoryuham.jongryu.first { $0.0 == k }?.1 ?? "그 밖의 서류") 이름 (예: 국가유공자증)", text: Binding(get: { butinDeul[k] ?? Seoryuham.butinIreum(k) }, set: { butinDeul[k] = $0 }))
+                                        .textFieldStyle(.roundedBorder).font(.title3)
+                                    Button("\(Seoryuham.jongryu.first { $0.0 == k }?.1 ?? "그 밖의 서류") 이름 붙이기") {
+                                        let v = (butinDeul[k] ?? Seoryuham.butinIreum(k)).trimmingCharacters(in: .whitespaces)
+                                        Seoryuham.ireumButigi(k, v)
+                                        SoriEngine.shared.mal(v.isEmpty ? "이름을 지웠습니다." : "\(v) 이름을 붙였습니다. \(v) 보여 줘라고 하시면 크게 띄워 드립니다.")
+                                        gaeng += 1
+                                    }
+                                    .buttonStyle(KeunDanchu())
+                                }
                             }
                         }
-                        .pickerStyle(.menu)
-                        // 2.515.0 빌드 5 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
-                        if goreun.hasPrefix("geubak") {
-                            TextField("이 서류 이름 (예: 국가유공자증, 요양보호사 자격증)", text: $butin)
-                                .textFieldStyle(.roundedBorder).font(.title3)
-                                .onAppear { butin = Seoryuham.butinIreum(goreun) }
-                                .onChange(of: goreun) { k in butin = Seoryuham.butinIreum(k) }   // 2.516.10 자봉(iOS 16)과 함께 쓰는 파일이라 옛 꼴로
-                            Button("이름 붙이기") {
-                                Seoryuham.ireumButigi(goreun, butin.trimmingCharacters(in: .whitespaces))
-                                SoriEngine.shared.mal(butin.isEmpty ? "이름을 지웠습니다." : "\(butin) 이름을 붙였습니다. \(butin) 보여 줘라고 하시면 크게 띄워 드립니다.")
-                                gaeng += 1
-                            }
-                            .buttonStyle(KeunDanchu())
-                        }
-                        Button("사진 찍기") {
-                            if UIImagePickerController.isSourceTypeAvailable(.camera) { kamera = true }
-                            else { SoriEngine.shared.mal("이 기기에서는 카메라를 쓸 수 없습니다.") }
-                        }
-                        .buttonStyle(KeunDanchu())
-                        Button("이미 찍어 둔 사진에서 고르기") { sajinham = true }.buttonStyle(KeunDanchu())
+                        .font(.title3)
                     }
                 }
                 .font(.title3)
@@ -543,11 +549,18 @@ struct SeoryuhamView: View {
             for (k, _, _) in Seoryuham.hoewon { hoe[k] = Seoryuham.hoewonEun(k) }
         }
         .fullScreenCover(isPresented: $kamera) {
-            KameraJjikgi { img in
+            SeoryuJjikgiView(ireum: Seoryuham.ireum(goreun)) { img in   // 2.516.14 할일장 48 찍기 전에 맞추기
                 kamera = false
                 damgi(img)
             }
-            .ignoresSafeArea()
+        }
+        .confirmationDialog(dwiMureum.map { "이제 \(Seoryuham.ireum($0))을 찍으시겠습니까?" } ?? "", isPresented: Binding(get: { dwiMureum != nil }, set: { if !$0 { dwiMureum = nil } }), titleVisibility: .visible) {
+            Button("뒷면 찍기") { if let k = dwiMureum { goreun = k; dwiMureum = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { kamera = true } } }
+            Button("나중에", role: .cancel) { dwiMureum = nil }
+        }
+        .confirmationDialog(bakkuMureum.map { "\(Seoryuham.ireum($0))은 이미 담겨 있습니다. 새로 찍어 바꿀까요?" } ?? "", isPresented: Binding(get: { bakkuMureum != nil }, set: { if !$0 { bakkuMureum = nil } }), titleVisibility: .visible) {
+            Button("새로 찍어 바꾸기") { if let k = bakkuMureum { goreun = k; bakkuMureum = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { kamera = true } } }
+            Button("그만두기", role: .cancel) { bakkuMureum = nil }
         }
         .sheet(isPresented: $sajinham) {
             SajinGoreugi { img in
@@ -566,12 +579,24 @@ struct SeoryuhamView: View {
         }
     }
 
+    /// 2.516.14 서류 찍기 — 카메라가 없으면 알리고, 이미 담긴 것이면 먼저 여쭘
+    private func jjikgiMureum(_ k: String) {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { SoriEngine.shared.mal("이 기기에서는 카메라를 쓸 수 없습니다. 사진에서 고르기를 써 주십시오."); return }
+        if Seoryuham.itna(k) { bakkuMureum = k; return }
+        goreun = k; kamera = true
+    }
+
     private func damgi(_ img: UIImage?) {
         guard let img = img else { return }
         let nm = Seoryuham.ireum(goreun)
         if Seoryuham.damgi(goreun, img) {
             SoriEngine.shared.mal("\(nm)\(MalHagi.eul(nm)) 담았습니다. 이 폰 안에만 있습니다.")
             Girok.shared.namgi("seoryu_damgi", [:])
+            // 2.516.14 앞면을 담았고 뒷면이 아직 없으면 바로 이어서
+            if goreun.hasSuffix("_ap") {
+                let dw = String(goreun.dropLast(3)) + "_dwi"
+                if !Seoryuham.itna(dw) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dwiMureum = dw } }
+            }
         } else {
             SoriEngine.shared.mal("담지 못했습니다. 다시 해 주십시오.")
         }

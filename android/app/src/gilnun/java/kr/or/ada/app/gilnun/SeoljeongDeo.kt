@@ -571,6 +571,7 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
     private var goreun = NnSeoryuham.jongryu[0].first
     private var kolPyeol = false
     private var damgiPyeol = false
+    private var ireumPyeol = false
     private var jeokPyeol = false
     private val jeok = HashMap<String, String>()
     private var hoePyeol = false
@@ -618,32 +619,30 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
             if (damgin.size > 1) t.danchu("담아 둔 서류 모두 보내기") { bonaegi(t, damgin.map { it.first }) }
             t.geul("서류를 빼실 때는 서류 이름을 길게 누르시거나 톡백 동작 메뉴에서 이 서류 빼기를 고르십시오.")
         }
-        nnPyeolchigi(t, "서류 담기 펼치기 — 사진 찍기, 사진에서 고르기", "서류 담기 접기", damgiPyeol) { damgiPyeol = !damgiPyeol }
+        // 2.516.14 할일장 47 (이사장님 12-28 15시 36분 「뒷면을 찍는 기능이 나타나질 않네」, 아이폰과 같음) 고르기 단추 대신 서류마다 찍기 단추 —
+        //   담김·아직 없음을 함께 읽고, 앞면을 담으면 뒷면으로 이어 가며, 이미 담긴 것은 바꿀지 먼저 여쭘
+        nnPyeolchigi(t, "서류 담기 펼치기 — 서류마다 찍기", "서류 담기 접기", damgiPyeol) { damgiPyeol = !damgiPyeol }
         if (damgiPyeol) {
-            val gb = t.danchu("") { }
-            fun goreumGeul() { gb.text = "어떤 서류입니까 — 지금 ${NnSeoryuham.ireum(t, goreun)} (누르면 바뀝니다)" }
-            goreumGeul()
-            gb.setOnClickListener {
-                val l = NnSeoryuham.jongryu
-                val i = l.indexOfFirst { it.first == goreun }
-                goreun = l[(i + 1) % l.size].first
-                goreumGeul()
-                Sori.mal("${NnSeoryuham.ireum(t, goreun)}${NnTossi.ro(NnSeoryuham.ireum(t, goreun))} 정했습니다.")
-                if (goreun.startsWith("geubak") || l[i].first.startsWith("geubak")) t.dasiGeurigi()
+            t.geul("찍을 서류를 누르십시오. 길눈이 서류가 화면에 맞는지 소리로 알려 드리고, 맞으면 저절로 찍습니다. 이미 찍어 둔 사진에서 고르시려면 서류 이름을 길게 누르시거나 톡백 동작 메뉴에서 사진에서 고르기를 고르십시오.")
+            for ((k, _) in NnSeoryuham.jongryu) {
+                val b = t.danchu("${NnSeoryuham.ireum(t, k)} 찍기 — ${if (NnSeoryuham.itna(t, k)) "담김" else "아직 없음"}") { jjikgiMureum(t, k) }
+                nnDongjak(t, b, listOf("사진에서 고르기" to { goreun = k; goreugi(t) }))
             }
-            // 2.515.0 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
-            if (goreun.startsWith("geubak")) {
-                var butin = NnSeoryuham.butinIreum(t, goreun)
-                nnKan(t, "이 서류 이름 (예: 국가유공자증, 요양보호사 자격증)", butin) { butin = it }
-                t.danchu("이름 붙이기") {
-                    val v = butin.trim()
-                    NnSeoryuham.ireumButigi(t, goreun, v)
-                    Sori.mal(if (v.isEmpty()) "이름을 지웠습니다." else "$v 이름을 붙였습니다. $v 보여 줘라고 하시면 크게 띄워 드립니다.")
-                    t.dasiGeurigi()
+            // 그 밖의 서류에는 이름을 붙임 — 그 이름으로 「국가유공자증 보여 줘」처럼 부름
+            nnPyeolchigi(t, "그 밖의 서류 이름 붙이기 펼치기", "그 밖의 서류 이름 붙이기 접기", ireumPyeol) { ireumPyeol = !ireumPyeol }
+            if (ireumPyeol) {
+                for (k in listOf("geubak", "geubak2", "geubak3")) {
+                    val gi = NnSeoryuham.ireum(k)
+                    var butin = NnSeoryuham.butinIreum(t, k)
+                    nnKan(t, "$gi 이름 (예: 국가유공자증)", butin) { butin = it }
+                    t.danchu("$gi 이름 붙이기") {
+                        val v = butin.trim()
+                        NnSeoryuham.ireumButigi(t, k, v)
+                        Sori.mal(if (v.isEmpty()) "이름을 지웠습니다." else "$v 이름을 붙였습니다. $v 보여 줘라고 하시면 크게 띄워 드립니다.")
+                        t.dasiGeurigi()
+                    }
                 }
             }
-            t.danchu("사진 찍기") { jjikgi(t) }
-            t.danchu("이미 찍어 둔 사진에서 고르기") { goreugi(t) }
         }
         nnPyeolchigi(t, "적어 두기 펼치기 — 이름, 생년월일, 연락처, 주소", "적어 두기 접기", jeokPyeol) { jeokPyeol = !jeokPyeol }
         if (jeokPyeol) {
@@ -718,6 +717,24 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
         }
     }
 
+    /** 2.516.14 서류 찍기 — 이미 담긴 것이면 먼저 여쭙고, 찍기 전에 맞추기(할일장 48)로 찍음 */
+    private fun jjikgiMureum(t: GilnunActivity, k: String) {
+        val nm = NnSeoryuham.ireum(t, k)
+        if (NnSeoryuham.itna(t, k)) { nnMureum(t, "${nm}은 이미 담겨 있습니다. 새로 찍어 바꿀까요?", "새로 찍어 바꾸기") { matchumJjikgi(t, k) }; return }
+        matchumJjikgi(t, k)
+    }
+
+    private fun matchumJjikgi(t: GilnunActivity, k: String) {
+        if (!t.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { Sori.mal("이 기기에서는 카메라를 쓸 수 없습니다. 사진에서 고르기를 써 주십시오."); return }
+        goreun = k
+        t.yeolgi(SeoryuJjikgiHwamyeon(NnSeoryuham.ireum(t, k)) { bm ->
+            if (bm == null) return@SeoryuJjikgiHwamyeon
+            val f = SeoryuMatchum.imsiPail(t, bm)
+            if (f == null) { Sori.mal("담지 못했습니다. 다시 해 주십시오."); return@SeoryuJjikgiHwamyeon }
+            damgi(t, android.net.Uri.fromFile(f), f)
+        })
+    }
+
     private fun jjikgi(t: GilnunActivity) {
         if (!t.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { Sori.mal("이 기기에서는 카메라를 쓸 수 없습니다."); return }
         // 카메라 허락을 적어 둔 앱은 허락 없이 사진기를 부르면 안드로이드가 막으므로 먼저 여쭘
@@ -771,6 +788,11 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
                 if (ok) {
                     Sori.mal("$nm${NnTossi.eul(nm)} 담았습니다. 이 폰 안에만 있습니다.")
                     Girok.namgi("seoryu_damgi")
+                    // 2.516.14 앞면을 담았고 뒷면이 아직 없으면 바로 이어서
+                    if (k.endsWith("_ap")) {
+                        val dw = k.dropLast(3) + "_dwi"
+                        if (!NnSeoryuham.itna(t, dw)) main.postDelayed({ nnMureum(t, "이제 ${NnSeoryuham.ireum(t, dw)}을 찍으시겠습니까?", "뒷면 찍기") { matchumJjikgi(t, dw) } }, 1500)
+                    }
                 } else {
                     Sori.mal("담지 못했습니다. 다시 해 주십시오.")
                 }
