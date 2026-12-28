@@ -38,7 +38,7 @@ struct YemaeChapyeon: Equatable {
     static func yeonghwagwan(_ ireum: String) -> (String, String)? {
         let n = ireum.uppercased().replacingOccurrences(of: " ", with: "")
         if n.contains("CGV") { return ("CGV", "https://m.cgv.co.kr/") }
-        if n.contains("롯데시네마") { return ("롯데시네마", "https://www.lottecinema.co.kr/NLCMW/") }
+        if n.contains("롯데시네마") { return ("롯데시네마", "https://www.lottecinema.co.kr/NLCMW/Ticketing") }
         if n.contains("메가박스") { return ("메가박스", "https://m.megabox.co.kr/") }
         return nil
     }

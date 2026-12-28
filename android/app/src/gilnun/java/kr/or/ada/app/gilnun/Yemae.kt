@@ -30,7 +30,7 @@ data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: Strin
         /** 2.516.14 할일장 55 영화관 회사와 예매 화면 */
         fun yeonghwagwan(ireum: String): Pair<String, String>? {
             val n = ireum.uppercase().replace(" ", "")
-            return when { n.contains("CGV") -> "CGV" to "https://m.cgv.co.kr/"; n.contains("롯데시네마") -> "롯데시네마" to "https://www.lottecinema.co.kr/NLCMW/"; n.contains("메가박스") -> "메가박스" to "https://m.megabox.co.kr/"; else -> null }
+            return when { n.contains("CGV") -> "CGV" to "https://m.cgv.co.kr/"; n.contains("롯데시네마") -> "롯데시네마" to "https://www.lottecinema.co.kr/NLCMW/Ticketing"; n.contains("메가박스") -> "메가박스" to "https://m.megabox.co.kr/"; else -> null }
         }
         fun yeyakJuso(ireum: String, juso: String): String {
             yeonghwagwan(ireum)?.let { return it.second }   // 2.516.14 할일장 55 영화관은 그 회사 예매 화면을 말로 누르기로

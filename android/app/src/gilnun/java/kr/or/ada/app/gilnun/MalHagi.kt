@@ -2607,6 +2607,7 @@ object MalHagi {
         if (z.length <= 16 && (z.contains("경고") || z.contains("부저") || z.contains("무슨소리")) && listOf("무슨", "뭐", "무엇", "알려", "다시").any { z.contains(it) }) { dap(Sori.gyeonggoMal(), false); return true }   // 2.513.0
         // 2.516.14 할일장 54 (아이폰과 같음) 둘러보기·말로 찾은 곳 예약 — 「2번 예약해 줘」, 「약수식당 예약해 줘」
         YeyakDoumi.malEseo(z)?.let { g -> dap("", false); YeyakDoumi.sijak(g); return true }
+        YeonghwaDoumi.mal(z)?.let { ym -> dap("", false); YeonghwaDoumi.sijak(ym.first, ym.second); return true }   // 2.516.14 할일장 57
         YeyakDoumi.yeohaengMal(z)?.let { jy -> dap("", false); YeyakDoumi.yeohaeng(jy); return true }   // 2.516.14 할일장 56
         if (BogiNun.malMyeong(hwalseong?.get(), z, dap)) return true   // 2.511.0 카메라 눈 — 함께 보기
         if (doeMal(z, dap)) return true   // 2.83.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
