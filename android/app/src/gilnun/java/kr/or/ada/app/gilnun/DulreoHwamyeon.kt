@@ -185,11 +185,12 @@ class GotMokrokHwamyeon(private val cheo: DrGotCheo) : Hwamyeon(cheo.jemok) {
                 drDongjak(t, b, listOf(
                     (if (g.jeonhwa.isNotEmpty()) "전화 걸기 — ${g.jeonhwa}" else "전화 걸기") to { jeonhwa(t, g) },
                     "메뉴·가격·영업시간 보기" to { gageBogi(t, g) },   // 2.504.0 (261213, 이사장님 승인 「1」, 아이폰과 같음)
+                    "예약하기" to { YeyakDoumi.sijak(g) },   // 2.516.14 할일장 54
                     "주소 듣기" to { Sori.mal(if (g.juso.isEmpty()) "주소가 없습니다." else g.juso) }
                 ))
                 b
             }
-            t.geul("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 주소 듣기는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
+            t.geul("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 예약하기, 주소 듣기는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
         } else if (mot.isNotEmpty()) {
             t.geul(mot, true)
             t.danchu("다시 찾기") { chatgi(t) }
@@ -240,6 +241,7 @@ class GotMokrokHwamyeon(private val cheo: DrGotCheo) : Hwamyeon(cheo.jemok) {
                 Sori.mal(mot)
             } else {
                 mokrok = r
+                YeyakDoumi.damgi(r)   // 2.516.14 할일장 54 「2번 예약해 줘」
                 m5.saeMok()
                 Sori.mal("${cheo.jemok} ${r.size}곳을 가까운 차례로 찾았습니다.", MalGeup.JEONGBO)
                 Girok.namgi("dulreo_mokrok", mapOf("cheo" to cheo.jemok, "su" to r.size))
@@ -587,6 +589,7 @@ object DulreoMal {
                     r == null -> dap("$nm${drEul(nm)} 찾지 못했습니다. 통신과 위치를 확인해 주십시오.", false)
                     r.isEmpty() -> dap("1킬로미터 안에 $nm${drI(nm)} 없습니다.", false)
                     else -> {
+                        YeyakDoumi.damgi(r)   // 2.516.14 할일장 54
                         // 아이폰은 가까운 세 곳을 하나씩 여쭈어 곧장 안내 — 안드로이드는 세 곳을 들려 드리고 목록 화면을 엶(이름을 두드리면 안내)
                         dap("가까운 $nm ${minOf(3, r.size)}곳입니다. " + r.take(3).joinToString(" ") { it.julMal + "." } + " 둘러보기 탭에 목록을 열었습니다. 가실 곳 이름을 두드리시면 안내합니다.", false)
                         a?.let { KameraNun.dulreoYeolgi(it, GotMokrokHwamyeon(DrGotCheo.Dulle(if (jong.id == "sikdang") DrDulleJong("", "식당", "음식점", true) else jong))) }

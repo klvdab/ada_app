@@ -2605,6 +2605,8 @@ object MalHagi {
     private fun myeongryeong(alts: List<String>, z: String, dap: (String, Boolean) -> Unit): Boolean {
         val s = MalSajeon
         if (z.length <= 16 && (z.contains("경고") || z.contains("부저") || z.contains("무슨소리")) && listOf("무슨", "뭐", "무엇", "알려", "다시").any { z.contains(it) }) { dap(Sori.gyeonggoMal(), false); return true }   // 2.513.0
+        // 2.516.14 할일장 54 (아이폰과 같음) 둘러보기·말로 찾은 곳 예약 — 「2번 예약해 줘」, 「약수식당 예약해 줘」
+        YeyakDoumi.malEseo(z)?.let { g -> dap("", false); YeyakDoumi.sijak(g); return true }
         if (BogiNun.malMyeong(hwalseong?.get(), z, dap)) return true   // 2.511.0 카메라 눈 — 함께 보기
         if (doeMal(z, dap)) return true   // 2.83.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
         // 2.92.0 (261109-A80, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」(아이폰 2.128.0과 같음)
