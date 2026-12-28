@@ -217,6 +217,28 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         }
     }
     private(set) var majimakOeguk: (String, String)?
+    /// 2.516.12 할일장 46 (이사장님 12-28 13시 14분) 메아리 막기 — 길눈이 낸 외국말을 마이크가 되받아 우리말로 엉뚱하게 읽던 일
+    private var naenMal: [(String, Date)] = []
+    static func malGatgi(_ a: String, _ b: String) -> Double {
+        func gr(_ s: String) -> [Character] { Array(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
+        let x = gr(a), y = gr(b)
+        guard !x.isEmpty, !y.isEmpty else { return 0 }
+        let xs = String(x), ys = String(y)
+        if xs.contains(ys) || ys.contains(xs) { return 1 }
+        func bi(_ c: [Character]) -> Set<String> { c.count < 2 ? Set([String(c)]) : Set((0..<(c.count - 1)).map { String(c[$0...($0 + 1)]) }) }
+        let p = bi(x), q = bi(y)
+        return Double(p.intersection(q).count) / Double(min(p.count, q.count))
+    }
+    /// 들린 외국말이 메아리인가 — 방금 낸 말과 비슷하거나, 소리를 낸 직후 3초 안의 아주 짧은 말
+    private func meariInga(_ won: String) -> String? {
+        let jigeum = Date()
+        for (t, d) in naenMal.reversed() where jigeum.timeIntervalSince(d) < 60 {
+            if Self.malGatgi(won, t) >= 0.6 { return "gatda" }
+        }
+        let geulja = won.filter { $0.isLetter }.count
+        if jigeum.timeIntervalSince(oegukKkeutT) < 3, geulja <= 8 { return "jjalda" }
+        return nil
+    }
     func dasiOeguk() -> Bool {
         guard let m = majimakOeguk, Date().timeIntervalSince(oegukKkeutT) < 300 else { return false }
         oegukMal(m.0, m.1, gidarim: 0) {}
@@ -267,6 +289,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     private var oegukIhu: (() -> Void)?
     /// 외국말을 그 나라 목소리로 크게. 길눈 말이 끝나기를 gidarim 초까지 기다린 뒤
     func oegukMal(_ t: String, _ eon: String, gidarim: Double, _ ihu: @escaping () -> Void) {
+        naenMal.append((t, Date())); if naenMal.count > 6 { naenMal.removeFirst() }   // 2.516.12 할일장 46 메아리 막기
         // 2.516.10 서버 목소리는 기다리는 동안 미리 받아 둠(8초 안에 못 받으면 폰 목소리)
         var seobeoSori: Data?; var seobeoKkeut = !Self.seobeoEon.contains(eon)
         if !seobeoKkeut, var c = URLComponents(string: Self.moksoriJuso) {
@@ -371,7 +394,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
     }
 
     /// 길눈이 말하는 중이거나 막 끝난 때 — 이때 들린 소리는 담지 않음
-    private var malHaneun: Bool { SoriEngine.shared.malhaneunJung || oegukMalJung || Date().timeIntervalSince(oegukKkeutT) < 0.6 || SoriEngine.shared.daehwaJung }
+    private var malHaneun: Bool { SoriEngine.shared.malhaneunJung || oegukMalJung || Date().timeIntervalSince(oegukKkeutT) < 1.5 || SoriEngine.shared.daehwaJung }
 
     private func batgi(_ buf: AVAudioPCMBuffer) {
         guard let ch = buf.floatChannelData, buf.frameLength > 0, buf.format.sampleRate > 0 else { return }
@@ -440,6 +463,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
                     self.oegukMal(r.beon, mok, gidarim: 0) {}
                 }
             } else {
+                if let w = self.meariInga(g.won) { Girok.shared.namgi("tongyeok_meari", ["iyu": w, "eon": g.eon, "geulja": g.won.count]); return }
                 if self.sangdae.isEmpty && !g.eon.isEmpty { self.sangdae = g.eon; SoriEngine.shared.kkokMal("상대는 \(g.eonIreum.isEmpty ? Self.ireum(g.eon) : g.eonIreum)로 말합니다.") }
                 SoriEngine.shared.kkokMal(g.beon.isEmpty ? "알아듣지 못했습니다." : g.beon)
             }
