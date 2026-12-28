@@ -386,7 +386,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         MalDeutgi.shared.nokeumBatgi = { [weak self] b in self?.batgi(b) }
         naegaYeolm = false
         if !MalDeutgi.shared.dolgoItda { naegaYeolm = MalDeutgi.shared.maikManYeolgi() }
-        dap("통역을 시작합니다. 폰을 상대와 이사장님 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 이사장님이 우리말로 말씀하시면 " + (sangdae.isEmpty ? "상대의 말" : Self.ireum(sangdae)) + "로 옮겨 크게 말합니다. 마치시려면 통역 끝이라고 하십시오.", false)
+        dap("통역을 시작합니다. 폰을 상대와 이사장님 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 이사장님이 우리말로 말씀하시면 " + (sangdae.isEmpty ? "상대의 말" : Self.ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.16 부르지 않아도 됨을 알림
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.salpigi() }
     }
@@ -401,6 +401,29 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         if naegaYeolm && !Seoljeong.shared.haiGilnun { MalDeutgi.shared.meomchugi() }
         naegaYeolm = false
         Girok.shared.namgi("tongyeok_kkeut", ["kkadak": kkadak])
+    }
+
+    /// 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 17시 49분~52분 러시아 말 통역 중 「길눈아」 하고 하신 말씀이
+    ///   말로 하기에서는 버려지고 통역은 대화 중이라 담지 않아 어디로도 옮겨지지 않던 일 — 말로 하기가 들은 우리말을 받아 상대의 말로 옮겨 크게
+    private var malroT = Date.distantPast
+    func malroOmgigi(_ t: String, _ beon: Int = 0) {
+        guard dolda else { return }
+        let w = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !w.isEmpty else { return }
+        if bonaeneunJung && beon < 20 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.malroOmgigi(t, beon + 1) }; return }
+        malroT = Date(); majimakMalT = Date()
+        jamgeum.lock(); _damneun = false; _sori = []; _malsori = 0; jamgeum.unlock()   // 같은 말이 소리로도 한 번 더 가지 않게
+        let mok = sangdae.isEmpty ? "en" : sangdae
+        Girok.shared.namgi("tongyeok_malro", ["geulja": w.count, "mok": mok])
+        bonaeneunJung = true
+        SoriEngine.shared.sori(.tongyeok)
+        geul(w, mok: mok) { [weak self] r in
+            guard let self else { return }
+            self.bonaeneunJung = false
+            guard self.dolda else { return }
+            guard let r, !r.beon.isEmpty else { SoriEngine.shared.kkokMal("지금은 옮기지 못했습니다. 다시 말해 주십시오."); return }
+            self.oegukMal(r.beon, mok, gidarim: 0) {}
+        }
     }
 
     /// 길눈이 말하는 중이거나 막 끝난 때 — 이때 들린 소리는 담지 않음
@@ -442,6 +465,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         jamgeum.unlock()
         guard kkeutna else { return }
         guard gil >= 0.6, malsori >= 3 else { return }   // 아주 짧은 소리(기침·문 소리)는 보내지 않음
+        guard Date().timeIntervalSince(malroT) > 4 else { return }   // 2.516.16 말로 하기가 막 넘겨준 말과 같은 소리
         majimakMalT = Date()
         guard let wav = Self.wav16k(a, r) else { return }
         bonaeneunJung = true

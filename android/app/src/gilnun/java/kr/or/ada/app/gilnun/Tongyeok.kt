@@ -394,7 +394,7 @@ object Tongyeok {
         majimakMalT = System.currentTimeMillis()
         Girok.namgi("tongyeok_sijak", mapOf("mok" to sangdae))
         HaiGilnun.nokeumJung = true; HaiGilnun.datgi()
-        dap("통역을 시작합니다. 폰을 상대와 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 우리말로 말씀하시면 " + (if (sangdae.isEmpty()) "상대의 말" else ireum(sangdae)) + "로 옮겨 크게 말합니다. 마치시려면 통역 끝이라고 하십시오.", false)
+        dap("통역을 시작합니다. 폰을 상대와 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 우리말로 말씀하시면 " + (if (sangdae.isEmpty()) "상대의 말" else ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.16 부르지 않아도 됨을 알림
         Thread { dolgi() }.start()
     }
 
@@ -455,7 +455,29 @@ object Tongyeok {
         return o.toByteArray()
     }
 
+    /** 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」, 아이폰과 같음) 통역 중 「길눈아」 하고 하신 우리말을 말로 하기가 넘겨주면 상대의 말로 옮겨 크게 */
+    @Volatile private var malroT = 0L
+    private val mainH = android.os.Handler(android.os.Looper.getMainLooper())
+    fun malroOmgigi(t: String, beon: Int = 0) {
+        if (!dolda) return
+        val w = t.trim()
+        if (w.isEmpty()) return
+        if (bonaeneunJung && beon < 20) { mainH.postDelayed({ malroOmgigi(t, beon + 1) }, 500); return }
+        malroT = System.currentTimeMillis(); majimakMalT = malroT
+        val mok = if (sangdae.isEmpty()) "en" else sangdae
+        Girok.namgi("tongyeok_malro", mapOf("geulja" to w.length, "mok" to mok))
+        bonaeneunJung = true
+        Eum.naegi(EumJong.TONGYEOK)
+        geul(w, mok) { r ->
+            bonaeneunJung = false
+            if (!dolda) return@geul
+            if (r == null || r.beon.isEmpty()) { Sori.mal("지금은 옮기지 못했습니다. 다시 말해 주십시오."); return@geul }
+            oegukMal(r.beon, mok, 0) {}
+        }
+    }
+
     private fun hanmadi(pcm: ByteArray) {
+        if (System.currentTimeMillis() - malroT < 4000) return   // 2.516.16 말로 하기가 막 넘겨준 말과 같은 소리
         majimakMalT = System.currentTimeMillis()
         bonaeneunJung = true
         Eum.naegi(EumJong.TONGYEOK)   // 2.516.11 통역에만 쓰는 한 음

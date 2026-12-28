@@ -1966,8 +1966,9 @@ final class MalHagi: ObservableObject {
         //   다른 말(곳 찾기·말벗 등)은 버림 — 12-28 0시 2분~3분 「뭐래」가 곳 찾기로, 다른 말이 말벗으로 들어간 일
         if Tongyeok.shared.dolda {
             if alts.contains(where: { Tongyeok.kkeutMal(MalSajeon.ttuk($0)) }) { hwaginBiugi(); Tongyeok.shared.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
-            Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30))])
-            hwaginBiugi(); dap("", false); return
+            // 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 버리지 않고 통역으로 넘겨 상대의 말로 옮김(곳 찾기·말벗으로는 여전히 보내지 않음)
+            Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30)), "omgim": true])
+            hwaginBiugi(); dap("", false); Tongyeok.shared.malroOmgigi(t); return
         }
         if let md = malsoriDaegi {
             malsoriDaegi = nil
