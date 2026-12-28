@@ -422,8 +422,13 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
                 return
             }
             if g.won.isEmpty { return }
-            Girok.shared.namgi("tongyeok_hanmadi", ["eon": g.eon, "geulja": g.won.count])
-            if g.eon == "ko" {
+            // 2.516.12 (12-28 8시 56분 기록) 「영어로 통역하자」 뒤 우리말 「왜 말을 안하니」를 재민이 eon=en 으로 돌려줘 통역이 우리말로 되읽은 일 —
+            //   들은 말(won)이 한글이면 재민이 붙인 언어와 상관없이 이사장님 말로 봄
+            let hangul = g.won.unicodeScalars.filter { (0xAC00...0xD7A3).contains($0.value) }.count
+            let geulja = g.won.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+            let urimal = g.eon == "ko" || (geulja > 0 && hangul * 2 >= geulja)
+            Girok.shared.namgi("tongyeok_hanmadi", ["eon": g.eon, "geulja": g.won.count, "urimal": urimal])
+            if urimal {
                 let z = MalSajeon.ttuk(g.won)
                 if Self.kkeutMal(z) { self.kkeut("mal"); SoriEngine.shared.kkokMal("통역을 마칩니다."); return }   // 2.516.11 마치는 말 넓힘
                 // 이사장님 말씀 — 상대의 말로 옮겨 크게

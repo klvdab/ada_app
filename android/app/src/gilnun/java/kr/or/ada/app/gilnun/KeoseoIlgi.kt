@@ -1,0 +1,148 @@
+// 2.516.12 (261228, 이사장님 12-28 10시 41분 「커서나 마우스 즉 집중할 수 있는 곳을 따라다니면 읽어 주는 기능이 꼭 필요해」, 아이폰과 같음) 커서 따라 읽기
+//   모니터 앞에 폰을 세워 두거나 안경으로 보실 때 화면 전체를 읽지 않고, 움직이는 곳(깜박이는 글자 커서·마우스·옮겨 간 선택 칸)만 따라가 그 줄을 읽음.
+//   앞 장면과 지금 장면을 가로 160칸 회색으로 줄여 견주고, 조금만 바뀐 작은 자리를 커서 자리로 봄. 크게 바뀌면(폰이 움직임·화면이 넘어감) 멈출 때까지 기다림.
+//   글자 읽기(ML Kit)로 줄마다 읽고 커서 자리에 걸치거나 가장 가까운 줄만 읽음. 사진과 글은 폰 안에서만 쓰고 담지 않음.
+package kr.or.ada.app.gilnun
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Matrix
+
+object KeoseoIlgi {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    var kyeojim = false
+        private set
+    var majimak = ""
+        private set
+    private const val W = 160
+    private var beon = 0
+    private var ijeon: IntArray? = null
+    private var H = 0
+    private var heundeulT = 0L
+    private var choX = -1.0
+    private var choY = -1.0
+    private var choT = 0L
+    private var ilgunT = 0L
+    private var majimakJul = ""
+    private var majimakJulT = 0L
+    private var chatgiAllimT = 0L
+    private var sijakT = 0L
+
+    /** 커서 따라 읽는 동안에는 다른 눈의 말이 끼어들지 않게 */
+    val jongyong: Boolean get() = kyeojim
+
+    fun mal(z: String): Boolean {
+        if (z.length > 16) return false
+        if (z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽")) return true
+        return listOf("모니터따라", "화면따라읽", "집중하는곳", "포커스따라", "포커스읽").any { z.contains(it) }
+    }
+
+    fun kyeogi() {
+        if (kyeojim) return
+        kyeojim = true; beon += 1
+        ijeon = null; choX = -1.0; majimakJul = ""
+        sijakT = System.currentTimeMillis(); heundeulT = sijakT; chatgiAllimT = sijakT
+        Girok.namgi("keoseo_ilgi", mapOf("kyeogi" to true))
+        val b = beon
+        jang(b)
+    }
+
+    fun kkeugi() {
+        if (!kyeojim) return
+        kyeojim = false; beon += 1
+        Girok.namgi("keoseo_ilgi", mapOf("kkeugi" to true, "cho" to ((System.currentTimeMillis() - sijakT) / 1000).toInt()))
+    }
+
+    /** 「읽어」 — 지금 커서 줄을 다시 */
+    fun dasiIlgi() { majimakJul = ""; majimakJulT = 0L; ilgunT = 0L }
+
+    private fun jang(b: Int) {
+        if (!kyeojim || b != beon) return
+        BogiNun.hanJangBatgi { j ->
+            val now = System.currentTimeMillis()
+            val g = try { jakge(j.bitmap, j.dolim) } catch (e: Exception) { null }
+            var ilgeul = false
+            if (g != null) {
+                val p = ijeon
+                ijeon = g
+                if (p != null && p.size == g.size) ilgeul = salpigi(p, g, now)
+            }
+            if (!ilgeul) { j.kkeut(); main.postDelayed({ jang(b) }, 200); return@hanJangBatgi }
+            ilgunT = now
+            val cx = choX; val cy = choY
+            GeulIlgi.ilgiTeul(j.inputImage(), j.garo, j.sero) { l ->
+                j.kkeut()
+                val w = j.garo.toDouble(); val h = j.sero.toDouble()
+                var gajang: String? = null; var gd = 1e9
+                for (x in l) {
+                    if (x.mal.isBlank()) continue
+                    val x0 = x.teul.left / w - 0.015; val x1 = x.teul.right / w + 0.015
+                    val y0 = x.teul.top / h - 0.012; val y1 = x.teul.bottom / h + 0.012
+                    val d = if (cx in x0..x1 && cy in y0..y1) 0.0 else maxOf(x0 - cx, 0.0, cx - x1) + maxOf(y0 - cy, 0.0, cy - y1) * 3
+                    if (d < 0.12 && d < gd) { gd = d; gajang = x.mal.trim() }
+                }
+                main.post {
+                    if (kyeojim && b == beon) { gajang?.let { malHagi(it, cx, cy) }; main.postDelayed({ jang(b) }, 200) }
+                }
+            }
+        }
+    }
+
+    /** 바뀐 곳으로 커서 자리를 정함 — 읽을 때가 되었으면 참 */
+    private fun salpigi(p: IntArray, g: IntArray, now: Long): Boolean {
+        val k = 8; val cw = W / k; val ch = maxOf(1, H / k)
+        val kan = IntArray(cw * ch)
+        var modu = 0
+        for (y in 0 until ch * k) { val ro = y * W
+            for (x in 0 until cw * k) { val i = ro + x
+                if (kotlin.math.abs(g[i] - p[i]) > 28) { modu += 1; kan[(y / k) * cw + x / k] += 1 } } }
+        if (modu.toDouble() / (W * H) > 0.05) { heundeulT = now; return false }
+        var minX = cw; var minY = ch; var maxX = -1; var maxY = -1; var su = 0
+        for (cy in 0 until ch) for (cx in 0 until cw) if (kan[cy * cw + cx] >= 3) {
+            su += 1; minX = minOf(minX, cx); maxX = maxOf(maxX, cx); minY = minOf(minY, cy); maxY = maxOf(maxY, cy) }
+        if (su in 1..24 && now - heundeulT > 400) {
+            var x = (minX + maxX + 1) / 2.0 / cw
+            val y = (minY + maxY + 1) / 2.0 / ch
+            if ((maxX - minX + 1).toDouble() / cw > 0.25 && choX >= 0) {
+                val l = (minX + 0.5) / cw; val r = (maxX + 0.5) / cw
+                x = if (kotlin.math.abs(l - choX) > kotlin.math.abs(r - choX)) l else r
+            }
+            choX = x; choY = y; choT = now
+        }
+        if (choX < 0) {
+            if (now - chatgiAllimT > 15000 && now - heundeulT > 2000) { chatgiAllimT = now; main.post { Sori.mal("커서를 찾는 중입니다. 글자를 치시거나 마우스를 움직여 주십시오.") } }
+            return false
+        }
+        return now - heundeulT > 500 && now - ilgunT > 700
+    }
+
+    private fun malHagi(t: String, cx: Double, cy: Double) {
+        val now = System.currentTimeMillis()
+        val gateun = t == majimakJul
+        if (gateun && now - majimakJulT < 15000) return
+        if (gateun && choT < majimakJulT) return
+        majimakJul = t; majimakJulT = now
+        majimak = t
+        Girok.namgi("keoseo_jul", mapOf("geulja" to t.length, "x" to (cx * 100).toInt(), "y" to (cy * 100).toInt()))
+        BogiNun.bangeum(t)
+        Sori.meomchugi()   // 커서가 옮겨 가면 읽던 줄을 끊고 새 줄을(화면낭독기처럼)
+        Sori.mal(t, MalGeup.JEONGBO)
+    }
+
+    /** 세운 폰 기준 가로 160칸 회색(위가 0) */
+    private fun jakge(bm: Bitmap, dolim: Int): IntArray {
+        val garo0 = if (dolim % 180 == 0) bm.width else bm.height
+        val sero0 = if (dolim % 180 == 0) bm.height else bm.width
+        val h = maxOf(8, sero0 * W / garo0)
+        val sw = if (dolim % 180 == 0) W else h
+        val sh = if (dolim % 180 == 0) h else W
+        var s = Bitmap.createScaledBitmap(bm, sw, sh, false)
+        if (dolim != 0) { val m = Matrix(); m.postRotate(dolim.toFloat()); val r = Bitmap.createBitmap(s, 0, 0, sw, sh, m, false); s.recycle(); s = r }
+        val px = IntArray(W * h)
+        s.getPixels(px, 0, W, 0, 0, minOf(W, s.width), minOf(h, s.height))
+        s.recycle()
+        H = h
+        for (i in px.indices) { val c = px[i]; px[i] = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10 }
+        return px
+    }
+}

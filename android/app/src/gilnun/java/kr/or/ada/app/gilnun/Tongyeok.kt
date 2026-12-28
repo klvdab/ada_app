@@ -438,8 +438,12 @@ object Tongyeok {
             if (!dolda) return@bonae
             if (g == null) { Sori.mal(if (why == "hando") "지금은 통역 한도가 찼습니다. 잠시 뒤 다시 말해 주십시오." else "알아듣지 못했습니다. 다시 말해 주십시오."); return@bonae }
             if (g.won.isEmpty()) return@bonae
-            Girok.namgi("tongyeok_hanmadi", mapOf("eon" to g.eon, "geulja" to g.won.length))
-            if (g.eon == "ko") {
+            // 2.516.12 (12-28 8시 56분 기록, 아이폰과 같음) 들은 말이 한글이면 재민이 붙인 언어와 상관없이 이사장님 말로 봄
+            val hangul = g.won.count { it in '\uAC00'..'\uD7A3' }
+            val geulja = g.won.count { it.isLetter() }
+            val urimal = g.eon == "ko" || (geulja > 0 && hangul * 2 >= geulja)
+            Girok.namgi("tongyeok_hanmadi", mapOf("eon" to g.eon, "geulja" to g.won.length, "urimal" to urimal))
+            if (urimal) {
                 val z = MalSajeon.ttuk(g.won)
                 if (kkeutMal(z)) { kkeut("mal"); Sori.mal("통역을 마칩니다."); return@bonae }
                 val mok = if (sangdae.isEmpty()) "en" else sangdae

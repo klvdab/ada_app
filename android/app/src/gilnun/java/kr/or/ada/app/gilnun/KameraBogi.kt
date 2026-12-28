@@ -72,7 +72,7 @@ object NunMal {
 
     fun deo(t: String, jong: NunJong, g: MalGeup = MalGeup.ANNAE, sseuGi: Boolean = false) {
         if (!KameraNun.kameraMal && !sseuGi) return
-        if ((JeoncheIlgi.jongyong || GongganBogi.jongyong) && jong != NunJong.WIHEOM) return   // 2.515.0 (261223-A143) 전체 읽기 중에는 끼어들지 않음
+        if ((JeoncheIlgi.jongyong || GongganBogi.jongyong || KeoseoIlgi.jongyong) && jong != NunJong.WIHEOM) return   // 2.515.0 (261223-A143) 전체 읽기 중에는 끼어들지 않음
         val b = BogiNun
         if (!b.kyeojim && !(jong == NunJong.GEUL && b.chaek && g == MalGeup.ANNAE && !sseuGi)) {
             Sori.mal(t, if (jong == NunJong.WIHEOM) MalGeup.GYEONGGO else g)
@@ -194,7 +194,7 @@ object BogiNun : KameraNunBupum {
     override val ireum = "카메라 눈"
     override var kyeojim = false
         private set
-    enum class Gwansim(val ireum: String) { MODU("모두"), GEUL("글자만"), SARAM("사람만"), MULGEON("물건만") }
+    enum class Gwansim(val ireum: String) { MODU("모두"), GEUL("글자만"), SARAM("사람만"), MULGEON("물건만"), KEOSEO("커서 따라") }   // 2.516.12 KEOSEO 커서 따라 읽기(이사장님 12-28 10시 41분, 아이폰과 같음)
     var gwansim = Gwansim.MODU
         private set
     var chaek = false
@@ -280,7 +280,8 @@ object BogiNun : KameraNunBupum {
                     Sori.mal("카메라 눈을 떴습니다. " + (if (kkeojyeo) "꺼 두셨던 카메라 눈 말소리도 켰습니다." else ""))
                     Girok.namgi("kameranun", mapOf("kyeogi" to true, "gwansim" to gwansim.name.lowercase(), "chaek" to chaek))
                     main.removeCallbacks(sigye); main.postDelayed(sigye, 1000)
-                    KeunNun.sijak()   // 2.516.4 과제 27 큰 눈(장면 해설)도 함께
+                    if (chaek || gwansim != Gwansim.KEOSEO) KeunNun.sijak()   // 2.516.4 과제 27 큰 눈(장면 해설)도 함께(2.516.12 커서 따라 읽기일 때는 쉼)
+                    if (gwansim == Gwansim.KEOSEO && !chaek) Sori.mal(gwansimMal())
                     JodoAllim.sijak()   // 2.516.4 과제 10 밝기 상태와 시각 한 번
                     if (JeoncheIlgi.yeyak) { bolSu = 1; JeoncheIlgi.sijak() } else if (GongganBogi.yeyak) { bolSu = 1; GongganBogi.sijak() }
                     byeonhwa?.invoke()
@@ -293,6 +294,7 @@ object BogiNun : KameraNunBupum {
         Kamera.kkeugi(this)
         main.removeCallbacks(sigye)
         JeoncheIlgi.kkeugi(); GongganBogi.kkeugi()
+        KeoseoIlgi.kkeugi()   // 2.516.12
         if (!kyeojim) return
         if (Kamera.neolbi == Kamera.Neolbi.MEOLLI) Kamera.neolbiBakkugi(Kamera.Neolbi.BOTONG, false)   // 멀리 보기는 다음에 켤 때 남기지 않음
         yeoneunJung = true
@@ -319,6 +321,9 @@ object BogiNun : KameraNunBupum {
         q(g == Gwansim.MULGEON, JipyeSaek) { JipyeSaek.kyeogi(t) }
         // 2.512.0 모두 볼 때도 물건과 둘레를 말함
         q(g == Gwansim.MODU || g == Gwansim.MULGEON, Hanmadi) { Hanmadi.kyeogi(t) }
+        // 2.516.12 커서 따라 읽기 — 이때는 다른 눈을 모두 쉬고 커서 줄만(아이폰과 같음)
+        if (g == Gwansim.KEOSEO) { if (KeunNun.kyeojim) KeunNun.kkeugi(false); if (!KeoseoIlgi.kyeojim) KeoseoIlgi.kyeogi() }
+        else if (KeoseoIlgi.kyeojim) { KeoseoIlgi.kkeugi(); if (kyeojim && g == Gwansim.MODU && !KeunNun.kyeojim) KeunNun.sijak() }
         yeoneunJung = false
     }
 
@@ -333,6 +338,7 @@ object BogiNun : KameraNunBupum {
         Gwansim.GEUL -> "글자만 읽어 드립니다."
         Gwansim.SARAM -> "사람만 알려 드립니다."
         Gwansim.MULGEON -> "상품과 지폐, 색깔, 물건을 알려 드립니다."
+        Gwansim.KEOSEO -> "커서 따라 읽기입니다. 모니터의 커서나 마우스가 가는 곳의 줄만 읽어 드립니다. 폰을 모니터 앞에 세워 두거나 안경으로 가만히 보아 주십시오. 모두 봐 줘라고 하시면 다시 다 봅니다."
     }
 
     fun gwansimBakkugi(c: Context?, g: Gwansim) {
@@ -498,6 +504,13 @@ object BogiNun : KameraNunBupum {
             if (kyeojim) dap("", false) else { chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap) }
             return true
         }
+        // 2.516.12 (이사장님 12-28 10시 41분, 아이폰과 같음) 커서 따라 읽기 — 「커서 따라 읽어 줘」「마우스 따라 읽어 줘」, 끄기는 「커서 그만」·「모두 봐 줘」
+        if (KeoseoIlgi.mal(z)) {
+            if (kkeum) { if (gwansim == Gwansim.KEOSEO) { gwansim = Gwansim.MODU; chaek = false; bakkwieosseum() }; dap("커서 따라 읽기를 껐습니다.", false); return true }
+            if (kyeojim) { gwansimBakkugi(a, Gwansim.KEOSEO); dap("", false) } else { chaek = false; gwansim = Gwansim.KEOSEO; malroJeonghaem = true; yeolgi(a, dap) }
+            return true
+        }
+        if (gwansim == Gwansim.KEOSEO && kyeojim && ilgiMal(z)) { KeoseoIlgi.dasiIlgi(); dap("", false); return true }
         val jc = JeoncheIlgi
         if (jc.moeuneun && z.length <= 12 && (z.contains("다봤") || z.contains("읽어"))) { dap("", false); jc.kkeutnaegi(); return true }
         if (z.contains("나머지읽") || z.contains("나머지도읽")) { dap("", false); jc.daeum(); return true }
