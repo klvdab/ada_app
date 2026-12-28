@@ -540,6 +540,15 @@ object BogiNun : KameraNunBupum {
             return true
         }
         if (nun || boneunDaero(z)) { chaek = false; gwansim = malGwansim(z) ?: Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true }
+        // 2.516.16 할일장 43 ② 「화각 재 줘」(아이폰과 같음) — 재는 중 「그만」이면 멈춤
+        if (HwagakJaegi.kyeojim && z.length <= 8 && listOf("그만", "취소", "멈춰").any { z.contains(it) }) { dap("", false); HwagakJaegi.kkeut("화각 재기를 그만둡니다."); return true }
+        if (HwagakJaegi.mal(z)) {
+            val c = a ?: return false
+            dap("", false)
+            if (!kyeojim) { chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a) { _, _ -> } }
+            HwagakJaegi.sijak(c)
+            return true
+        }
         if (!kyeojim && z.length <= 14 && listOf("자세히봐", "자세히보여", "자세히알려", "자세히말해", "자세하게봐", "자세하게알려").any { z.contains(it) }) {
             // 2.516.16 (이사장님 12-28 22시 23분 직접 시험, 아이폰과 같음) 눈이 감겨 있을 때 「자세히 봐 줘」 — 눈을 뜨고 첫 장을 큰 눈이 자세히
             KeunNun.jasehiDaegi(); chaek = false; gwansim = Gwansim.MODU; malroJeonghaem = true; yeolgi(a, dap); return true
