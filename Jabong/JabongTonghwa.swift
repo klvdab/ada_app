@@ -305,6 +305,7 @@ final class JabongTonghwa: NSObject, ObservableObject, RTCPeerConnectionDelegate
                 if let v = st.values["framesDecoded"] as? NSNumber { o["pun_jang"] = v; jang = max(jang, v.intValue) }
                 if let v = st.values["bytesReceived"] { o["badeun_baiteu"] = v }
                 if let v = st.values["frameWidth"] { o["garo"] = v }
+                if let v = st.values["frameHeight"] { o["sero"] = v }   // 2.516.16 세로도 함께(영상 모양을 기록으로 알게)
             }
             Girok.shared.namgi("jabong_yeongsang", o)
             DispatchQueue.main.async {
@@ -399,6 +400,7 @@ struct TonghwaView: View {
     @AccessibilityFocusState private var cheot: Bool
     @State private var jidoKeuge = false   // 2.516.10 지도를 누르면 반쯤으로, 영상을 누르면 다시 영상을 크게
     @State private var bi: CGFloat = 16.0 / 9.0   // 2.516.14 영상 가로÷세로(길눈이 가로 16:9로 보냄, 이전 판은 세로)
+    @State private var moyangHam = false          // 2.516.16 첫 영상 모양을 남겼나
     var body: some View {
         GeometryReader { geo in
             let garo = geo.size.width > geo.size.height
@@ -436,10 +438,20 @@ struct TonghwaView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cheot = true }
         }
         .onDisappear { JabongAppDelegate.garoHeoyong = false; JabongAppDelegate.banghyangMatchugi() }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            if moyangHam { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { moyangGirok() } }   // 2.516.16 폰을 돌리면 다시 남김
+        }
+    }
+
+    // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」) 받은 영상이 가로인지, 받는 폰을 가로로 들었는지, 「가로로 돌리시면」 문구가 나왔는지를 숫자로만 남김(영상은 남기지 않음)
+    private func moyangGirok() {
+        let sc = UIScreen.main.bounds.size
+        let hg = sc.width > sc.height
+        Girok.shared.namgi("jabong_yeongsang_moyang", ["bi": Double((bi * 100).rounded() / 100), "yeongsang_garo": bi > 1, "pon_garo": hg, "mungu": bi > 1 && !hg])
     }
 
     private var yeongsang: some View {
-        YeongsangView(track: t.yeongsang) { s in if s.width > 0, s.height > 0 { bi = s.width / s.height } }
+        YeongsangView(track: t.yeongsang) { s in if s.width > 0, s.height > 0 { let nb = s.width / s.height; let bakkwim = abs(nb - bi) > 0.05; bi = nb; if bakkwim || !moyangHam { moyangHam = true; moyangGirok() } } }
             .background(Color.black)
             .contentShape(Rectangle())
             .onTapGesture { withAnimation { jidoKeuge = false } }

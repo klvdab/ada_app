@@ -571,7 +571,21 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         let vTr = f.videoTrack(with: vSrc, trackId: "v0")
         naeVSrc = vSrc
         naeVTrack = vTr
-        p.add(vTr, streamIds: ["s0"])
+        let vSender = p.add(vTr, streamIds: ["s0"])
+        // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」) 22시 8분 통화 영상이 가로 300쯤으로 작게 갔던 일 —
+        //   해설사께는 또렷함이 먼저: 그림 크기는 지키고(장 수를 줄임), 보내는 양 위쪽을 2.5메가로. 이어진 뒤에도 두 번 더 맞춤
+        if let vs = vSender {
+            let matchum = { [weak vs] in
+                guard let vs = vs else { return }
+                let pr = vs.parameters
+                pr.degradationPreference = NSNumber(value: RTCDegradationPreference.maintainResolution.rawValue)
+                for e in pr.encodings { e.maxBitrateBps = NSNumber(value: 2_500_000); e.minBitrateBps = NSNumber(value: 600_000) }
+                vs.parameters = pr
+            }
+            matchum()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: matchum)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { matchum(); Girok.shared.namgi("gingeup_hwajil", ["deul": vs.parameters.encodings.count]) }
+        }
         // 2.104.0 (261024-I58, 이사장님 지시 2026-10-24) 카메라를 켜고, 켜졌는지·실제로 찍히는지 살핌(못 켜면 화질을 낮춰 다시, 그래도 안 되면 앞 카메라로)
         segi = KameraSegi(vSrc)
         // 2.104.0 길눈의 다른 카메라 기능(문 찾기·글자 읽기·사람 감지·계단·턱 알림 등)이 카메라를 쥐고 있으면 통화 영상이 막힘 — 통화 전에 모두 멈춤

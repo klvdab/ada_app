@@ -26,6 +26,7 @@ import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import org.webrtc.RtpParameters
 import org.webrtc.AudioSource
 import org.webrtc.Camera1Enumerator
 import org.webrtc.Camera2Enumerator
@@ -758,7 +759,17 @@ object GinGeup {
             p.addTrack(f.createAudioTrack("a0", a0), listOf("s0"))
             val v0 = f.createVideoSource(false)
             vSrc = v0
-            p.addTrack(f.createVideoTrack("v0", v0), listOf("s0"))
+            val vSender = p.addTrack(f.createVideoTrack("v0", v0), listOf("s0"))
+            // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 해설사께는 또렷함이 먼저 — 그림 크기는 지키고 보내는 양 위쪽 2.5메가. 이어진 뒤에도 두 번 더 맞춤
+            val matchum = Runnable {
+                try {
+                    val pr = vSender.parameters
+                    pr.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                    for (e in pr.encodings) { e.maxBitrateBps = 2_500_000; e.minBitrateBps = 600_000 }
+                    vSender.setParameters(pr)
+                } catch (x: Throwable) { Girok.namgi("gingeup_oryu", mapOf("dan" to "hwajil", "e" to (x.message ?: ""))) }
+            }
+            matchum.run(); main.postDelayed(matchum, 3000); main.postDelayed({ matchum.run(); Girok.namgi("gingeup_hwajil", mapOf("deul" to vSender.parameters.encodings.size)) }, 8000)
             kameraKyeogi(c, v0)
         } catch (x: Throwable) {
             Girok.namgi("gingeup_oryu", mapOf("dan" to "track", "e" to (x.message ?: "")))

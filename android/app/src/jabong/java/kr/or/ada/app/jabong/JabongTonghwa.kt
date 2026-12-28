@@ -243,12 +243,27 @@ object JabongTonghwa {
 
     // MARK: 길손님 카메라 화면 — 통화 화면이 붙이고 뗌
 
+    private var moyangBi = 0.0   // 2.516.16 마지막으로 남긴 영상 모양(가로÷세로)
     fun hwamyeonBuchigi(v: SurfaceViewRenderer) {
         if (hwamyeon === v) return
+        moyangBi = 0.0   // 2.516.16 폰을 돌려 화면이 새로 붙으면 다시 남김
         hwamyeonTteoki()
         val e = egl ?: return
         try {
-            v.init(e.eglBaseContext, null)
+            // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 받은 영상이 가로인지, 받는 폰을 가로로 들었는지, 「가로로 돌리시면」 문구가 나왔는지를 숫자로만 남김
+            v.init(e.eglBaseContext, object : RendererCommon.RendererEvents {
+                override fun onFirstFrameRendered() {}
+                override fun onFrameResolutionChanged(w: Int, h: Int, rot: Int) {
+                    if (w <= 0 || h <= 0) return
+                    val bi = if (rot == 90 || rot == 270) h.toDouble() / w else w.toDouble() / h
+                    main.post {
+                        if (Math.abs(bi - moyangBi) < 0.05) return@post
+                        moyangBi = bi
+                        val ponGaro = v.context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        Girok.namgi("jabong_yeongsang_moyang", mapOf("bi" to Math.round(bi * 100) / 100.0, "yeongsang_garo" to (bi > 1), "pon_garo" to ponGaro, "mungu" to !ponGaro))
+                    }
+                }
+            })
             v.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
             v.setEnableHardwareScaler(true)
             hwamyeon = v
@@ -559,6 +574,7 @@ object JabongTonghwa {
                     st.members["framesDecoded"]?.let { o["pun_jang"] = it.toString(); jang = maxOf(jang, it.toString().toDoubleOrNull()?.toLong() ?: 0L) }
                     st.members["bytesReceived"]?.let { o["badeun_baiteu"] = it.toString() }
                     st.members["frameWidth"]?.let { o["garo"] = it.toString() }
+                    st.members["frameHeight"]?.let { o["sero"] = it.toString() }   // 2.516.16 세로도 함께(아이폰과 같음)
                 }
                 val j = jang
                 main.post {
