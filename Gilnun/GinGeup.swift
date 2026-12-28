@@ -698,7 +698,9 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             return
         }
         let devs = RTCCameraVideoCapturer.captureDevices()
-        let dwi = devs.first { $0.position == .back }
+        // 2.516.14 할일장 49 (이사장님 12-28 15시 53분·55분) 보아드림 영상을 가로(16:9)로 — 넓은 각(0.5배) 카메라가 있으면 그것으로 찍어 옆 넓이를 넓힘(처음 켤 때만)
+        let neolgeun = chasu == 0 ? AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) : nil
+        let dwi = neolgeun ?? (devs.first { $0.position == .back })
         let ap = devs.first { $0.position == .front }
         let devOpt: AVCaptureDevice? = chasu >= 2 ? (ap ?? dwi) : (dwi ?? ap ?? devs.first)
         guard let d = devOpt else {
@@ -706,7 +708,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
             kameraMotham("카메라를 찾지 못해 영상이 가지 않습니다. 말소리만 이어집니다.")
             return
         }
-        let mokpyo = chasu == 0 ? 1280 : 640
+        let mokpyo = chasu == 0 ? (neolgeun != nil ? 1920 : 1280) : 640   // 2.516.14 가로 띠로 자르므로 넓은 각은 더 큰 장으로
         let formats = RTCCameraVideoCapturer.supportedFormats(for: d)
         guard let fmt = formats.min(by: { GinGeup.pok($0, mokpyo) < GinGeup.pok($1, mokpyo) }) else {
             Girok.shared.namgi("gingeup_kamera", ["dan": "hyeongsik_eopseum", "chasu": chasu])
@@ -732,7 +734,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
                     self.daeumKamera()
                     return
                 }
-                Girok.shared.namgi("gingeup_kamera", ["dan": "kyeojim", "chasu": chasu, "garo": gaRo, "fps": fps, "dwi": dwiYeobu])
+                Girok.shared.namgi("gingeup_kamera", ["dan": "kyeojim", "chasu": chasu, "garo": gaRo, "fps": fps, "dwi": dwiYeobu, "neolge": d.deviceType == .builtInUltraWideCamera])
                 self.kameraJikim?.invalidate()
                 self.kameraJikim = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
                     guard let self = self, self.capturer === cap, let sg = self.segi else { return }
@@ -1066,6 +1068,22 @@ final class KameraSegi: NSObject, RTCVideoCapturerDelegate {
     var su: Int { jamgeum.lock(); defer { jamgeum.unlock() }; return _su }
     func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) {
         jamgeum.lock(); _su += 1; jamgeum.unlock()
-        bon.capturer(capturer, didCapture: frame)
+        bon.capturer(capturer, didCapture: KameraSegi.garo(frame))
+    }
+
+    /// 2.516.14 할일장 49 (이사장님 12-28 15시 55분) 보아드림 영상을 가로(16:9)로 — 세로로 든 폰 장면이면 가운데 가로 띠만 잘라 보냄(안경 장면도 같게)
+    static func garo(_ f: RTCVideoFrame) -> RTCVideoFrame {
+        guard let cv = f.buffer as? RTCCVPixelBuffer else { return f }
+        let pb = cv.pixelBuffer
+        let bw = Int(CVPixelBufferGetWidth(pb)), bh = Int(CVPixelBufferGetHeight(pb))
+        guard bw > 0, bh > 0 else { return f }
+        let doram = f.rotation == ._90 || f.rotation == ._270
+        let dw = doram ? bh : bw, dh = doram ? bw : bh       // 보이는 모양의 가로·세로
+        guard dw * 9 < dh * 16 - 16 else { return f }          // 이미 가로(16:9 넘게)면 그대로
+        let th = (dw * 9 / 16) & ~1                             // 보이는 세로를 이만큼으로
+        var cw = bw, ch = bh, cx = 0, cy = 0
+        if doram { cw = th; cx = ((bw - th) / 2) & ~1 } else { ch = th; cy = ((bh - th) / 2) & ~1 }
+        let nb = RTCCVPixelBuffer(pixelBuffer: pb, adaptedWidth: Int32(cw), adaptedHeight: Int32(ch), cropWidth: Int32(cw), cropHeight: Int32(ch), cropX: Int32(cx), cropY: Int32(cy))
+        return RTCVideoFrame(buffer: nb, rotation: f.rotation, timeStampNs: f.timeStampNs)
     }
 }

@@ -27,6 +27,18 @@ final class JabongAppDelegate: NSObject, UIApplicationDelegate {
         JabongBonche.shared.sijak()
         return true
     }
+
+    /// 2.516.14 할일장 49 (이사장님 12-28 15시 55분) 보아드림 통화 화면에서만 가로로 돌려 볼 수 있게 — 다른 화면은 늘 세로
+    static var garoHeoyong = false
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.garoHeoyong ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait
+    }
+
+    static func banghyangMatchugi() {
+        guard let sc = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene else { return }
+        for w in sc.windows { w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+        if !garoHeoyong { sc.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in } }
+    }
 }
 
 /// 자봉 앱의 몸통 — 길눈 부품 가운데 자봉에 필요한 것만 세우고, 1분마다 저절로 저장

@@ -133,7 +133,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AdaHomeURL: https://lvd.ada.or.kr/jabong/
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]   # 2.516.14 할일장 49 보아드림 통화 화면만 가로(나머지 화면은 앱이 세로로 묶음)
         UIBackgroundModes: [location, audio, remote-notification, voip, fetch]   # 2.1.0 긴급통화가 전화처럼 울리게. 261216-AJ1 알림장 뒤 살피기(새방클)
         BGTaskSchedulerPermittedIdentifiers: [kr.or.ada.jabong.allimjang]
         NSLocationWhenInUseUsageDescription: 도움을 청한 분이 계신 곳까지 찾아가는 데 위치가 필요합니다.

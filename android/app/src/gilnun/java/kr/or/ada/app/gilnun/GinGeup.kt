@@ -180,6 +180,20 @@ object GinGeup {
     private var capturer: CameraVideoCapturer? = null
     private var stHelper: SurfaceTextureHelper? = null
     private var vSrc: VideoSource? = null
+
+    /** 2.516.14 할일장 49 (이사장님 12-28 15시 55분, 아이폰과 같음) 보아드림 영상을 가로(16:9)로 — 세로로 든 폰 장면이면 가운데 가로 띠만 잘라 보냄. 자를 것이 없으면 null */
+    private fun garo(f: VideoFrame): VideoFrame? = try {
+        val b = f.buffer
+        val bw = b.width; val bh = b.height
+        val doram = f.rotation == 90 || f.rotation == 270
+        val dw = if (doram) bh else bw; val dh = if (doram) bw else bh
+        if (bw <= 0 || bh <= 0 || dw * 9 >= dh * 16 - 16) null else {
+            val th = (dw * 9 / 16) and 1.inv()
+            val nb = if (doram) b.cropAndScale(((bw - th) / 2) and 1.inv(), 0, th, bh, th, bh)
+                     else b.cropAndScale(0, ((bh - th) / 2) and 1.inv(), bw, th, bw, th)
+            VideoFrame(nb, f.rotation, f.timestampNs)
+        }
+    } catch (e: Throwable) { null }
     private var aSrc: AudioSource? = null
     private var sorijariBakkum = false
     /** 2.72.0 (261024-A60, 이사장님 지시 2026-10-24) 카메라 영상이 실제로 나가는지 지킴(아이폰 2.104.0과 같음) —
@@ -819,7 +833,9 @@ object GinGeup {
             override fun onCapturerStopped() { bon.onCapturerStopped() }
             override fun onFrameCaptured(f: VideoFrame?) {
                 kameraJang.incrementAndGet()
-                bon.onFrameCaptured(f)
+                val g = if (f != null) garo(f) else null
+                bon.onFrameCaptured(g ?: f)
+                g?.release()
             }
         }
         try {
