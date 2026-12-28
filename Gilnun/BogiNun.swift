@@ -23,7 +23,7 @@ final class NunMal {
     /// 2.516.10 (이사장님 12-27 20시 53분 「간판 읽어」에 대답이 없던 일) 말씀하신 일에 대답하는 동안은 눈의 장면 말이 끼어들지 않음(위험은 그대로)
     var daedapKkaji = Date.distantPast
     func deo(_ t: String, _ jong: NunHubo.Jong, _ g: MalGeup = .annae, sseuGi: Bool = false) {
-        if (JeoncheIlgi.shared.jongyong || GongganBogi.shared.jongyong) && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
+        if (JeoncheIlgi.shared.jongyong || GongganBogi.shared.jongyong || KeoseoIlgi.shared.jongyong) && jong != .wiheom { return }   // 2.515.0 빌드 6 전체 읽기 중에는 끼어들지 않음
         if Date() < daedapKkaji && jong != .wiheom { return }
         let b = BogiNun.shared
         guard b.kyeojim || (jong == .geul && b.chaek && g == .annae && !sseuGi) else {
@@ -163,13 +163,14 @@ final class BogiNun: ObservableObject {
 
     /// 보고 싶으신 것
     enum Gwansim: String, CaseIterable {
-        case modu, geul, saram, mulgeon
+        case modu, geul, saram, mulgeon, keoseo   // 2.516.12 keoseo 커서 따라 읽기(이사장님 12-28 10시 41분)
         var ireum: String {
             switch self {
             case .modu: return "모두"
             case .geul: return "글자만"
             case .saram: return "사람만"
             case .mulgeon: return "물건만"
+            case .keoseo: return "커서 따라"
             }
         }
     }
@@ -254,6 +255,7 @@ final class BogiNun: ObservableObject {
             self.jikim?.invalidate()
             self.jikim = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.jikigi() }
             Girok.shared.namgi("kameranun", ["kyeogi": true, "gwansim": self.gwansim.rawValue, "chaek": self.chaek, "jadong": self.jadongIda])
+            if self.gwansim == .keoseo { SoriEngine.shared.kkokMal(self.gwansimMal) }   // 2.516.12 커서 따라 읽기로 떴으면 알림
             self.sigye?.invalidate()
             self.sigye = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.salpigi() }
             if BogiNun.angyeongYeonJung { return }   // 2.515.0 빌드 7 안경 장면이 오면 그때 시작(jikigi)
@@ -269,6 +271,7 @@ final class BogiNun: ObservableObject {
         case .geul: return "글자만 읽어 드립니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
         case .saram: return "사람만 알려 드립니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
         case .mulgeon: return "상품과 지폐, 색깔, 물건만 알려 드립니다. 장면 해설과 사람, 글자는 쉽니다. 모두 봐 줘라고 하시면 다시 다 봅니다."
+        case .keoseo: return "커서 따라 읽기입니다. 모니터의 커서나 마우스가 가는 곳의 줄만 읽어 드립니다. 폰을 모니터 앞에 세워 두거나 안경으로 가만히 보아 주십시오. 모두 봐 줘라고 하시면 다시 다 봅니다."
         }
     }
 
@@ -285,6 +288,8 @@ final class BogiNun: ObservableObject {
         if g == .modu || g == .mulgeon { Hanmadi.shared.kyeogi() } else { Hanmadi.shared.kkeugi(malHagi: false) }
         // 2.515.0 빌드 11 큰 눈 — 모두 볼 때 장면이 바뀌면 장면 설명
         if g == .modu { KeunNun.shared.kyeogi() } else { KeunNun.shared.kkeugi() }
+        // 2.516.12 커서 따라 읽기 — 이때는 다른 눈을 모두 쉬고 커서 줄만
+        if g == .keoseo { KeoseoIlgi.shared.kyeogi() } else { KeoseoIlgi.shared.kkeugi() }
     }
 
     func kkeugi(malHagi: Bool = true) {
@@ -303,6 +308,7 @@ final class BogiNun: ObservableObject {
         JipyeSaek.shared.kkeugi(malHagi: false)
         Hanmadi.shared.kkeugi(malHagi: false)
         KeunNun.shared.kkeugi()
+        KeoseoIlgi.shared.kkeugi()   // 2.516.12
         NunModeu.shared.kkeugi()
         yeoneunJung = false
         kyeojim = false
@@ -312,6 +318,9 @@ final class BogiNun: ObservableObject {
         gwansim = .modu   // 2.516.5 한 가지만 보기는 이번에 켠 동안만
         if malHagi { SoriEngine.shared.kkokMal("카메라 눈을 감았습니다.", .jeongbo) }
     }
+
+    /// 2.516.12 눈이 감겨 있을 때 커서 따라 읽기로 뜸
+    func keoseoRoKyeogi() { chaek = false; gwansim = .keoseo; kyeogi() }
 
     func gwansimBakkugi(_ g: Gwansim, malHagi: Bool = true) {
         gwansim = g
@@ -513,6 +522,13 @@ final class BogiNun: ObservableObject {
             if kyeojim { dap("", false) } else { chaek = false; gwansim = .modu; yeolgi(dap) }
             return true
         }
+        // 2.516.12 (이사장님 12-28 10시 41분) 커서 따라 읽기 — 「커서 따라 읽어 줘」「마우스 따라 읽어 줘」, 끄기는 「커서 그만」·「모두 봐 줘」
+        if KeoseoIlgi.mal(z) {
+            if kkeum { if gwansim == .keoseo { gwansimBakkugi(.modu, malHagi: false) }; dap("커서 따라 읽기를 껐습니다.", false); return true }
+            if kyeojim { gwansimBakkugi(.keoseo); dap("", false) } else { chaek = false; gwansim = .keoseo; yeolgi(dap) }
+            return true
+        }
+        if gwansim == .keoseo, kyeojim, BogiNun.ilgiMal(z) { KeoseoIlgi.shared.dasiIlgi(); dap("", false); return true }
         let jc = JeoncheIlgi.shared
         if jc.moeuneun, z.count <= 12, z.contains("다봤") || z.contains("읽어") { dap("", false); jc.kkeutnaegi(); return true }
         if z.contains("나머지읽") || z.contains("나머지도읽") { dap("", false); jc.daeum(); return true }
@@ -644,6 +660,11 @@ struct BogiView: View {
                 }
                     .buttonStyle(KeunDanchu())
                 Button("방금 알린 것 다시 듣기") { b.dasiDeutgi() }
+                    .buttonStyle(KeunDanchu())
+                // 2.516.12 커서 따라 읽기 단추
+                Button(b.gwansim == .keoseo ? "커서 따라 읽기 끄기 — 모두 보기로" : "커서 따라 읽기 — 모니터에서 커서와 마우스가 가는 줄만 읽기") {
+                    if b.gwansim == .keoseo { b.gwansimBakkugi(.modu) } else if b.kyeojim { b.gwansimBakkugi(.keoseo) } else { b.keoseoRoKyeogi() }
+                }
                     .buttonStyle(KeunDanchu())
                 Text("보고 싶은 것").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Picker("보고 싶은 것", selection: Binding(get: { b.gwansim }, set: { b.gwansimBakkugi($0) })) {
