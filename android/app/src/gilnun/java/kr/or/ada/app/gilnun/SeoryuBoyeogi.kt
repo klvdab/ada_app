@@ -410,13 +410,51 @@ internal class JungyoKan {
     private var yeollim = false
     private val beon = HashMap<String, String>()
     private val kadeu = ArrayList<GyeoljeKadeu>()
+    private var kadeuGyeol = KadeuIlgi.Gyeol()   // 2.516.14 할일장 53 카드 찍어서 넣기 — 앞뒤 면 읽은 것을 모음
 
-    fun jamgeum() { yeollim = false; beon.clear(); kadeu.clear() }
+    fun jamgeum() { yeollim = false; beon.clear(); kadeu.clear(); kadeuGyeol = KadeuIlgi.Gyeol() }
+
+    /** 2.516.14 할일장 53 (이사장님 12-28 18시 31분·33분, 아이폰과 같음) 앞면 → 뒷면 차례로 찍어 숫자를 읽고 담음 */
+    private fun kadeuJjikgi(t: GilnunActivity, dwi: Boolean) {
+        if (!t.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) { Sori.mal("이 기기에서는 카메라를 쓸 수 없습니다. 카드 칸에 직접 넣어 주십시오."); return }
+        if (!dwi) kadeuGyeol = KadeuIlgi.Gyeol()
+        t.yeolgi(SeoryuJjikgiHwamyeon(if (dwi) "카드 뒷면" else "카드 앞면", { g ->
+            if (g != null) kadeuGyeol.hapchigi(g)
+            if (!dwi) {
+                if (g == null) return@SeoryuJjikgiHwamyeon   // 앞면에서 그만두심 — 담지 않음
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (yeollim) kadeuJjikgi(t, true) }, 1500)
+            } else kadeuDamgi(t)
+        }) { })
+    }
+
+    private fun kadeuDamgi(t: GilnunActivity) {
+        val g = kadeuGyeol
+        Girok.namgi("kadeu_jjikgi_damgi", mapOf("beonho" to g.beonho.isNotEmpty(), "yuhyo" to g.yuhyo.isNotEmpty(), "cvc" to g.cvc.isNotEmpty()))
+        if (g.beonho.isEmpty()) { Sori.mal("카드 번호를 읽지 못해 담지 않았습니다. 카드 찍어서 넣기로 다시 찍으시거나 카드 번호 칸에 직접 넣어 주십시오."); t.dasiGeurigi(); return }
+        var i = kadeu.indexOfFirst { it.beonho.filter { c -> c.isDigit() } == g.beonho }
+        if (i < 0) i = kadeu.indexOfFirst { it.beonho.isBlank() && it.ireum.isBlank() }
+        if (i < 0) {
+            if (kadeu.size >= 6) { Sori.mal("카드 칸 여섯 개가 다 찼습니다. 쓰지 않는 카드 칸을 비운 뒤 다시 찍어 주십시오."); return }
+            kadeu.add(GyeoljeKadeu()); i = kadeu.size - 1
+        }
+        val x = kadeu[i]
+        x.beonho = g.beonho
+        if (g.yuhyo.isNotEmpty()) x.yuhyo = g.yuhyo
+        if (g.cvc.isNotEmpty()) x.cvc = g.cvc
+        if (x.ireum.isBlank()) x.ireum = g.ireum.ifEmpty { "카드 ${i + 1}" }
+        val ok = NnJungyo.damgi(t, NnJungyo.jeokgi.associate { (k, _) -> k to (beon[k] ?: "").trim() }, kadeu)
+        if (!ok) { Sori.mal("이 폰의 안전 보관함을 쓸 수 없어 담지 못했습니다."); return }
+        val yu = if (g.yuhyo.length == 4) " 유효기간 20${g.yuhyo.takeLast(2)}년 ${g.yuhyo.take(2).toIntOrNull() ?: 0}월." else " 유효기간은 읽지 못했습니다. 카드 ${i + 1} 유효기간 칸에 넣어 주십시오."
+        val cv = if (g.cvc.isEmpty()) " 뒷면 세 자리는 읽지 못했습니다. 카드 ${i + 1} 뒷면 세 자리 칸에 넣어 주십시오." else " 뒷면 세 자리도 읽었습니다."
+        Sori.mal("카드를 담았습니다. ${x.ireum}, 끝 네 자리 ${NnJungyo.dwiNe(g.beonho)}.$yu$cv 비밀번호 앞 두 자리는 카드 ${i + 1} 비밀번호 칸에 넣으시고 중요 번호 담기를 눌러 주십시오.")
+        kadeuGyeol = KadeuIlgi.Gyeol()
+        t.dasiGeurigi()
+    }
 
     fun geurigi(t: GilnunActivity, hw: Hwamyeon) {
         nnPyeolchigi(t, "중요 번호 적어 두기 펼치기 — 주민등록번호, 복지카드 번호, 결제 카드", "중요 번호 적어 두기 접기", pyeol) { pyeol = !pyeol; if (!pyeol) jamgeum() }
         if (!pyeol) return
-        t.geul("이 폰 안에 잠가서만 담깁니다. 서버로 올라가지 않고 폰 백업에도 들어가지 않습니다. 보거나 읽으려면 지문, 얼굴, 화면 잠금 가운데 하나로 확인합니다. 카드 뒷면 세 자리와 비밀번호는 찾아 들으실 때만 쓰고, 예매 채우기나 보내기에는 절대 쓰지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.")
+        t.geul("이 폰 안에 잠가서만 담깁니다. 서버로 올라가지 않고 폰 백업에도 들어가지 않습니다. 보거나 읽으려면 지문, 얼굴, 화면 잠금 가운데 하나로 확인합니다. 카드 번호, 유효기간, 뒷면 세 자리, 비밀번호 앞 두 자리는 예매하다 결제 화면에 닿았을 때만, 지문이나 화면 잠금으로 본인 확인을 한 뒤 정해 둔 결제 화면 칸에 채웁니다. 서버나 기록, 문자로는 절대 보내지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.")
         if (!yeollim) {
             t.danchu("지문이나 화면 잠금으로 열기") {
                 NnJungyo.hwagin(t, "중요 번호를 보려면 확인이 필요합니다.") { ok ->
@@ -441,6 +479,8 @@ internal class JungyoKan {
             nnKan(t, "카드 ${i + 1} 비밀번호", x.bimil, sutja = true) { x.bimil = it }
             nnKan(t, "카드 ${i + 1} 메모", x.memo) { x.memo = it }
         }
+        // 2.516.14 할일장 53 카드 번호를 외우지 못해도 — 앞뒤 면을 찍어 숫자를 읽어 담음
+        t.danchu("카드 찍어서 넣기 — 앞면과 뒷면을 찍으면 카드 번호, 유효기간, 뒷면 세 자리를 읽어 담습니다") { kadeuJjikgi(t, false) }
         if (kadeu.size < 6) t.danchu("카드 칸 하나 더") { kadeu.add(GyeoljeKadeu()); t.dasiGeurigi() }
         for ((k, nm) in NnJungyo.jeokgi) { val v = beon[k] ?: ""; if (v.isNotEmpty()) { val n = nm.substringBefore(" ("); t.danchu("$n 크게 띄우기") { NnBeonhoBogi.boyeo(t, n, v) } } }
         kadeu.forEachIndexed { i, x -> if (x.beonho.isNotEmpty()) { val n = x.ireum.ifEmpty { "카드 ${i + 1}" }; t.danchu("$n 번호 크게 띄우기") { NnBeonhoBogi.boyeo(t, "$n 번호", x.beonho, if (x.yuhyo.isEmpty()) "" else "유효기간 ${x.yuhyo}") } } }

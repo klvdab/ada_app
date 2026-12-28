@@ -224,11 +224,14 @@ struct JungyoBeonhoKan: View {
     @State private var yeollim = false
     @State private var beon: [String: String] = [:]
     @State private var kadeu: [GyeoljeKadeu] = []
+    @State private var kadeuJjik = false          // 2.516.14 할일장 53 카드 찍어서 넣기
+    @State private var kadeuMyeon = 0             // 0 앞면, 1 뒷면
+    @State private var kadeuGyeol = KadeuIlgi.Gyeol()
 
     var body: some View {
         DisclosureGroup("중요 번호 적어 두기 펼치기 — 주민등록번호, 복지카드 번호, 결제 카드") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("이 폰 안 금고에만 담깁니다. 서버로 올라가지 않고 백업에도 들어가지 않습니다. 보거나 읽으려면 얼굴 인식이나 폰 암호를 거칩니다. 카드 뒷면 세 자리와 비밀번호는 찾아 들으실 때만 쓰고, 예매 채우기나 보내기에는 절대 쓰지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.").font(.body)
+                Text("이 폰 안 금고에만 담깁니다. 서버로 올라가지 않고 백업에도 들어가지 않습니다. 보거나 읽으려면 얼굴 인식이나 폰 암호를 거칩니다. 카드 번호, 유효기간, 뒷면 세 자리, 비밀번호 앞 두 자리는 예매하다 결제 화면에 닿았을 때만, 얼굴 인식이나 폰 암호로 본인 확인을 한 뒤 정해 둔 결제 화면 칸에 채웁니다. 서버나 기록, 문자로는 절대 보내지 않습니다. 비밀번호를 적어 두셨다가 남이 쓰게 되면 카드사가 카드 주인 책임으로 볼 수 있으니 폰 잠금을 꼭 걸어 두십시오.").font(.body)
                 if !yeollim {
                     Button("얼굴 인식이나 폰 암호로 열기") {
                         JungyoBeonho.hwagin("중요 번호를 보려면 확인이 필요합니다.") { ok in
@@ -257,6 +260,11 @@ struct JungyoBeonhoKan: View {
                         TextField("카드 \(i + 1) 비밀번호", text: $kadeu[i].bimil).textFieldStyle(.roundedBorder).font(.title3).keyboardType(.numberPad)
                         TextField("카드 \(i + 1) 메모", text: $kadeu[i].memo).textFieldStyle(.roundedBorder).font(.title3)
                     }
+                    // 2.516.14 할일장 53 (이사장님 12-28 18시 31분·33분) 카드 번호를 외우지 못해도 — 앞뒤 면을 찍어 숫자를 읽어 담음
+                    Button("카드 찍어서 넣기 — 앞면과 뒷면을 찍으면 카드 번호, 유효기간, 뒷면 세 자리를 읽어 담습니다") {
+                        kadeuGyeol = KadeuIlgi.Gyeol(); kadeuMyeon = 0; kadeuJjik = true
+                    }
+                    .buttonStyle(KeunDanchu())
                     if kadeu.count < 6 {
                         Button("카드 칸 하나 더") { kadeu.append(GyeoljeKadeu()) }.buttonStyle(KeunDanchu())
                     }
@@ -281,7 +289,49 @@ struct JungyoBeonhoKan: View {
             }
         }
         .font(.title3)
-        .onDisappear { yeollim = false; beon = [:]; kadeu = [] }
+        .onDisappear { if !kadeuJjik { yeollim = false; beon = [:]; kadeu = [] } }
+        .fullScreenCover(isPresented: $kadeuJjik) {
+            SeoryuJjikgiView(ireum: kadeuMyeon == 0 ? "카드 앞면" : "카드 뒷면", kkeut: { _ in }, kadeuKkeut: { g in kadeuBatgi(g) })
+                .id(kadeuMyeon)
+        }
+    }
+
+    /// 2.516.14 할일장 53 한 면을 읽음 — 앞면 뒤에는 뒷면을 이어 찍고, 뒷면까지(또는 뒷면을 그만두면) 담음
+    private func kadeuBatgi(_ g: KadeuIlgi.Gyeol?) {
+        kadeuJjik = false
+        if let g = g { kadeuGyeol.hapchigi(g) }
+        if kadeuMyeon == 0 {
+            guard g != nil else { return }   // 앞면에서 그만두심 — 담지 않음
+            kadeuMyeon = 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { kadeuJjik = true }
+            return
+        }
+        kadeuDamgiGyeol()
+    }
+
+    private func kadeuDamgiGyeol() {
+        let g = kadeuGyeol
+        Girok.shared.namgi("kadeu_jjikgi_damgi", ["beonho": !g.beonho.isEmpty, "yuhyo": !g.yuhyo.isEmpty, "cvc": !g.cvc.isEmpty])
+        guard !g.beonho.isEmpty else {
+            SoriEngine.shared.kkokMal("카드 번호를 읽지 못해 담지 않았습니다. 카드 찍어서 넣기로 다시 찍으시거나 카드 번호 칸에 직접 넣어 주십시오.")
+            return
+        }
+        var i = kadeu.firstIndex { $0.beonho.filter(\.isNumber) == g.beonho }
+            ?? kadeu.firstIndex { $0.beonho.trimmingCharacters(in: .whitespaces).isEmpty && $0.ireum.trimmingCharacters(in: .whitespaces).isEmpty }
+        if i == nil {
+            guard kadeu.count < 6 else { SoriEngine.shared.kkokMal("카드 칸 여섯 개가 다 찼습니다. 쓰지 않는 카드 칸을 비운 뒤 다시 찍어 주십시오."); return }
+            kadeu.append(GyeoljeKadeu()); i = kadeu.count - 1
+        }
+        guard let k = i else { return }
+        kadeu[k].beonho = g.beonho
+        if !g.yuhyo.isEmpty { kadeu[k].yuhyo = g.yuhyo }
+        if !g.cvc.isEmpty { kadeu[k].cvc = g.cvc }
+        if kadeu[k].ireum.trimmingCharacters(in: .whitespaces).isEmpty { kadeu[k].ireum = g.ireum.isEmpty ? "카드 \(k + 1)" : g.ireum }
+        JungyoBeonho.kadeuDamgi(kadeu)
+        let yu = g.yuhyo.count == 4 ? " 유효기간 20\(g.yuhyo.suffix(2))년 \(Int(g.yuhyo.prefix(2)) ?? 0)월." : " 유효기간은 읽지 못했습니다. 카드 \(k + 1) 유효기간 칸에 넣어 주십시오."
+        let cv = g.cvc.isEmpty ? " 뒷면 세 자리는 읽지 못했습니다. 카드 \(k + 1) 뒷면 세 자리 칸에 넣어 주십시오." : " 뒷면 세 자리도 읽었습니다."
+        SoriEngine.shared.kkokMal("카드를 담았습니다. \(kadeu[k].ireum), 끝 네 자리 \(JungyoBeonho.dwiNe(g.beonho)).\(yu)\(cv) 비밀번호 앞 두 자리는 카드 \(k + 1) 비밀번호 칸에 넣으시고 중요 번호 담기를 눌러 주십시오.")
+        kadeuGyeol = KadeuIlgi.Gyeol()
     }
 }
 

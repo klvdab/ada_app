@@ -531,7 +531,7 @@ struct SeoryuhamView: View {
                 // 2.516.14 할일장 52 예매 결제 수단 — 카드는 위 결제 카드에 적어 두신 것(세 장까지), 페이는 쓰시는 것만 여기서 고름
                 DisclosureGroup("예매 결제 수단 펼치기 — 카드와 페이", isExpanded: $payPyeol) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("예매하다 결제 화면에 닿으면 길눈이 여기 등록하신 카드와 페이 가운데 무엇으로 할지 여쭙니다. 신한카드로, 카카오페이로처럼 말로 고르셔도 됩니다. 카드는 위의 중요 번호 적어 두기, 결제 카드에 적어 두신 것 가운데 세 장까지 씁니다. 카드를 고르시면 얼굴이나 지문으로 본인 확인을 한 뒤 정해 둔 결제 화면에서만 카드 칸을 채우고, 결제 단추는 직접 누르십니다. 카드 번호는 이 폰 안에만 있습니다.").font(.body)
+                        Text("예매하다 결제 화면에 닿으면 길눈이 여기 등록하신 카드와 페이 가운데 무엇으로 할지 여쭙니다. 신한카드로, 카카오페이로처럼 말로 고르셔도 됩니다. 카드는 위의 중요 번호 적어 두기, 결제 카드에 적어 두신 것 가운데 세 장까지 씁니다. 카드를 고르시면 얼굴이나 지문으로 본인 확인을 한 뒤 정해 둔 결제 화면에서만 카드 칸을 채우고, 결제 단추는 직접 누르십니다. 카드 번호는 이 폰 안에만 있습니다. 카드 번호를 외우지 못하시면 위의 중요 번호 적어 두기에서 카드 찍어서 넣기를 쓰십시오. 페이는 적을 정보가 없습니다. 아래에서 쓰시는 페이만 씀으로 바꾸시면 등록이 끝나고, 결제할 때는 늘 하시던 대로 그 페이 앱에서 얼굴로 승인하시면 됩니다.").font(.body)
                         Text("등록된 카드: " + (GyeoljeSudan.kadeu.isEmpty ? "없음" : GyeoljeSudan.kadeu.map { GyeoljeSudan.kadeuIreum($0) }.joined(separator: ", "))).font(.body)
                         ForEach(GyeoljeSudan.payMok, id: \.self) { n in
                             let it = GyeoljeSudan.pay.contains(n)

@@ -13,6 +13,8 @@ final class SeoryuMatchum: ObservableObject {
     private let jul = DispatchQueue(label: "gilnun.seoryu.matchum")
     private let ci = CIContext(options: [.useSoftwareRenderer: false])
     private var kkeut: ((UIImage?) -> Void)?
+    private var kadeuKkeut: ((KadeuIlgi.Gyeol?) -> Void)?   // 2.516.14 할일장 53 카드 찍기 — 사진 없이 읽은 숫자만 돌려줌
+    private var kadeu = false
     private var nm = "서류"
     // 아래는 jul 에서만
     private var bappeum = false
@@ -26,10 +28,21 @@ final class SeoryuMatchum: ObservableObject {
     private var majimakMalT = Date.distantPast
     private var majimakTtingT = Date.distantPast
 
+    /// 2.516.14 할일장 53 카드 찍기 — 맞추기는 서류와 같고, 찍는 순간 숫자만 읽어 돌려줌(사진은 만들지 않음)
+    func sijakKadeu(_ ireum: String, _ k: @escaping (KadeuIlgi.Gyeol?) -> Void) {
+        kadeu = true; kadeuKkeut = k
+        sijak(ireum) { _ in }
+    }
+
     func sijak(_ ireum: String, _ k: @escaping (UIImage?) -> Void) {
         nm = ireum; kkeut = k; sijakT = Date()
         if BogiNun.shared.kyeojim { BogiNun.shared.kkeugi(malHagi: false) }
-        SoriEngine.shared.kkokMal("\(ireum) 찍기입니다. 서류를 밝은 곳 탁자 위에 놓고, 폰을 서류 위 30센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍습니다.")
+        if kadeu {
+            let dwi = ireum.contains("뒷면")
+            SoriEngine.shared.kkokMal("\(ireum) 찍기입니다. " + (dwi ? "카드를 뒤집어 뒷면이 위로 오게 " : "카드를 앞면이 위로 오게 ") + "밝은 곳 탁자 위에 놓고, 폰을 카드 위 20센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍고 숫자만 읽습니다. 사진은 남기지 않습니다.")
+        } else {
+            SoriEngine.shared.kkokMal("\(ireum) 찍기입니다. 서류를 밝은 곳 탁자 위에 놓고, 폰을 서류 위 30센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍습니다.")
+        }
         Girok.shared.namgi("seoryu_matchum", ["sijak": true])
         Nun.shared.deul("seoryu", gan: 0.25, gakkai: true, jul: jul, jang: { [weak self] j in self?.jang(j) }) { [weak self] ok in
             if !ok { self?.kkeutnaegi(nil, "카메라를 열지 못했습니다.") }
@@ -41,14 +54,18 @@ final class SeoryuMatchum: ObservableObject {
 
     func geumanduggi() { kkeutnaegi(nil, "찍기를 그만두었습니다.") }
 
-    private func kkeutnaegi(_ im: UIImage?, _ mal: String?) {
+    private func kkeutnaegi(_ im: UIImage?, _ mal: String?, gyeol: KadeuIlgi.Gyeol? = nil) {
         DispatchQueue.main.async {
             guard !self.kkeunna else { return }
             self.kkeunna = true
             Nun.shared.naga("seoryu")
             if let m = mal { SoriEngine.shared.kkokMal(m) }
-            Girok.shared.namgi("seoryu_matchum", ["kkeut": im != nil, "cho": Int(Date().timeIntervalSince(self.sijakT)), "dasi": self.dasiSu])
-            self.kkeut?(im); self.kkeut = nil
+            Girok.shared.namgi("seoryu_matchum", ["kkeut": im != nil || gyeol != nil, "cho": Int(Date().timeIntervalSince(self.sijakT)), "dasi": self.dasiSu, "kadeu": self.kadeu])
+            if self.kadeu {
+                // 숫자는 남기지 않고 찾았는지만
+                if let g = gyeol { Girok.shared.namgi("kadeu_jjikgi", ["myeon": self.nm.contains("뒷면") ? "dwi" : "ap", "beonho": !g.beonho.isEmpty, "yuhyo": !g.yuhyo.isEmpty, "cvc": !g.cvc.isEmpty]) }
+                self.kadeuKkeut?(gyeol); self.kadeuKkeut = nil; self.kkeut = nil
+            } else { self.kkeut?(im); self.kkeut = nil }
         }
     }
 
@@ -121,6 +138,7 @@ final class SeoryuMatchum: ObservableObject {
     }
 
     private func jjikgi(_ im: CIImage, _ geul: String, _ geulSu: Int, geunyang: Bool) {
+        if kadeu { kadeuJjikgi(im, geunyang: geunyang); return }
         // 글자가 너무 적으면 흐리거나 잘린 것 — 세 번까지 다시 맞춤(그냥 찍기는 바로)
         if !geunyang && geulSu < 6 && dasiSu < 3 {
             dasiSu += 1; matneunSu = 0
@@ -139,8 +157,22 @@ final class SeoryuMatchum: ObservableObject {
         kkeutnaegi(ui, "찍었습니다. " + boim + (geulSu < 6 ? "글자가 잘 읽히지 않았습니다. 필요하시면 다시 찍어 주십시오." : ""))
     }
 
+    /// 2.516.14 할일장 53 카드 — 찍는 순간 꼼꼼히 읽고, 숫자가 하나도 안 읽히면 다섯 번까지 다시(그냥 찍기는 한 번)
+    private func kadeuJjikgi(_ im: CIImage, geunyang: Bool) {
+        jjikneunJung = true
+        let g = KadeuIlgi.ilgi(im)
+        if g.binna && !geunyang && dasiSu < 5 {
+            dasiSu += 1; matneunSu = 0; ijeonJung = nil; jjikneunJung = false
+            malHagi("카드 숫자가 잘 읽히지 않습니다. 그대로 계시거나 밝은 곳으로 옮겨 주십시오.", ting: 0, gangje: true)
+            return
+        }
+        DispatchQueue.main.async { SoriEngine.shared.sori(.dochak) }
+        kkeutnaegi(nil, g.binna ? "숫자를 읽지 못했습니다." : "찍었습니다.", gyeol: g)
+    }
+
     /// 이끄는 말 — 바뀌었을 때나 같은 말은 3초에 한 번. ting 0이면 소리 없음, 0~1이면 맞을수록 빠른 띵
-    private func malHagi(_ t: String, ting: Double, gangje: Bool = false) {
+    private func malHagi(_ t0: String, ting: Double, gangje: Bool = false) {
+        let t = kadeu ? t0.replacingOccurrences(of: "서류", with: "카드") : t0
         DispatchQueue.main.async {
             guard !self.kkeunna else { return }
             let now = Date()
@@ -161,6 +193,7 @@ final class SeoryuMatchum: ObservableObject {
 struct SeoryuJjikgiView: View {
     let ireum: String
     let kkeut: (UIImage?) -> Void
+    var kadeuKkeut: ((KadeuIlgi.Gyeol?) -> Void)? = nil   // 2.516.14 할일장 53 카드 찍기
     @StateObject private var m = SeoryuMatchum()
 
     var body: some View {
@@ -173,7 +206,7 @@ struct SeoryuJjikgiView: View {
             Spacer()
         }
         .padding()
-        .onAppear { m.sijak(ireum, kkeut) }
+        .onAppear { if let kk = kadeuKkeut { m.sijakKadeu(ireum, kk) } else { m.sijak(ireum, kkeut) } }
         .onDisappear { if !m.kkeunna { m.geumanduggi() } }
     }
 }
