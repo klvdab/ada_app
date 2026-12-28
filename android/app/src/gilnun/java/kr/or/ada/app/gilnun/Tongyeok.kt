@@ -145,6 +145,23 @@ object Tongyeok {
         private set
     @Volatile private var oegukKkeutT = 0L
     private var majimakOeguk: Pair<String, String>? = null
+    /** 2.516.12 할일장 46 (이사장님 12-28 13시 14분, 아이폰과 같음) 메아리 막기 — 길눈이 낸 외국말을 마이크가 되받아 우리말로 엉뚱하게 읽던 일 */
+    private val naenMal = mutableListOf<Pair<String, Long>>()
+    fun malGatgi(a: String, b: String): Double {
+        val x = a.lowercase().filter { it.isLetterOrDigit() }; val y = b.lowercase().filter { it.isLetterOrDigit() }
+        if (x.isEmpty() || y.isEmpty()) return 0.0
+        if (x.contains(y) || y.contains(x)) return 1.0
+        fun bi(c: String): Set<String> = if (c.length < 2) setOf(c) else (0 until c.length - 1).map { c.substring(it, it + 2) }.toSet()
+        val p = bi(x); val q = bi(y)
+        return p.intersect(q).size.toDouble() / minOf(p.size, q.size)
+    }
+    private fun meariInga(won: String): String? {
+        val jigeum = System.currentTimeMillis()
+        val mok = synchronized(naenMal) { naenMal.toList() }
+        for ((t, d) in mok.reversed()) if (jigeum - d < 60000 && malGatgi(won, t) >= 0.6) return "gatda"
+        if (jigeum - oegukKkeutT < 3000 && won.count { it.isLetter() } <= 8) return "jjalda"
+        return null
+    }
 
     fun sijakCtx(c: Context) {
         if (ctx != null) return
@@ -173,6 +190,7 @@ object Tongyeok {
         }
     }
     fun oegukMal(t: String, eon: String, gidarimMs: Long, ihu: () -> Unit) {
+        synchronized(naenMal) { naenMal.add(t to System.currentTimeMillis()); if (naenMal.size > 6) naenMal.removeAt(0) }   // 2.516.12 할일장 46 메아리 막기
         var n = 0
         // 2.516.10 서버 목소리는 기다리는 동안 미리 받아 둠(8초 안에 못 받으면 폰 목소리)
         val seobeoPail = java.util.concurrent.atomic.AtomicReference<java.io.File?>(null)
@@ -357,7 +375,7 @@ object Tongyeok {
     @Volatile private var bonaeneunJung = false
     private var majimakMalT = 0L
 
-    private val malHaneun: Boolean get() = Sori.malhaneunJung || oegukMalJung || System.currentTimeMillis() - oegukKkeutT < 600
+    private val malHaneun: Boolean get() = Sori.malhaneunJung || oegukMalJung || System.currentTimeMillis() - oegukKkeutT < 1500
 
     fun sijak(mok: String, dap: (String, Boolean) -> Unit) {
         val c = ctx ?: run { dap("통역을 준비하지 못했습니다.", false); return }
@@ -453,6 +471,7 @@ object Tongyeok {
                     if (dolda && r != null && r.beon.isNotEmpty()) oegukMal(r.beon, mok, 0) {}
                 }
             } else {
+                meariInga(g.won)?.let { w -> Girok.namgi("tongyeok_meari", mapOf("iyu" to w, "eon" to g.eon, "geulja" to g.won.length)); return@bonae }
                 if (sangdae.isEmpty() && g.eon.isNotEmpty()) { sangdae = g.eon; Sori.mal("상대는 ${if (g.eonIreum.isEmpty()) ireum(g.eon) else g.eonIreum}로 말합니다.") }
                 Sori.mal(if (g.beon.isEmpty()) "알아듣지 못했습니다." else g.beon)
             }
