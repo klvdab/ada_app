@@ -26,6 +26,12 @@ enum YeyakDoumi {
     static func sijak(_ g: Got) {
         guard GineungPan.shared.doena("yemae") else { return }
         let suk = sukbak(g)
+        // 2.516.14 할일장 55 영화관은 영화·시간·자리를 그 회사 화면에서 말로 고르시므로 날짜·시각을 따로 여쭙지 않음
+        if let k = YemaeChapyeon.yeonghwagwan(g.ireum) {
+            Girok.shared.namgi("yeyak_sijak", ["galae": "영화관", "hoesa": k.0])
+            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: g.ireum, dochakK: "", dochak: g.juso, nal: "", sigan: "", jong: "yeyak", hoesa: g.galae, pm: g.jeonhwa))
+            return
+        }
         Girok.shared.namgi("yeyak_sijak", ["galae": g.galae.components(separatedBy: ">").last?.trimmingCharacters(in: .whitespaces) ?? "", "suk": suk])
         let cal = Calendar(identifier: .gregorian)
         let nalL = (0..<14).compactMap { cal.date(byAdding: .day, value: $0, to: Date()) }

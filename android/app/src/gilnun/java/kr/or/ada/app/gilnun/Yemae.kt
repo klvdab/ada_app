@@ -27,7 +27,13 @@ data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: Strin
     val ireum get() = if (jong.startsWith("hanggong")) "비행기" else when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "yeyak" -> "예약"; else -> "고속버스" }
     companion object {
         /** 2.516.14 할일장 54 (아이폰과 같음) 둘러보기에서 고르신 곳 — 이름과 동네로 네이버 검색 화면을 열어 그곳의 네이버 예약을 찾음 */
+        /** 2.516.14 할일장 55 영화관 회사와 예매 화면 */
+        fun yeonghwagwan(ireum: String): Pair<String, String>? {
+            val n = ireum.uppercase().replace(" ", "")
+            return when { n.contains("CGV") -> "CGV" to "https://m.cgv.co.kr/"; n.contains("롯데시네마") -> "롯데시네마" to "https://www.lottecinema.co.kr/NLCMW/"; n.contains("메가박스") -> "메가박스" to "https://m.megabox.co.kr/"; else -> null }
+        }
         fun yeyakJuso(ireum: String, juso: String): String {
+            yeonghwagwan(ireum)?.let { return it.second }   // 2.516.14 할일장 55 영화관은 그 회사 예매 화면을 말로 누르기로
             val t = juso.split(" ").filter { it.isNotEmpty() }
             val dongne = if (t.size >= 3) t.subList(1, 3).joinToString(" ") else juso
             return "https://m.search.naver.com/search.naver?query=" + java.net.URLEncoder.encode("$ireum $dongne".trim(), "UTF-8")
@@ -271,7 +277,7 @@ object YemaeDoumi {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
-        if (c.jong == "yeyak") { allim = "${c.chul} 예약 화면을 엽니다."; gidarimSijak("${c.chul} 예약 창을 열었습니다. 길눈이 네이버 예약을 찾는 동안 화면을 만지지 마시고 기다려 주세요.") }
+        if (c.jong == "yeyak") { allim = "${c.chul} 예약 화면을 엽니다."; gidarimSijak("${c.chul} 예약 창을 열었습니다. 길눈이 " + (if (YemaeChapyeon.yeonghwagwan(c.chul) != null) "예매 화면을 여는" else "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.") }
         else if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 열었습니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
         Tongsin.geul(c.daebon, mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }

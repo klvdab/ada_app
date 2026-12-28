@@ -27,6 +27,12 @@ object YeyakDoumi {
     fun sijak(g: DrGot) {
         if (!GineungPan.doena("yemae")) return
         val suk = sukbak(g)
+        // 2.516.14 할일장 55 영화관은 영화·시간·자리를 그 회사 화면에서 말로 고르시므로 날짜·시각을 따로 여쭙지 않음
+        YemaeChapyeon.yeonghwagwan(g.ireum)?.let { k ->
+            Girok.namgi("yeyak_sijak", mapOf("galae" to "영화관", "hoesa" to k.first))
+            YemaeDoumi.sijak(YemaeChapyeon("", g.ireum, "", g.juso, "", "", 1, "yeyak", hoesa = g.galae, pm = g.jeonhwa))
+            return
+        }
         Girok.namgi("yeyak_sijak", mapOf("galae" to g.galae.substringAfterLast(">").trim(), "suk" to suk))
         val nalL = (0 until 14).map { i -> Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, i) } }
         val nalMal = nalL.mapIndexed { i, c ->

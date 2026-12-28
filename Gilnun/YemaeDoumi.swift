@@ -30,8 +30,17 @@ struct YemaeChapyeon: Equatable {
         return ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/", "hanggong_we": "https://www.parataair.com/ko"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do"
     }
     var ireum: String { jong.hasPrefix("hanggong") ? "비행기" : (["bae": "여객선", "siwoe": "시외버스", "yeyak": "예약"][jong] ?? "고속버스") }
+    /// 2.516.14 할일장 55 영화관 회사와 예매 화면
+    static func yeonghwagwan(_ ireum: String) -> (String, String)? {
+        let n = ireum.uppercased().replacingOccurrences(of: " ", with: "")
+        if n.contains("CGV") { return ("CGV", "https://m.cgv.co.kr/") }
+        if n.contains("롯데시네마") { return ("롯데시네마", "https://www.lottecinema.co.kr/NLCMW/") }
+        if n.contains("메가박스") { return ("메가박스", "https://m.megabox.co.kr/") }
+        return nil
+    }
     /// 2.516.14 할일장 54 둘러보기에서 고르신 곳(chul 이름, dochak 주소) — 이름과 동네로 네이버 검색 화면을 열어 그곳의 네이버 예약을 찾음
     static func yeyakJuso(_ ireum: String, _ juso: String) -> String {
+        if let k = yeonghwagwan(ireum) { return k.1 }   // 2.516.14 할일장 55 영화관은 그 회사 예매 화면을 말로 누르기로
         let t = juso.split(separator: " ").map(String.init)
         let dongne = t.count >= 3 ? t[1...2].joined(separator: " ") : juso
         let q = (ireum + " " + dongne).trimmingCharacters(in: .whitespaces)
@@ -197,7 +206,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gidarimKkeut()
         if c.jong == "yeyak" {
             allim = "\(c.chul) 예약 화면을 엽니다."
-            gidarimSijak("\(c.chul) 예약 창을 열었습니다. 길눈이 네이버 예약을 찾는 동안 화면을 만지지 마시고 기다려 주세요.")
+            gidarimSijak("\(c.chul) 예약 창을 열었습니다. 길눈이 " + (YemaeChapyeon.yeonghwagwan(c.chul) != nil ? "예매 화면을 여는" : "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.")
         } else if c.jong.hasPrefix("hanggong") {
             gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         } else {
