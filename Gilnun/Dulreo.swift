@@ -95,6 +95,9 @@ struct DulleJong: Identifiable, Hashable {
         DulleJong(id: "juyuso", ireum: "주유소", natmal: "", geot: false),
         DulleJong(id: "gwangwang", ireum: "관광명소", natmal: "", geot: false),
         DulleJong(id: "munhwa", ireum: "문화시설", natmal: "", geot: false),
+        // 2.516.14 할일장 55 (이사장님 12-28 18시 47분 「극장은 아직 목록에 없었나?」) 문화시설 안에 섞이던 영화관·공연장을 따로
+        DulleJong(id: "yeonghwa", ireum: "영화관", natmal: "영화관", geot: false),
+        DulleJong(id: "gongyeon", ireum: "공연장", natmal: "공연장", geot: false),
         DulleJong(id: "gonggong", ireum: "공공기관", natmal: "", geot: false),
         DulleJong(id: "sukbak", ireum: "숙박", natmal: "", geot: false)
     ]
@@ -109,7 +112,7 @@ struct DulleJong: Identifiable, Hashable {
                                        ("마트", "mart"), ("주차장", "juchajang"), ("주유소", "juyuso"), ("숙박", "sukbak"),
                                        ("모텔", "sukbak"), ("호텔", "sukbak"), ("식당", "sikdang"), ("밥집", "sikdang"),
                                        ("정류장", "jeongryu"), ("심장충격기", "aed"), ("제세동기", "aed"), ("비상벨", "bisangbel"),
-                                       ("엘리베이터", "elbe"), ("리프트", "elbe")]
+                                       ("엘리베이터", "elbe"), ("리프트", "elbe"), ("영화관", "yeonghwa"), ("극장", "yeonghwa"), ("공연장", "gongyeon"), ("펜션", "sukbak")]
         for (m, id) in pyo where z.contains(m) {
             if id.isEmpty { return modu.first { $0.natmal == "공중화장실" } }
             if id == "sikdang" { return DulleJong(id: "sikdang", ireum: "식당", natmal: "", geot: true) }

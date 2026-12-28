@@ -3465,6 +3465,10 @@ final class MalHagi: ObservableObject {
         #endif
         // 2.513.0 부저만 울린 경고를 말로 — 「무슨 경고야」
         if z.count <= 16, z.contains("경고") || z.contains("부저") || z.contains("무슨소리"), ["무슨", "뭐", "무엇", "알려", "다시"].contains(where: { z.contains($0) }) { dap(SoriEngine.shared.gyeonggoMal(), false); return true }
+        // 2.516.14 할일장 54 둘러보기·말로 찾은 곳 예약 — 「2번 예약해 줘」, 「약수식당 예약해 줘」
+        if let g = YeyakDoumi.malEseo(z) { dap("", false); YeyakDoumi.sijak(g); return true }
+        if let ym = YeonghwaDoumi.mal(z) { dap("", false); YeonghwaDoumi.sijak(ym.0, ym.1); return true }   // 2.516.14 할일장 57
+        if let jy = YeyakDoumi.yeohaengMal(z) { dap("", false); YeyakDoumi.yeohaeng(jy); return true }   // 2.516.14 할일장 56
         if BogiNun.shared.malMyeong(z, dap) { return true }   // 2.511.0 카메라 눈 — 함께 보기
         if doeMal(z, dap) { return true }   // 2.118.0 즐겨찾기 담기(「기억해 줘」)보다 먼저
         // 2.128.0 (261109-I82, 이사장님 승인 2026-11-09 「1」) 찾는 글자로 길잡기 — 「105호 찾아 줘」「화장실 표지 찾아 줘」「7번 출구 표지 찾아 줘」
@@ -4213,6 +4217,7 @@ final class MalHagi: ObservableObject {
                     let nm = jong.ireum.components(separatedBy: " — ").first ?? jong.ireum
                     guard let r = r else { dap("\(nm)\(MalHagi.eul(nm)) 찾지 못했습니다. 통신과 위치를 확인해 주십시오.", false); return }
                     if r.isEmpty { dap("1킬로미터 안에 \(nm)\(MalHagi.i(nm)) 없습니다.", false); return }
+                    YeyakDoumi.damgi(Array(r.prefix(3)))   // 2.516.14 할일장 54
                     self.hubo = r.prefix(3).map { $0.jangso }
                     self.huboI = 0
                     self.huboTalgeot = tg

@@ -125,6 +125,9 @@ data class DrDulleJong(
             DrDulleJong("juyuso", "주유소", "", false),
             DrDulleJong("gwangwang", "관광명소", "", false),
             DrDulleJong("munhwa", "문화시설", "", false),
+            // 2.516.14 할일장 55 (아이폰과 같음) 영화관·공연장을 따로
+            DrDulleJong("yeonghwa", "영화관", "영화관", false),
+            DrDulleJong("gongyeon", "공연장", "공연장", false),
             DrDulleJong("gonggong", "공공기관", "", false),
             DrDulleJong("sukbak", "숙박", "", false)
         )
@@ -142,7 +145,7 @@ data class DrDulleJong(
                 "마트" to "mart", "주차장" to "juchajang", "주유소" to "juyuso", "숙박" to "sukbak",
                 "모텔" to "sukbak", "호텔" to "sukbak", "식당" to "sikdang", "밥집" to "sikdang",
                 "정류장" to "jeongryu", "심장충격기" to "aed", "제세동기" to "aed", "비상벨" to "bisangbel",
-                "엘리베이터" to "elbe", "리프트" to "elbe"
+                "엘리베이터" to "elbe", "리프트" to "elbe", "영화관" to "yeonghwa", "극장" to "yeonghwa", "공연장" to "gongyeon", "펜션" to "sukbak"
             )
             for ((m, id) in pyo) {
                 if (!z.contains(m)) continue

@@ -23,12 +23,33 @@ struct YemaeChapyeon: Equatable {
     var pm: String = ""
     var unim: String = ""
     var won: Int = 0
-    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js", "hanggong_we": "yemae_we.js", "hanggong_yb": "yemae_yb.js"][jong] ?? "yemae_kobus.js" }
+    var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js", "hanggong_we": "yemae_we.js", "hanggong_yb": "yemae_yb.js", "yeyak": "yemae_naver.js", "yeohaeng": "yemae_naver.js"][jong] ?? "yemae_kobus.js" }
     var juso: String {
         if jong == "hanggong_yb" { return YemaeChapyeon.ybJuso(chul, dochak, nal, maesu) }
+        if jong == "yeyak" { return YemaeChapyeon.yeyakJuso(chul, dochak) }
+        if jong == "yeohaeng" {   // 2.516.14 할일장 56 여행 상품 — chul 지역
+            let q = ((chul.isEmpty ? "" : chul + " ") + "당일 버스여행 예약")
+            return "https://m.search.naver.com/search.naver?query=" + (q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=?#"))) ?? "")
+        }
         return ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/", "hanggong_we": "https://www.parataair.com/ko"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do"
     }
-    var ireum: String { jong.hasPrefix("hanggong") ? "비행기" : (["bae": "여객선", "siwoe": "시외버스"][jong] ?? "고속버스") }
+    var ireum: String { jong.hasPrefix("hanggong") ? "비행기" : (["bae": "여객선", "siwoe": "시외버스", "yeyak": "예약", "yeohaeng": "여행"][jong] ?? "고속버스") }
+    /// 2.516.14 할일장 55 영화관 회사와 예매 화면
+    static func yeonghwagwan(_ ireum: String) -> (String, String)? {
+        let n = ireum.uppercased().replacingOccurrences(of: " ", with: "")
+        if n.contains("CGV") { return ("CGV", "https://m.cgv.co.kr/") }
+        if n.contains("롯데시네마") { return ("롯데시네마", "https://www.lottecinema.co.kr/NLCMW/Ticketing") }
+        if n.contains("메가박스") { return ("메가박스", "https://m.megabox.co.kr/") }
+        return nil
+    }
+    /// 2.516.14 할일장 54 둘러보기에서 고르신 곳(chul 이름, dochak 주소) — 이름과 동네로 네이버 검색 화면을 열어 그곳의 네이버 예약을 찾음
+    static func yeyakJuso(_ ireum: String, _ juso: String) -> String {
+        if let k = yeonghwagwan(ireum) { return k.1 }   // 2.516.14 할일장 55 영화관은 그 회사 예매 화면을 말로 누르기로
+        let t = juso.split(separator: " ").map(String.init)
+        let dongne = t.count >= 3 ? t[1...2].joined(separator: " ") : juso
+        let q = (ireum + " " + dongne).trimmingCharacters(in: .whitespaces)
+        return "https://m.search.naver.com/search.naver?query=" + (q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=?#"))) ?? "")
+    }
     /// 2.504.0 (261213-I116) 공항 이름 → 노랑풍선 공항 부호·이름
     static let gonghang: [String: (String, String)] = ["김포": ("GMP", "김포"), "서울": ("GMP", "김포"), "인천": ("ICN", "인천"), "제주": ("CJU", "제주"), "김해": ("PUS", "부산"), "부산": ("PUS", "부산"),
         "청주": ("CJJ", "청주"), "대구": ("TAE", "대구"), "광주": ("KWJ", "광주"), "여수": ("RSU", "여수"), "울산": ("USN", "울산"), "포항": ("KPO", "포항"), "포항경주": ("KPO", "포항"),
@@ -138,11 +159,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gidarimSijak("앞으로 돌아갑니다.")
         web?.evaluateJavaScript("window.gilnunDwiro && window.gilnunDwiro()", completionHandler: nil)
     }
-    func geumanDugi() {
+    func geumanDugi(_ mal: String? = nil) {
         Girok.shared.namgi("yemae_geuman", ["jemok": pan?.jemok ?? jemok])
+        let yeyak = chapyeon?.jong == "yeyak" || chapyeon?.jong == "yeohaeng"
         pan = nil; doDal = false
         if chapyeon != nil { saeroDakgi() } else { GilGil.shared.cheotHwamyeon() }
-        SoriEngine.shared.kkokMal("예매를 그만두었습니다.")
+        SoriEngine.shared.kkokMal(mal ?? (yeyak ? "예약을 그만두었습니다." : "예매를 그만두었습니다."))
     }
 
     /// 고르신 비행기 — 좌석 종류가 둘 넘으면 좌석 종류를 고르신 뒤에 예매를 엶
@@ -186,7 +208,13 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
-        if c.jong.hasPrefix("hanggong") {
+        if c.jong == "yeohaeng" {
+            allim = "여행 상품을 찾습니다."
+            gidarimSijak((c.chul.isEmpty ? "" : "\(c.chul) ") + "여행 상품을 찾는 동안 화면을 만지지 마시고 기다려 주세요.")
+        } else if c.jong == "yeyak" {
+            allim = "\(c.chul) 예약 화면을 엽니다."
+            gidarimSijak("\(c.chul) 예약 창을 열었습니다. 길눈이 " + (YemaeChapyeon.yeonghwagwan(c.chul) != nil ? "예매 화면을 여는" : "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.")
+        } else if c.jong.hasPrefix("hanggong") {
             gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         } else {
             gidarimSijak("\(c.chul)에서 \(c.dochak) 가는 " + (c.sigan.isEmpty ? "" : "\(c.sigan) ") + "\(c.ireum) 예매 창을 열었습니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-I117)
@@ -388,6 +416,24 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
         let dangye = (o["dangye"] as? String) ?? ""
         let mal = (o["mal"] as? String) ?? ""
+        // 2.516.14 할일장 54 네이버 예약 — 화면 짜임(단추·칸 이름만, 값은 대본이 뺌)은 기록으로만, 전화로 잇기·그만두기
+        if dangye == "jjaim" {
+            var d: [String: Any] = ["jong": chapyeon?.jong ?? ""]
+            if let j = o["jjaim"] as? [String: Any] { for (k, v) in j { d[k] = "\(v)".prefix(3500).description } }
+            Girok.shared.namgi("yeyak_jjaim", d); return
+        }
+        if dangye == "jeonhwa" || dangye == "geuman" {
+            DispatchQueue.main.async {
+                let b = (self.chapyeon?.pm ?? "").filter { $0.isNumber }
+                let jeon = dangye == "jeonhwa" && !b.isEmpty
+                self.geumanDugi(jeon ? "\(self.chapyeon?.chul ?? "그곳")에 전화를 겁니다. 예약하실 날과 시간, 인원을 말씀하십시오." : nil)
+                if jeon, let u = URL(string: "tel:" + b) {
+                    Girok.shared.namgi("yeyak_jeonhwa", [:])
+                    UIApplication.shared.open(u)
+                }
+            }
+            return
+        }
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
             self.allim = mal

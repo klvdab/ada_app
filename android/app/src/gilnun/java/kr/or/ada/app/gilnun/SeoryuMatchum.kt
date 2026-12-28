@@ -30,6 +30,9 @@ object SeoryuMatchum : KameraNunBupum {
     var annaeMal = ""
         private set
     private var kkeut: ((Bitmap?) -> Unit)? = null
+    private var kadeuKkeut: ((KadeuIlgi.Gyeol?) -> Unit)? = null   // 2.516.14 할일장 53 카드 찍기 — 사진 없이 읽은 숫자만 돌려줌
+    @Volatile private var kadeu = false
+    private var nm = "서류"
     private var byeonhwa: (() -> Unit)? = null
     @Volatile private var bappeum = false
     @Volatile private var jjikneun = false
@@ -43,14 +46,20 @@ object SeoryuMatchum : KameraNunBupum {
     private var majimakMalT = 0L
     private var majimakTtingT = 0L
 
-    fun sijak(a: GilnunActivity, nm: String, byeon: () -> Unit, k: (Bitmap?) -> Unit) {
-        kkeut = k; byeonhwa = byeon
+    /** 2.516.14 할일장 53 카드 찍기 — 맞추기는 서류와 같고, 찍는 순간 읽은 숫자만 돌려줌(사진은 만들지 않음) */
+    fun sijakKadeu(a: GilnunActivity, nm: String, byeon: () -> Unit, k: (KadeuIlgi.Gyeol?) -> Unit) {
+        sijak(a, nm, byeon, {}, k)
+    }
+
+    fun sijak(a: GilnunActivity, nm: String, byeon: () -> Unit, k: (Bitmap?) -> Unit, kd: ((KadeuIlgi.Gyeol?) -> Unit)? = null) {
+        kkeut = k; byeonhwa = byeon; kadeuKkeut = kd; kadeu = kd != null; this.nm = nm
         jjikneun = false; geunyang = false; matneunSu = 0; dasiSu = 0; ijeonX = -1.0; majimakMal = ""
         sijakT = System.currentTimeMillis()
         annaeMal = "카메라를 여는 중입니다."
         Kamera.heorak(a, this, "서류 찍기를") {
             kyeojim = true
-            Sori.mal("$nm 찍기입니다. 서류를 밝은 곳 탁자 위에 놓고, 폰을 서류 위 30센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍습니다.")
+            if (kadeu) Sori.mal("$nm 찍기입니다. " + (if (nm.contains("뒷면")) "카드를 뒤집어 뒷면이 위로 오게 " else "카드를 앞면이 위로 오게 ") + "밝은 곳 탁자 위에 놓고, 폰을 카드 위 20센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍고 숫자만 읽습니다. 사진은 남기지 않습니다.")
+            else Sori.mal("$nm 찍기입니다. 서류를 밝은 곳 탁자 위에 놓고, 폰을 서류 위 30센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍습니다.")
             Girok.namgi("seoryu_matchum", mapOf("sijak" to true))
             Kamera.sijak(a, this, null, 250, { j -> jang(j) }) { ok -> if (!ok) kkeutnaegi(null, "카메라를 열지 못했습니다.") }
         }
@@ -61,15 +70,19 @@ object SeoryuMatchum : KameraNunBupum {
 
     override fun kkeugi(malHagi: Boolean) { kkeutnaegi(null, if (malHagi) "찍기를 그만두었습니다." else null) }
 
-    private fun kkeutnaegi(bm: Bitmap?, mal: String?) {
+    private fun kkeutnaegi(bm: Bitmap?, mal: String?, gyeol: KadeuIlgi.Gyeol? = null) {
         main.post {
-            if (!kyeojim && kkeut == null) return@post
+            if (!kyeojim && kkeut == null && kadeuKkeut == null) return@post
             kyeojim = false
             Kamera.kkeugi(this)
             if (mal != null) Sori.mal(mal)
-            Girok.namgi("seoryu_matchum", mapOf("kkeut" to (bm != null), "cho" to ((System.currentTimeMillis() - sijakT) / 1000), "dasi" to dasiSu))
-            val k = kkeut; kkeut = null; byeonhwa = null
-            k?.invoke(bm)
+            Girok.namgi("seoryu_matchum", mapOf("kkeut" to (bm != null || gyeol != null), "cho" to ((System.currentTimeMillis() - sijakT) / 1000), "dasi" to dasiSu, "kadeu" to kadeu))
+            val k = kkeut; val kk = kadeuKkeut; kkeut = null; kadeuKkeut = null; byeonhwa = null
+            if (kk != null) {
+                // 숫자는 남기지 않고 찾았는지만
+                if (gyeol != null) Girok.namgi("kadeu_jjikgi", mapOf("myeon" to (if (nm.contains("뒷면")) "dwi" else "ap"), "beonho" to gyeol.beonho.isNotEmpty(), "yuhyo" to gyeol.yuhyo.isNotEmpty(), "cvc" to gyeol.cvc.isNotEmpty()))
+                kk(gyeol)
+            } else k?.invoke(bm)
         }
     }
 
@@ -85,6 +98,17 @@ object SeoryuMatchum : KameraNunBupum {
                 val julDeul = txt.textBlocks.flatMap { it.lines }.filter { it.text.trim().length >= 2 && it.boundingBox != null }
                 val geulSu = julDeul.sumOf { it.text.trim().length }
                 val geul = julDeul.joinToString("") { it.text.replace(" ", "") }
+                if (kadeu && (geunyang || matneunSu >= 2)) {
+                    // 카드 — 이 장면의 글자에서 숫자 찾기(맞춘 장면 또는 그냥 찍기)
+                    val g = KadeuIlgi.chatgi(txt.textBlocks.flatMap { it.lines }.sortedBy { it.boundingBox?.top ?: 0 }.map { it.text })
+                    if (!g.binna || geunyang || dasiSu >= 8) {
+                        jjikneun = true; j.kkeut()
+                        main.post { Eum.naegi(EumJong.DOCHAK) }
+                        kkeutnaegi(null, if (g.binna) "숫자를 읽지 못했습니다." else "찍었습니다.", g)
+                        return@addOnSuccessListener
+                    }
+                    if (matneunSu >= 2) { dasiSu += 1; if (dasiSu % 3 == 0) malHagi("카드 숫자가 잘 읽히지 않습니다. 그대로 계시거나 밝은 곳으로 옮겨 주십시오.", 0.0, true) }
+                }
                 if (geunyang) { jjikgi(j, geul, geulSu, true); return@addOnSuccessListener }
                 if (julDeul.size < 2) {
                     matneunSu = 0; ijeonX = -1.0
@@ -119,7 +143,7 @@ object SeoryuMatchum : KameraNunBupum {
                 matneunSu = if (ijeonX >= 0 && abs(ijeonX - cx) < 0.03 && abs(ijeonY - cy) < 0.03) matneunSu + 1 else 1
                 ijeonX = cx; ijeonY = cy
                 if (matneunSu == 1) malHagi("맞았습니다. 그대로 계십시오.", 1.0, true) else malHagi("", 1.0)
-                if (matneunSu >= 3) { jjikgi(j, geul, geulSu, false); return@addOnSuccessListener }
+                if (matneunSu >= 3 && !kadeu) { jjikgi(j, geul, geulSu, false); return@addOnSuccessListener }
                 j.kkeut()
             } finally { bappeum = false }
         }.addOnFailureListener { bappeum = false; j.kkeut() }
@@ -143,7 +167,8 @@ object SeoryuMatchum : KameraNunBupum {
     }
 
     /** 이끄는 말 — 바뀌었을 때나 같은 말은 3초에 한 번. ting 0이면 소리 없음, 0~1이면 맞을수록 빠른 띵 */
-    private fun malHagi(t: String, ting: Double, gangje: Boolean = false) {
+    private fun malHagi(t0: String, ting: Double, gangje: Boolean = false) {
+        val t = if (kadeu) t0.replace("서류", "카드") else t0
         main.post {
             if (!kyeojim) return@post
             val now = System.currentTimeMillis()
@@ -170,17 +195,23 @@ object SeoryuMatchum : KameraNunBupum {
 }
 
 /** 서류 찍기 화면 — 맞추는 말을 크게 보이고, 그냥 찍기와 그만두기 단추 */
-class SeoryuJjikgiHwamyeon(private val nm: String, private val kkeut: (Bitmap?) -> Unit) : Hwamyeon("$nm 찍기") {
+class SeoryuJjikgiHwamyeon(private val nm: String, private val kadeuKkeut: ((KadeuIlgi.Gyeol?) -> Unit)? = null, private val kkeut: (Bitmap?) -> Unit) : Hwamyeon("$nm 찍기") {
     private var sijakham = false
     private var kkeunna = false
     override fun chaeugi(t: GilnunActivity) {
         if (!sijakham) {
             sijakham = true
-            SeoryuMatchum.sijak(t, nm, { if (!kkeunna) t.dasiGeurigi() }) { bm ->
+            val kk = kadeuKkeut
+            if (kk != null) SeoryuMatchum.sijakKadeu(t, nm, { if (!kkeunna) t.dasiGeurigi() }) { g ->
+                kkeunna = true
+                t.dwiro()
+                kk(g)
+            }
+            else SeoryuMatchum.sijak(t, nm, { if (!kkeunna) t.dasiGeurigi() }, { bm ->
                 kkeunna = true
                 t.dwiro()
                 kkeut(bm)
-            }
+            })
         }
         val g = t.geul(SeoryuMatchum.annaeMal.ifEmpty { "카메라를 여는 중입니다." }, keuge = true)
         g.setBackgroundColor(Color.YELLOW); g.setTextColor(Color.BLACK); g.gravity = Gravity.CENTER

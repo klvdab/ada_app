@@ -327,14 +327,16 @@ struct GotMokrokView: View {
                             .buttonStyle(KeunDanchu())
                             .accessibilityAction(named: "전화 걸기") { jeonhwa(g) }
                             .accessibilityAction(named: "메뉴·가격·영업시간 보기") { gageBogi(g) }   // 2.504.0 (261213, 이사장님 승인 「1」)
+                            .accessibilityAction(named: "예약하기") { YeyakDoumi.sijak(g) }   // 2.516.14 할일장 54
                             .accessibilityAction(named: "주소 듣기") { SoriEngine.shared.mal(g.juso.isEmpty ? "주소가 없습니다." : g.juso) }
                             .contextMenu {
                                 if !g.jeonhwa.isEmpty { Button("전화 걸기 — \(g.jeonhwa)") { jeonhwa(g) } }
                                 if !g.url.isEmpty { Button("메뉴·가격·영업시간 보기") { gageBogi(g) } }
+                                Button("예약하기") { YeyakDoumi.sijak(g) }   // 2.516.14 할일장 54
                                 Button("주소 듣기") { SoriEngine.shared.mal(g.juso.isEmpty ? "주소가 없습니다." : g.juso) }   // 2.88.0 / 2.58.0 (261016-I42 / 261016-A46, 이사장님 승인 2026-10-16) 주소가 없으면 빈 말 대신
                             }
                     }
-                    Text("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 주소 듣기는 이름에서 위아래로 쓸어 고르십시오.").font(.body)
+                    Text("이름을 두드리시면 그곳까지 안내합니다. 전화 걸기, 메뉴·가격·영업시간 보기, 예약하기, 주소 듣기는 이름에서 위아래로 쓸어 고르십시오.").font(.body)
                 } else if !mot.isEmpty {
                     Text(mot).font(.title3)
                     Button("다시 찾기") { chatgi() }.buttonStyle(KeunDanchu())
@@ -395,6 +397,7 @@ struct GotMokrokView: View {
                     return
                 }
                 mokrok = r
+                YeyakDoumi.damgi(r)   // 2.516.14 할일장 54 「2번 예약해 줘」
                 SoriEngine.shared.mal("\(cheo.jemok) \(r.count)곳을 가까운 차례로 찾았습니다.", .jeongbo)
                 Girok.shared.namgi("dulreo_mokrok", ["cheo": cheo.jemok, "su": r.count])
             }
