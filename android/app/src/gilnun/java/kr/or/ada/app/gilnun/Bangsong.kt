@@ -1969,7 +1969,9 @@ object BangsongMal {
         val radio = z.contains("라디오") || zl.contains("fm") || z.contains("에프엠") || bangsongsaMal || NyuseuMal.radioMal(z)
         val tv = zl.contains("tv") || z.contains("티비") || z.contains("티브이") || z.contains("텔레비전") || z.contains("듣는방송") || (tvMal && !z.contains("라디오"))
         val nyuseu = s.itda(alts, "nyuseu") || s.itda(alts, "jangae") || z.contains("뉴스") || z.contains("세상이야기") || z.contains("속보") || z.contains("기사읽") || z.contains("기사들려") || NyuseuMal.mutneunInga(z)
-        val eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어")
+        // 2.516.16 (할일장 대클 3번, 아이폰과 같음) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
+        val dongyo = z.contains("동요") && z.length <= 12
+        val eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어") || dongyo
         // 2.12.7 지나는 고장 노래 — "고장 노래 틀어 줘", "지나는 고장 노래 꺼"
         if (z.contains("고장노래") || z.contains("고장음악") || (z.contains("지나는고장") && (z.contains("노래") || z.contains("음악")))) {
             if (kkeugi) {
@@ -2030,6 +2032,7 @@ object BangsongMal {
             }
             q = q.trim { it.isWhitespace() || ".,!?~·'\"".indexOf(it) >= 0 }
             for (p in listOf("을", "를")) if (q.endsWith(p) && q.length > 2) q = q.dropLast(1).trim()
+            if (dongyo) q = "동요"
             if (!b.eumakYeollim) {   // 2.19.0 음악 전체는 다시 열쇠
                 b.nugunaTeulgi("", "나스 음악 열쇠를 아직 넣지 않으셔서 누구나 음악을 틉니다. 지나는 고장 노래는 열쇠 없이 고장 노래 틀어 줘라고 하시면 됩니다.")
                 dap("", false)

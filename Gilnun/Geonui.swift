@@ -38,6 +38,35 @@ final class GeonuiEngine {
         return k.contains { z.contains($0) }
     }
 
+    /// 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「대클에게 고맙다고 전해」 — 건의로 받아 적어 보낼지 여쭘.
+    ///   받아쓰기가 「댓글」로 적어도 대클로 봄. 돌려주는 것은 전할 말(없으면 nil)
+    static func jeonhalMal(_ t: String) -> String? {
+        let z = MalSajeon.ttuk(t)
+        guard z.count <= 60, z.contains("전해") || z.contains("전달해") else { return nil }
+        let pat = #"(대\s*클|댓\s*글|클로드|협회)\s*(에게|한테|께|에)\s*(.+?)\s*(전해|전달해)"#
+        guard let r = t.range(of: pat, options: .regularExpression) else { return nil }
+        let m = String(t[r])
+        guard let r2 = m.range(of: #"(에게|한테|께|에)\s*"#, options: .regularExpression),
+              let r3 = m.range(of: #"\s*(전해|전달해)$"#, options: .regularExpression) else { return nil }
+        let naeyong = String(m[r2.upperBound..<r3.lowerBound]).trimmingCharacters(in: .whitespaces)
+        guard !MalSajeon.ttuk(naeyong).isEmpty else { return nil }
+        let nugu = m.hasPrefix("협회") ? "협회" : "대클"
+        return "\(nugu)에게 \(naeyong)"
+    }
+    func jeonhagi(_ mal: String) -> (String, Bool) {
+        if !GineungPan.shared.kyeojim("geonui") { return (GineungPan.kkeojinMal("geonui"), false) }
+        chogihwa()
+        sanghwang = GeonuiEngine.sanghwangMoeugi()
+        majimakTtae = Date(); sijakTtae = Date()
+        jul = [mal]
+        Girok.shared.namgi("geonui_jeonhagi", [:])
+        if dongui == nil {
+            dangye = .dongui
+            return ("전해 드리겠습니다. 보내실 때 설정에 적어 두신 내 이름, 사시는 구, 폰 기종을 함께 보냅니다. 괜찮으시면 네, 이름 없이 보내시려면 아니요라고 말씀해 주십시오.", true)
+        }
+        switch hwaginYeojum() { case .malHago(let m, let i): return (m, i); case .deutgi: return ("", true) }
+    }
+
     /// 건의를 시작할 때 — 대답할 말과 이어 들을지
     func sijak(_ z: String) -> (String, Bool) {
         if !GineungPan.shared.kyeojim("geonui") { return (GineungPan.kkeojinMal("geonui"), false) }   // 2.515.0 빌드 8
@@ -68,6 +97,7 @@ final class GeonuiEngine {
             if GeonuiEngine.ne(z) { dongui = true }
             else if GeonuiEngine.aniyo(z) { dongui = false }
             else { return .malHago("네 또는 아니요로 말씀해 주십시오. 이름과 사시는 구를 함께 보내도 될까요?", true) }
+            if !jul.isEmpty { return hwaginYeojum() }   // 2.516.16 「대클에게 … 전해」로 이미 받아 적은 말
             dangye = .batneun
             sijakTtae = Date()
             return .malHago((dongui == true ? "고맙습니다. " : "이름 없이 보내겠습니다. ") + "말씀하십시오. 다 하시면 끝이라고 해 주십시오.", true)

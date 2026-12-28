@@ -64,6 +64,16 @@ object KeunNun : KameraNunBupum {
         return true
     }
 
+    /** 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」, 아이폰과 같음) 「지금은 큰 눈이 보는 거니」 — 물음인가 */
+    fun keunNunMureum(z: String): Boolean =
+        z.length <= 20 && z.contains("큰눈") && !z.contains("꺼") && !z.contains("켜줘") &&
+            listOf("보는거", "보고있", "보니", "보냐", "보나", "켜져", "켜졌", "켜있", "떠있", "떴", "뜬거", "뜨고", "하는거", "하고있", "돌아가", "작동").any { z.contains(it) }
+    fun keunNunDap(): String = when {
+        !BogiNun.kyeojim -> "지금은 카메라 눈이 감겨 있어 큰 눈도 보지 않습니다. 눈 떠 줘라고 하시면 봅니다."
+        kyeojim -> "네, 지금 큰 눈이 보고 있습니다. 지금 " + modeu.ireum + "입니다."
+        else -> "지금은 폰 카메라 눈만 보고 있고, 큰 눈은 쉬고 있습니다."
+    }
+
     /** 「보행모드」「드라이빙모드」「상세모드」「자동모드」(옛 말 「저절로모드」도 알아들음) */
     fun modeuMal(z: String): Boolean {
         // 2.516.9 「무슨 모드」「지금 모드」「어떤 모드」 — 지금 모드를 답함

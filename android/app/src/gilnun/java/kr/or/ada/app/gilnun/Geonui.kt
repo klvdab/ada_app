@@ -43,6 +43,30 @@ object GeonuiEngine {
         return k.any { z.contains(it) }
     }
 
+    /** 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」, 아이폰과 같음) 「대클에게 고맙다고 전해」 — 「댓글」로 적혀도 대클로. 전할 말(없으면 null) */
+    fun jeonhalMal(t: String): String? {
+        val z = MalSajeon.ttuk(t)
+        if (z.length > 60 || !(z.contains("전해") || z.contains("전달해"))) return null
+        val m = Regex("(대\\s*클|댓\\s*글|클로드|협회)\\s*(에게|한테|께|에)\\s*(.+?)\\s*(전해|전달해)").find(t) ?: return null
+        val naeyong = m.groupValues[3].trim()
+        if (MalSajeon.ttuk(naeyong).isEmpty()) return null
+        val nugu = if (m.groupValues[1].startsWith("협회")) "협회" else "대클"
+        return "${nugu}에게 $naeyong"
+    }
+    fun jeonhagi(mal: String): Pair<String, Boolean> {
+        if (!GineungPan.kyeojim("geonui")) return GineungPan.kkeojinMal("geonui") to false
+        chogihwa()
+        sanghwang = sanghwangMoeugi()
+        majimakTtae = System.currentTimeMillis(); sijakTtae = majimakTtae
+        jul.add(mal)
+        Girok.namgi("geonui_jeonhagi")
+        if (dongui == null) {
+            dangye = Dangye.DONGUI
+            return "전해 드리겠습니다. 보내실 때 설정에 적어 두신 내 이름, 사시는 구, 폰 기종을 함께 보냅니다. 괜찮으시면 네, 이름 없이 보내시려면 아니요라고 말씀해 주십시오." to true
+        }
+        return hwaginYeojum()
+    }
+
     fun sijak(): Pair<String, Boolean> {
         if (!GineungPan.kyeojim("geonui")) return GineungPan.kkeojinMal("geonui") to false   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면
         chogihwa()
@@ -71,6 +95,7 @@ object GeonuiEngine {
                     aniyo(z) -> dongui = false
                     else -> return "네 또는 아니요로 말씀해 주십시오. 이름과 사시는 구를 함께 보내도 될까요?" to true
                 }
+                if (jul.isNotEmpty()) return hwaginYeojum()   // 2.516.16 「대클에게 … 전해」로 이미 받아 적은 말
                 dangye = Dangye.BATNEUN
                 sijakTtae = System.currentTimeMillis()
                 return (if (dongui == true) "고맙습니다. " else "이름 없이 보내겠습니다. ") + "말씀하십시오. 다 하시면 끝이라고 해 주십시오." to true

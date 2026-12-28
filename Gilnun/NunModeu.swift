@@ -134,6 +134,18 @@ final class NunModeu {
     static func mureum(_ z: String) -> Bool {
         z.count <= 12 && (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드") || z.contains("모드뭐") || z.contains("몇모드"))
     }
+    /// 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「지금은 큰 눈이 보는 거니」 — 카메라 눈·큰 눈이 보는 중인지 물음인가
+    static func keunNunMureum(_ z: String) -> Bool {
+        z.count <= 20 && z.contains("큰눈") && !z.contains("꺼") && !z.contains("켜줘")
+            && ["보는거", "보고있", "보니", "보냐", "보나", "켜져", "켜졌", "켜있", "떠있", "떴", "뜬거", "뜨고", "하는거", "하고있", "돌아가", "작동"].contains { z.contains($0) }
+    }
+    func keunNunDap() -> String {
+        if !BogiNun.shared.kyeojim { return "지금은 카메라 눈이 감겨 있어 큰 눈도 보지 않습니다. 눈 떠 줘라고 하시면 봅니다." }
+        if KeunNun.shared.kyeojim { return "네, 지금 큰 눈이 보고 있습니다. 지금 " + modeu.ireum + "입니다." }
+        if !Seoljeong.shared.keunNun { return "지금은 폰 카메라 눈만 보고 있습니다. 큰 눈은 설정의 큰 눈 단추가 꺼져 있어 보지 않습니다." }
+        return "지금은 폰 카메라 눈만 보고 있고, 큰 눈은 쉬고 있습니다."
+    }
+
     /// 지금 모드를 답함
     func dapHagi() {
         if !dolgo { SoriEngine.shared.kkokMal("카메라 눈이 감겨 있어 지금은 모드가 없습니다. 눈 떠 줘라고 하시면 자동모드로 봅니다."); return }

@@ -2124,6 +2124,11 @@ final class MalHagi: ObservableObject {
             dap(m, ieo)
             return
         }
+        if let jm = GeonuiEngine.jeonhalMal(t) {   // 2.516.16 「대클에게 고맙다고 전해」
+            let (m, ieo) = GeonuiEngine.shared.jeonhagi(jm)
+            dap(m, ieo)
+            return
+        }
         let y = YeojeongEngine.shared.jigeum
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 묻던 말을 잊는 때를 안드로이드와 맞춤 — 점지도로 걸을까요·호칭은 1분, 그 밖(목적지·콜 확인 등)은 2분
         let sumyeong: TimeInterval = (mureum == .jeom || mureum == .hoching) ? 60 : 120
@@ -4313,7 +4318,9 @@ final class MalHagi: ObservableObject {
         let radio = z.contains("라디오") || zl.contains("fm") || z.contains("에프엠") || bangsongsaMal || NyuseuMal.radioMal(z)
         let tv = zl.contains("tv") || z.contains("티비") || z.contains("티브이") || z.contains("텔레비전") || z.contains("듣는방송") || (tvMal && !z.contains("라디오"))
         let nyuseu = s.itda(alts, "nyuseu") || s.itda(alts, "jangae") || z.contains("뉴스") || z.contains("세상이야기") || z.contains("속보") || z.contains("기사읽") || z.contains("기사들려") || NyuseuMal.mutneunInga(z)
-        let eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어")
+        // 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
+        let dongyo = z.contains("동요") && z.count <= 12
+        let eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어") || dongyo
         // 2.12.7 지나는 고장 노래 — "고장 노래 틀어 줘", "지나는 고장 노래 꺼"(이사장님 승인 1)
         if z.contains("고장노래") || z.contains("고장음악") || (z.contains("지나는고장") && (z.contains("노래") || z.contains("음악"))) {
             if kkeugi {
@@ -4376,6 +4383,7 @@ final class MalHagi: ObservableObject {
             }
             q = q.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             for p in ["을", "를"] where q.hasSuffix(p) && q.count > 2 { q = String(q.dropLast()).trimmingCharacters(in: .whitespaces) }
+            if dongyo { q = "동요" }
             if !b.eumakYeollim {   // 2.19.0 음악 전체는 다시 열쇠(이사장님 지시 2)
                 Task { await b.nugunaTeulgi("", "나스 음악 열쇠를 아직 넣지 않으셔서 누구나 음악을 틉니다. 지나는 고장 노래는 열쇠 없이 고장 노래 틀어 줘라고 하시면 됩니다.") }
                 dap("", false)

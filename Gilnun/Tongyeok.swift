@@ -151,7 +151,8 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         var eonMal = false
         if let e = ez {
             let dwi = String(z[e.range.upperBound...])
-            let haeMal = dwi.isEmpty || ["해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘"].contains { dwi.hasPrefix($0) || dwi.contains($0) }
+            // 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
+            let haeMal = dwi.isEmpty || ["해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘", "라고해", "라고말", "라고얘기"].contains { dwi.hasPrefix($0) || dwi.contains($0) }
             // 「영어로 된 간판 읽어 줘」「일본어로 된 메뉴」 같은 읽기·길 찾기는 번역이 아님
             let dareunIl = ["된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정"].contains { dwi.hasPrefix($0) }
             eonMal = haeMal && !dareunIl
@@ -183,6 +184,14 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
             .replacingOccurrences(of: #"^(번역해\s*줘|번역)\s*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
         if g.range(of: #"^(이|그|저|방금|방금\s*그)\s*(말|거|것|문장)$"#, options: .regularExpression) != nil { g = "" }   // 「이 말 중국어로」 — 방금 옮긴 말
+        // 2.516.16 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김
+        if MalSajeon.ttuk(g).isEmpty, let ew = Self.eonChatgi(won) {
+            let dwiW = String(won[ew.range.upperBound...])
+            if let r = dwiW.range(of: "라고", options: .backwards) {
+                let a = String(dwiW[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                if !MalSajeon.ttuk(a).isEmpty { g = a }
+            }
+        }
         if MalSajeon.ttuk(g).isEmpty {
             // 「프랑스 말로」처럼 말 이름만 — 2분 안에 옮기려던 말이 있으면 그것을
             if let m = majimakWon, Date().timeIntervalSince(m.1) < 120 { g = m.0 }

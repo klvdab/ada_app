@@ -292,7 +292,8 @@ object Tongyeok {
         var eonMal = false
         if (ez != null) {
             val dwi = z.substring(ez.third.last + 1)
-            val haeMal = dwi.isEmpty() || listOf("해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘").any { dwi.contains(it) }
+            // 2.516.16 (할일장 대클 3번, 아이폰과 같음) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
+            val haeMal = dwi.isEmpty() || listOf("해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘", "라고해", "라고말", "라고얘기").any { dwi.contains(it) }
             val dareunIl = listOf("된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정").any { dwi.startsWith(it) }
             eonMal = haeMal && !dareunIl
         }
@@ -320,6 +321,12 @@ object Tongyeok {
         var g = if (ew != null) won.substring(0, ew.third.first) else ""
         g = g.replace(Regex("(이라는\\s*말|라는\\s*말|이란\\s*말|란\\s*말|을|를|은|는)?\\s*$"), "").replace(Regex("^(번역해\\s*줘|번역)\\s*"), "").trim()
         if (Regex("^(이|그|저|방금|방금\\s*그)\\s*(말|거|것|문장)$").matches(g)) g = ""   // 「이 말 중국어로」 — 방금 옮긴 말
+        // 2.516.16 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김(아이폰과 같음)
+        if (MalSajeon.ttuk(g).isEmpty() && ew != null) {
+            val dwiW = won.substring(ew.third.last + 1)
+            val i = dwiW.lastIndexOf("라고")
+            if (i > 0) { val a = dwiW.substring(0, i).trim().trim('.', ',', '?', '!', ' '); if (MalSajeon.ttuk(a).isNotEmpty()) g = a }
+        }
         if (MalSajeon.ttuk(g).isEmpty()) {
             val m = majimakWon
             if (m != null && System.currentTimeMillis() - m.second < 120000) g = m.first
