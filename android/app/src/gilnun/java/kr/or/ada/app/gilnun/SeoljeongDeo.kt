@@ -583,6 +583,7 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
     private var kolPyeol = false
     private var damgiPyeol = false
     private var ireumPyeol = false
+    private var payPyeol = false   // 2.516.14 할일장 52
     private var jeokPyeol = false
     private val jeok = HashMap<String, String>()
     private var hoePyeol = false
@@ -683,6 +684,22 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
             }
         }
         jungyo.geurigi(t, this)   // 2.515.0 주민등록번호·복지카드 번호·결제 카드 — 지문이나 화면 잠금으로 엶
+        // 2.516.14 할일장 52 (아이폰과 같음) 예매 결제 수단 — 카드는 결제 카드에 적어 두신 것(세 장까지), 페이는 쓰시는 것만
+        nnPyeolchigi(t, "예매 결제 수단 펼치기 — 카드와 페이", "예매 결제 수단 접기", payPyeol) { payPyeol = !payPyeol }
+        if (payPyeol) {
+            t.geul("예매하다 결제 화면에 닿으면 길눈이 여기 등록하신 카드와 페이 가운데 무엇으로 할지 여쭙니다. 신한카드로, 카카오페이로처럼 말로 고르셔도 됩니다. 카드는 위의 중요 번호 적어 두기, 결제 카드에 적어 두신 것 가운데 세 장까지 씁니다. 카드를 고르시면 지문이나 화면 잠금으로 본인 확인을 한 뒤 정해 둔 결제 화면에서만 카드 칸을 채우고, 결제 단추는 직접 누르십니다. 카드 번호는 이 폰 안에만 있습니다.")
+            val kd = GyeoljeSudan.kadeu(t)
+            t.geul("등록된 카드: " + (if (kd.isEmpty()) "없음" else kd.joinToString(", ") { GyeoljeSudan.kadeuIreum(it) }))
+            val py = GyeoljeSudan.pay(t)
+            for (n in GyeoljeSudan.payMok) {
+                val it0 = n in py
+                t.danchu("$n — ${if (it0) "씀" else "안 씀"} (누르면 바뀝니다)") {
+                    GyeoljeSudan.payNoki(t, if (it0) py - n else py + n)
+                    Sori.mal(if (it0) "${n}를 결제 수단에서 뺐습니다." else "${n}를 결제 수단에 넣었습니다.")
+                    t.dasiGeurigi()
+                }
+            }
+        }
         // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
         nnPyeolchigi(t, "회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선", "회원번호 적어 두기 접기", hoePyeol) { hoePyeol = !hoePyeol }
         if (hoePyeol) {

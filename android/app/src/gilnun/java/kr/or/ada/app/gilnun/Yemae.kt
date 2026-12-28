@@ -117,6 +117,7 @@ object YemaeDoumi {
         CookieManager.getInstance().setAcceptThirdPartyCookies(p, true)
         p.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(w: WebView, q: android.webkit.WebResourceRequest): Boolean = aepYeolgi(w, q.url.toString())
+            override fun onPageFinished(w: WebView, url: String) { GyeoljeIeum.changBoim(w) }   // 2.516.14 할일장 52 결제 창이 뜨면 고르신 카드를 채움(정해 둔 결제 누리집만)
         }
         p.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(w: WebView, dialog: Boolean, gesture: Boolean, m: android.os.Message): Boolean = saeChang(w, m)
@@ -133,6 +134,27 @@ object YemaeDoumi {
         return true
     }
     private val main = Handler(Looper.getMainLooper())
+
+    /** 2.516.14 할일장 52 (이사장님 12-28 16시 33분, 아이폰과 같음) 결제 화면 — 등록해 둔 카드·페이 가운데 말이나 단추로 고르기. 하나뿐이면 묻지 않음 */
+    fun gyeoljeSudanMutgi() {
+        val a = MalHagi.hwalseong?.get() ?: return
+        val kd = GyeoljeSudan.kadeu(a); val py = GyeoljeSudan.pay(a)
+        val gari = (kd.map { GyeoljeSudan.kadeuIreum(it) } + py).toMutableList()
+        if (gari.isEmpty()) return
+        val hana = gari.size == 1
+        gari.add("직접 하기")
+        val gol: (Int) -> Unit = { i ->
+            if (i >= kd.size + py.size) Sori.mal("결제를 직접 해 주십시오.")
+            else {
+                val k = if (i < kd.size) kd[i] else null
+                val w = gyeoljeJul.lastOrNull() ?: web
+                GyeoljeIeum.goreum(a, if (k == null) py[i - kd.size] else "카드", k, w) { m -> allim = m; Sori.mal(m); main.post { MalHagi.hwalseong?.get()?.dasiGeurigi() } }
+            }
+        }
+        if (hana) { gol(0); return }
+        val mal = "등록하신 결제 수단은 " + gari.dropLast(1).mapIndexed { i, x -> "${i + 1}번 $x" }.joinToString(", ") + "입니다. 무엇으로 하시겠습니까? 직접 하시려면 ${gari.size}번입니다."
+        panYeolgi(GoreugiPan("결제 수단", mal, gari, false, gol, null), mal)
+    }
     /** 2.504.0 (261213-A111, 이사장님 15시 53분·56분 「1」, 아이폰과 같음) 항공사 창을 연 뒤 길눈이 채우는 동안 — 「만지지 마시고 기다려 주세요」, 가운데 음 1초마다, 손이 닿아도 받지 않음 */
     var gidarim = false
     private var gidarimBun = 0
@@ -405,7 +427,7 @@ object YemaeDoumi {
                     if (ir != null && o0["saengil"] != null) { jadongChaeum = true; deo = "내 서류 보관함에 적어 두신 ${ir}님 정보로 탑승객 칸을 채웁니다." }
                     else { seungaekMureum = true; deo = seungaekMal() }
                 }
-                if (dangye == "gyeolje") { doDal = true; deo = GYEOLJE_TIP }
+                if (dangye == "gyeolje") { doDal = true; deo = GYEOLJE_TIP; main.postDelayed({ gyeoljeSudanMutgi() }, 500) }   // 2.516.14 할일장 52
                 gari = if (dangye == "goreugi") { val a = o.optJSONArray("gari"); (0 until (a?.length() ?: 0)).map { a!!.optString(it) } } else emptyList()
                 jemok = if (dangye == "goreugi") o.optString("jemok", "고르기") else ""
                 dwiIt = dangye == "goreugi" && o.optBoolean("dwi", false)

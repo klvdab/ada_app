@@ -413,6 +413,7 @@ struct SeoryuhamView: View {
     @State private var jiulGeot: String?
     @State private var butin = ""
     @State private var damgiPyeol = false
+    @State private var payPyeol = false   // 2.516.14 할일장 52
     @State private var ireumPyeol = false
     @State private var butinDeul: [String: String] = [:]
     @State private var dwiMureum: String?      // 2.516.14 앞면을 담은 뒤 「뒷면을 찍으시겠습니까」
@@ -527,6 +528,24 @@ struct SeoryuhamView: View {
                 }
                 .font(.title3)
                 JungyoBeonhoKan()   // 2.515.0 빌드 5 주민등록번호·복지카드 번호·결제 카드 — 얼굴 인식이나 폰 암호로 엶
+                // 2.516.14 할일장 52 예매 결제 수단 — 카드는 위 결제 카드에 적어 두신 것(세 장까지), 페이는 쓰시는 것만 여기서 고름
+                DisclosureGroup("예매 결제 수단 펼치기 — 카드와 페이", isExpanded: $payPyeol) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("예매하다 결제 화면에 닿으면 길눈이 여기 등록하신 카드와 페이 가운데 무엇으로 할지 여쭙니다. 신한카드로, 카카오페이로처럼 말로 고르셔도 됩니다. 카드는 위의 중요 번호 적어 두기, 결제 카드에 적어 두신 것 가운데 세 장까지 씁니다. 카드를 고르시면 얼굴이나 지문으로 본인 확인을 한 뒤 정해 둔 결제 화면에서만 카드 칸을 채우고, 결제 단추는 직접 누르십니다. 카드 번호는 이 폰 안에만 있습니다.").font(.body)
+                        Text("등록된 카드: " + (GyeoljeSudan.kadeu.isEmpty ? "없음" : GyeoljeSudan.kadeu.map { GyeoljeSudan.kadeuIreum($0) }.joined(separator: ", "))).font(.body)
+                        ForEach(GyeoljeSudan.payMok, id: \.self) { n in
+                            let it = GyeoljeSudan.pay.contains(n)
+                            Button("\(n) — \(it ? "씀" : "안 씀") (누르면 바뀝니다)") {
+                                var l = GyeoljeSudan.pay
+                                if it { l.removeAll { $0 == n } } else { l.append(n) }
+                                GyeoljeSudan.pay = l; gaeng += 1
+                                SoriEngine.shared.mal(it ? "\(n)를 결제 수단에서 뺐습니다." : "\(n)를 결제 수단에 넣었습니다.")
+                            }
+                            .buttonStyle(KeunDanchu())
+                        }
+                    }
+                }
+                .font(.title3)
                 // 2.504.0 (이사장님 12-12 17시 5분) 회원번호 적어 두기 — 예매·전화 때 길눈이 말과 글로 알려 드림
                 DisclosureGroup("회원번호 적어 두기 펼치기 — 코레일, 항공사, 버스, 여객선") {
                     VStack(alignment: .leading, spacing: 10) {

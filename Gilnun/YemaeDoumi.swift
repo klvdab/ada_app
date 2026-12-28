@@ -412,7 +412,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
                 if let ir = o0["ireum"], o0["saengil"] != nil { jadongChaeum = true; deo = "내 서류 보관함에 적어 두신 \(ir)님 정보로 탑승객 칸을 채웁니다." }
                 else { self.seungaekMureum = true; deo = YemaeDoumi.seungaekMal() }
             }
-            if dangye == "gyeolje" { self.doDal = true; deo = YemaeDoumi.GYEOLJE_TIP }
+            if dangye == "gyeolje" { self.doDal = true; deo = YemaeDoumi.GYEOLJE_TIP; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.gyeoljeSudanMutgi() } }   // 2.516.14 할일장 52
             self.gari = dangye == "goreugi" ? ((o["gari"] as? [String]) ?? []) : []
             self.jemok = dangye == "goreugi" ? ((o["jemok"] as? String) ?? "고르기") : ""
             self.dwiIt = dangye == "goreugi" && (o["dwi"] as? Bool) == true
@@ -455,7 +455,10 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { motYeolda(w, e) }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { motYeolda(w, e) }
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { guard w === web else { return }; isyongjaCharye = false; neoki(w) }   // 2.504.0 (261213-I112) 새 화면 — 이용자 차례 풂
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if gyeoljeJul.contains(where: { $0 === w }) { GyeoljeIeum.shared.changBoim(w); return }   // 2.516.14 할일장 52 결제 창이 뜨면 고르신 카드를 채움(정해 둔 결제 누리집만)
+        guard w === web else { return }; isyongjaCharye = false; neoki(w)
+    }   // 2.504.0 (261213-I112) 새 화면 — 이용자 차례 풂
 
     /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
@@ -498,6 +501,25 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         }
     }
     func hwaginDap(_ ye: Bool) { hwaginKkeut?(ye); hwaginKkeut = nil; hwagin = nil }
+
+    /// 2.516.14 할일장 52 (이사장님 12-28 16시 33분) 결제 화면 — 등록해 둔 카드·페이 가운데 말이나 단추로 고르기. 하나뿐이면 묻지 않음, 없으면 지금처럼 안내만
+    func gyeoljeSudanMutgi() {
+        let kd = GyeoljeSudan.kadeu, py = GyeoljeSudan.pay
+        var gari = kd.map { GyeoljeSudan.kadeuIreum($0) } + py
+        guard !gari.isEmpty else { return }
+        let hana = gari.count == 1
+        gari.append("직접 하기")
+        let gol: (Int) -> Void = { [weak self] i in
+            guard let self = self else { return }
+            GilGil.shared.cheotHwamyeon(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
+            if i >= kd.count + py.count { SoriEngine.shared.kkokMal("결제를 직접 해 주십시오."); return }
+            let k: GyeoljeKadeu? = i < kd.count ? kd[i] : nil
+            GyeoljeIeum.shared.goreum(k == nil ? py[i - kd.count] : "카드", kadeu: k, web: self.web) { m in self.allim = m; SoriEngine.shared.kkokMal(m) }
+        }
+        if hana { gol(0); return }
+        let mal = "등록하신 결제 수단은 " + gari.dropLast().enumerated().map { "\($0.offset + 1)번 \($0.element)" }.joined(separator: ", ") + "입니다. 무엇으로 하시겠습니까? 직접 하시려면 \(gari.count)번입니다."
+        panYeolgi(GoreugiPan(jemok: "결제 수단", mureum: mal, gari: gari, mokrok: false, goreum: gol, dwiro: nil), mal: mal)
+    }
 }
 
 /// 2.504.0 (이사장님 12-12 14시 42분 「처음 예매할 때 위치 허용을 묻는 질문이 3개쯤 나왔다」) 예매·조사 누리집이 위치를 물어
