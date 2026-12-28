@@ -488,16 +488,21 @@ object AnnaeEngine {
     /** 2.516.9 (할일장 대클 15번, 아이폰과 같음) 화면의 「내렸습니다」 단추 — 시속 20킬로미터가 넘게 달리는 중이면 5초 안에 한 번 더 누르셔야 바꿈 */
     private var naerimDanchuT = 0L
     fun naeryeotdaDanchu() {
+        if (naerimHwaginPillyo(false)) return
+        naeryeotda()
+    }
+    /** 2.516.16 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」, 아이폰과 같음) 말로 「내렸어」 하셔도 달리는 중이면 한 번 더 여쭘 — 참이면 내리지 말 것 */
+    fun naerimHwaginPillyo(malRo: Boolean): Boolean {
         val sok = Wichi.jigeum?.sokdo ?: 0.0
         val now = System.currentTimeMillis()
         if (sok > 5.6 && now - naerimDanchuT > 5000) {
             naerimDanchuT = now
-            Girok.namgi("naerim_danchu_hwagin", mapOf("sisok" to (sok * 3.6).toInt()))
-            Sori.mal("지금 차가 시속 ${Math.round(sok * 3.6)}킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 한 번 더 누르십시오.")
-            return
+            Girok.namgi("naerim_danchu_hwagin", mapOf("sisok" to (sok * 3.6).toInt(), "mal" to malRo))
+            Sori.mal("지금 차가 시속 ${Math.round(sok * 3.6)}킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 " + (if (malRo) "한 번 더 내렸어라고 말씀해 주십시오." else "한 번 더 누르십시오."))
+            return true
         }
         naerimDanchuT = 0L
-        naeryeotda()
+        return false
     }
     fun naeryeotda(jadong: Boolean = false, mal: String? = null) {
         mokBaro()

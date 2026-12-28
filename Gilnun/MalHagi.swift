@@ -3930,6 +3930,8 @@ final class MalHagi: ObservableObject {
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(그 말로 4.9킬로미터 걷기가 시작된 일)
         if !MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts)) {
+            // 2.516.16 (할일장 대클 15번) 달리는 중이면 택시 요금도 끝내지 않고 한 번 더 여쭘
+            if let yy = y, yy.danggye == .taneunJung || yy.danggye == .taneunGotKkaji, AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { dap("", false); return true }
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 택시 요금을 세던 중이면 다 센 요금을 말씀드림
             let yo = TaxiMiteo.shared.kkeut(jadong: true)
             if let yy = y, yy.danggye == .taneunJung || yy.danggye == .taneunGotKkaji {
@@ -3962,6 +3964,7 @@ final class MalHagi: ObservableObject {
             Girok.shared.namgi("seunggangi_tatda", ["danggye": y == nil ? "eopseum" : "\(y!.danggye)"])
             if let yy = y, yy.danggye == .taneunJung, yy.talgeot == .cha || yy.talgeot == .beoseu {
                 dap("", false)
+                if AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { return true }   // 2.516.16 달리는 중이면 한 번 더 여쭘
                 AnnaeEngine.shared.naeryeotda(mal: "차에서 내려 걸으시는 것으로 알겠습니다. 점지도가 있는지 확인해 드리겠습니다.")
             } else {
                 dap(y == nil ? "네, 알겠습니다." : "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
@@ -4243,7 +4246,7 @@ final class MalHagi: ObservableObject {
                 let j = Jangso(ireum: yy.mokjeok.ireum, juso: yy.mokjeok.juso, lat: yy.mokjeok.lat, lon: yy.mokjeok.lon)
                 if tg == .georeum {
                     dap("", false)
-                    if yy.danggye == .taneunJung { AnnaeEngine.shared.naeryeotda() } else { AnnaeEngine.shared.georeoGagi() }
+                    if yy.danggye == .taneunJung { if !AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { AnnaeEngine.shared.naeryeotda() } } else { AnnaeEngine.shared.georeoGagi() }
                     GilGil.shared.cheotHwamyeon()
                 } else {
                     gagi(j, tg, dap)

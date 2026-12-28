@@ -449,15 +449,22 @@ final class AnnaeEngine: ObservableObject {
     ///   (26일 19시 6분 시속 97킬로미터로 달리는 중 보이스오버 초점이 머문 단추가 눌려 차 안내가 끊긴 일)
     private var naerimDanchuT = Date.distantPast
     func naeryeotdaDanchu() {
+        if naerimHwaginPillyo(malRo: false) { return }
+        naeryeotda()
+    }
+
+    /// 2.516.16 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」) 말로 「내렸어」·「걸어갈게」 하셔도 달리는 중이면 한 번 더 여쭘 — 단추와 같은 5초
+    ///   참이면 여쭈었으니 내리지 말 것. 5초 안에 다시 말씀하시거나 누르시면 거짓을 돌려 내림
+    func naerimHwaginPillyo(malRo: Bool) -> Bool {
         let sok = WichiEngine.shared.jigeum?.sokdo ?? 0
         if sok > 5.6 && Date().timeIntervalSince(naerimDanchuT) > 5 {
             naerimDanchuT = Date()
-            Girok.shared.namgi("naerim_danchu_hwagin", ["sisok": Int(sok * 3.6)])
-            SoriEngine.shared.kkokMal("지금 차가 시속 \(Int((sok * 3.6).rounded()))킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 한 번 더 누르십시오.")
-            return
+            Girok.shared.namgi("naerim_danchu_hwagin", ["sisok": Int(sok * 3.6), "mal": malRo])
+            SoriEngine.shared.kkokMal("지금 차가 시속 \(Int((sok * 3.6).rounded()))킬로미터로 달리는 중입니다. 정말 내리셨으면 5초 안에 " + (malRo ? "한 번 더 내렸어라고 말씀해 주십시오." : "한 번 더 누르십시오."))
+            return true
         }
         naerimDanchuT = .distantPast
-        naeryeotda()
+        return false
     }
 
     func naeryeotda(jadong: Bool = false, mal: String? = nil) {
