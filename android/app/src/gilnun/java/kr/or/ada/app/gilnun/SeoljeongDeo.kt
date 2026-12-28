@@ -437,7 +437,14 @@ internal object NnSeoryuham {
     fun ireum(c: Context, k: String): String { val b = butinIreum(c, k); return if (k.startsWith("geubak") && b.isNotEmpty()) b else ireum(k) }
     /** 2.504.0 (이사장님 2026-12-12 「1」, 아이폰과 같음) 성별·이메일·장애 정도를 더함 — 예매 때 여쭌 뒤 탑승객 정보 칸에 씀 */
     val jeokgi: List<Pair<String, String>> = listOf("ireum" to "이름", "saengil" to "생년월일 (여덟 자리)", "yeonrak" to "연락처", "juso" to "주소",
-        "seongbyeol" to "성별 (남 또는 여)", "imeil" to "이메일", "jangae" to "장애 정도 (심한 장애 또는 심하지 않은 장애)")
+        "seongbyeol" to "성별 (남 또는 여)", "imeil" to "이메일", "jangae" to "장애 정도 (심한 장애 또는 심하지 않은 장애)",
+        // 2.516.14 할일장 51 (이사장님 12-28 16시 16분, 아이폰과 같음) 동행인 — 안내자나 활동지원사 표까지 함께 예매
+        "dongban_ireum" to "동행인 이름 (안내자·활동지원사)", "dongban_saengil" to "동행인 생년월일 (여덟 자리)", "dongban_seongbyeol" to "동행인 성별 (남 또는 여)")
+    /** 2.516.14 할일장 51 예매 때 광고·알림 받기(처음 값 받지 않음)와 예매 방식(처음 값 일사천리 — 결제 화면에서만 멈춤) */
+    fun gwanggoBatgi(c: Context) = c.getSharedPreferences("gilnun", Context.MODE_PRIVATE).getBoolean("seoryu_gwanggo", false)
+    fun gwanggoBakkugi(c: Context) { val p = c.getSharedPreferences("gilnun", Context.MODE_PRIVATE); p.edit().putBoolean("seoryu_gwanggo", !p.getBoolean("seoryu_gwanggo", false)).apply() }
+    fun hanaSsik(c: Context) = c.getSharedPreferences("gilnun", Context.MODE_PRIVATE).getBoolean("seoryu_hanassik", false)
+    fun hanaSsikBakkugi(c: Context) { val p = c.getSharedPreferences("gilnun", Context.MODE_PRIVATE); p.edit().putBoolean("seoryu_hanassik", !p.getBoolean("seoryu_hanassik", false)).apply() }
 
     fun got(c: Context): File {
         val f = File(c.noBackupFilesDir, "gilnun_seoryu")
@@ -655,6 +662,17 @@ class SeoryuhamHwamyeon : Hwamyeon("내 서류 보관함") {
             t.danchu("적은 것 담기") {
                 NnSeoryuham.jeokgiNoki(t, NnSeoryuham.jeokgi.associate { (k, _) -> k to (jeok[k] ?: "").trim() })
                 Sori.mal("적은 것을 담았습니다. 이 폰 안에만 있습니다.")
+                t.dasiGeurigi()
+            }
+            // 2.516.14 할일장 51 예매 때 쓰는 두 가지 — 한 번 정해 두시면 예매마다 묻지 않음
+            t.danchu("예매 때 광고·알림 받기 — 지금 ${if (NnSeoryuham.gwanggoBatgi(t)) "받음" else "받지 않음"} (누르면 바뀝니다)") {
+                NnSeoryuham.gwanggoBakkugi(t)
+                Sori.mal(if (NnSeoryuham.gwanggoBatgi(t)) "예매 때 광고와 알림을 받는 것으로 바꿨습니다." else "예매 때 광고와 알림을 받지 않는 것으로 바꿨습니다.")
+                t.dasiGeurigi()
+            }
+            t.danchu("예매 방식 — 지금 ${if (NnSeoryuham.hanaSsik(t)) "하나씩 고르기" else "일사천리, 결제 화면에서만 멈춤"} (누르면 바뀝니다)") {
+                NnSeoryuham.hanaSsikBakkugi(t)
+                Sori.mal(if (NnSeoryuham.hanaSsik(t)) "예매 때 할인, 약관, 광고, 마지막 확인을 하나씩 여쭙는 것으로 바꿨습니다." else "예매 때 적어 두신 대로 일사천리로 하고 결제 화면에서만 멈추는 것으로 바꿨습니다.")
                 t.dasiGeurigi()
             }
             if (NnSeoryuham.jeokeunGeul(t).isNotEmpty()) {

@@ -595,7 +595,12 @@ enum Seoryuham {
     // 적어 두기 — 키체인에(폰 안에만)
     // 2.504.0 (이사장님 2026-12-12 12시 13분 「1」 — 신분증·카드는 폰 안 금고에, 예매 때 여쭌 뒤 채움) 성별·이메일·장애 정도를 더함 — 탑승객 정보 칸에 씀
     static let jeokgi: [(String, String)] = [("ireum", "이름"), ("saengil", "생년월일 (여덟 자리)"), ("yeonrak", "연락처"), ("juso", "주소"),
-                                            ("seongbyeol", "성별 (남 또는 여)"), ("imeil", "이메일"), ("jangae", "장애 정도 (심한 장애 또는 심하지 않은 장애)")]
+                                            ("seongbyeol", "성별 (남 또는 여)"), ("imeil", "이메일"), ("jangae", "장애 정도 (심한 장애 또는 심하지 않은 장애)"),
+                                            // 2.516.14 할일장 51 (이사장님 12-28 16시 16분) 동행인 — 안내자나 활동지원사 표까지 함께 예매
+                                            ("dongban_ireum", "동행인 이름 (안내자·활동지원사)"), ("dongban_saengil", "동행인 생년월일 (여덟 자리)"), ("dongban_seongbyeol", "동행인 성별 (남 또는 여)")]
+    /// 2.516.14 할일장 51 예매 때 광고·알림 받기(처음 값 받지 않음)와 예매 방식(처음 값 일사천리 — 결제 화면에서만 멈춤)
+    static var gwanggoBatgi: Bool { get { Yeolsoe.ilgi("seoryu_gwanggo") == "1" } set { Yeolsoe.sseugi("seoryu_gwanggo", newValue ? "1" : "0") } }
+    static var hanaSsikGoreugi: Bool { get { Yeolsoe.ilgi("seoryu_hanassik") == "1" } set { Yeolsoe.sseugi("seoryu_hanassik", newValue ? "1" : "0") } }
 
     static func jeokeun(_ k: String) -> String { Yeolsoe.ilgi("seoryu_" + k) ?? "" }
     static func jeokgi(_ k: String, _ v: String) { Yeolsoe.sseugi("seoryu_" + k, v) }

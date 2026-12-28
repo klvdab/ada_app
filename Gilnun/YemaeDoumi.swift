@@ -25,7 +25,7 @@ struct YemaeChapyeon: Equatable {
     var won: Int = 0
     var daebon: String { ["bae": "yemae_bae.js", "siwoe": "yemae_txbus.js", "hanggong": "yemae_ke.js", "hanggong_7c": "yemae_7c.js", "hanggong_lj": "yemae_lj.js", "hanggong_tw": "yemae_tw.js", "hanggong_bx": "yemae_bx.js", "hanggong_rs": "yemae_rs.js", "hanggong_ze": "yemae_ze.js", "hanggong_we": "yemae_we.js", "hanggong_yb": "yemae_yb.js"][jong] ?? "yemae_kobus.js" }
     var juso: String {
-        if jong == "hanggong_yb" { return YemaeChapyeon.ybJuso(chul, dochak, nal) }
+        if jong == "hanggong_yb" { return YemaeChapyeon.ybJuso(chul, dochak, nal, maesu) }
         return ["bae": "https://island.theksa.co.kr/page/booking", "siwoe": "https://txbus.t-money.co.kr/main.do", "hanggong": "https://www.koreanair.com/booking/search", "hanggong_7c": "https://www.jejuair.net/ko/ibe/booking/Availability.do", "hanggong_lj": "https://www.jinair.com/booking/index", "hanggong_tw": "https://www.trinityairways.com/app/main", "hanggong_bx": "https://www.airbusan.com/content/individual/", "hanggong_rs": "https://flyairseoul.com/CW/ko/main.do", "hanggong_ze": "https://main.eastarjet.com/", "hanggong_we": "https://www.parataair.com/ko"][jong] ?? "https://www.kobus.co.kr/mrs/rotinf.do"
     }
     var ireum: String { jong.hasPrefix("hanggong") ? "비행기" : (["bae": "여객선", "siwoe": "시외버스"][jong] ?? "고속버스") }
@@ -38,12 +38,12 @@ struct YemaeChapyeon: Equatable {
         if let v = gonghang[k] { return v }
         return gonghang.first { k.hasPrefix($0.key) }?.value
     }
-    static func ybJuso(_ chul: String, _ dochak: String, _ nal: String) -> String {
+    static func ybJuso(_ chul: String, _ dochak: String, _ nal: String, _ maesu: Int = 1) -> String {
         guard let c = gonghangBuho(chul), let d = gonghangBuho(dochak) else { return "https://domfly.ybtour.co.kr/" }
         var u = URLComponents(string: "https://domfly.ybtour.co.kr/subIndexNew.lts")!
         u.queryItems = [URLQueryItem(name: "depdate0", value: nal), URLQueryItem(name: "dep0", value: c.0), URLQueryItem(name: "arr0", value: d.0),
                         URLQueryItem(name: "depDesc0", value: c.1), URLQueryItem(name: "arrDesc0", value: d.1), URLQueryItem(name: "trip", value: "OW"),
-                        URLQueryItem(name: "adt", value: "1"), URLQueryItem(name: "chd", value: "0"), URLQueryItem(name: "inf", value: "0")]
+                        URLQueryItem(name: "adt", value: String(max(1, min(2, maesu)))), URLQueryItem(name: "chd", value: "0"), URLQueryItem(name: "inf", value: "0")]
         return u.url?.absoluteString ?? "https://domfly.ybtour.co.kr/"
     }
 }
@@ -160,8 +160,28 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         panYeolgi(p, mal: YemaeDoumi.panMal(p))
     }
 
+    /// 2.516.14 할일장 51 (이사장님 12-28 16시 16분 「혼자 가는지, 동행인 즉 안내자나 활동지원사가 있는지, 그 사람 표까지 예매를 하는지를 물어보는 맨트」) 비행기는 처음에 한 번 여쭘
+    private var dongbanMureun = false
     func sijak(_ c: YemaeChapyeon) {
         guard GineungPan.shared.doena("yemae") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
+        if c.jong == "hanggong_yb", !dongbanMureun {
+            let dn = Seoryuham.jeokeun("dongban_ireum").trimmingCharacters(in: .whitespaces)
+            let mal = "혼자 가십니까? 안내자나 활동지원사가 함께 가시면 그분 표도 함께 예매합니다." + (dn.isEmpty ? "" : " 적어 두신 동행인은 \(dn)님입니다.") + " 1번 혼자 갑니다. 2번 동행인과 함께 갑니다."
+            panYeolgi(GoreugiPan(jemok: "동행인", mureum: mal, gari: ["혼자 갑니다", "동행인과 함께 갑니다"], mokrok: false, goreum: { [weak self] i in
+                guard let self = self else { return }
+                var c2 = c
+                if i == 1 {
+                    if dn.isEmpty || Seoryuham.jeokeun("dongban_saengil").filter({ $0.isNumber }).count != 8 {
+                        SoriEngine.shared.kkokMal("동행인의 이름과 생년월일이 적혀 있지 않아 이번에는 한 분 표로 예매합니다. 설정의 내 서류 보관함, 적어 두기에 동행인 이름, 생년월일, 성별을 적어 두시면 다음부터 함께 예매합니다.")
+                    } else { c2.maesu = 2 }
+                }
+                Girok.shared.namgi("yemae_dongban", ["maesu": c2.maesu])
+                self.dongbanMureun = true
+                self.sijak(c2)
+            }, dwiro: nil), mal: mal)
+            return
+        }
+        dongbanMureun = false
         pan = nil; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
@@ -221,7 +241,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private func neoki(_ w: WKWebView) {
         guard let c = chapyeon, !daebon.isEmpty else { return }
         let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu),
-                                "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae"), "goreugi": 1]   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
+                                "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae"), "goreugi": Seoryuham.hanaSsikGoreugi ? 1 : 0, "gwanggo": Seoryuham.gwanggoBatgi ? "1" : "0"]   // 2.516.14 할일장 51 처음 값은 일사천리(결제 화면에서만 멈춤)   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
         // 2.512.0 (261220) 누리집이 아직 열리지 않은 빈 화면에서 대본이 먼저 돌아 「여기부터는 직접 해 주십시오」로 멈추던 것 — 누리집이 열린 뒤에만
         w.evaluateJavaScript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon + "\n}", completionHandler: nil)

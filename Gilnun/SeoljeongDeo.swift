@@ -509,6 +509,17 @@ struct SeoryuhamView: View {
                             gaeng += 1
                         }
                         .buttonStyle(KeunDanchu())
+                        // 2.516.14 할일장 51 예매 때 쓰는 두 가지 — 한 번 정해 두시면 예매마다 묻지 않음
+                        Button("예매 때 광고·알림 받기 — 지금 \(Seoryuham.gwanggoBatgi ? "받음" : "받지 않음") (누르면 바뀝니다)") {
+                            Seoryuham.gwanggoBatgi.toggle(); gaeng += 1
+                            SoriEngine.shared.mal(Seoryuham.gwanggoBatgi ? "예매 때 광고와 알림을 받는 것으로 바꿨습니다." : "예매 때 광고와 알림을 받지 않는 것으로 바꿨습니다.")
+                        }
+                        .buttonStyle(KeunDanchu())
+                        Button("예매 방식 — 지금 \(Seoryuham.hanaSsikGoreugi ? "하나씩 고르기" : "일사천리, 결제 화면에서만 멈춤") (누르면 바뀝니다)") {
+                            Seoryuham.hanaSsikGoreugi.toggle(); gaeng += 1
+                            SoriEngine.shared.mal(Seoryuham.hanaSsikGoreugi ? "예매 때 할인, 약관, 광고, 마지막 확인을 하나씩 여쭙는 것으로 바꿨습니다." : "예매 때 적어 두신 대로 일사천리로 하고 결제 화면에서만 멈추는 것으로 바꿨습니다.")
+                        }
+                        .buttonStyle(KeunDanchu())
                         if !Seoryuham.jeokeunGeul.isEmpty {
                             ShareLink(item: Seoryuham.jeokeunGeul) { Text("적어 둔 것 보내기") }.buttonStyle(KeunDanchu())
                         }

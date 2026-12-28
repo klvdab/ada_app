@@ -23,7 +23,7 @@ data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: Strin
                          val hoesa: String = "", val pm: String = "", val unim: String = "", val won: Int = 0) {
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 이관, 12-11 9시), hanggong_7c 제주항공(12-11 10시 31분)
     val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; "hanggong_ze" -> "yemae_ze.js"; "hanggong_we" -> "yemae_we.js"; "hanggong_yb" -> "yemae_yb.js"; else -> "yemae_kobus.js" }
-    val juso get() = if (jong == "hanggong_yb") ybJuso(chul, dochak, nal) else when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
+    val juso get() = if (jong == "hanggong_yb") ybJuso(chul, dochak, nal, maesu) else when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
     val ireum get() = if (jong.startsWith("hanggong")) "비행기" else when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; else -> "고속버스" }
     companion object {
         /** 2.504.0 (261213-A117) 공항 이름 → 노랑풍선 공항 부호·이름 */
@@ -34,11 +34,11 @@ data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: Strin
             val k = n.replace(" ", "").replace("국제공항", "").replace("공항", "")
             return gonghang[k] ?: gonghang.entries.firstOrNull { k.startsWith(it.key) }?.value
         }
-        fun ybJuso(chul: String, dochak: String, nal: String): String {
+        fun ybJuso(chul: String, dochak: String, nal: String, maesu: Int = 1): String {
             val c = gonghangBuho(chul) ?: return "https://domfly.ybtour.co.kr/"
             val d = gonghangBuho(dochak) ?: return "https://domfly.ybtour.co.kr/"
             val e = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
-            return "https://domfly.ybtour.co.kr/subIndexNew.lts?depdate0=$nal&dep0=${c.first}&arr0=${d.first}&depDesc0=${e(c.second)}&arrDesc0=${e(d.second)}&trip=OW&adt=1&chd=0&inf=0"
+            return "https://domfly.ybtour.co.kr/subIndexNew.lts?depdate0=$nal&dep0=${c.first}&arr0=${d.first}&depDesc0=${e(c.second)}&arrDesc0=${e(d.second)}&trip=OW&adt=${maesu.coerceIn(1, 2)}&chd=0&inf=0"
         }
     }
 }
@@ -218,8 +218,25 @@ object YemaeDoumi {
         panYeolgi(p, panMal(p))
     }
 
+    /** 2.516.14 할일장 51 (이사장님 12-28 16시 16분, 아이폰과 같음) 비행기는 처음에 한 번 혼자 가시는지 여쭘 */
+    private var dongbanMureun = false
     fun sijak(c: YemaeChapyeon) {
         if (!GineungPan.doena("yemae")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
+        if (c.jong == "hanggong_yb" && !dongbanMureun) {
+            val a = MalHagi.hwalseong?.get()
+            val dn = a?.let { NnSeoryuham.jeokeun(it, "dongban_ireum").trim() } ?: ""
+            val db = a?.let { NnSeoryuham.jeokeun(it, "dongban_saengil").filter { ch -> ch.isDigit() } } ?: ""
+            val mal = "혼자 가십니까? 안내자나 활동지원사가 함께 가시면 그분 표도 함께 예매합니다." + (if (dn.isEmpty()) "" else " 적어 두신 동행인은 ${dn}님입니다.") + " 1번 혼자 갑니다. 2번 동행인과 함께 갑니다."
+            panYeolgi(GoreugiPan("동행인", mal, listOf("혼자 갑니다", "동행인과 함께 갑니다"), false, { i ->
+                var su = 1
+                if (i == 1) { if (dn.isEmpty() || db.length != 8) Sori.mal("동행인의 이름과 생년월일이 적혀 있지 않아 이번에는 한 분 표로 예매합니다. 설정의 내 서류 보관함, 적어 두기에 동행인 이름, 생년월일, 성별을 적어 두시면 다음부터 함께 예매합니다.") else su = 2 }
+                Girok.namgi("yemae_dongban", mapOf("maesu" to su))
+                dongbanMureun = true
+                sijak(c.copy(maesu = su))
+            }, null), mal)
+            return
+        }
+        dongbanMureun = false
         pan = null; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         gyeoljeBiugi()
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
@@ -236,7 +253,9 @@ object YemaeDoumi {
         val c = chapyeon ?: return
         if (daebon.isEmpty()) return
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
-            .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "").put("goreugi", 1)   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
+            .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "")
+            .put("goreugi", if (MalHagi.hwalseong?.get()?.let { NnSeoryuham.hanaSsik(it) } == true) 1 else 0)   // 2.516.14 할일장 51 처음 값은 일사천리(결제 화면에서만 멈춤)
+            .put("gwanggo", if (MalHagi.hwalseong?.get()?.let { NnSeoryuham.gwanggoBatgi(it) } == true) "1" else "0")   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
         // 2.512.0 (아이폰과 같음) 누리집이 열린 뒤에만
         w.evaluateJavascript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = $p;\n$chaeumDaebon\n$daebon\n}", null)
     }
