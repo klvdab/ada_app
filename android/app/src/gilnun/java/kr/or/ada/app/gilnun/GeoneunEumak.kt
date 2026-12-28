@@ -32,6 +32,7 @@ object GeoneunEumak {
     }
 
     fun sijak(c: Context, g: GinGeupGalrae) {
+        NunGwanri.gamgi("eumak")   // 2.516.14 할일장 50(걷는 중이면 그대로)
         meomchugi()
         val n = pail(g)
         val p = MediaPlayer()

@@ -22,6 +22,7 @@ final class GeoneunEumak {
 
     func sijak(_ g: GinGeupGalrae) {
         meomchugi()
+        NunGwanri.gamgi("eumak")   // 2.516.14 할일장 50(걷는 중이면 그대로)
         let n = GeoneunEumak.pail(g)
         guard let u = Bundle.main.url(forResource: n, withExtension: "mp3"), let p = try? AVAudioPlayer(contentsOf: u) else {
             Girok.shared.namgi("geoneun_eumak", ["mot": n])

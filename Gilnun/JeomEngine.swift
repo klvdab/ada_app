@@ -436,6 +436,7 @@ final class JeomEngine: ObservableObject {
     }
 
     func sijak(_ g0: JeomGil, dwit dw: Bool, mok: Jangso? = nil, ieumYuji: Bool = false) {
+        defer { NunGwanri.georeumTteugi("jeomjido") }   // 2.516.14 할일장 50 점지도 따라 걷기를 시작하면 카메라 눈을 뜸
         guard GineungPan.shared.doena("jeomjido") else { return }   // 2.515.0 빌드 8
         muleumJiugi()
         chaMalHam = false; bareunSijak = nil   // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 걷기마다 새로
@@ -2365,6 +2366,7 @@ final class JeomEngine: ObservableObject {
             return
         }
         dochakHam = true
+        NunGwanri.gamgi("jeom_dochak", georeumDo: true)   // 2.516.14
         if garikiBonaen != nil { WatchLink.shared.garikiBonae(nil); garikiBonaen = nil }   // 2.36.0 도착하면 손목 가리키기 쉼
         munOn = false
         ieogaJiugi()

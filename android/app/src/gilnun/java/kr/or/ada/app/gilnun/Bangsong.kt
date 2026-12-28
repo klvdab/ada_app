@@ -696,6 +696,7 @@ object Bangsong {
     }
 
     private fun teulgi(url: String, j: BangsongJong, ireum: String, seek: Double = 0.0) {
+        NunGwanri.gamgi("bangsong")   // 2.516.14 할일장 50 방송·라디오·TV·음악을 트시면 카메라 눈을 감음(걷는 중이면 그대로)
         if (jong == BangsongJong.GISA && j != BangsongJong.GISA) gisaGeuman()
         val p = pyeonJunbi() ?: return
         teulgiBeon += 1

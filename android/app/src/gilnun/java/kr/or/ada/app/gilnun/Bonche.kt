@@ -1248,6 +1248,10 @@ object Seoljeong {
     var hiGilnun: Boolean
         get() = d.getBoolean("hiGilnun", false)
         set(v) { d.edit().putBoolean("hiGilnun", v).apply() }
+    /** 2.516.14 할일장 50 걸을 때 저절로 눈 뜨기(아이폰 늘 보는 눈과 같음, 처음은 켜짐) */
+    var georeumNun: Boolean
+        get() = d.getBoolean("georeumNun", true)
+        set(v) { d.edit().putBoolean("georeumNun", v).apply() }
     /** 말 빠르기 0 아주 느리게 ~ 4 아주 빠르게 */
     var bbareugiDan: Int
         get() = d.getInt("bbareugiDan", 2)
