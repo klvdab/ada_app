@@ -22,9 +22,9 @@ import org.json.JSONObject
 data class YemaeChapyeon(val chulK: String, val chul: String, val dochakK: String, val dochak: String, val nal: String, val sigan: String, val maesu: Int = 1, val jong: String = "gosok",
                          val hoesa: String = "", val pm: String = "", val unim: String = "", val won: Int = 0) {
     // hanggong 비행기(대한항공 누리집 — 아시아나 국내선도 이관, 12-11 9시), hanggong_7c 제주항공(12-11 10시 31분)
-    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; "hanggong_ze" -> "yemae_ze.js"; "hanggong_we" -> "yemae_we.js"; "hanggong_yb" -> "yemae_yb.js"; "yeyak" -> "yemae_naver.js"; else -> "yemae_kobus.js" }
-    val juso get() = if (jong == "hanggong_yb") ybJuso(chul, dochak, nal, maesu) else if (jong == "yeyak") yeyakJuso(chul, dochak) else when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
-    val ireum get() = if (jong.startsWith("hanggong")) "비행기" else when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "yeyak" -> "예약"; else -> "고속버스" }
+    val daebon get() = when (jong) { "bae" -> "yemae_bae.js"; "siwoe" -> "yemae_txbus.js"; "hanggong" -> "yemae_ke.js"; "hanggong_7c" -> "yemae_7c.js"; "hanggong_lj" -> "yemae_lj.js"; "hanggong_tw" -> "yemae_tw.js"; "hanggong_bx" -> "yemae_bx.js"; "hanggong_rs" -> "yemae_rs.js"; "hanggong_ze" -> "yemae_ze.js"; "hanggong_we" -> "yemae_we.js"; "hanggong_yb" -> "yemae_yb.js"; "yeyak", "yeohaeng" -> "yemae_naver.js"; else -> "yemae_kobus.js" }
+    val juso get() = if (jong == "hanggong_yb") ybJuso(chul, dochak, nal, maesu) else if (jong == "yeyak") yeyakJuso(chul, dochak) else if (jong == "yeohaeng") "https://m.search.naver.com/search.naver?query=" + java.net.URLEncoder.encode((if (chul.isEmpty()) "" else "$chul ") + "당일 버스여행 예약", "UTF-8") else when (jong) { "bae" -> "https://island.theksa.co.kr/page/booking"; "siwoe" -> "https://txbus.t-money.co.kr/main.do"; "hanggong" -> "https://www.koreanair.com/booking/search"; "hanggong_7c" -> "https://www.jejuair.net/ko/ibe/booking/Availability.do"; "hanggong_lj" -> "https://www.jinair.com/booking/index"; "hanggong_tw" -> "https://www.trinityairways.com/app/main"; "hanggong_bx" -> "https://www.airbusan.com/content/individual/"; "hanggong_rs" -> "https://flyairseoul.com/CW/ko/main.do"; "hanggong_ze" -> "https://main.eastarjet.com/"; "hanggong_we" -> "https://www.parataair.com/ko"; else -> "https://www.kobus.co.kr/mrs/rotinf.do" }
+    val ireum get() = if (jong.startsWith("hanggong")) "비행기" else when (jong) { "bae" -> "여객선"; "siwoe" -> "시외버스"; "yeyak" -> "예약"; "yeohaeng" -> "여행"; else -> "고속버스" }
     companion object {
         /** 2.516.14 할일장 54 (아이폰과 같음) 둘러보기에서 고르신 곳 — 이름과 동네로 네이버 검색 화면을 열어 그곳의 네이버 예약을 찾음 */
         /** 2.516.14 할일장 55 영화관 회사와 예매 화면 */
@@ -235,7 +235,7 @@ object YemaeDoumi {
     }
     fun geumanDugi(mal: String? = null) {
         Girok.namgi("yemae_geuman", mapOf("jemok" to (pan?.jemok ?: jemok)))
-        val yeyak = chapyeon?.jong == "yeyak"
+        val yeyak = chapyeon?.jong == "yeyak" || chapyeon?.jong == "yeohaeng"
         pan = null; doDal = false
         if (chapyeon != null) saeroDakgi() else MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
         Sori.mal(mal ?: if (yeyak) "예약을 그만두었습니다." else "예매를 그만두었습니다.")
@@ -277,7 +277,8 @@ object YemaeDoumi {
         chapyeon = c; allim = "${c.ireum} 예매 화면을 엽니다."; binjari = emptyList(); jariDangye = false; jikjeop = false; dongui = false; gari = emptyList(); jadong = true; hwagin = null; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false
         Girok.namgi("yemae_doumi_sijak", mapOf("chul" to c.chul, "dochak" to c.dochak, "sigan" to c.sigan, "jong" to c.jong))   // 2.504.0 (261213-A111) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
-        if (c.jong == "yeyak") { allim = "${c.chul} 예약 화면을 엽니다."; gidarimSijak("${c.chul} 예약 창을 열었습니다. 길눈이 " + (if (YemaeChapyeon.yeonghwagwan(c.chul) != null) "예매 화면을 여는" else "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.") }
+        if (c.jong == "yeohaeng") { allim = "여행 상품을 찾습니다."; gidarimSijak((if (c.chul.isEmpty()) "" else "${c.chul} ") + "여행 상품을 찾는 동안 화면을 만지지 마시고 기다려 주세요.") }
+        else if (c.jong == "yeyak") { allim = "${c.chul} 예약 화면을 엽니다."; gidarimSijak("${c.chul} 예약 창을 열었습니다. 길눈이 " + (if (YemaeChapyeon.yeonghwagwan(c.chul) != null) "예매 화면을 여는" else "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.") }
         else if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 열었습니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
         Tongsin.geul(c.daebon, mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }

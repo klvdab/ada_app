@@ -22,6 +22,24 @@ object YeyakDoumi {
         return majimak.firstOrNull { g -> val t = g.ireum.replace(" ", ""); t.length >= 2 && z.contains(t) }
     }
 
+    /** 2.516.14 할일장 56 (아이폰과 같음) 「임실 당일 여행 찾아 줘」 — 지역(없으면 빈 말) */
+    fun yeohaengMal(z: String): String? {
+        if (z.length > 30 || listOf("찾아", "예약", "알려", "있어", "보여").none { z.contains(it) }) return null
+        val k = listOf("당일여행", "당일치기", "버스여행", "버스투어", "테마여행", "테마관광", "시티투어", "여행상품", "패키지여행", "관광버스").firstOrNull { z.contains(it) } ?: return null
+        var j = z.substring(0, z.indexOf(k))
+        for (x in listOf("근처", "가까운", "에서", "으로", "로", "에", "가는", "의")) if (j.endsWith(x)) j = j.dropLast(x.length)
+        return j
+    }
+
+    fun yeohaeng(jiyeok: String) {
+        if (!GineungPan.doena("yemae")) return
+        Girok.namgi("yeohaeng_sijak", mapOf("jiyeok" to jiyeok))
+        val p = YemaeDoumi.GoreugiPan("인원", (if (jiyeok.isEmpty()) "" else "$jiyeok ") + "여행 상품을 찾겠습니다. 모두 몇 분이 가십니까? 함께 가시는 안내자나 활동지원사도 세어 주십시오.", (1..10).map { "${it}명" }, false, { i ->
+            YemaeDoumi.sijak(YemaeChapyeon("", jiyeok, "", "", "", "", i + 1, "yeohaeng", hoesa = "yeohaeng"))
+        }, null)
+        YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+    }
+
     fun sukbak(g: DrGot) = listOf("숙박", "호텔", "모텔", "펜션", "리조트", "게스트하우스", "민박", "캠핑", "콘도").any { g.galae.contains(it) }
 
     fun sijak(g: DrGot) {

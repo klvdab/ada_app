@@ -21,6 +21,25 @@ enum YeyakDoumi {
         return majimak.first { g in let t = g.ireum.replacingOccurrences(of: " ", with: ""); return t.count >= 2 && z.contains(t) }
     }
 
+    /// 2.516.14 할일장 56 (이사장님 12-28 18시 49분 「테마관광…이런것도 필요하지」) 「임실 당일 여행 찾아 줘」, 「테마 여행 예약해 줘」 — 지역(없으면 빈 말)
+    static func yeohaengMal(_ z: String) -> String? {
+        guard z.count <= 30, ["찾아", "예약", "알려", "있어", "보여"].contains(where: { z.contains($0) }) else { return nil }
+        let pyo = ["당일여행", "당일치기", "버스여행", "버스투어", "테마여행", "테마관광", "시티투어", "여행상품", "패키지여행", "관광버스"]
+        guard let k = pyo.first(where: { z.contains($0) }) else { return nil }
+        var j = String(z[z.startIndex..<z.range(of: k)!.lowerBound])
+        for x in ["근처", "가까운", "에서", "으로", "로", "에", "가는", "의"] where j.hasSuffix(x) { j = String(j.dropLast(x.count)) }
+        return j
+    }
+
+    static func yeohaeng(_ jiyeok: String) {
+        guard GineungPan.shared.doena("yemae") else { return }
+        Girok.shared.namgi("yeohaeng_sijak", ["jiyeok": jiyeok])
+        let p = YemaeDoumi.GoreugiPan(jemok: "인원", mureum: (jiyeok.isEmpty ? "" : "\(jiyeok) ") + "여행 상품을 찾겠습니다. 모두 몇 분이 가십니까? 함께 가시는 안내자나 활동지원사도 세어 주십시오.", gari: (1...10).map { "\($0)명" }, mokrok: false, goreum: { i in
+            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: jiyeok, dochakK: "", dochak: "", nal: "", sigan: "", maesu: i + 1, jong: "yeohaeng", hoesa: "yeohaeng"))
+        }, dwiro: nil)
+        YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
+    }
+
     static func sukbak(_ g: Got) -> Bool { ["숙박", "호텔", "모텔", "펜션", "리조트", "게스트하우스", "민박", "캠핑", "콘도"].contains { g.galae.contains($0) } }
 
     static func sijak(_ g: Got) {
