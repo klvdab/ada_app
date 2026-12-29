@@ -2364,6 +2364,8 @@ final class MalHagi: ObservableObject {
             dap(AnnaeEngine.shared.guganDap(gal), false)
             return
         }
+        if let g = YeyakDoumi.malEseo(z) { dap("", false); YeyakDoumi.sijak(g); return }   // 2.516.17 (할일장 대클 67) 「2번 예약해 줘」도 일정보다 먼저
+        if let jy = YeyakDoumi.jongMal(z) { YeyakDoumi.jongYeyak(jy, dap); return }   // 2.516.17 (할일장 대클 67) 「식당 예약해 줘」를 일정으로 넣던 일
         if Iljeong.shared.malCheori(alts, z, t, dap) { return }
         if DeutgiYeyak.shared.malCheori(z, dap) { return }
         // 0-1. 2.58.0 차 부르기 — 배차 대답, 다음 수단, 복지카드 메일, 성적표, 이용 조건, 정기 호출(이사장님 승인 2026-10-09)

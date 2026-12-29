@@ -3,6 +3,13 @@
 //   마지막 「예약하기」는 이용자가 고르실 때만. 네이버 예약이 없는 곳은 전화로 이음.
 package kr.or.ada.app.gilnun
 
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import java.util.Calendar
 
 object YeyakDoumi {
@@ -53,6 +60,101 @@ object YeyakDoumi {
             return
         }
         Girok.namgi("yeyak_sijak", mapOf("galae" to g.galae.substringAfterLast(">").trim(), "suk" to suk))
+        // 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분 「그래」, 아이폰과 같음) 날짜를 여쭙기 전에 그곳에 네이버 예약이 있는지부터
+        Sori.mal("${g.ireum}에 네이버 예약이 있는지 먼저 알아봅니다. 잠시 기다려 주십시오.")
+        YeyakHwagin.alabogi(g) { isseum ->
+            Girok.namgi("yeyak_hwagin", mapOf("isseum" to (isseum?.let { if (it) "y" else "n" } ?: "molla")))
+            if (isseum == false) eopseum(g) else nalMutgi(g, suk)
+        }
+    }
+
+    private fun bat(w: String): Boolean { val c = w.lastOrNull() ?: return false; return c in '가'..'힣' && (c - '가') % 28 != 0 }
+    private fun eun(w: String) = if (bat(w)) "은" else "는"
+    private fun eul(w: String) = if (bat(w)) "을" else "를"
+    private fun iGa(w: String) = if (bat(w)) "이" else "가"
+
+    /** 2.516.17 (할일장 대클 67) 네이버 예약이 없는 곳 — 전화로 연결할지, 다른 곳을 찾을지 여쭘 */
+    private fun eopseum(g: DrGot) {
+        val b = g.jeonhwa.filter { it.isDigit() }
+        val gari = if (b.isEmpty()) listOf("다른 곳 찾기", "그만두기") else listOf("전화로 예약하기", "다른 곳 찾기", "그만두기")
+        val mal = "${g.ireum}${eun(g.ireum)} 네이버 예약을 받지 않는 곳입니다. " + (if (b.isEmpty()) "전화번호도 알려져 있지 않습니다. " else "") + gari.mapIndexed { i, k -> "${i + 1}번 $k" }.joinToString(", ") + "."
+        val p = YemaeDoumi.GoreugiPan("예약 없음", mal, gari, false, { i ->
+            when (gari[i]) {
+                "전화로 예약하기" -> jeonhwaGeolgi(g.ireum, b, "")
+                "다른 곳 찾기" -> dareunGot(g)
+                else -> YemaeDoumi.geumanDugi()
+            }
+        }, null)
+        YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+    }
+
+    private fun dareunGot(g: DrGot) {
+        val l = majimak.filter { !(it.ireum == g.ireum && it.lat == g.lat && it.lon == g.lon) }
+        if (l.isEmpty()) { YemaeDoumi.geumanDugi("다른 곳이 목록에 없습니다. 둘러보기에서 다시 찾아 주십시오."); return }
+        goreugiYeolgi(l, "다른 곳")
+    }
+
+    /** 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기 */
+    fun goreugiYeolgi(l0: List<DrGot>, nm: String) {
+        val l = l0.take(5)
+        val gari = l.map { g -> g.ireum + (g.meter?.let { ", ${Annae.geoMal(it)}" } ?: "") }
+        val p = YemaeDoumi.GoreugiPan("예약할 곳", "가까운 $nm ${l.size}곳입니다. 예약하실 곳을 골라 주십시오.", gari, false, { i -> sijak(l[i]) }, null)
+        YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+    }
+
+    /** 2.516.17 (할일장 대클 67) 「식당 예약해 줘」, 「호텔 예약해 줘」 — 번호·이름 없이 갈래만(일정으로 넣지 않음) */
+    fun jongMal(z: String): DrDulleJong? {
+        if (listOf("예약해", "예약하", "예약좀", "예약할", "예약잡", "예약부탁").none { z.contains(it) } || z.length > 30 || malEseo(z) != null) return null
+        if (listOf("듣기", "기차", "비행기", "버스", "배편", "여객선", "취소", "그만", "끝", "일정", "달력", "알람", "택시", "표", "몇시", "언제", "있어", "있나", "알려", "확인", "지워", "바꿔", "넣어", "적어", "기억").any { z.contains(it) }) return null
+        return DrDulleJong.malEseo(z)
+    }
+
+    fun jongYeyak(jong: DrDulleJong, dap: (String, Boolean) -> Unit) {
+        val nm = jong.jjalbeun
+        dap("가까운 $nm${eul(nm)} 찾습니다.", false)
+        if (Wichi.jigeum == null) { Sori.mal("아직 위치를 잡는 중입니다. 잠시 뒤 다시 말씀해 주십시오."); return }
+        val ieo: (List<DrGot>?) -> Unit = { r ->
+            Handler(Looper.getMainLooper()).post {
+                if (r.isNullOrEmpty()) Sori.mal(if (r == null) "$nm${eul(nm)} 찾지 못했습니다. 통신과 위치를 확인해 주십시오." else "1킬로미터 안에 $nm${iGa(nm)} 없습니다.")
+                else { damgi(r); Girok.namgi("yeyak_jong", mapOf("jong" to jong.id, "su" to r.size)); goreugiYeolgi(r, nm) }
+            }
+        }
+        Dulreo.dulle(jong) { r -> if (jong.id == "sikdang" && r.isNullOrEmpty()) Dulreo.dulle(DrDulleJong("", "식당", "음식점", true), ieo) else ieo(r) }
+    }
+
+    /** 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분 「전화로 연결했는데 아무것도 안돼는것」) — 할 말을 먼저 들려 드리고, 말이 끝나면
+     *  전화 걸기 허락이 있으면 바로 걸고(차 부르기와 같음), 없으면 전화 화면을 열어 통화 단추를 누르시게 알림 */
+    fun jeonhwaGeolgi(ireum: String, b: String, hal: String) {
+        if (b.isEmpty()) { YemaeDoumi.geumanDugi("$ireum${eun(ireum)} 전화번호가 없습니다."); return }
+        val c = MalHagi.hwalseong?.get()
+        val baro = c != null && ChaBureugi.barohalsuMal(c)
+        val t = "$ireum${eul(ireum)} 전화로 연결합니다. " + (if (hal.isEmpty()) "연결되면 예약하실 날과 시각, 인원을 말씀하십시오. " else "연결되면 이렇게 말씀하시면 됩니다. $hal ") +
+            (if (baro) "말이 끝나면 바로 전화가 걸립니다." else "전화 화면이 열리면 아래쪽 가운데 통화 단추를 누르십시오.")
+        YemaeDoumi.geumanDugi("")
+        Girok.namgi("yeyak_jeonhwa", mapOf("hal" to hal.isNotEmpty(), "baro" to baro))
+        var han = false
+        val g: () -> Unit = {
+            if (!han) {
+                han = true
+                Girok.namgi("yeyak_jeonhwa_tel", emptyMap())
+                try { c?.startActivity(Intent(if (baro) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$b"))) }
+                catch (e: Exception) { try { c?.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$b"))) } catch (e2: Exception) { Sori.mal("전화를 걸지 못했습니다. 번호는 ${MalHagi.beonhoMal(b)}입니다.") } }
+            }
+        }
+        Sori.mal(t, MalGeup.ANNAE) { Handler(Looper.getMainLooper()).post(g) }
+        Handler(Looper.getMainLooper()).postDelayed(g, minOf(40_000L, 6000L + t.length * 130L))
+    }
+
+    /** 예약하실 날·시각·인원으로 전화에서 할 말 */
+    fun halMal(c: YemaeChapyeon): String {
+        if (c.nal.length != 8) return ""
+        var t = "시각장애인입니다. ${c.nal.substring(4, 6).toInt()}월 ${c.nal.substring(6, 8).toInt()}일"
+        if (c.sigan.length == 5) { val h = c.sigan.take(2).toIntOrNull(); val m = c.sigan.takeLast(2).toIntOrNull(); if (h != null && m != null) t += " " + siMal(h * 60 + m) }
+        if (c.unim.isNotEmpty()) t += "부터 ${c.unim}박"
+        return t + "에 ${c.maesu}명 예약하고 싶습니다."
+    }
+
+    private fun nalMutgi(g: DrGot, suk: Boolean) {
         val nalL = (0 until 14).map { i -> Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, i) } }
         val nalMal = nalL.mapIndexed { i, c ->
             (when (i) { 0 -> "오늘, "; 1 -> "내일, "; 2 -> "모레, "; else -> "" }) + "${c.get(Calendar.MONTH) + 1}월 ${c.get(Calendar.DAY_OF_MONTH)}일 ${yoil[c.get(Calendar.DAY_OF_WEEK) - 1]}요일"
@@ -185,5 +287,57 @@ object YeonghwaDoumi {
             YemaeDoumi.panYeolgi(q, YemaeDoumi.panMal(q))
         }, null)
         YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+    }
+}
+
+
+/** 2.516.17 (할일장 대클 67, 아이폰과 같음) 네이버 예약이 있는지 미리 보기 — 화면에 붙이지 않은 웹 창으로 그곳 이름·동네의 네이버 검색을 열어 예약 단추를 찾음 */
+object YeyakHwagin {
+    private val main = Handler(Looper.getMainLooper())
+    private var web: WebView? = null
+    private var kkeut: ((Boolean?) -> Unit)? = null
+    private var bun = 0
+    private var sido = 0
+    private const val JS = "(function(){var n=[].slice.call(document.querySelectorAll('a,button'));var y=n.some(function(e){var s=((e.innerText||'')+(e.getAttribute('aria-label')||'')).replace(/\\s/g,'');var h=e.getAttribute('href')||'';return s==='예약'||s==='예약하기'||s.indexOf('네이버예약')>=0||h.indexOf('booking.naver.com')>=0;});if(y)return 'Y';return (document.body&&document.body.innerText.length>800)?'N':'W';})()"
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun alabogi(g: DrGot, f: (Boolean?) -> Unit) {
+        kkeutnaegi(null, false)
+        bun++; val my = bun; sido = 0; kkeut = f
+        val c = MalHagi.hwalseong?.get() ?: run { f(null); return }
+        val w = WebView(c)
+        w.settings.javaScriptEnabled = true
+        w.settings.domStorageEnabled = true
+        w.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String) { if (v === web) bogi(v, my) }
+        }
+        web = w
+        w.loadUrl(YemaeChapyeon.yeyakJuso(g.ireum, g.juso))
+        fun dolgi() { main.postDelayed({ if (bun == my && kkeut != null) { Eum.josaDan(4); dolgi() } }, 1000) }   // 기다리는 동안 가운데 음
+        dolgi()
+        main.postDelayed({ if (bun == my) kkeutnaegi(null) }, 12_000)
+    }
+
+    private fun kkeutnaegi(v: Boolean?, alrim: Boolean = true) {
+        web?.let { it.stopLoading(); it.destroy() }; web = null
+        val f = kkeut; kkeut = null
+        if (alrim && f != null) main.post { f(v) }
+    }
+
+    private fun bogi(w: WebView, my: Int) {
+        main.postDelayed({
+            if (w !== web || my != bun) return@postDelayed
+            w.evaluateJavascript(JS) { r ->
+                if (w !== web) return@evaluateJavascript
+                val s = r?.trim('"') ?: "W"
+                sido++
+                when {
+                    s == "Y" -> kkeutnaegi(true)
+                    s == "N" && sido >= 2 -> kkeutnaegi(false)
+                    sido >= 5 -> kkeutnaegi(if (s == "N") false else null)
+                    else -> bogi(w, my)
+                }
+            }
+        }, 1200)
     }
 }

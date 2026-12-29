@@ -2,6 +2,8 @@
 //   둘러보기에서 고르신 곳 — 날짜·시간(숙박이면 몇 박)·인원을 차례로 여쭙고(말 또는 단추), 예매 도우미로 네이버 예약을 엶(서버 yemae_naver.js 대본).
 //   마지막 「예약하기」는 이용자가 고르실 때만. 네이버 예약이 없는 곳은 전화로 이음.
 import Foundation
+import WebKit
+import UIKit
 
 enum YeyakDoumi {
     private static let yoil = ["일", "월", "화", "수", "목", "금", "토"]
@@ -56,6 +58,101 @@ enum YeyakDoumi {
             return
         }
         Girok.shared.namgi("yeyak_sijak", ["galae": g.galae.components(separatedBy: ">").last?.trimmingCharacters(in: .whitespaces) ?? "", "suk": suk])
+        // 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분 「그래」) 날짜를 여쭙기 전에 그곳에 네이버 예약이 있는지부터 — 없으면 네 번 답하신 뒤에야 알던 것
+        SoriEngine.shared.kkokMal("\(g.ireum)에 네이버 예약이 있는지 먼저 알아봅니다. 잠시 기다려 주십시오.")
+        YeyakHwagin.shared.alabogi(g) { isseum in
+            Girok.shared.namgi("yeyak_hwagin", ["isseum": isseum.map { $0 ? "y" : "n" } ?? "molla"])
+            if isseum == false { eopseum(g); return }
+            nalMutgi(g, suk)
+        }
+    }
+
+    /// 2.516.17 (할일장 대클 67) 네이버 예약이 없는 곳 — 전화로 연결할지, 다른 곳을 찾을지 여쭘
+    private static func eopseum(_ g: Got) {
+        let b = g.jeonhwa.filter { $0.isNumber }
+        let gari = b.isEmpty ? ["다른 곳 찾기", "그만두기"] : ["전화로 예약하기", "다른 곳 찾기", "그만두기"]
+        let mal = "\(g.ireum)\(MalHagi.eun(g.ireum)) 네이버 예약을 받지 않는 곳입니다. " + (b.isEmpty ? "전화번호도 알려져 있지 않습니다. " : "") + gari.enumerated().map { "\($0.offset + 1)번 \($0.element)" }.joined(separator: ", ") + "."
+        let p = YemaeDoumi.GoreugiPan(jemok: "예약 없음", mureum: mal, gari: gari, mokrok: false, goreum: { i in
+            let k = gari[i]
+            if k == "전화로 예약하기" { jeonhwaGeolgi(g.ireum, b, "") }
+            else if k == "다른 곳 찾기" { dareunGot(g) }
+            else { YemaeDoumi.shared.geumanDugi() }
+        }, dwiro: nil)
+        YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
+    }
+
+    /// 같은 갈래의 다른 곳(방금 목록에서 이곳을 뺀 것)을 불러 드림
+    private static func dareunGot(_ g: Got) {
+        let l = majimak.filter { $0.id != g.id }
+        guard !l.isEmpty else { YemaeDoumi.shared.geumanDugi("다른 곳이 목록에 없습니다. 둘러보기에서 다시 찾아 주십시오."); return }
+        goreugiYeolgi(l, "다른 곳")
+    }
+
+    /// 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기
+    static func goreugiYeolgi(_ l0: [Got], _ nm: String) {
+        let l = Array(l0.prefix(5))
+        let gari = l.map { g in g.ireum + (g.meter.map { ", \(Annae.geoMal($0))" } ?? "") }
+        let p = YemaeDoumi.GoreugiPan(jemok: "예약할 곳", mureum: "가까운 \(nm) \(l.count)곳입니다. 예약하실 곳을 골라 주십시오.", gari: gari, mokrok: false, goreum: { i in
+            sijak(l[i])
+        }, dwiro: nil)
+        YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
+    }
+
+    /// 2.516.17 (할일장 대클 67) 「식당 예약해 줘」, 「근처 맛집 예약」, 「호텔 예약해 줘」 — 번호·이름 없이 갈래만 말씀하셨을 때(일정으로 넣지 않음)
+    static func jongMal(_ z: String) -> DulleJong? {
+        guard ["예약해", "예약하", "예약좀", "예약할", "예약잡", "예약부탁"].contains(where: { z.contains($0) }), z.count <= 30, malEseo(z) == nil,
+              !["듣기", "기차", "비행기", "버스", "배편", "여객선", "취소", "그만", "끝", "일정", "달력", "알람", "택시", "표", "몇시", "언제", "있어", "있나", "알려", "확인", "지워", "바꿔", "넣어", "적어", "기억"].contains(where: { z.contains($0) }) else { return nil }
+        return DulleJong.malEseo(z)
+    }
+
+    static func jongYeyak(_ jong: DulleJong, _ dap: @escaping (String, Bool) -> Void) {
+        let nm = jong.ireum.components(separatedBy: " — ").first ?? jong.ireum
+        dap("가까운 \(nm)\(MalHagi.eul(nm)) 찾습니다.", false)
+        Task {
+            var r = await Dulreo.dulle(jong)
+            if jong.id == "sikdang" && (r ?? []).isEmpty { r = await Dulreo.dulle(DulleJong(id: "", ireum: "식당", natmal: "음식점", geot: true)) }
+            await MainActor.run {
+                guard let r = r, !r.isEmpty else { SoriEngine.shared.kkokMal(r == nil ? "\(nm)\(MalHagi.eul(nm)) 찾지 못했습니다. 통신과 위치를 확인해 주십시오." : "1킬로미터 안에 \(nm)\(MalHagi.i(nm)) 없습니다."); return }
+                damgi(r)
+                Girok.shared.namgi("yeyak_jong", ["jong": jong.id, "su": r.count])
+                goreugiYeolgi(r, nm)
+            }
+        }
+    }
+
+    /// 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분 「전화로 연결했는데 아무것도 안돼는것」) 역무원 전화와 같은 방식 —
+    ///   할 말을 먼저 들려 드리고, 말이 끝나면 걸며, 통화 확인 창을 읽는 보이스오버 소리를 명령으로 듣지 않게 함
+    static func jeonhwaGeolgi(_ ireum: String, _ b: String, _ hal: String) {
+        guard !b.isEmpty, let u = URL(string: "tel:" + b) else { YemaeDoumi.shared.geumanDugi("\(ireum)\(MalHagi.eun(ireum)) 전화번호가 없습니다."); return }
+        ChaBureugi.shared.geoneunPyosi(180)
+        let t = "\(ireum)에 전화를 겁니다. " + (hal.isEmpty ? "연결되면 예약하실 날과 시각, 인원을 말씀하십시오. " : "연결되면 이렇게 말씀하시면 됩니다. \(hal) ") + "아이폰이 통화 확인 창을 띄우면 통화를 두 번 두드려 주십시오."
+        YemaeDoumi.shared.geumanDugi(t)
+        Girok.shared.namgi("yeyak_jeonhwa", ["hal": !hal.isEmpty])
+        var yeollim = false
+        let yeolgi = {
+            guard !yeollim else { return }
+            yeollim = true
+            ChaBureugi.shared.geoneunPyosi(60)
+            Girok.shared.namgi("yeyak_jeonhwa_tel", [:])
+            UIApplication.shared.open(u) { ok in if !ok { SoriEngine.shared.kkokMal("전화를 걸지 못했습니다. 번호는 \(b)입니다.") } }
+        }
+        SoriEngine.shared.kkeutnamyeon { DispatchQueue.main.async(execute: yeolgi) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(40, 6 + Double(t.count) * 0.13)) { yeolgi() }
+    }
+
+    /// 예약하실 날·시각·인원으로 전화에서 할 말
+    static func halMal(_ c: YemaeChapyeon) -> String {
+        guard c.nal.count == 8 else { return "" }
+        let a = Array(c.nal)
+        let nal = "\(Int(String(a[4...5])) ?? 0)월 \(Int(String(a[6...7])) ?? 0)일"
+        var t = "시각장애인입니다. \(nal)"
+        if c.sigan.count == 5, let h = Int(c.sigan.prefix(2)), let m = Int(c.sigan.suffix(2)) { t += " " + siMal(h * 60 + m) }
+        if !c.unim.isEmpty { t += "부터 \(c.unim)박" }
+        t += "에 \(c.maesu)명 예약하고 싶습니다."
+        return t
+    }
+
+    private static func nalMutgi(_ g: Got, _ suk: Bool) {
         let cal = Calendar(identifier: .gregorian)
         let nalL = (0..<14).compactMap { cal.date(byAdding: .day, value: $0, to: Date()) }
         let nalMal = nalL.enumerated().map { i, d -> String in
@@ -215,5 +312,58 @@ enum YeonghwaDoumi {
             YemaeDoumi.shared.panYeolgi(q, mal: YemaeDoumi.panMal(q))
         }, dwiro: nil)
         YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
+    }
+}
+
+
+// MARK: - 2.516.17 (할일장 대클 67) 네이버 예약이 있는지 미리 보기 — 화면에 띄우지 않는 웹 창으로 그곳 이름·동네의 네이버 검색을 열어 예약 단추를 찾음
+final class YeyakHwagin: NSObject, WKNavigationDelegate {
+    static let shared = YeyakHwagin()
+    private var web: WKWebView?
+    private var kkeut: ((Bool?) -> Void)?
+    private var sido = 0
+    private var bun = 0
+    private var timer: Timer?
+
+    /// 결과 — true 있음, false 없음, nil 모름(통신이 늦거나 화면이 덜 열림 — 그때는 예전처럼 날짜부터 여쭘)
+    func alabogi(_ g: Got, _ f: @escaping (Bool?) -> Void) {
+        kkeutnaegi(nil, alrim: false)
+        bun += 1; let my = bun
+        kkeut = f; sido = 0
+        guard let u = URL(string: YemaeChapyeon.yeyakJuso(g.ireum, g.juso)) else { kkeutnaegi(nil); return }
+        let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: WKWebViewConfiguration())
+        w.navigationDelegate = self
+        web = w
+        w.load(URLRequest(url: u))
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in SoriEngine.shared.sori(.josaDan(4)) }   // 기다리는 동안 가운데 음(예매 기다림과 같음)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in if self?.bun == my { self?.kkeutnaegi(nil) } }
+    }
+
+    private func kkeutnaegi(_ v: Bool?, alrim: Bool = true) {
+        timer?.invalidate(); timer = nil
+        web?.stopLoading(); web?.navigationDelegate = nil; web = nil
+        let f = kkeut; kkeut = nil
+        if alrim, let f = f { DispatchQueue.main.async { f(v) } }
+    }
+
+    static let js = "(function(){var n=[].slice.call(document.querySelectorAll('a,button'));var y=n.some(function(e){var s=((e.innerText||'')+(e.getAttribute('aria-label')||'')).replace(/\\s/g,'');var h=e.getAttribute('href')||'';return s==='예약'||s==='예약하기'||s.indexOf('네이버예약')>=0||h.indexOf('booking.naver.com')>=0;});if(y)return 'Y';return (document.body&&document.body.innerText.length>800)?'N':'W';})()"
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { bogi(w) }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { if w === web { kkeutnaegi(nil) } }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { if w === web { kkeutnaegi(nil) } }
+
+    private func bogi(_ w: WKWebView) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self = self, w === self.web else { return }
+            w.evaluateJavaScript(YeyakHwagin.js) { r, _ in
+                guard w === self.web else { return }
+                let s = (r as? String) ?? "W"
+                self.sido += 1
+                if s == "Y" { self.kkeutnaegi(true) }
+                else if s == "N" && self.sido >= 2 { self.kkeutnaegi(false) }
+                else if self.sido >= 5 { self.kkeutnaegi(s == "N" ? false : nil) }
+                else { self.bogi(w) }
+            }
+        }
     }
 }

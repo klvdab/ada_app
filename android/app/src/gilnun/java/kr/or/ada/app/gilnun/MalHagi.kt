@@ -1918,6 +1918,9 @@ object MalHagi {
         // 2.81.0 (261027-A69, 이사장님 승인 2026-10-27) 일정 — 「오늘 일정 알려 줘」, 「내일 오후 2시 국립극장 회의 넣어 줘」, 「내일 회의 3시로 바꿔 줘」, 「아침 브리핑 7시로 해 줘」
         // 2.82.0 (261027-A70, 이사장님 승인 2026-10-27 「순서대로 모두 고쳐」, 아이폰 2.117.0과 같음) 「횡단보도 어디야」, 「왜 횡단보도 말 안 해」, 「계단 있어」 — 걷는 길 자료로 바로 답함
         guganMuneun(z)?.let { gal -> hwaginBiugi(); dap(AnnaeEngine.guganDap(gal), false); return }
+        // 2.516.17 (할일장 대클 67, 아이폰과 같음) 「식당 예약해 줘」를 일정으로 넣던 일 — 예약할 곳 말은 일정보다 먼저
+        YeyakDoumi.malEseo(z)?.let { g -> dap("", false); YeyakDoumi.sijak(g); return }
+        YeyakDoumi.jongMal(z)?.let { jy -> YeyakDoumi.jongYeyak(jy, dap); return }
         if (Iljeong.malCheori(alts, z, t, dap)) return
         if (DeutgiYeyak.malCheori(z, dap)) return
         if (ChaBureugi.malCheori(alts, z, dap)) return

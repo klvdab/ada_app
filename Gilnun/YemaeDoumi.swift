@@ -425,12 +425,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         if dangye == "jeonhwa" || dangye == "geuman" {
             DispatchQueue.main.async {
                 let b = (self.chapyeon?.pm ?? "").filter { $0.isNumber }
-                let jeon = dangye == "jeonhwa" && !b.isEmpty
-                self.geumanDugi(jeon ? "\(self.chapyeon?.chul ?? "그곳")에 전화를 겁니다. 예약하실 날과 시간, 인원을 말씀하십시오." : nil)
-                if jeon, let u = URL(string: "tel:" + b) {
-                    Girok.shared.namgi("yeyak_jeonhwa", [:])
-                    UIApplication.shared.open(u)
-                }
+                // 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분) 전화로 잇기 — 할 말을 들려 드리고 말이 끝난 뒤 걸며, 통화 확인 창 소리를 명령으로 듣지 않게
+                if dangye == "jeonhwa", let c = self.chapyeon { YeyakDoumi.jeonhwaGeolgi(c.chul, b, YeyakDoumi.halMal(c)) }
+                else { self.geumanDugi(nil) }
             }
             return
         }

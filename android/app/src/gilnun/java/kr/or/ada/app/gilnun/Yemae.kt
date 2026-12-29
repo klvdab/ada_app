@@ -428,14 +428,9 @@ object YemaeDoumi {
             if (dangye == "jeonhwa" || dangye == "geuman") {
                 Handler(Looper.getMainLooper()).post {
                     val b = (chapyeon?.pm ?: "").filter { it.isDigit() }
-                    val jeon = dangye == "jeonhwa" && b.isNotEmpty()
-                    val nm = chapyeon?.chul ?: "그곳"
-                    geumanDugi(if (jeon) "${nm}에 전화를 겁니다. 예약하실 날과 시간, 인원을 말씀하십시오." else null)
-                    if (jeon) {
-                        Girok.namgi("yeyak_jeonhwa", emptyMap())
-                        val a = MalHagi.hwalseong?.get()
-                        try { a?.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$b"))) } catch (e: Exception) {}
-                    }
+                    // 2.516.17 (할일장 대클 67, 이사장님 12-29 16시 10분, 아이폰과 같음) 전화 화면만 열고 아무것도 안 되던 것 — 할 말을 들려 드리고 허락이 있으면 바로 걺
+                    val c = chapyeon
+                    if (dangye == "jeonhwa" && c != null) YeyakDoumi.jeonhwaGeolgi(c.chul, b, YeyakDoumi.halMal(c)) else geumanDugi(null)
                 }
                 return
             }
