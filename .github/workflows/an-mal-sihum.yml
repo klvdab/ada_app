@@ -1,7 +1,9 @@
 # 시험 전용 가지(sihum-jeonsu)만 — 안드로이드 길눈 말 시험(아이폰 mal-sihum 과 같은 sihum/an_mal.txt)
 name: an-mal-sihum
 on:
-  workflow_dispatch:
+  push:
+    branches: [sihum-jeonsu]
+    paths: ["sihum/an_mal.txt", ".github/workflows/an-mal-sihum.yml"]
 permissions:
   contents: read
 jobs:
