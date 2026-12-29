@@ -2855,6 +2855,21 @@ object MalHagi {
             YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg, 1, jongG, hoesaG))
             return true
         }
+        // 2.516.17 (할일장 대클 65·66, 이사장님 12-29 15시 30분 「그래」, 아이폰과 같음) 「신도림에서 서울역까지 지하철 몇 분 걸려」, 「서면에서 해운대까지 몇 정거장이야」
+        //   서울은 서울교통공사 최단경로, 부산은 부산교통공사 역간 시간표로 서버 jihagil.php 가 셈(열쇠는 서버에만)
+        jihagilMul(z)?.let { (c, d) ->
+            dap("지하철 길을 알아보는 중입니다.", false)
+            Girok.namgi("jihagil_mureum", mapOf("chul" to c, "dochak" to d))
+            Tongsin.json("jihagil.php", mapOf("a" to "seoul", "chul" to c, "dochak" to d), 12000) { o1 ->
+                val m1 = if (o1?.optBoolean("ok") == true) o1.optString("mal", "") else ""
+                if (m1.isNotEmpty()) { main.post { dap(m1, false) }; return@json }
+                Tongsin.json("jihagil.php", mapOf("a" to "busan", "chul" to c, "dochak" to d), 12000) { o2 ->
+                    val m2 = if (o2?.optBoolean("ok") == true) o2.optString("mal", "") else ""
+                    main.post { dap(if (m2.isNotEmpty()) m2 else "${c}에서 ${d}까지 지하철 길을 지금 받지 못했습니다.", false) }
+                }
+            }
+            return true
+        }
         // 2.504.0 (261210-A109, 이사장님 12-11 1시 47분 「1」 — 예매 1단계 조회, 아이폰과 같음) 「내일 오후 2시 동서울에서 강릉 가는 고속버스 찾아 줘」
         val gosokMat = if ((z.contains("고속버스") || z.contains("시외버스") || z.contains("비행기") || z.contains("항공편") || z.contains("항공권") || z.contains("여객선") || z.contains("배편") || z.contains("가는배")) && (z.contains("찾") || z.contains("예매") || z.contains("표") || z.contains("자리") || z.contains("알려") || z.contains("있")))
             Regex("([가-힣]+?)에서([가-힣]+?)(가는|까지|행|으로|로)").find(z.replace(Regex("([0-9]{1,2}월[0-9]{1,2}일(에|날)?|오늘|내일|모레|오전|오후|저녁|아침|밤|[0-9]+시([0-9]+분)?(쯤|경)?(에)?)"), "|")) else null
@@ -2938,6 +2953,15 @@ object MalHagi {
                     val kkori = if (!hubo && !chaeum) "" else if (hubo) " 터미널 이름을 넣어 다시 말씀해 주십시오." else when (jong) { "gosok" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "siwoe" -> " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다."; "hanggong" -> " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오."; else -> if (il < 1) " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." else if (((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty()) != false) " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." else " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." }
                     @Suppress("UNCHECKED_CAST") val sgP = mcA?.get(5) as? List<String>
                     if (chaeum && !hubo && jong != "hanggong" && mcA != null && !sgP.isNullOrEmpty()) main.post { siganPan(mcA[1] as String, mcA[3] as String, sgP, jong) }
+                    // 2.516.17 (할일장 대클 64, 아이폰과 같음) 예매 누리집 운항표에 없는 배는 국토교통부 국내선박운항정보(서버 bae.php)로 다시 찾음
+                    if (jong == "bae" && !hubo && ((YemaeDoumi.majimakChatgi?.get(5) as? List<*>)?.isEmpty() != false)) {
+                        Tongsin.json("bae.php", mapOf("a" to "unhang", "chul" to chul, "dochak" to dochak, "nal" to nal), 12000) { ob ->
+                            val bm = ob?.optString("mal", "") ?: ""
+                            val ok = (ob?.optJSONArray("bae")?.length() ?: 0) > 0 && bm.isNotEmpty()
+                            main.post { if (ok) dap(bm + " 국토교통부 운항 정보로 찾았습니다. 이 배들은 길눈 예매 도우미가 채워 드릴 수 없을 수 있어, 예매는 선사나 터미널에 확인하십시오.", false) else dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, YemaeDoumi.majimakChatgi != null && !hubo) }
+                        }
+                        return@json
+                    }
                     main.post { dap((if (mm.isEmpty()) "차편을 지금 받지 못했습니다." else mm) + kkori, YemaeDoumi.majimakChatgi != null && !hubo) }   // 2.504.0 (261213-A120) 찾은 것이 있으면 이어 들음
                 }
             }
@@ -3848,6 +3872,22 @@ object MalHagi {
     }
 
     /** 2.84.0 (261027-A72, 이사장님 승인 2026-10-27 「1」, 아이폰 2.119.0과 같음) 걸리는 시간 물음 — 「얼마나 걸릴까」, 「얼마나 걸립니까」, 「시간이 얼마나」, 「몇 분 걸려」 */
+    /** 2.516.17 (할일장 대클 65·66, 아이폰과 같음) 두 역 사이 지하철 물음. 가자·안내해는 길 안내로 둠 */
+    fun jihagilMul(z: String): Pair<String, String>? {
+        val jiha = z.contains("지하철") || z.contains("전철")
+        val mut = listOf("몇분", "얼마나걸", "시간이얼마", "몇정거장", "정거장몇", "갈아타", "환승", "몇역", "걸려", "걸리").any { z.contains(it) }
+        if (!mut || !(jiha || z.contains("정거장") || z.contains("갈아타") || z.contains("환승"))) return null
+        if (listOf("가자", "가줘", "안내해", "데려다", "고속버스", "시외버스", "기차", "ktx", "비행기", "여객선", "배편", "버스로", "택시", "차로", "걸어서").any { z.contains(it) }) return null
+        val m = Regex("([가-힣0-9]+?)(역)?에서([가-힣0-9]+?)(역)?(까지|가려면|가는|으로|로)").find(z) ?: return null
+        val ss = m.value
+        var c = ss.substringBefore("에서")
+        var d = ss.substringAfter("에서")
+        for (x in listOf("까지", "가려면", "가는", "으로", "로")) if (d.endsWith(x)) { d = d.dropLast(x.length); break }
+        for (w in listOf("지하철로", "지하철", "전철로", "전철", "길눈아", "길눈", "여기", "지금")) { c = c.replace(w, ""); d = d.replace(w, "") }
+        if (c.isEmpty() || c == "역" || d.isEmpty() || c == d) return null
+        return c to d
+    }
+
     fun siganMal(z: String): Boolean =
         z.contains("얼마나걸") || z.contains("시간이얼마") || z.contains("시간얼마") || z.contains("몇분걸") || z.contains("몇시간걸")
 
