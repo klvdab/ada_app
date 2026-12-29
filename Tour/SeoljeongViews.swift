@@ -31,6 +31,7 @@ enum DoumMok {
         Doum(id: "a15b", t: "알림장 — 새 판 인사와 바뀐 것", d: "투어스튜디오를 껐다가 켜시면 새 판 소식이 있을 때 첫 화면이 알림장으로 열립니다. 알림장은 제목, 인사, 바뀐 것을 한 줄에 하나씩 차례로 읽어 드립니다. 새 판이 나왔는데 아직 업데이트하지 않으셨으면 제목이 「투어스튜디오 새 판 ○○이 나왔습니다」이고, 아래에 업데이트 단추와 「나중에 — 앱으로 들어가기」 단추가 있습니다. 업데이트를 누르면 테스트플라이트(정식 출시 뒤에는 앱스토어)가 열리니 투어스튜디오 옆의 업데이트를 두 번 두드리십시오. 나중에를 누르시면 다음에 켜실 때 다시 알려 드립니다. 업데이트하고 처음 켜시면 「이번 판에서 바뀐 것」을 한 번 보여 드리고, 시작하기를 누르시면 앱으로 들어갑니다. 앱을 쓰고 계실 때 새 판이 나오면 화면 맨 윗줄에 노란 알림 띠가 뜹니다. 두드리면 알림장이 열리고, 닫기로 띠를 치웁니다. 앱이 닫혀 있어도 아이폰이 틈틈이 살펴 새 판이면 폰 알림으로 알려 드립니다. 알림장을 처음 닫으실 때 폰 알림 허락을 여쭈니 허용을 눌러 주십시오. 설정 탭 업데이트 단추 아래의 「알림장 다시 보기」를 누르시면 언제든 다시 들으실 수 있습니다."),   // 261216-AJ1 새방클
         Doum(id: "a15c", t: "폰에 남은 시나리오 모두 올리기", d: "설정의 「폰에 남은 시나리오 모두 올리기」를 누르시면, 폰에 남아 있는 시나리오(서버에 아직 못 올린 고친 것)를 모두 찾아 서버에 다시 올립니다. 서버에 이미 있는 코스는 그대로 두고, 그 코스는 열어서 「폰에 남은 것 올리기」로 올리실 수 있습니다. 다 올린 뒤 못 올린 녹음과 사진도 이어서 올립니다. 폰에는 서버에 저장되기 전의 고친 것만 남으므로, 남은 것이 없을 수 있습니다. 그때는 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오."),   // 261216-T15 폰에 남은 시나리오 모두 올리기(새방클, 이사장님 승인 「1」)
         Doum(id: "a16", t: "말소리", d: "설정의 앱 안내 말소리를 끄면 앱이 스스로 말하는 안내가 꺼지고, 안내는 화면 위 안내 줄에 남습니다."),
+        Doum(id: "a17t", t: "내 자료 받기와 탈퇴", d: "설정 탭의 「내 자료 받기와 탈퇴」에 있습니다. 「내 자료 받기」를 누르면 내 코스·사진·소리·제출본을 한 묶음(zip)으로 만들어 받기 화면을 엽니다. 받는 주소는 2시간 동안만 열립니다. 탈퇴는 비밀번호를 넣고 확인 칸에 「지웁니다」라고 넣은 뒤 「탈퇴하기」를 누르면 계정과 자료를 모두 지웁니다. 지운 것은 되살릴 수 없으니 먼저 내 자료를 받아 두십시오. 최고관리자 계정은 앱에서 지울 수 없습니다."),
         Doum(id: "a17", t: "웹 투어스튜디오와 함께 쓰기", d: "앱과 웹은 같은 서버의 같은 코스를 씁니다. 1.2.0판부터 웹에 있는 기능은 앱에도 모두 있습니다. 어느 쪽에서 고쳐도 같습니다. 설정에 웹 투어스튜디오 주소가 글로 보이고, 웹 투어스튜디오 열기와 웹 주소 복사가 있습니다. 주소는 lvd.ada.or.kr/lvdts/lvdts.html 입니다. 많은 글을 고치실 때는 주소를 복사해 컴퓨터로 보내 웹에서 하시면 편합니다."),
         Doum(id: "a18", t: "사진 크게 보기", d: "답사 탭의 방금 찍은 사진 크게 보기, 또는 답사 탭과 지점 한 화면의 담긴 사진 목록에서 사진을 두드리면 크게 봅니다. 사진 위에 지점, 몇째 사진인지, 방향, 밝기와 또렷함이 글로 적혀 있습니다. 앞 사진과 다음 사진으로 넘겨 봅니다."),
         Doum(id: "a19", t: "사진 지우기", d: "사진 크게 보기 화면의 이 사진 지우기, 또는 답사 탭의 방금 찍은 사진 아래 이 사진 지우기를 누릅니다. 사진을 지웁니다, 되돌릴 수 없습니다, 지울까요 하고 한 번 묻습니다. 지우기를 누르면 지워집니다. 교본의 사진은 지울 수 없습니다."),
@@ -131,9 +132,39 @@ struct SeoljeongTab: View {
                 Text(Pan.ireum).font(.footnote)
                 Button("나가기") { store.naga(mal: "나갔습니다.") }
             }
+            // 261230-T16 내 자료 받기와 탈퇴(앱 안 계정 지우기 — 애플·구글 요구, 서버 talt·nae_jaryo)(새방클, 이사장님 지시 261229 「계획한 대로 모두 수정해」)
+            if !store.meName.isEmpty && !store.isMaster {
+                Section("내 자료 받기와 탈퇴") {
+                    Button("내 자료 받기 (코스·사진·소리를 한 묶음으로)") { Task { await naeJaryo() } }
+                    SecureField("탈퇴하려면 비밀번호", text: $taltPw).textContentType(.password)
+                    TextField("확인 칸에 「지웁니다」라고 넣기", text: $taltHwagin)
+                    Button("탈퇴하기 — 계정과 자료를 모두 지웁니다", role: .destructive) { Task { await talt() } }
+                    if !taltMal.isEmpty { Text(taltMal) }
+                }
+            }
             Section { LogoView().frame(height: 80).frame(maxWidth: .infinity) }
         }
         .navigationTitle("설정")
+    }
+    @State private var taltPw = ""
+    @State private var taltHwagin = ""
+    @State private var taltMal = ""
+    @Environment(\.openURL) private var openURL
+    private func naeJaryo() async {
+        taltMal = "내 자료를 묶고 있습니다. 코스가 많으면 조금 걸립니다."; store.say(taltMal)
+        let j = await TourAPI.call("nae_jaryo", [:], timeout: 120)
+        guard TourAPI.ok(j) else { taltMal = TourAPI.err(j); store.say(taltMal); return }
+        taltMal = geulja(j["mal"]).isEmpty ? "묶었습니다. 받기 화면을 엽니다." : geulja(j["mal"]) + " 받기 화면을 엽니다."
+        store.say(taltMal)
+        if let u = URL(string: "https://lvd.ada.or.kr/lvdts/" + geulja(j["url"])) { openURL(u) }
+    }
+    private func talt() async {
+        if taltPw.isEmpty { taltMal = "비밀번호를 넣어 주십시오."; store.say(taltMal); return }
+        if taltHwagin.trimmingCharacters(in: .whitespaces) != "지웁니다" { taltMal = "확인 칸에 「지웁니다」라고 넣어 주십시오."; store.say(taltMal); return }
+        let j = await TourAPI.call("talt", ["pw": taltPw, "hwagin": "지웁니다"])
+        taltPw = ""
+        guard TourAPI.ok(j) else { taltMal = TourAPI.err(j); store.say(taltMal); return }
+        store.naga(mal: geulja(j["mal"]).isEmpty ? "계정과 자료를 모두 지웠습니다." : geulja(j["mal"]))
     }
     private var deureoon: String {
         if store.meName.isEmpty { return "들어온 사람 없음" }

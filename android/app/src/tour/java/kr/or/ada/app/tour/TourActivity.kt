@@ -884,6 +884,40 @@ class TourActivity : Activity() {
         danchu("무엇이 바뀌었나") { go(Hw.Bakkwin) }
         geul(PAN_IREUM, jakge = true)
         danchu("나가기") { naga("나갔습니다.") }
+        // 261230-T16 내 자료 받기와 탈퇴(앱 안 계정 지우기 — 애플·구글 요구, 서버 talt·nae_jaryo)(새방클, 이사장님 지시 261229 「계획한 대로 모두 수정해」)
+        if (nm.isNotEmpty() && me?.geul("role") != "master") {
+            geul("내 자료 받기와 탈퇴", jemok = true)
+            val tmal = TextView(this).apply { setTextColor(Saek.geulja(this@TourActivity)) }
+            danchu("내 자료 받기 (코스·사진·소리를 한 묶음으로)") {
+                tmal.text = "내 자료를 묶고 있습니다. 코스가 많으면 조금 걸립니다."; malhagi(tmal.text.toString())
+                pool.execute {
+                    val j = Api.call("nae_jaryo", JSONObject(), 120000)
+                    main.post {
+                        if (!Api.ok(j)) { tmal.text = Api.err(j); malhagi(tmal.text.toString()); return@post }
+                        tmal.text = (if (j.geul("mal").isEmpty()) "묶었습니다." else j.geul("mal")) + " 받기 화면을 엽니다."
+                        malhagi(tmal.text.toString())
+                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lvd.ada.or.kr/lvdts/" + j.geul("url")))) } catch (_: Exception) { }
+                    }
+                }
+            }
+            val tpw = EditText(this).apply { hint = "탈퇴하려면 비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+            val thw = EditText(this).apply { hint = "확인 칸에 「지웁니다」라고 넣기"; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+            body.addView(tpw, lp(6)); body.addView(thw, lp(6))
+            danchu("탈퇴하기 — 계정과 자료를 모두 지웁니다") {
+                val pw = tpw.text.toString()
+                if (pw.isEmpty()) { tmal.text = "비밀번호를 넣어 주십시오."; malhagi(tmal.text.toString()); return@danchu }
+                if (thw.text.toString().trim() != "지웁니다") { tmal.text = "확인 칸에 「지웁니다」라고 넣어 주십시오."; malhagi(tmal.text.toString()); return@danchu }
+                pool.execute {
+                    val j = Api.call("talt", JSONObject().put("pw", pw).put("hwagin", "지웁니다"))
+                    main.post {
+                        tpw.setText("")
+                        if (Api.ok(j)) naga(if (j.geul("mal").isEmpty()) "계정과 자료를 모두 지웠습니다." else j.geul("mal"))
+                        else { tmal.text = Api.err(j); malhagi(tmal.text.toString()) }
+                    }
+                }
+            }
+            body.addView(tmal, lp(8))
+        }
         body.addView(LogoView(this), LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16); gravity = Gravity.CENTER_HORIZONTAL })
     }
     internal var doumQ = ""
@@ -1533,6 +1567,9 @@ val DOUM: List<Pair<String, String>> = listOf(
     "폰에 남은 시나리오 모두 올리기" to "설정의 「폰에 남은 시나리오 모두 올리기」를 누르시면, 폰에 남아 있는 시나리오(서버에 아직 못 올린 고친 것)를 모두 찾아 서버에 다시 올립니다. 서버에 이미 있는 코스는 그대로 두고, 그 코스는 열어서 「폰에 남은 것 올리기」로 올리실 수 있습니다. 다 올린 뒤 못 올린 녹음과 사진도 이어서 올립니다. 폰에는 서버에 저장되기 전의 고친 것만 남으므로, 남은 것이 없을 수 있습니다. 그때는 시나리오를 한글 파일이나 메모로 갖고 계시면 협회로 보내 주십시오.",   // 261216-T15 폰에 남은 시나리오 모두 올리기(새방클, 이사장님 승인 「1」)
     "새로고침과 업데이트" to "설정 맨 위의 새로고침은 코스 목록과 지금 코스를 서버에서 다시 받습니다. 그 아래 업데이트는 새 판이 있는지 살피고, 있으면 받아서 설치 화면을 엽니다.",
     "말소리" to "설정의 앱 안내 말소리를 끄면 앱이 스스로 말하는 안내가 꺼지고, 안내는 화면에 글로 남습니다.",
+    "내 자료 받기와 탈퇴" to "설정 탭의 「내 자료 받기와 탈퇴」에 있습니다. 「내 자료 받기」를 누르면 내 코스·사진·소리·제출본을 한 묶음(zip)으로 만들어 받기 화면을 엽니다. 받는 주소는 2시간 동안만 열립니다. 탈퇴는 비밀번호를 넣고 확인 칸에 「지웁니다」라고 넣은 뒤 「탈퇴하기」를 누르면 계정과 자료를 모두 지웁니다. 지운 것은 되살릴 수 없으니 먼저 내 자료를 받아 두십시오. 최고관리자 계정은 앱에서 지울 수 없습니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
+    "비밀번호를 잊었을 때" to "들어오기 화면의 「비밀번호를 잊었어요」를 누르고 가입하신 전화번호만 넣어 보내십시오. 아이디는 가입하신 전화번호이니 따로 찾을 것이 없습니다. 협회에서 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌려 드리면, 그 네 자리로 들어오셔서 새 비밀번호 한 칸만 넣으시면 됩니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
+    "최고관리자 — 비밀번호 잊은 분" to "비밀번호를 잊은 분이 알리면 코스 탭 알림에 「비밀번호 잊은 분」이 뜹니다. 눌러서 그분 줄의 「뒤 네 자리로 되돌리기」를 누르면 비밀번호가 그분 휴대폰 번호 뒤 네 자리로 바뀝니다. 그분께 「뒤 네 자리로 들어오시라」고만 알려 드리면 됩니다. 잘못 온 알림은 「내리기」로 지웁니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
     "웹 투어스튜디오와 함께 쓰기" to "앱과 웹은 같은 서버의 같은 코스를 씁니다. 1.2.0판부터 웹에 있는 기능은 앱에도 모두 있습니다. 어느 쪽에서 고쳐도 같습니다. 설정에 웹 투어스튜디오 주소가 글로 보이고, 웹 투어스튜디오 열기와 웹 주소 복사가 있습니다. 주소는 lvd.ada.or.kr/lvdts/lvdts.html 입니다. 많은 글을 고치실 때는 주소를 복사해 컴퓨터로 보내 웹에서 하시면 편합니다.",
     "사진 크게 보기" to "답사 탭의 방금 찍은 사진 크게 보기, 또는 답사 탭과 지점 한 화면의 담긴 사진 목록에서 사진을 두드리면 크게 봅니다. 사진 위에 지점, 몇째 사진인지, 방향, 밝기와 또렷함이 글로 적혀 있습니다. 앞 사진과 다음 사진으로 넘겨 봅니다.",
     "사진 지우기" to "사진 크게 보기 화면의 이 사진 지우기, 또는 답사 탭의 방금 찍은 사진 아래 이 사진 지우기를 누릅니다. 사진을 지웁니다, 되돌릴 수 없습니다, 지울까요 하고 한 번 묻습니다. 지우기를 누르면 지워집니다. 교본의 사진은 지울 수 없습니다.",
