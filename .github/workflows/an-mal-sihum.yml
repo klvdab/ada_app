@@ -16,10 +16,8 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
-      - name: 아이콘
-        run: python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow && /tmp/py/bin/python tools/make_android_icon.py gilnun
       - name: 짓기(디버그)
-        run: cd android && gradle :app:assembleGilnunDebug --no-daemon -q 2>&1 | tail -30; ls app/build/outputs/apk/gilnun/debug/
+        run: cd android && gradle :app:assembleGilnunDebug --no-daemon 2>&1 | tail -40; ls app/build/outputs/apk/gilnun/debug/
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
