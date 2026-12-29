@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261226-A152"
+    const val bild = "261229-A158"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,12 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.16", "261229-A158", "2026-12-29", listOf(
+            "★음향신호기 연결이 끊기면 남은 시간 안에서 여섯 번까지 다시 연결 — 세 번을 3초 남짓 만에 다 쓰고 포기하던 일(이사장님 12-29 13시 18분 「음향신호기 수정해야지. 불편을 주면 절대 안 돼」)",
+            "건널목 바로 앞에서 울리지 못한 신호기를 1시간 쉬지 않고 3분만 쉼, 쉬는 중에도 더 가까이 가시면 다시 울림",
+            "끊긴 까닭 번호가 기록에서 지워지던 것 고침",
+            "도움말 음향신호기가 바로 울리지 않을 때 항목 더함"
+        )),
         Gochim("2.516.8", "261226-A152", "2026-12-26", listOf(
             "★지하철에서 폰이 잡은 위치를 가는 길의 역들과 계속 맞대어, 틀리면 앞으로든 뒤로든 바로잡음 — 12-26 새벽 신사역에서 「양재역입니다, 내리십시오」라고 한 일(이사장님 「실제 역 위치를 그때그때 확인하는 줄 알았더니」)",
             "흔들릴 때마다 40초면 한 역씩 넘기던 것을 역 사이 걸리는 시간보다 빨리 넘기지 않게",

@@ -77,6 +77,12 @@ object SinhogiEngine {
     private var bonaem = false
     // 2.501.0 (261205, 대클 점검): 붙기 실패(안드로이드 GATT 133 등)가 잦아 — 붙을 때 훑기를 멈추고, 실패하면 두 번까지 다시 붙음
     private var buchimSido = 0
+    // 2.516.16 (261229 대클, 이사장님 지시 「음향신호기 수정해야지」 13시 18분) 세 번을 2.2초 만에 다 써 버리고 11초 가운데 9초를 놀리던 것 —
+    //   쉬는 때를 0.6초에서 1.6초까지 늘려 가며 여섯 번까지, 남은 때 안에서만 다시 연결
+    private val BUCHIM_SWIM = longArrayOf(600, 800, 1000, 1300, 1600)
+    private var hanKkeut = 0L          // 기다리는 끝 시각
+    private var yeongyeolDoem = false  // 이번 시도에서 연결까지는 됐는가(기록용)
+    private var buchimTtae = 0L        // 이번 시도를 시작한 때(기록용)
     private var hanRun: Runnable? = null
     private var jadongOn = false
     private var dwi = false
@@ -92,7 +98,7 @@ object SinhogiEngine {
     private val geojeol = HashMap<String, Long>()
     // 2.504.0 (261210 대클, 이사장님 승인 「1」 9시 16분) 저절로 울리기가 같은 신호기에 거듭 붙지 못하면(세 번) 그 신호기는 1시간 쉼 — 걸어서 50미터 넘게 옮기면 바로 풂.
     //   12-09 밤~12-10 아침 인천에서 집 가까운 한 신호기에 5~20분마다 붙자마자 끊김(147)을 밤새 되풀이한 일. 손으로 울리기는 그대로 됨
-    private class Swim(val kkaji: Long, val lat: Double?, val lon: Double?)
+    private class Swim(val kkaji: Long, val lat: Double?, val lon: Double?, val rssi: Int)
     private val kkeunkimSu = HashMap<String, Int>()
     private val kkeunkimSwim = HashMap<String, Swim>()
     private val GEOJEOL_MAL = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
@@ -339,12 +345,14 @@ object SinhogiEngine {
         kkeunkimSwim[id]?.let { sw ->
             val j = Wichi.jigeum
             val olgim = j != null && sw.lat != null && sw.lon != null && Wichi.geori(sw.lat, sw.lon, j.lat, j.lon) > 50
-            if (now < sw.kkaji && !olgim) return
+            // 2.516.16 (261229 대클, 이사장님 지시 「음향신호기 수정해야지」 13시 18분) 쉬는 동안에도 바로 앞(-65 이상)까지 더 가까이 오시면 풂 — 건널목 앞에 서 계신데 1시간 울리지 않던 것
+            val gakkawojim = rssi >= -65 && rssi >= sw.rssi + 5
+            if (now < sw.kkaji && !olgim && !gakkawojim) return
             kkeunkimSwim.remove(id); kkeunkimSu.remove(id)
-            Girok.namgi("sinhogi_swim_pullim", mapOf("kkadak" to if (olgim) "옮김" else "1시간"))
+            Girok.namgi("sinhogi_swim_pullim", mapOf("kkadak" to if (olgim) "옮김" else if (gakkawojim) "가까워짐" else "때가 됨"))
         }
         val sp = silpae[id]?.let { if (now - it.cheot > 180000) { silpae.remove(id); null } else it }
-        val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && rssi >= sp.rssi + 5)
+        val dasiDoem = sp == null || (sp.beon < 3 && now - sp.ttae >= 10000 && (rssi >= sp.rssi + 5 || rssi >= -65))
         // 2.504.0 (261211 대클) AHG001은 세기 -72보다 약하면 붙기 실패가 잦음(12-09~11 기록: -71~-80에서 28번 중 8번만 됨, -70 이상은 14번 중 11번) — 가까워진 뒤 첫 시도. BHG001은 약해도 잘 붙어 -80 그대로
         val cheotSegi = if (ireum.startsWith(AP_MAL)) -72 else -80
         if (rssi >= cheotSegi && dasiDoem && now - (lastWichi[id] ?: 0L) > 180000) {
@@ -487,8 +495,10 @@ object SinhogiEngine {
                 kkeunkimSu[id] = su
                 if (su >= 3) {
                     val j = Wichi.jigeum
-                    kkeunkimSwim[id] = Swim(n + 3600000L, j?.lat, j?.lon)
-                    Girok.namgi("sinhogi_swim", mapOf("bun" to 60, "su" to su))
+                    // 바로 앞(-65 이상)에서 못 붙은 것이면 3분만 쉼(멀리서 되풀이하던 것만 1시간)
+                    val bun = if (rssi >= -65) 3 else 60
+                    kkeunkimSwim[id] = Swim(n + bun * 60000L, j?.lat, j?.lon, rssi)
+                    Girok.namgi("sinhogi_swim", mapOf("bun" to bun, "su" to su))
                 }
                 if (cmd == 1) lastWichi.remove(id) else lastSinho.remove(id)
             }
@@ -516,7 +526,17 @@ object SinhogiEngine {
         bonaem = false
         sseulGot = null
         buchimSido++
+        val hunteon = hunneunJung
         hunKkeugi()   // 훑는 중에 붙으면 삼성 등에서 133으로 끊기는 일이 많음 — 붙는 동안은 훑기를 멈춤(maechim에서 다시 훑음)
+        // 2.516.16 (261229 대클, 이사장님 지시 「음향신호기 수정해야지」 13시 18분) 훑기를 멈춘 바로 그 순간 붙으면 블루투스가 아직 정리 중이라 — 0.3초 뒤에 붙음
+        val p = pending
+        if (hunteon && p != null) h.postDelayed({ if (pending === p && gatt == null) buchimYeolgi(c, dev) }, 300)
+        else buchimYeolgi(c, dev)
+    }
+
+    private fun buchimYeolgi(c: Context, dev: BluetoothDevice) {
+        yeongyeolDoem = false
+        buchimTtae = System.currentTimeMillis()
         val g = try {
             if (Build.VERSION.SDK_INT >= 23) dev.connectGatt(c, false, gattCb, BluetoothDevice.TRANSPORT_LE)
             else dev.connectGatt(c, false, gattCb)
@@ -529,6 +549,7 @@ object SinhogiEngine {
         hanRun?.let { h.removeCallbacks(it) }
         val r = Runnable { f() }
         hanRun = r
+        hanKkeut = System.currentTimeMillis() + ms
         h.postDelayed(r, ms)
     }
 
@@ -600,16 +621,20 @@ object SinhogiEngine {
                     return@post
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    yeongyeolDoem = true
                     val ok = try { g.discoverServices() } catch (e: Exception) { false }
                     if (!ok) maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED && !bonaem) {
-                    Girok.namgi("sinhogi_buchim_kkeunkim", mapOf("st" to status, "sido" to buchimSido))
-                    if (buchimSido < 3 && pending != null) {
-                        // 한 번 끊겨도 바로 실패라 하지 않고 잠깐 쉬었다 다시 붙음(두 번까지)
+                    Girok.namgi("sinhogi_buchim_kkeunkim", mapOf(
+                        "beonho" to status, "sido" to buchimSido, "yeongyeol" to yeongyeolDoem, "ms" to System.currentTimeMillis() - buchimTtae))   // 「st」 칸은 서버가 시각으로 덮어써 끊긴 까닭 번호가 사라졌음
+                    val p = pending
+                    val swi = BUCHIM_SWIM.getOrNull(buchimSido - 1)
+                    if (p != null && swi != null && System.currentTimeMillis() + swi + 1500 < hanKkeut) {
+                        // 한 번 끊겨도 바로 실패라 하지 않고 쉬었다 다시 붙음(여섯 번까지, 남은 때 안에서)
                         gatt = null
                         try { g.close() } catch (e: Exception) {}
                         val dev = g.device
-                        h.postDelayed({ if (pending != null && gatt == null) buchigi(dev) }, 600)
+                        h.postDelayed({ if (pending === p && gatt == null) buchigi(dev) }, swi)
                     } else {
                         maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
                     }
