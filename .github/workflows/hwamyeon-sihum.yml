@@ -1,0 +1,49 @@
+# 시험 전용 가지만 — 길눈 화면 전수 점검(UI 시험). 원본 머리글: 말 시험 — 이사장님이 하신 말씀(sihum/mal.txt)을 아이폰 흉내 기계의 길눈에 차례로 넣어 무어라 대답하는지 봄 (261220, 대클, 이사장님 승인 2026-12-20 1시 14분)
+name: hwamyeon-sihum
+on:
+  push:
+    branches: [sihum-jeonsu]
+    paths: ["GilnunUITests/**", ".github/workflows/hwamyeon-sihum.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26 고르기
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1); sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
+      - name: 도구 준비
+        run: |
+          brew install xcodegen
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow && /tmp/py/bin/python tools/make_icon.py
+      - name: 시험 기계용으로 짓기
+        run: |
+          python3 - <<'P'
+          s=open('seolgye_gilnun.yml',encoding='utf-8').read()
+          a='      - target: AdaWatch\n        embed: true\n'; assert a in s
+          s=s.replace(a,'',1)   # 흉내 기계에는 시계 앱을 빼고 지음
+          # 261226 메타 안경 묶음이 흉내 기계용 짓기에서 읽히지 않아 시험이 모두 실패하던 일 — 시험에서만 메타를 뺌(메타 코드는 META_ANGYEONG 표가 없으면 짓지 않음)
+          import re
+          s,n=re.subn(r'      - package: MetaWearablesDAT[^\n]*\n        product: [^\n]*\n','',s); assert n==5,n
+          s,n=re.subn(r'  MetaWearablesDAT:[^\n]*\n    url:[^\n]*\n    exactVersion:[^\n]*\n','',s); assert n==1
+          s,n=re.subn(r'\$\(inherited\) META_ANGYEONG','$(inherited)',s); assert n==1
+          open('seolgye_gilnun.yml','w',encoding='utf-8').write(s)
+          P
+          xcodegen generate --spec seolgye_gilnun_hwamyeon.yml
+          set -o pipefail
+          xcodebuild -project AdaApp.xcodeproj -scheme GilnunHwamyeon -configuration Debug -sdk iphonesimulator -derivedDataPath dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing -destination "generic/platform=iOS Simulator" 2>&1 | tee b.log | tail -n 15 || { grep -E "error:" b.log | sort -u | head -30; exit 1; }
+      - name: 화면 살피기
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']];c.sort(key=lambda a:a[0]);print(c[-1][1]['udid'])")
+          xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" || sleep 60
+          for p in location location-always microphone camera motion contacts calendar photos; do xcrun simctl privacy "$U" grant $p kr.or.ada.app || true; done
+          xcrun simctl location "$U" set 37.5534,127.0107
+          xcodebuild test-without-building -project AdaApp.xcodeproj -scheme GilnunHwamyeon -derivedDataPath dd -destination "id=$U" 2>&1 | tee t.log | grep -aE "UIJUL|error|Test Case|passed|failed" | head -3000 || true
+          grep -a "UIJUL" t.log | sed 's/^.*UIJUL //' > hwamyeon.txt; wc -l hwamyeon.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hwamyeon, path: "hwamyeon.txt" }

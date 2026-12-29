@@ -1,0 +1,28 @@
+# 시험 전용 가지(sihum-jeonsu)만 — 길눈 화면 전수 점검 설계도. 정식 설계도(seolgye_gilnun.yml)를 불러와 UI 시험만 더함. 짓기·스토어에는 쓰지 않음.
+include:
+  - seolgye_gilnun.yml
+targets:
+  GilnunUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: GilnunUITests
+    dependencies:
+      - target: AdaApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: kr.or.ada.app.hwamyeon
+        TEST_TARGET_NAME: AdaApp
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  GilnunHwamyeon:
+    build:
+      targets:
+        AdaApp: all
+        GilnunUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - GilnunUITests
