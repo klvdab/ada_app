@@ -41,7 +41,13 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
     private var geojeol: [UUID: Date] = [:]
     // 2.504.0 (261210 대클, 이사장님 승인 「1」 9시 16분) 저절로 울리기가 같은 신호기에 거듭 붙지 못하면(세 번) 그 신호기는 1시간 쉼 — 걸어서 50미터 넘게 옮기면 바로 풂(안드로이드와 같음). 손으로 울리기는 그대로
     private var kkeunkimSu: [UUID: Int] = [:]
-    private var kkeunkimSwim: [UUID: (kkaji: Date, lat: Double?, lon: Double?)] = [:]
+    private var kkeunkimSwim: [UUID: (kkaji: Date, lat: Double?, lon: Double?, rssi: Int)] = [:]
+    // 2.516.16 (261229 대클, 이사장님 지시 「음향신호기 수정해야지」 13시 18분) 저절로 울리기가 안 되면 3분 동안 다시 하지 않던 것을 고침(안드로이드 2.503.0과 같은 방식) —
+    //   실패하면 막음을 풀고, 10초가 지나 더 가까워졌거나 바로 앞이면 3분 안에 세 번까지 다시
+    private var silpae: [UUID: (rssi: Int, ttae: Date, beon: Int, cheot: Date)] = [:]
+    private var bonaem = false           // 이번 연결에서 명령을 보냈는가
+    private var hanKkeut = Date.distantPast
+    private var buchimSido = 0
     static let geojeolMal = "음향신호기가 요청을 거절했습니다. 잠시 뒤 다시 해 주십시오."
     private var lastSinho: [UUID: Date] = [:]
     private var gakkaSince: [UUID: Date] = [:]
@@ -190,32 +196,41 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         }
     }
 
-    private func jadongBonaegi(_ cmd: UInt8, _ p: CBPeripheral) {
+    private func jadongBonaegi(_ cmd: UInt8, _ p: CBPeripheral, _ rssi: Int) {
         guard pending == nil else { return }
         let id = p.identifier
         pending = (cmd, true, { [weak self] ok, mal in
-            if ok { Jindong.hagi("short"); self?.geojeol[id] = nil; self?.kkeunkimSu[id] = nil }
+            if ok { Jindong.hagi("short"); self?.geojeol[id] = nil; self?.kkeunkimSu[id] = nil; self?.silpae[id] = nil }
             else if mal == SinhogiEngine.geojeolMal {
                 self?.geojeol[id] = Date()
+                self?.silpae[id] = nil
                 Girok.shared.namgi("sinhogi_geojeol_swim", ["bun": 10])
             } else if let s = self {
                 let su = (s.kkeunkimSu[id] ?? 0) + 1
                 s.kkeunkimSu[id] = su
                 if su >= 3 {
                     let j = WichiEngine.shared.jigeum
-                    s.kkeunkimSwim[id] = (Date().addingTimeInterval(3600), j?.lat, j?.lon)
-                    Girok.shared.namgi("sinhogi_swim", ["bun": 60, "su": su])
+                    // 바로 앞(-65 이상)에서 못 붙은 것이면 3분만 쉼(멀리서 되풀이하던 것만 1시간)
+                    let bun = rssi >= -65 ? 3 : 60
+                    s.kkeunkimSwim[id] = (Date().addingTimeInterval(Double(bun) * 60), j?.lat, j?.lon, rssi)
+                    Girok.shared.namgi("sinhogi_swim", ["bun": bun, "su": su])
                 }
+                let o = s.silpae[id], n = Date()
+                s.silpae[id] = (rssi, n, (o?.beon ?? 0) + 1, o?.cheot ?? n)
+                if cmd == 1 { s.lastWichi[id] = nil } else { s.lastSinho[id] = nil }
             }
         })
         target = p
+        bonaem = false
+        buchimSido = 1
+        hanKkeut = Date().addingTimeInterval(11)
         p.delegate = self
         central?.connect(p, options: nil)
         hanSigye?.invalidate()
-        hanSigye = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
+        hanSigye = Timer.scheduledTimer(withTimeInterval: 11, repeats: false) { [weak self] _ in   // 8초이던 것을 안드로이드와 같게
             self?.maechim(false, "음향신호기의 답이 없습니다.")
         }
-        Girok.shared.namgi("sinhogi_jadong_bonaem", ["cmd": Int(cmd)])
+        Girok.shared.namgi("sinhogi_jadong_bonaem", ["cmd": Int(cmd), "rssi": rssi, "dasi": silpae[id]?.beon ?? 0])
     }
 
     private func goruGoBuchigi() {
@@ -226,6 +241,9 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
             return
         }
         target = b.p
+        bonaem = false
+        buchimSido = 1
+        hanKkeut = Date().addingTimeInterval(6)
         b.p.delegate = self
         central?.connect(b.p, options: nil)
     }
@@ -368,9 +386,11 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
             if let j = WichiEngine.shared.jigeum, let la = sw.lat, let lo = sw.lon {
                 olgim = CLLocation(latitude: la, longitude: lo).distance(from: CLLocation(latitude: j.lat, longitude: j.lon)) > 50
             }
-            if now < sw.kkaji && !olgim { return }
+            // 쉬는 동안에도 바로 앞(-65 이상)까지 더 가까이 오시면 풂
+            let gakkawojim = r >= -65 && r >= sw.rssi + 5
+            if now < sw.kkaji && !olgim && !gakkawojim { return }
             kkeunkimSwim[id] = nil; kkeunkimSu[id] = nil
-            Girok.shared.namgi("sinhogi_swim_pullim", ["kkadak": olgim ? "옮김" : "1시간"])
+            Girok.shared.namgi("sinhogi_swim_pullim", ["kkadak": olgim ? "옮김" : (gakkawojim ? "가까워짐" : "때가 됨")])
         }
         if r >= -65 {
             if gakkaSince[id] == nil { gakkaSince[id] = now }
@@ -378,19 +398,21 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
             gakkaSince[id] = nil
         }
         // 2.504.0 (261211 대클) AHG001은 -72보다 약하면 붙기 실패가 잦음 — 가까워진 뒤 첫 시도(BHG001·이름 없는 것은 -80 그대로)
+        if let sp = silpae[id], now.timeIntervalSince(sp.cheot) > 180 { silpae[id] = nil }
+        let dasiDoem = silpae[id].map { $0.beon < 3 && now.timeIntervalSince($0.ttae) >= 10 && (r >= $0.rssi + 5 || r >= -65) } ?? true
         let cheotSegi = name.hasPrefix(SinhogiEngine.apMal) ? -72 : -80
-        if r >= cheotSegi, now.timeIntervalSince(lastWichi[id] ?? .distantPast) > 180 {
+        if r >= cheotSegi, dasiDoem, now.timeIntervalSince(lastWichi[id] ?? .distantPast) > 180 {
             lastWichi[id] = now
-            jadongBonaegi(1, p)
+            jadongBonaegi(1, p, r)
             return
         }
         // 2.12.0 잠겨 있으면 아이폰이 같은 기기를 한 번만 알려 주므로 — 가까이(-65 이상) 한 번 잡혀도 신호 안내
         let meomum = gakkaSince[id].map { now.timeIntervalSince($0) >= 4 } ?? false
-        if meomum || (dwi && r >= -65),
+        if meomum || (dwi && r >= -65), dasiDoem,
            now.timeIntervalSince(lastSinho[id] ?? .distantPast) > 180,
            now.timeIntervalSince(lastWichi[id] ?? .distantPast) > 6 {
             lastSinho[id] = now
-            jadongBonaegi(2, p)
+            jadongBonaegi(2, p, r)
         }
     }
 
@@ -464,7 +486,30 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
     }
 
     func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
-        maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
+        kkeunkim(p, error, false)
+    }
+
+    func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
+        if error == nil { return }   // 우리가 끊은 것(앞 요청의 뒤처리)
+        kkeunkim(p, error, true)
+    }
+
+    /// 명령을 보내기 전에 끊기면 남은 때 안에서 쉬었다 다시 연결(여섯 번까지, 안드로이드와 같음). 전에는 끊긴 줄 모르고 시간이 다 갈 때까지 기다리기만 했음
+    private func kkeunkim(_ p: CBPeripheral, _ error: Error?, _ yeongyeol: Bool) {
+        guard let t = target, t.identifier == p.identifier, pending != nil, !bonaem else { return }
+        Girok.shared.namgi("sinhogi_buchim_kkeunkim", ["beonho": (error as NSError?)?.code ?? 0, "sido": buchimSido, "yeongyeol": yeongyeol])
+        let swim: [Double] = [0.6, 0.8, 1.0, 1.3, 1.6]
+        guard buchimSido <= swim.count, Date().addingTimeInterval(swim[buchimSido - 1] + 1.5) < hanKkeut else {
+            maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
+            return
+        }
+        let swi = swim[buchimSido - 1], kkeut = hanKkeut
+        buchimSido += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + swi) { [weak self] in
+            // 그 사이 끝났거나 새 요청으로 바뀌었으면(끝 시각이 다름) 하지 않음
+            guard let s = self, s.pending != nil, s.target?.identifier == p.identifier, s.hanKkeut == kkeut else { return }
+            s.central?.connect(p, options: nil)
+        }
     }
 
     // MARK: CBPeripheralDelegate
@@ -488,6 +533,7 @@ final class SinhogiEngine: NSObject, ObservableObject, CBCentralManagerDelegate,
         }
         let data = Data([0x31, 0x00, cmd & 0x0F])
         let ty: CBCharacteristicWriteType = wc.properties.contains(.write) ? .withResponse : .withoutResponse
+        bonaem = true
         p.writeValue(data, for: wc, type: ty)
         // 답이 오지 않는 기기도 있어 3초 기다린 뒤에는 보냈다고만 알림
         hanSigye?.invalidate()
