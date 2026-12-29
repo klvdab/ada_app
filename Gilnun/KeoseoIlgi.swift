@@ -27,7 +27,13 @@ final class KeoseoIlgi: ObservableObject {
     private var majimakJulXY = CGPoint(x: -1, y: -1)   // 2.516.17 마지막으로 읽은 자리
     /// 2.516.17 두 글의 두 글자 묶음이 얼마나 겹치나(0~1) — 카메라로 읽은 같은 줄이 조금씩 달라도 같은 줄로 봄
     static func bisut(_ a: String, _ b: String) -> Double {
-        func mukeum(_ s: String) -> Set<String> { let c = Array(s.replacingOccurrences(of: " ", with: "")); return c.count < 2 ? Set(c.map { String($0) }) : Set((0..<(c.count - 1)).map { String(c[$0]) + String(c[$0 + 1]) }) }
+        func mukeum(_ s: String) -> Set<String> {
+            let c: [Character] = Array(s.replacingOccurrences(of: " ", with: ""))
+            var r = Set<String>()
+            if c.count < 2 { for ch in c { r.insert(String(ch)) }; return r }
+            for i in 0..<(c.count - 1) { let d: String = String(c[i]) + String(c[i + 1]); r.insert(d) }
+            return r
+        }
         let x = mukeum(a), y = mukeum(b)
         guard !x.isEmpty, !y.isEmpty else { return 0 }
         return Double(x.intersection(y).count) / Double(min(x.count, y.count))
