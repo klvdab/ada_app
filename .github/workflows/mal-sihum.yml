@@ -48,9 +48,10 @@ jobs:
           export SIMCTL_CHILD_SIHUM_MAL="$(cat sihum/mal.txt)"
           N=$(tr '|' '\n' < sihum/mal.txt | wc -l); S=$((N * 22 + 90))
           (xcrun simctl launch --console-pty "$U" "$BID" -AppleLanguages "(ko)" -AppleLocale ko_KR > out.log 2>&1 &) ; 
+          if [ -f sihum/umjigim.txt ]; then (while read -r w sp pts; do [ -z "$w" ] && continue; sleep "$w"; echo "UMJIGIM $sp $pts"; xcrun simctl location "$U" start --speed="$sp" $pts || echo "UMJIGIM 실패"; done < sihum/umjigim.txt) & fi   # 시험 전용: 자리 옮기기
           for i in $(seq 1 $((S / 5))); do sleep 5; grep -q "SIHUM 끝" out.log && break; done
           sleep 6; xcrun simctl io "$U" screenshot sajin.png || true
-          echo "===== 시험 결과 ====="; grep -aE "SIHUM|GALLAE" out.log | sed "s/^.*\(SIHUM\|GALLAE\)/\1/" || tail -50 out.log
+          echo "===== 시험 결과 ====="; grep -aE "SIHUM|GALLAE|UMJIGIM" out.log | sed "s/^.*\(SIHUM\|GALLAE\)/\1/" || tail -50 out.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
