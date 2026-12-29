@@ -1538,6 +1538,19 @@ object MalHagi {
     /** 2.84.0 (261027-A72, 이사장님 승인 2026-10-27 「1」, 아이폰 2.119.0과 같음) 카메라 눈은 그 일 하나에만 — 카메라 눈이 켜져 있을 때 다른 일을 시키시면(알아들은 말일 때만) 카메라 눈을 끄고
      *  대답 앞에 「지폐와 색깔 알아보기를 껐습니다」 한 마디만 붙임. 카메라 눈을 여는 말·다시 말해·말 빠르게 같은 말, 못 알아들은 말, 말벗과 나눈 이야기로는 끄지 않음 */
     private var motAlHam = false
+    /** 시험 전용 가지만 — 말을 차례로 넣고 대답을 로그로(태그 SIHUM) */
+    fun malSihum(l: List<String>, i: Int = 0) {
+        if (i >= l.size) { android.util.Log.i("SIHUM", "끝"); return }
+        val m = l[i]
+        if (m == "==") android.util.Log.i("SIHUM", "----------")
+        else {
+            android.util.Log.i("SIHUM", "나: $m")
+            try { cheori(listOf(m)) { t, b -> android.util.Log.i("SIHUM", "길눈: $t [듣기 $b]") } }
+            catch (e: Throwable) { android.util.Log.i("SIHUM", "길눈(오류): $e") }
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ malSihum(l, i + 1) }, 22000)
+    }
+
     fun cheori(alts0: List<String>, dap: (String, Boolean) -> Unit) {
         motAlHam = false
         val t0 = MalSajeon.ttuk(alts0.firstOrNull() ?: "")

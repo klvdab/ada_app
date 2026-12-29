@@ -1,0 +1,36 @@
+# 시험 전용 가지(sihum-jeonsu)만 — 안드로이드 길눈 말 시험(아이폰 mal-sihum 과 같은 sihum/an_mal.txt)
+name: an-mal-sihum
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: 아이콘
+        run: python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow && /tmp/py/bin/python tools/make_android_icon.py gilnun
+      - name: 짓기(디버그)
+        run: cd android && gradle :app:assembleGilnunDebug --no-daemon -q 2>&1 | tail -30; ls app/build/outputs/apk/gilnun/debug/
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 말 넣어 보기
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            APK=$(ls android/app/build/outputs/apk/gilnun/debug/*.apk | head -1); adb install -r -g "$APK"; P=kr.or.ada.app; for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x || true; done; adb emu geo fix 127.0107 37.5534; adb logcat -c; N=$(tr '|' '\n' < sihum/an_mal.txt | wc -l); M=$(cat sihum/an_mal.txt | sed "s/'/ /g"); adb shell am start -n $P/kr.or.ada.app.gilnun.GilnunActivity --es SIHUM_MAL "'$M'"; S=$((N*22+60)); for i in $(seq 1 $((S/10))); do sleep 10; adb logcat -d -s SIHUM:I | grep -q "끝" && break; done; adb logcat -d -s SIHUM:I > out.log; echo "===== 시험 결과 ====="; cat out.log | sed 's/^.*SIHUM *: //'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: an-mal-sihum, path: out.log }

@@ -77,6 +77,12 @@ class GilnunActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 시험 전용 가지(sihum-jeonsu)만 — 디버그 판에서 흉내 기계 말 시험(아이폰 SIHUM_MAL 과 같음). 나가는 판에는 넣지 않음
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            intent?.getStringExtra("SIHUM_MAL")?.takeIf { it.isNotEmpty() }?.let { m ->
+                android.os.Handler(mainLooper).postDelayed({ MalHagi.malSihum(m.split("|")) }, 25000)
+            }
+        }
         System.setProperty("http.agent", Bangsong.UA)   // 2.25.0 모든 통신에 같은 이름표(서버 문지기, 이사장님 지적 뒤 전체 점검)
         Seoljeong.sijak(this)
         HaiGilnun.sijak(this)   // 2.26.0 하이 길눈 부르기(설정에서 켜야 들음)
