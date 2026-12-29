@@ -29,7 +29,7 @@ on:
         default: "true"
 jobs:
   jitgi:
-    runs-on: ${{ (github.event.inputs.eoneu == 'aigr' || github.event.inputs.eoneu == 'ada') && 'macos-26' || 'macos-15' }}   # 261221 길눈 2.515.0 도 메타 안경 SDK(Swift 6.4)를 쓰므로 새 맥(대클)
+    runs-on: ${{ (github.event.inputs.eoneu == 'aigr' || github.event.inputs.eoneu == 'ada') && 'macos-26-intel' || 'macos-15' }}   # 261221 길눈 2.515.0 도 메타 안경 SDK(Swift 6.4)를 쓰므로 새 맥(대클)
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -78,8 +78,17 @@ jobs:
           xcrun swift --version
 
       - name: 도구 준비
+        timeout-minutes: 15   # 261224 대클 — brew가 30분 넘게 멈춘 일(2.516.0 첫 짓기)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install xcodegen
+          # 261224 대클 — brew가 멈추는 일이 잦아 xcodegen을 깃허브 배포본에서 먼저 받음(안 되면 brew)
+          if curl -fsSL --max-time 120 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg; then
+            sudo mkdir -p /usr/local/bin /usr/local/share && sudo cp /tmp/xg/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xg/xcodegen/share/xcodegen /usr/local/share/ 2>/dev/null || true
+          fi
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install --quiet pillow pyjwt cryptography
 
