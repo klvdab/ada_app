@@ -572,7 +572,7 @@ final class GinGeup: NSObject, ObservableObject, RTCPeerConnectionDelegate {
         naeVSrc = vSrc
         naeVTrack = vTr
         let vSender = p.add(vTr, streamIds: ["s0"])
-        // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」) 22시 8분 통화 영상이 가로 300쯤으로 작게 갔던 일 —
+        // 2.516.17 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」) 22시 8분 통화 영상이 가로 300쯤으로 작게 갔던 일 —
         //   해설사께는 또렷함이 먼저: 그림 크기는 지키고(장 수를 줄임), 보내는 양 위쪽을 2.5메가로. 이어진 뒤에도 두 번 더 맞춤
         if let vs = vSender {
             let matchum = { [weak vs] in

@@ -491,7 +491,7 @@ object AnnaeEngine {
         if (naerimHwaginPillyo(false)) return
         naeryeotda()
     }
-    /** 2.516.16 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」, 아이폰과 같음) 말로 「내렸어」 하셔도 달리는 중이면 한 번 더 여쭘 — 참이면 내리지 말 것 */
+    /** 2.516.17 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」, 아이폰과 같음) 말로 「내렸어」 하셔도 달리는 중이면 한 번 더 여쭘 — 참이면 내리지 말 것 */
     fun naerimHwaginPillyo(malRo: Boolean): Boolean {
         val sok = Wichi.jigeum?.sokdo ?: 0.0
         val now = System.currentTimeMillis()

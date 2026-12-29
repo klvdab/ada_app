@@ -24,8 +24,8 @@ final class KeoseoIlgi: ObservableObject {
     private var julT = Date.distantPast
     private var majimakJul = ""
     private var majimakJulT = Date.distantPast
-    private var majimakJulXY = CGPoint(x: -1, y: -1)   // 2.516.16 마지막으로 읽은 자리
-    /// 2.516.16 두 글의 두 글자 묶음이 얼마나 겹치나(0~1) — 카메라로 읽은 같은 줄이 조금씩 달라도 같은 줄로 봄
+    private var majimakJulXY = CGPoint(x: -1, y: -1)   // 2.516.17 마지막으로 읽은 자리
+    /// 2.516.17 두 글의 두 글자 묶음이 얼마나 겹치나(0~1) — 카메라로 읽은 같은 줄이 조금씩 달라도 같은 줄로 봄
     static func bisut(_ a: String, _ b: String) -> Double {
         func mukeum(_ s: String) -> Set<String> { let c = Array(s.replacingOccurrences(of: " ", with: "")); return c.count < 2 ? Set(c.map { String($0) }) : Set((0..<(c.count - 1)).map { String(c[$0]) + String(c[$0 + 1]) }) }
         let x = mukeum(a), y = mukeum(b)
@@ -42,7 +42,7 @@ final class KeoseoIlgi: ObservableObject {
     static func mal(_ z: String) -> Bool {
         guard z.count <= 16 else { return false }
         if z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽") { return true }
-        // 2.516.16 (할일장 대클 42번, 이사장님 12-28 23시 7분·8분 시험) 받아쓰기가 「커서」를 「고속」「고서」로 적어 화면 글 전체를 읽던 일 — 비슷한 소리도 커서로
+        // 2.516.17 (할일장 대클 42번, 이사장님 12-28 23시 7분·8분 시험) 받아쓰기가 「커서」를 「고속」「고서」로 적어 화면 글 전체를 읽던 일 — 비슷한 소리도 커서로
         if oyeon.contains(where: { z.contains($0) }) && (z.contains("따라읽") || z.contains("따라서읽") || z.contains("따라가") || (z.count <= 8 && (z.contains("그만") || z.contains("꺼")))) { return true }
         return ["모니터따라", "화면따라읽", "집중하는곳", "포커스따라", "포커스읽"].contains(where: { z.contains($0) })
     }
@@ -139,7 +139,7 @@ final class KeoseoIlgi: ObservableObject {
         let gateun = t == majimakJul
         if gateun && now.timeIntervalSince(majimakJulT) < 15 { return }
         if gateun && choT < majimakJulT { return }   // 커서가 그대로면 같은 줄을 되풀이하지 않음
-        // 2.516.16 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」) 23시 12분 같은 자리 줄을 13초에 10번 넘게 되읽은 일 —
+        // 2.516.17 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」) 23시 12분 같은 자리 줄을 13초에 10번 넘게 되읽은 일 —
         //   깜박이는 커서 자리에서 10초 안에 글이 거의 같거나(80퍼센트 넘게) 2자 아래로 짧게 읽힌 것은 다시 읽지 않음
         let gateunJari = abs(c.x - majimakJulXY.x) < 0.02 && abs(c.y - majimakJulXY.y) < 0.02
         if gateunJari && now.timeIntervalSince(majimakJulT) < 10 && (t.count < 3 || KeoseoIlgi.bisut(t, majimakJul) >= 0.8) { return }

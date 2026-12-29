@@ -1966,7 +1966,7 @@ final class MalHagi: ObservableObject {
         //   다른 말(곳 찾기·말벗 등)은 버림 — 12-28 0시 2분~3분 「뭐래」가 곳 찾기로, 다른 말이 말벗으로 들어간 일
         if Tongyeok.shared.dolda {
             if alts.contains(where: { Tongyeok.kkeutMal(MalSajeon.ttuk($0)) }) { hwaginBiugi(); Tongyeok.shared.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
-            // 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 버리지 않고 통역으로 넘겨 상대의 말로 옮김(곳 찾기·말벗으로는 여전히 보내지 않음)
+            // 2.516.17 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 버리지 않고 통역으로 넘겨 상대의 말로 옮김(곳 찾기·말벗으로는 여전히 보내지 않음)
             Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30)), "omgim": true])
             hwaginBiugi(); dap("", false); Tongyeok.shared.malroOmgigi(t); return
         }
@@ -2125,7 +2125,7 @@ final class MalHagi: ObservableObject {
             dap(m, ieo)
             return
         }
-        if let jm = GeonuiEngine.jeonhalMal(t) {   // 2.516.16 「대클에게 고맙다고 전해」
+        if let jm = GeonuiEngine.jeonhalMal(t) {   // 2.516.17 「대클에게 고맙다고 전해」
             let (m, ieo) = GeonuiEngine.shared.jeonhagi(jm)
             dap(m, ieo)
             return
@@ -3963,7 +3963,7 @@ final class MalHagi: ObservableObject {
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(그 말로 4.9킬로미터 걷기가 시작된 일)
         if !MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || MalSajeon.naoatdaMal(alts)) {
-            // 2.516.16 (할일장 대클 15번) 달리는 중이면 택시 요금도 끝내지 않고 한 번 더 여쭘
+            // 2.516.17 (할일장 대클 15번) 달리는 중이면 택시 요금도 끝내지 않고 한 번 더 여쭘
             if let yy = y, yy.danggye == .taneunJung || yy.danggye == .taneunGotKkaji, AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { dap("", false); return true }
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」) 택시 요금을 세던 중이면 다 센 요금을 말씀드림
             let yo = TaxiMiteo.shared.kkeut(jadong: true)
@@ -3997,7 +3997,7 @@ final class MalHagi: ObservableObject {
             Girok.shared.namgi("seunggangi_tatda", ["danggye": y == nil ? "eopseum" : "\(y!.danggye)"])
             if let yy = y, yy.danggye == .taneunJung, yy.talgeot == .cha || yy.talgeot == .beoseu {
                 dap("", false)
-                if AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { return true }   // 2.516.16 달리는 중이면 한 번 더 여쭘
+                if AnnaeEngine.shared.naerimHwaginPillyo(malRo: true) { return true }   // 2.516.17 달리는 중이면 한 번 더 여쭘
                 AnnaeEngine.shared.naeryeotda(mal: "차에서 내려 걸으시는 것으로 알겠습니다. 점지도가 있는지 확인해 드리겠습니다.")
             } else {
                 dap(y == nil ? "네, 알겠습니다." : "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
@@ -4346,7 +4346,7 @@ final class MalHagi: ObservableObject {
         let radio = z.contains("라디오") || zl.contains("fm") || z.contains("에프엠") || bangsongsaMal || NyuseuMal.radioMal(z)
         let tv = zl.contains("tv") || z.contains("티비") || z.contains("티브이") || z.contains("텔레비전") || z.contains("듣는방송") || (tvMal && !z.contains("라디오"))
         let nyuseu = s.itda(alts, "nyuseu") || s.itda(alts, "jangae") || z.contains("뉴스") || z.contains("세상이야기") || z.contains("속보") || z.contains("기사읽") || z.contains("기사들려") || NyuseuMal.mutneunInga(z)
-        // 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
+        // 2.516.17 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
         let dongyo = z.contains("동요") && z.count <= 12
         let eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어") || dongyo
         // 2.12.7 지나는 고장 노래 — "고장 노래 틀어 줘", "지나는 고장 노래 꺼"(이사장님 승인 1)

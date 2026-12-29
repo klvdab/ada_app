@@ -243,14 +243,14 @@ object JabongTonghwa {
 
     // MARK: 길손님 카메라 화면 — 통화 화면이 붙이고 뗌
 
-    private var moyangBi = 0.0   // 2.516.16 마지막으로 남긴 영상 모양(가로÷세로)
+    private var moyangBi = 0.0   // 2.516.17 마지막으로 남긴 영상 모양(가로÷세로)
     fun hwamyeonBuchigi(v: SurfaceViewRenderer) {
         if (hwamyeon === v) return
-        moyangBi = 0.0   // 2.516.16 폰을 돌려 화면이 새로 붙으면 다시 남김
+        moyangBi = 0.0   // 2.516.17 폰을 돌려 화면이 새로 붙으면 다시 남김
         hwamyeonTteoki()
         val e = egl ?: return
         try {
-            // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 받은 영상이 가로인지, 받는 폰을 가로로 들었는지, 「가로로 돌리시면」 문구가 나왔는지를 숫자로만 남김
+            // 2.516.17 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 받은 영상이 가로인지, 받는 폰을 가로로 들었는지, 「가로로 돌리시면」 문구가 나왔는지를 숫자로만 남김
             v.init(e.eglBaseContext, object : RendererCommon.RendererEvents {
                 override fun onFirstFrameRendered() {}
                 override fun onFrameResolutionChanged(w: Int, h: Int, rot: Int) {
@@ -574,7 +574,7 @@ object JabongTonghwa {
                     st.members["framesDecoded"]?.let { o["pun_jang"] = it.toString(); jang = maxOf(jang, it.toString().toDoubleOrNull()?.toLong() ?: 0L) }
                     st.members["bytesReceived"]?.let { o["badeun_baiteu"] = it.toString() }
                     st.members["frameWidth"]?.let { o["garo"] = it.toString() }
-                    st.members["frameHeight"]?.let { o["sero"] = it.toString() }   // 2.516.16 세로도 함께(아이폰과 같음)
+                    st.members["frameHeight"]?.let { o["sero"] = it.toString() }   // 2.516.17 세로도 함께(아이폰과 같음)
                 }
                 val j = jang
                 main.post {

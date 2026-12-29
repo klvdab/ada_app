@@ -760,7 +760,7 @@ object GinGeup {
             val v0 = f.createVideoSource(false)
             vSrc = v0
             val vSender = p.addTrack(f.createVideoTrack("v0", v0), listOf("s0"))
-            // 2.516.16 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 해설사께는 또렷함이 먼저 — 그림 크기는 지키고 보내는 양 위쪽 2.5메가. 이어진 뒤에도 두 번 더 맞춤
+            // 2.516.17 (할일장 대클 20번, 이사장님 12-28 22시 16분 「1,2 모두」, 아이폰과 같음) 해설사께는 또렷함이 먼저 — 그림 크기는 지키고 보내는 양 위쪽 2.5메가. 이어진 뒤에도 두 번 더 맞춤
             val matchum = Runnable {
                 try {
                     val pr = vSender.parameters

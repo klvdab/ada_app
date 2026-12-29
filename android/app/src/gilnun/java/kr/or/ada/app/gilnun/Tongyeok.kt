@@ -292,7 +292,7 @@ object Tongyeok {
         var eonMal = false
         if (ez != null) {
             val dwi = z.substring(ez.third.last + 1)
-            // 2.516.16 (할일장 대클 3번, 아이폰과 같음) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
+            // 2.516.17 (할일장 대클 3번, 아이폰과 같음) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
             val haeMal = dwi.isEmpty() || listOf("해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘", "라고해", "라고말", "라고얘기").any { dwi.contains(it) }
             val dareunIl = listOf("된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정").any { dwi.startsWith(it) }
             eonMal = haeMal && !dareunIl
@@ -321,7 +321,7 @@ object Tongyeok {
         var g = if (ew != null) won.substring(0, ew.third.first) else ""
         g = g.replace(Regex("(이라는\\s*말|라는\\s*말|이란\\s*말|란\\s*말|을|를|은|는)?\\s*$"), "").replace(Regex("^(번역해\\s*줘|번역)\\s*"), "").trim()
         if (Regex("^(이|그|저|방금|방금\\s*그)\\s*(말|거|것|문장)$").matches(g)) g = ""   // 「이 말 중국어로」 — 방금 옮긴 말
-        // 2.516.16 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김(아이폰과 같음)
+        // 2.516.17 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김(아이폰과 같음)
         if (MalSajeon.ttuk(g).isEmpty() && ew != null) {
             val dwiW = won.substring(ew.third.last + 1)
             val i = dwiW.lastIndexOf("라고")
@@ -394,7 +394,7 @@ object Tongyeok {
         majimakMalT = System.currentTimeMillis()
         Girok.namgi("tongyeok_sijak", mapOf("mok" to sangdae))
         HaiGilnun.nokeumJung = true; HaiGilnun.datgi()
-        dap("통역을 시작합니다. 폰을 상대와 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 우리말로 말씀하시면 " + (if (sangdae.isEmpty()) "상대의 말" else ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.16 부르지 않아도 됨을 알림
+        dap("통역을 시작합니다. 폰을 상대와 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 우리말로 말씀하시면 " + (if (sangdae.isEmpty()) "상대의 말" else ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.17 부르지 않아도 됨을 알림
         Thread { dolgi() }.start()
     }
 
@@ -455,7 +455,7 @@ object Tongyeok {
         return o.toByteArray()
     }
 
-    /** 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」, 아이폰과 같음) 통역 중 「길눈아」 하고 하신 우리말을 말로 하기가 넘겨주면 상대의 말로 옮겨 크게 */
+    /** 2.516.17 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」, 아이폰과 같음) 통역 중 「길눈아」 하고 하신 우리말을 말로 하기가 넘겨주면 상대의 말로 옮겨 크게 */
     @Volatile private var malroT = 0L
     private val mainH = android.os.Handler(android.os.Looper.getMainLooper())
     fun malroOmgigi(t: String, beon: Int = 0) {
@@ -477,7 +477,7 @@ object Tongyeok {
     }
 
     private fun hanmadi(pcm: ByteArray) {
-        if (System.currentTimeMillis() - malroT < 4000) return   // 2.516.16 말로 하기가 막 넘겨준 말과 같은 소리
+        if (System.currentTimeMillis() - malroT < 4000) return   // 2.516.17 말로 하기가 막 넘겨준 말과 같은 소리
         majimakMalT = System.currentTimeMillis()
         bonaeneunJung = true
         Eum.naegi(EumJong.TONGYEOK)   // 2.516.11 통역에만 쓰는 한 음

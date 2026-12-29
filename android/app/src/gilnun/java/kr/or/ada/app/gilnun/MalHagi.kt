@@ -1575,7 +1575,7 @@ object MalHagi {
         // 2.516.11 (이사장님 12-28 0시 7분 「기능을 사용하고 있는데 다른 기능이 튀어 드는거」) 통역 중에는 통역을 마치는 말만 받고 다른 말은 버림(아이폰과 같음)
         if (Tongyeok.dolda) {
             if (alts.any { Tongyeok.kkeutMal(MalSajeon.ttuk(it)) }) { hwaginBiugi(); Tongyeok.kkeut("말씀"); dap("통역을 마칩니다.", false); return }
-            // 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」, 아이폰과 같음) 버리지 않고 통역으로 넘겨 상대의 말로 옮김
+            // 2.516.17 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」, 아이폰과 같음) 버리지 않고 통역으로 넘겨 상대의 말로 옮김
             Girok.namgi("malhagi_tongyeok_mageum", mapOf("mal" to t.take(30), "omgim" to true))
             hwaginBiugi(); dap("", false); Tongyeok.malroOmgigi(t); return
         }
@@ -1726,7 +1726,7 @@ object MalHagi {
             dap(m, ieo)
             return
         }
-        GeonuiEngine.jeonhalMal(t)?.let { jm ->   // 2.516.16 「대클에게 고맙다고 전해」(아이폰과 같음)
+        GeonuiEngine.jeonhalMal(t)?.let { jm ->   // 2.516.17 「대클에게 고맙다고 전해」(아이폰과 같음)
             val (m, ieo) = GeonuiEngine.jeonhagi(jm)
             dap(m, ieo)
             return
@@ -2277,7 +2277,7 @@ object MalHagi {
         if (Tongyeok.malBatgi(z, t, BogiNun.majimak.ifEmpty { GeulIlgi.majimak }, dap)) return
         // 2.516.4 과제 27 큰 눈 — 「자세히 봐 줘」, 「보행모드」·「드라이빙모드」·「상세모드」·「저절로 모드」(아이폰과 같음)
         if (KeunNun.kyeojim && z.length <= 12 && (z.contains("자세히봐") || z.contains("자세히말해") || z.contains("자세히알려") || z.contains("자세히설명"))) { KeunNun.jasehi(); dap("자세히 봅니다.", false); return }
-        if (KeunNun.keunNunMureum(z)) { dap(KeunNun.keunNunDap(), false); return }   // 2.516.16 「지금은 큰 눈이 보는 거니」(아이폰과 같음)
+        if (KeunNun.keunNunMureum(z)) { dap(KeunNun.keunNunDap(), false); return }   // 2.516.17 「지금은 큰 눈이 보는 거니」(아이폰과 같음)
         if (!KeunNun.kyeojim && (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드")) && z.length <= 12) { Sori.mal("카메라 눈이 감겨 있어 지금은 모드가 없습니다. 눈 떠 줘라고 하시면 자동모드로 봅니다."); dap("", false); return }   // 2.516.9
         if (KeunNun.kyeojim && KeunNun.modeuMal(z)) { dap("", false); return }
         // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘

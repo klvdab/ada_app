@@ -213,7 +213,7 @@ object YeojeongMal {
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「나왔어」 갈래는 말 전체이거나 짧은 말의 끝일 때만 내림(「소리가 안 나왔어」는 내림 아님, 아이폰과 같음)
         // 2.503.0 (261207) 「서울역 하차 시 어느 방향으로 나가」처럼 묻는 말이면 「내렸다」로 보지 않음(아이폰과 같음)
         if (!MalHagi.mureumMal(z) && (s.itda(alts, "naerim") || s.naoatdaMal(alts))) {
-            // 2.516.16 (할일장 대클 15번, 아이폰과 같음) 달리는 중이면 택시 요금도 끝내지 않고 한 번 더 여쭘
+            // 2.516.17 (할일장 대클 15번, 아이폰과 같음) 달리는 중이면 택시 요금도 끝내지 않고 한 번 더 여쭘
             if (y != null && (y.danggye == Danggye.TANEUN_JUNG || y.danggye == Danggye.TANEUN_GOT_KKAJI) && AnnaeEngine.naerimHwaginPillyo(true)) { dap("", false); return true }
             // 2.504.0 (261212, 이사장님 승인 「다 넣어야지」, 아이폰과 같음) 택시 요금을 세던 중이면 다 센 요금을 말씀드림
             val yo = TaxiMiteo.kkeut(true)
@@ -245,7 +245,7 @@ object YeojeongMal {
             Girok.namgi("seunggangi_tatda", mapOf("danggye" to (y?.danggye?.toString() ?: "eopseum")))
             if (y != null && y.danggye == Danggye.TANEUN_JUNG && (y.talgeot == Talgeot.CHA || y.talgeot == Talgeot.BEOSEU)) {
                 dap("", false)
-                if (AnnaeEngine.naerimHwaginPillyo(true)) return true   // 2.516.16 달리는 중이면 한 번 더 여쭘
+                if (AnnaeEngine.naerimHwaginPillyo(true)) return true   // 2.516.17 달리는 중이면 한 번 더 여쭘
                 AnnaeEngine.naeryeotda(mal = "차에서 내려 걸으시는 것으로 알겠습니다. 점지도가 있는지 확인해 드리겠습니다.")
             } else dap(if (y == null) "네, 알겠습니다." else "네, 알겠습니다. 하던 안내를 그대로 계속합니다.", false)
             return true

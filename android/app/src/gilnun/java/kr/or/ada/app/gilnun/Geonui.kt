@@ -43,7 +43,7 @@ object GeonuiEngine {
         return k.any { z.contains(it) }
     }
 
-    /** 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」, 아이폰과 같음) 「대클에게 고맙다고 전해」 — 「댓글」로 적혀도 대클로. 전할 말(없으면 null) */
+    /** 2.516.17 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」, 아이폰과 같음) 「대클에게 고맙다고 전해」 — 「댓글」로 적혀도 대클로. 전할 말(없으면 null) */
     fun jeonhalMal(t: String): String? {
         val z = MalSajeon.ttuk(t)
         if (z.length > 60 || !(z.contains("전해") || z.contains("전달해"))) return null
@@ -95,7 +95,7 @@ object GeonuiEngine {
                     aniyo(z) -> dongui = false
                     else -> return "네 또는 아니요로 말씀해 주십시오. 이름과 사시는 구를 함께 보내도 될까요?" to true
                 }
-                if (jul.isNotEmpty()) return hwaginYeojum()   // 2.516.16 「대클에게 … 전해」로 이미 받아 적은 말
+                if (jul.isNotEmpty()) return hwaginYeojum()   // 2.516.17 「대클에게 … 전해」로 이미 받아 적은 말
                 dangye = Dangye.BATNEUN
                 sijakTtae = System.currentTimeMillis()
                 return (if (dongui == true) "고맙습니다. " else "이름 없이 보내겠습니다. ") + "말씀하십시오. 다 하시면 끝이라고 해 주십시오." to true

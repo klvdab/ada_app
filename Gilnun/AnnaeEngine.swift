@@ -453,7 +453,7 @@ final class AnnaeEngine: ObservableObject {
         naeryeotda()
     }
 
-    /// 2.516.16 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」) 말로 「내렸어」·「걸어갈게」 하셔도 달리는 중이면 한 번 더 여쭘 — 단추와 같은 5초
+    /// 2.516.17 (할일장 대클 15번, 이사장님 12-28 21시 19분 「그래」) 말로 「내렸어」·「걸어갈게」 하셔도 달리는 중이면 한 번 더 여쭘 — 단추와 같은 5초
     ///   참이면 여쭈었으니 내리지 말 것. 5초 안에 다시 말씀하시거나 누르시면 거짓을 돌려 내림
     func naerimHwaginPillyo(malRo: Bool) -> Bool {
         let sok = WichiEngine.shared.jigeum?.sokdo ?? 0

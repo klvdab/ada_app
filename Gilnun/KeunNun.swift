@@ -93,7 +93,7 @@ final class KeunNun {
     func modeuBakkwim() { jul.async { self.bonaenT = .distantPast; self.bonaenJimun = nil } }
 
     /// 「자세히 봐 줘」 — 다음 장을 빠른 모델로 자세히
-    ///   2.516.16 (이사장님 12-28 22시 23분 직접 시험) 눈이 감겨 있을 때 「자세히 봐 줘」 — 눈을 뜨며 켜는 쪽이 요청을 지워 보통 해설만 나오던 일. 켤 때 10초 안의 요청은 남김
+    ///   2.516.17 (이사장님 12-28 22시 23분 직접 시험) 눈이 감겨 있을 때 「자세히 봐 줘」 — 눈을 뜨며 켜는 쪽이 요청을 지워 보통 해설만 나오던 일. 켤 때 10초 안의 요청은 남김
     private var daegiJasehiT = Date.distantPast   // jul 에서만
     ///   22시 32분 다시 시험 — 눈이 떠 있어도 말씀을 듣는 사이 큰 눈이 껐다 켜지며 지운 일. 그래서 늘 10초 동안 남김(쓰면 지움)
     func jasehi() { jul.async { self.yocheong = "jasehi"; self.daegiJasehiT = Date() } }
@@ -222,7 +222,7 @@ final class KeunNun {
             }
         }
         yocheong = nil; dasiSajin = false; siseonSae = false
-        if yc == "jasehi" { daegiJasehiT = .distantPast }   // 2.516.16 썼으니 지움
+        if yc == "jasehi" { daegiJasehiT = .distantPast }   // 2.516.17 썼으니 지움
         let jong = yc == "jasehi" ? "jasehi" : siseonBom ? (siseon > 0 ? "meolli" : "gakkai") : (chaAn && yc == nil ? "cha" : (gil && yc == nil ? "gil" : "gabyeoun"))
         // 2.516.4 과제 30 밤눈 — 어두우면 불빛과 밝은 길 위주로(이사장님 12-25 23시 28분 「밤눈이 밝은 길눈」)
         KeunNun.bam = (j.balgi ?? BitAlgi.jeomBalgi(j.px) ?? 5) < 0.5

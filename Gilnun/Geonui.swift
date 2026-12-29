@@ -38,7 +38,7 @@ final class GeonuiEngine {
         return k.contains { z.contains($0) }
     }
 
-    /// 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「대클에게 고맙다고 전해」 — 건의로 받아 적어 보낼지 여쭘.
+    /// 2.516.17 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「대클에게 고맙다고 전해」 — 건의로 받아 적어 보낼지 여쭘.
     ///   받아쓰기가 「댓글」로 적어도 대클로 봄. 돌려주는 것은 전할 말(없으면 nil)
     static func jeonhalMal(_ t: String) -> String? {
         let z = MalSajeon.ttuk(t)
@@ -97,7 +97,7 @@ final class GeonuiEngine {
             if GeonuiEngine.ne(z) { dongui = true }
             else if GeonuiEngine.aniyo(z) { dongui = false }
             else { return .malHago("네 또는 아니요로 말씀해 주십시오. 이름과 사시는 구를 함께 보내도 될까요?", true) }
-            if !jul.isEmpty { return hwaginYeojum() }   // 2.516.16 「대클에게 … 전해」로 이미 받아 적은 말
+            if !jul.isEmpty { return hwaginYeojum() }   // 2.516.17 「대클에게 … 전해」로 이미 받아 적은 말
             dangye = .batneun
             sijakTtae = Date()
             return .malHago((dongui == true ? "고맙습니다. " : "이름 없이 보내겠습니다. ") + "말씀하십시오. 다 하시면 끝이라고 해 주십시오.", true)

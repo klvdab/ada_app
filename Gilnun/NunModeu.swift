@@ -134,7 +134,7 @@ final class NunModeu {
     static func mureum(_ z: String) -> Bool {
         z.count <= 12 && (z.contains("무슨모드") || z.contains("지금모드") || z.contains("어떤모드") || z.contains("모드뭐") || z.contains("몇모드"))
     }
-    /// 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「지금은 큰 눈이 보는 거니」 — 카메라 눈·큰 눈이 보는 중인지 물음인가
+    /// 2.516.17 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「지금은 큰 눈이 보는 거니」 — 카메라 눈·큰 눈이 보는 중인지 물음인가
     static func keunNunMureum(_ z: String) -> Bool {
         z.count <= 20 && z.contains("큰눈") && !z.contains("꺼") && !z.contains("켜줘")
             && ["보는거", "보고있", "보니", "보냐", "보나", "켜져", "켜졌", "켜있", "떠있", "떴", "뜬거", "뜨고", "하는거", "하고있", "돌아가", "작동"].contains { z.contains($0) }

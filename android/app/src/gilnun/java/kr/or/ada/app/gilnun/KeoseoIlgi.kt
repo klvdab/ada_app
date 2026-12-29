@@ -25,8 +25,8 @@ object KeoseoIlgi {
     private var ilgunT = 0L
     private var majimakJul = ""
     private var majimakJulT = 0L
-    private var majimakJulX = -1.0; private var majimakJulY = -1.0   // 2.516.16 마지막으로 읽은 자리
-    /** 2.516.16 두 글의 두 글자 묶음이 얼마나 겹치나(0~1, 아이폰과 같음) */
+    private var majimakJulX = -1.0; private var majimakJulY = -1.0   // 2.516.17 마지막으로 읽은 자리
+    /** 2.516.17 두 글의 두 글자 묶음이 얼마나 겹치나(0~1, 아이폰과 같음) */
     fun bisut(a: String, b: String): Double {
         fun mukeum(s: String): Set<String> { val c = s.replace(" ", ""); return if (c.length < 2) c.map { it.toString() }.toSet() else (0 until c.length - 1).map { c.substring(it, it + 2) }.toSet() }
         val x = mukeum(a); val y = mukeum(b)
@@ -43,7 +43,7 @@ object KeoseoIlgi {
     fun mal(z: String): Boolean {
         if (z.length > 16) return false
         if (z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽")) return true
-        // 2.516.16 (할일장 대클 42번, 아이폰과 같음) 받아쓰기가 「커서」를 「고속」「고서」로 적던 일 — 비슷한 소리도 커서로
+        // 2.516.17 (할일장 대클 42번, 아이폰과 같음) 받아쓰기가 「커서」를 「고속」「고서」로 적던 일 — 비슷한 소리도 커서로
         if (OYEON.any { z.contains(it) } && (z.contains("따라읽") || z.contains("따라서읽") || z.contains("따라가") || (z.length <= 8 && (z.contains("그만") || z.contains("꺼"))))) return true
         return listOf("모니터따라", "화면따라읽", "집중하는곳", "포커스따라", "포커스읽").any { z.contains(it) }
     }
@@ -132,7 +132,7 @@ object KeoseoIlgi {
         val gateun = t == majimakJul
         if (gateun && now - majimakJulT < 15000) return
         if (gateun && choT < majimakJulT) return
-        // 2.516.16 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」, 아이폰과 같음) 깜박이는 커서 자리에서 10초 안에 거의 같은 글·2자 아래 짧은 글은 다시 읽지 않음
+        // 2.516.17 (할일장 대클 42번, 이사장님 12-28 23시 15분 「그래」, 아이폰과 같음) 깜박이는 커서 자리에서 10초 안에 거의 같은 글·2자 아래 짧은 글은 다시 읽지 않음
         val gateunJari = kotlin.math.abs(cx - majimakJulX) < 0.02 && kotlin.math.abs(cy - majimakJulY) < 0.02
         if (gateunJari && now - majimakJulT < 10000 && (t.length < 3 || bisut(t, majimakJul) >= 0.8)) return
         if (t.length < 3 && majimakJul.isNotEmpty() && now - majimakJulT < 10000) return

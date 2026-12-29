@@ -1969,7 +1969,7 @@ object BangsongMal {
         val radio = z.contains("라디오") || zl.contains("fm") || z.contains("에프엠") || bangsongsaMal || NyuseuMal.radioMal(z)
         val tv = zl.contains("tv") || z.contains("티비") || z.contains("티브이") || z.contains("텔레비전") || z.contains("듣는방송") || (tvMal && !z.contains("라디오"))
         val nyuseu = s.itda(alts, "nyuseu") || s.itda(alts, "jangae") || z.contains("뉴스") || z.contains("세상이야기") || z.contains("속보") || z.contains("기사읽") || z.contains("기사들려") || NyuseuMal.mutneunInga(z)
-        // 2.516.16 (할일장 대클 3번, 아이폰과 같음) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
+        // 2.516.17 (할일장 대클 3번, 아이폰과 같음) 「동요 해줘」 — 노래·틀어가 없어도 음악으로, 동요를 찾아 틂
         val dongyo = z.contains("동요") && z.length <= 12
         val eumak = s.itda(alts, "eumak") || z.contains("노래") || z.contains("음악") || z.contains("틀어") || dongyo
         // 2.12.7 지나는 고장 노래 — "고장 노래 틀어 줘", "지나는 고장 노래 꺼"

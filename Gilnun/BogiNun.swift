@@ -498,7 +498,7 @@ final class BogiNun: ObservableObject {
         #if META_ANGYEONG
         if MetaNun.malBatgi(z) { dap("", false); return true }   // 2.515.0 「메타 안경 켜 줘」「모의 안경 켜 줘」「안경 꺼 줘」
         #endif
-        if NunModeu.keunNunMureum(z) { dap(NunModeu.shared.keunNunDap(), false); return true }   // 2.516.16 「지금은 큰 눈이 보는 거니」 — 눈을 새로 뜨지 않음
+        if NunModeu.keunNunMureum(z) { dap(NunModeu.shared.keunNunDap(), false); return true }   // 2.516.17 「지금은 큰 눈이 보는 거니」 — 눈을 새로 뜨지 않음
         if NunModeu.mureum(z) { NunModeu.shared.dapHagi(); dap("", false); return true }   // 2.516.9 「무슨 모드」 — 눈을 새로 뜨지 않음
         if NunModeu.shared.malBatgi(z) {   // 빌드 12 「길이동모드」「상세모드」「자동모드」
             dap("", false)
@@ -558,7 +558,7 @@ final class BogiNun: ObservableObject {
             jigeumBoda { m in dap("", false); SoriEngine.shared.kkokMal("네, 보고 있습니다. " + m) }
             return true
         }
-        // 2.516.16 할일장 43 ② 「화각 재 줘」 — A4 종이로 이 폰 카메라가 30센티미터에서 보는 넓이를 잼. 재는 중 「그만」이면 멈춤
+        // 2.516.17 할일장 43 ② 「화각 재 줘」 — A4 종이로 이 폰 카메라가 30센티미터에서 보는 넓이를 잼. 재는 중 「그만」이면 멈춤
         if HwagakJaegi.shared.dolda, z.count <= 8, ["그만", "취소", "멈춰"].contains(where: { z.contains($0) }) { dap("", false); HwagakJaegi.shared.kkeut("화각 재기를 그만둡니다."); return true }
         if HwagakJaegi.mal(z) { dap("", false); HwagakJaegi.shared.sijak(); return true }
         // 2.515.0 빌드 11 「자세히 봐 줘」 — 큰 눈이 빠른 모델로 자세히(눈이 감겨 있으면 뜨고)

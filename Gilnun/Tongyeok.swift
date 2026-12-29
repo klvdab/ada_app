@@ -151,7 +151,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         var eonMal = false
         if let e = ez {
             let dwi = String(z[e.range.upperBound...])
-            // 2.516.16 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
+            // 2.516.17 (할일장 대클 3번, 이사장님 12-28 21시 44분 「그래」) 「러시아 말로 안녕하세요라고 해」처럼 말 이름 뒤에 옮길 말이 오는 것도
             let haeMal = dwi.isEmpty || ["해봐", "해줘", "해주", "말해", "바꿔", "옮겨", "알려", "뭐라고", "어떻게", "뭐야", "뭔지", "하면", "번역", "얘기해", "읽어줘", "라고해", "라고말", "라고얘기"].contains { dwi.hasPrefix($0) || dwi.contains($0) }
             // 「영어로 된 간판 읽어 줘」「일본어로 된 메뉴」 같은 읽기·길 찾기는 번역이 아님
             let dareunIl = ["된", "쓰인", "적힌", "가자", "가는", "길찾", "찾아", "전화", "검색", "틀어", "들려", "설정"].contains { dwi.hasPrefix($0) }
@@ -184,7 +184,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
             .replacingOccurrences(of: #"^(번역해\s*줘|번역)\s*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
         if g.range(of: #"^(이|그|저|방금|방금\s*그)\s*(말|거|것|문장)$"#, options: .regularExpression) != nil { g = "" }   // 「이 말 중국어로」 — 방금 옮긴 말
-        // 2.516.16 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김
+        // 2.516.17 「러시아 말로 안녕하세요라고 해」 — 말 이름 뒤 「…라고」 앞의 말을 옮김
         if MalSajeon.ttuk(g).isEmpty, let ew = Self.eonChatgi(won) {
             let dwiW = String(won[ew.range.upperBound...])
             if let r = dwiW.range(of: "라고", options: .backwards) {
@@ -386,7 +386,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         MalDeutgi.shared.nokeumBatgi = { [weak self] b in self?.batgi(b) }
         naegaYeolm = false
         if !MalDeutgi.shared.dolgoItda { naegaYeolm = MalDeutgi.shared.maikManYeolgi() }
-        dap("통역을 시작합니다. 폰을 상대와 이사장님 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 이사장님이 우리말로 말씀하시면 " + (sangdae.isEmpty ? "상대의 말" : Self.ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.16 부르지 않아도 됨을 알림
+        dap("통역을 시작합니다. 폰을 상대와 이사장님 사이에 두십시오. 상대가 말하면 우리말로 옮기고, 이사장님이 우리말로 말씀하시면 " + (sangdae.isEmpty ? "상대의 말" : Self.ireum(sangdae)) + "로 옮겨 크게 말합니다. 길눈아 하고 부르지 않고 그냥 말씀하시면 됩니다. 마치시려면 통역 끝이라고 하십시오.", false)   // 2.516.17 부르지 않아도 됨을 알림
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.salpigi() }
     }
@@ -403,7 +403,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         Girok.shared.namgi("tongyeok_kkeut", ["kkadak": kkadak])
     }
 
-    /// 2.516.16 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 17시 49분~52분 러시아 말 통역 중 「길눈아」 하고 하신 말씀이
+    /// 2.516.17 (할일장 대클 29번, 이사장님 12-28 22시 41분 「그래」) 17시 49분~52분 러시아 말 통역 중 「길눈아」 하고 하신 말씀이
     ///   말로 하기에서는 버려지고 통역은 대화 중이라 담지 않아 어디로도 옮겨지지 않던 일 — 말로 하기가 들은 우리말을 받아 상대의 말로 옮겨 크게
     private var malroT = Date.distantPast
     func malroOmgigi(_ t: String, _ beon: Int = 0) {
@@ -465,7 +465,7 @@ final class Tongyeok: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelega
         jamgeum.unlock()
         guard kkeutna else { return }
         guard gil >= 0.6, malsori >= 3 else { return }   // 아주 짧은 소리(기침·문 소리)는 보내지 않음
-        guard Date().timeIntervalSince(malroT) > 4 else { return }   // 2.516.16 말로 하기가 막 넘겨준 말과 같은 소리
+        guard Date().timeIntervalSince(malroT) > 4 else { return }   // 2.516.17 말로 하기가 막 넘겨준 말과 같은 소리
         majimakMalT = Date()
         guard let wav = Self.wav16k(a, r) else { return }
         bonaeneunJung = true
