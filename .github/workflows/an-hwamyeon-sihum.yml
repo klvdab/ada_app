@@ -32,6 +32,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          profile: pixel_6
           script: |
             APK=$(ls android/app/build/outputs/apk/gilnun/debug/*.apk | head -1); adb install -r -g "$APK"; P=kr.or.ada.app; for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x || true; done; adb emu geo fix 127.0107 37.5534; adb shell am start -n $P/kr.or.ada.app.gilnun.GilnunActivity; sleep 20; python3 sihum/an_hwamyeon.py > out.log 2>&1 || true; echo "===== 시험 결과 ====="; cat out.log
       - uses: actions/upload-artifact@v4

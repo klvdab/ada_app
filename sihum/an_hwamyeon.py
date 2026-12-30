@@ -14,6 +14,9 @@ def nodes(r):
 def mid(b):
     m=re.findall(r'\d+',b); x1,y1,x2,y2=map(int,m); return (x1+x2)//2,(y1+y2)//2
 time.sleep(5)
+wm=adb('shell','wm','size'); W,H=map(int,re.findall(r'(\d+)x(\d+)',wm)[-1]) if re.findall(r'(\d+)x(\d+)',wm) else (1080,2400)
+def mil_wi(): adb('shell','input','swipe',str(W//2),str(int(H*0.8)),str(W//2),str(int(H*0.25)),'300'); time.sleep(1)
+def mil_arae(): adb('shell','input','swipe',str(W//2),str(int(H*0.25)),str(W//2),str(int(H*0.8)),'150')
 r=dump()
 for _ in range(4):
     if r is None: time.sleep(3); r=dump(); continue
@@ -26,10 +29,12 @@ for _ in range(4):
 r=dump()
 if r is not None:
     for t,d,cl,ck,b in nodes(r): jul(f'첫화면|0|{"단추" if ck else "글"}:{cl}|{t}|{d}|{b}')
-for nm in ('시작하기','확인','닫기'):
-    r=dump()
+for _ in range(15):
+    r=dump(); hit=False
     for t,d,cl,ck,b in (nodes(r) if r is not None else []):
-        if t==nm or d==nm: x,y=mid(b); adb('shell','input','tap',str(x),str(y)); time.sleep(3); break
+        if t in ('시작하기',) or d in ('시작하기',): x,y=mid(b); adb('shell','input','tap',str(x),str(y)); time.sleep(3); hit=True; break
+    if hit: break
+    mil_wi()
 r=dump()
 if r is not None:
     for t,d,cl,ck,b in nodes(r):
@@ -56,6 +61,6 @@ for tab in tabs:
             gaman+=1
             if gaman>=2: break
         else: gaman=0
-        adb('shell','input','swipe','540','1700','540','500','300'); time.sleep(1)
+        mil_wi()
     jul(f'{tab}|끝|모두 {len(bon)}')
-    for _ in range(12): adb('shell','input','swipe','540','500','540','1700','150')
+    for _ in range(12): mil_arae()
