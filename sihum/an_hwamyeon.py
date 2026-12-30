@@ -64,3 +64,39 @@ for tab in tabs:
         mil_wi()
     jul(f'{tab}|끝|모두 {len(bon)}')
     for _ in range(12): mil_arae()
+
+# 2단계 — 단추마다 눌러 둘째 화면 이름(UIJUL2), 뒤로 가기로 돌아옴
+def jul2(s): print('UIJUL2 '+s.replace('\n',' '),flush=True)
+ppae=('보아드림','말로 하기','하던 일 멈추기','지금 내 자리 듣기','업데이트','새로고침')
+def ireumdeul():
+    r=dump(); return [] if r is None else [(t or d) for t,d,cl,ck,b in nodes(r) if (t or d)]
+def tab_yeolgi(tab):
+    r=dump()
+    for t,d,cl,ck,b in (nodes(r) if r is not None else []):
+        if t==tab or d==tab: x,y=mid(b); adb('shell','input','tap',str(x),str(y)); time.sleep(2); return True
+    return False
+for tab in tabs:
+    if not tab_yeolgi(tab): continue
+    gibon=set(ireumdeul())
+    r=dump()
+    danchu=[t or d for t,d,cl,ck,b in (nodes(r) if r is not None else []) if ck and (t or d) and not any((t or d).startswith(x) for x in tabs) and not any((t or d).startswith(x) for x in ppae)]
+    for dn in danchu:
+        found=None
+        for _ in range(8):
+            r=dump()
+            for t,d,cl,ck,b in (nodes(r) if r is not None else []):
+                if ck and (t==dn or d==dn): found=b
+            if found: break
+            mil_wi()
+        if not found: jul2(f'{tab}|{dn}|못 찾음'); continue
+        x,y=mid(found); adb('shell','input','tap',str(x),str(y)); time.sleep(3)
+        sae=0
+        for l in ireumdeul():
+            if l not in gibon: jul2(f'{tab}|{dn}|{l}'); sae+=1
+            if sae>80: break
+        if sae==0: jul2(f'{tab}|{dn}|(새로 보이는 것 없음)')
+        adb('shell','input','keyevent','4'); time.sleep(2)
+        if 'kr.or.ada.app' not in adb('shell','dumpsys','window','|','grep','mCurrentFocus'):
+            adb('shell','am','start','-n','kr.or.ada.app/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(6); jul2(f'{tab}|{dn}|(뒤로 가기로 앱 밖으로 나감)')
+        tab_yeolgi(tab)
+        for _ in range(8): mil_arae()
