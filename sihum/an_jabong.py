@@ -27,14 +27,16 @@ def nure(t,n=0,mal=True,mil_su=25):
     jul(f'못 찾음|{t}|화면 {" / ".join(x[0] for x in nodes() if x[0])[:600]}'); return None
 def boim(i): jul(f'{i}|'+' / '.join((('▶' if f else '')+('['+t+']' if c else t)) for t,c,b,f,k in nodes() if t)[:1500])
 def dat():
-    for t in ('닫기','시작하기','확인'):
+    for t in ('나중에','닫기','시작하기','확인'):
         for x in nodes():
             if x[0]==t and x[1]: adb('shell','input','tap',str((x[2][0]+x[2][2])//2),str((x[2][1]+x[2][3])//2)); time.sleep(2); break
 adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(15)
-for _ in range(3): 
+for _ in range(6):
     if any(x[0].startswith('나눔') and x[1] for x in nodes()): break
-    dat(); mil(0.8,0.3)
+    dat()
+    if not any(x[0].startswith('나눔') and x[1] for x in nodes()): mil(0.8,0.3)
 boim('첫 화면')
+if not any(x[0].startswith('나눔') and x[1] for x in nodes()): jul('첫 화면에서 막힘'); raise SystemExit
 nure('나눔'); nure('걸음 나눔 — 봉사'); time.sleep(5); boim('걸음 나눔')
 b=nure('신고하기·보지 않기 펼치기',0); boim('첫 글 펼침')
 nure('이 글 신고하기'); boim('신고 묻는 창'); nure('그만두기',mil_su=1) or nure('그만두기'.upper(),mil_su=1); boim('그만둔 뒤')
