@@ -215,13 +215,21 @@ final class HwamyeonNetJjae: XCTestCase {
         for (tab, d) in [("설정", "폰 펼치기"), ("설정", "더 보기"), ("길 찾기", "그 밖에")] {
             let app = kyeogi(tab)
             let q = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", d))
-            let tabY = app.tabBars.firstMatch.frame.minY
             var b: XCUIElement? = nil
-            for _ in 0..<20 { let e = q.firstMatch; if e.exists && e.isHittable && e.frame.maxY < tabY - 10 { b = e; break }; app.swipeUp(velocity: .slow); usleep(600_000) }
+            // 위 제목 줄(아이폰 위 160)과 아래 탭 줄에 가리지 않은 자리에서만 누름 — 앞 시험은 135 높이라 제목 줄을 눌렀을 수 있음
+            for k in 0..<30 {
+                let e = q.firstMatch
+                if e.exists { let f = e.frame; if f.minY > 200 && f.maxY < 680 { b = e; break }
+                    if f.minY <= 200 && f.maxY > 0 { app.swipeDown(velocity: .slow); usleep(600_000); continue } }
+                if k < 20 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }; usleep(600_000)
+            }
             guard let b else { jul("펼침|\(d)|못 찾음"); app.terminate(); continue }
-            let y = b.frame.minY; b.tap(); sleep(3)
-            let n = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", String(d.prefix(1)))).allElementsBoundByIndex.prefix(6).map { "\($0.label) \(Int($0.frame.minY))" }
-            jul("펼침|\(d)|누르기 전 높이 \(Int(y))|누른 뒤 \(n.joined(separator: " / "))"); app.terminate()
+            let jeon = Set(app.staticTexts.allElementsBoundByIndex.map { $0.label } + app.buttons.allElementsBoundByIndex.map { $0.label })
+            let y = b.frame.minY; let l0 = b.label
+            b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3)
+            let sae = (app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex).filter { !jeon.contains($0.label) && !$0.label.isEmpty }
+            jul("펼침|\(d)|누르기 전 \(l0.prefix(20)) \(Int(y))|누른 뒤 새로 보임 \(sae.count) — " + sae.prefix(10).map { "\($0.label.prefix(26)) \(Int($0.frame.minY))" }.joined(separator: " / "))
+            app.terminate()
         }
     }
 }
