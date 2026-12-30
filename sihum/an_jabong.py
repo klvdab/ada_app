@@ -27,11 +27,11 @@ def nure(t,n=0,mal=True,mil_su=25):
     jul(f'못 찾음|{t}|화면 {" / ".join(x[0] for x in nodes() if x[0])[:600]}'); return None
 def boim(i): jul(f'{i}|'+' / '.join((('▶' if f else '')+('['+t+']' if c else t)) for t,c,b,f,k in nodes() if t)[:1500])
 def dat():
-    for t in ('나중에','닫기','시작하기','확인'):
+    for t in ('Wait','나중에','닫기','시작하기','확인'):
         for x in nodes():
             if x[0]==t and x[1]: adb('shell','input','tap',str((x[2][0]+x[2][2])//2),str((x[2][1]+x[2][3])//2)); time.sleep(2); break
-adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(15)
-for _ in range(6):
+adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(25)
+for _ in range(10):
     if any(x[0].startswith('나눔') and x[1] for x in nodes()): break
     dat()
     if not any(x[0].startswith('나눔') and x[1] for x in nodes()): mil(0.8,0.3)
