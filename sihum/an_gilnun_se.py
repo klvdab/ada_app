@@ -51,7 +51,8 @@ def dwi(n=1):
 jul('앱 판 '+re.sub(r'\s+',' ',''.join(re.findall(r'versionName=\S+',adb('shell','dumpsys','package',P)))))
 jul('오래된 판 자취 '+str(pref('oraedoenNal')))
 import sys
-if 'yet' in sys.argv: jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash'))))); raise SystemExit
+if 'yet' in sys.argv:
+    b0=pref('oraedoenNal','allim'); adb('shell','am','force-stop',P); time.sleep(2); adb('shell','am','start','-n',P+'/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(20); boim('옛 판 첫 화면'); jul('둘째 켬 '+str(pref('oraedoenNal'))); jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash'))))); raise SystemExit
 def kamera(): return len(re.findall(r'CONNECT device .* client for package '+re.escape(P),adb('shell','dumpsys','media.camera')))
 jul('켬: 카메라 연 횟수 '+str(kamera()))
 nure('설정'); nure('말하기 설정'); boim('말하기 설정')
@@ -70,7 +71,6 @@ for _ in range(12):
 boim('예약 뒤')
 nure('지금 틀어 보기'); time.sleep(8); boim('튼 뒤'); jul('소리 '+str(re.findall(r'(?:state:started|state=PLAYING)[^\n]{0,80}',adb('shell','dumpsys','audio'))[:3]))
 jul('예약 그대로 '+str(sum('누르면 잠시 끔' in x[0] for x in nodes())))
-nure('오전 3시 15분') if any('오전 3시 15분' in x[0] for x in nodes()) else None
-boim('줄을 눌러 끈 뒤')
+nure('날마다'); jul('누른 뒤 '+str([x[0] for x in nodes() if x[0].startswith('날마다')])); nure('날마다'); jul('다시 누른 뒤 '+str([x[0] for x in nodes() if x[0].startswith('날마다')]))
 nure('이 예약 지우기'); time.sleep(2); boim('지운 뒤'); jul('남은 예약 '+str(sum('이 예약 지우기' in x[0] for x in nodes())))
 jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash')))))
