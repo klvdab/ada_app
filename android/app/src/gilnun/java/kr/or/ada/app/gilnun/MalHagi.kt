@@ -317,10 +317,15 @@ object MalHagi {
     /** 2.73.0 (261024-A61, 이사장님 지시 2026-10-24, 아이폰 2.105.0과 같음) 타신 역을 여쭙고 마이크를 한 번 엶 */
     /** 2.502.0 (261206, 이사장님 승인 「그래」, 아이폰과 같음) 버스 정류장에서 「몇 번 버스를 타십니까?」 — 대답(번호)을 받으려고 마이크를 한 번 엶 */
     private var beoseuMureumTtae = 0L
+    private var beoseuMot = 0   // 2.516.18 버스 번호를 못 알아들은 횟수
+    /** 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 묻던 것과 다른 일을 시키시는 말인가(아이폰과 같음) */
+    fun ddanMal(z: String) = listOf("가자", "가줘", "가고싶", "어디야", "어디있", "어디에", "찾아", "알려줘", "알려주", "어때", "몇시야", "지금몇시", "건의", "틀렸", "불러줘", "전화해", "목적지", "안내해", "예매", "읽어줘", "들려줘", "켜줘", "꺼줘", "뭐야", "택시", "지하철", "계단", "도와줘").any { z.contains(it) }
+    fun panGeumanMal(z: String) = z.length <= 10 && listOf("그만", "취소", "됐어", "안탈", "안타").any { z.contains(it) }
     /** 2.502.0 「○○역 고객안내센터에 전화할까요?」라고 여쭌 번호와 때 */
     fun beoseuBeonhoMutgi(q: String) {
         main.post {
             hwaginBiugi()
+            beoseuMot = 0
             beoseuMureumTtae = System.currentTimeMillis()
             val beon = beoseuMureumTtae
             malHuHagi(q) {
@@ -940,7 +945,7 @@ object MalHagi {
                 if (n == null) { val i = p.gari.indexOfFirst { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t.contains(w) }; if (i >= 0) n = i + 1 }
                 if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번을 골랐습니다.", false); yd.panGol(n - 1); return true }
                 if (motDeureumMal(z)) { dap("", false); yd.dasiDeutgi(); return true }
-                if (z.length <= 12 && !z.contains("예매") && !z.contains("시") && !z.contains("가자")) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
+                if (z.length <= 12 && !z.contains("예매") && !z.contains("시") && !z.contains("가자") && !ddanMal(z)) { dap("알아듣지 못했습니다. " + yd.panMal(p), true); return true }
             }
         }
         // 2.504.0 (261213-A115, 이사장님 16시 17분 「1」, 아이폰과 같음) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
@@ -1739,7 +1744,10 @@ object MalHagi {
             if (n != null && (bsMureum || (z.contains("번") && !z.contains("출구") && listOf("탈", "기다", "지켜", "버스").any { z.contains(it) }))) {
                 beoseuMureumTtae = 0L; hwaginBiugi(); dap("", false); BeoseuTagi.beonhoJeong(n); return
             }
-            if (bsMureum && z.length <= 12 && !GeonuiEngine.aniyo(z)) {
+            // 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 그만이면 거두고, 다른 일을 시키시거나 세 번째 못 알아들으면 물음을 놓고 보통 말로 받음(아이폰과 같음)
+            if (bsMureum && panGeumanMal(z)) { hwaginBiugi(); beoseuMureumTtae = 0L; dap("알겠습니다. 버스 번호는 그만 여쭙겠습니다.", false); return }
+            if (bsMureum && z.length <= 12 && !GeonuiEngine.aniyo(z) && !ddanMal(z) && beoseuMot < 2) {
+                beoseuMot++
                 beoseuMureumTtae = System.currentTimeMillis()
                 dap("번호를 알아듣지 못했습니다. 칠 이 일 이 번처럼 숫자로 한 번 더 말씀해 주십시오.", true)
                 return
@@ -1978,6 +1986,16 @@ object MalHagi {
             }
         }
         // 2.107.0 (261126, 이사장님 승인 「첫단계부터 끝까지 꼼꼼하게 해보자」, 아이폰 2.142.0과 같음) 「이 길로 안내할까요?」의 대답
+        // 2.516.18 (할일장 대클 151·152번, 이사장님 12-30) 「그만」을 아니요로 받아 안내를 시작하거나 탈것을 되묻던 일 — 여쭙던 것을 모두 거둠(아이폰은 먼저 그만으로 받음)
+        val jeanMan = GilGyehoek.jeanJung != null && GilGyehoek.jigeum == null
+        if (s.itda(alts, "geuman") && z.length <= 8 && GinGeup.sangtae == GinGeupSangtae.EOPSEUM && YeojeongEngine.jigeum == null &&
+            (jeanMan || jasehiDaegi != null || mokjeokDaegi != null || chulguDaean != null)) {
+            if (jeanMan) GilGyehoek.geuman("geuman")
+            hwaginBiugi()
+            Sori.meomchugi()
+            dap("알겠습니다. 그만두었습니다.", false)
+            return
+        }
         if (GilGyehoek.jeanJung != null && gyehoekDap(t, z, ye, ani, dap)) return
         // 2.7.0 묶음 b1 — 여정이 있을 때의 여정 끝·도착, "점지도로 걸을까요"의 대답(아이폰 1번·1-2번·muleum)
         if (YeojeongMal.meonjeo(alts, z, dap, majimak == "jeom", majimak == "cha")) { mureumChoGihwa(); return }

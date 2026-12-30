@@ -98,6 +98,7 @@ object Iljeong {
     private val main = Handler(Looper.getMainLooper())
 
     var mureum: IljeongMureum? = null
+    private var sigakMot = 0   // 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 시각을 못 알아들은 횟수
         private set
     private var mureumTtae = 0L
     /** 여쭐 때마다 하나씩 — 마이크를 열 때 그 물음이 아직 살아 있는지 견줌 */
@@ -1341,9 +1342,11 @@ object Iljeong {
                 val p2 = IljeongMal.pulgi(t, now)
                 if (p2.si == null && !p2.haruJongil && p2.nal == null) {
                     // 2.82.0 시각을 못 알아들으면 놓지 않고 다시 여쭘(짧은 말일 때)
-                    if (z.length <= 12) { mutgi(m); dap("몇 시인지 알아듣지 못했습니다. 오후 2시, 아침 9시 반처럼 말씀해 주십시오. 그만두시려면 그만이라고 말씀해 주십시오.", true); return true }
-                    mureum = null; return false
+                    if (MalHagi.panGeumanMal(z)) { mureum = null; sigakMot = 0; dap("넣지 않았습니다.", false); return true }
+                    if (z.length <= 12 && !MalHagi.ddanMal(z) && sigakMot < 2) { sigakMot++; mutgi(m); dap("몇 시인지 알아듣지 못했습니다. 오후 2시, 아침 9시 반처럼 말씀해 주십시오. 그만두시려면 그만이라고 말씀해 주십시오.", true); return true }
+                    sigakMot = 0; mureum = null; return false
                 }
+                sigakMot = 0
                 val p = m.p
                 if (p2.si != null) { p.si = p2.si; p.bun = p2.bun; p.kkeutSi = p2.kkeutSi; p.kkeutBun = p2.kkeutBun }
                 if (p2.haruJongil) p.haruJongil = true
@@ -1368,7 +1371,7 @@ object Iljeong {
                 if (ani && z.length <= 10) { mureum = null; dap("알겠습니다. 그대로 둡니다.", false); return true }
                 val b = IljeongMal.beonho(t)
                 if (b == null || b < 1 || b > m.hubo.size) {
-                    if (z.length <= 8) { mutgi(m); dap("1번부터 ${m.hubo.size}번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
+                    if (z.length <= 8 && !MalHagi.ddanMal(z)) { mutgi(m); dap("1번부터 ${m.hubo.size}번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
                     mureum = null
                     return false
                 }
@@ -1382,7 +1385,7 @@ object Iljeong {
                 if (ani && z.length <= 10) { mureum = null; dap("알겠습니다. 그대로 둡니다.", false); return true }
                 val b = IljeongMal.beonho(t)
                 if (b == null || b < 1 || b > m.hubo.size) {
-                    if (z.length <= 8) { mutgi(m); dap("1번부터 ${m.hubo.size}번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
+                    if (z.length <= 8 && !MalHagi.ddanMal(z)) { mutgi(m); dap("1번부터 ${m.hubo.size}번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
                     mureum = null
                     return false
                 }

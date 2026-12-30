@@ -43,6 +43,12 @@ final class MalHagi: ObservableObject {
     private var gilMureumTtae = Date.distantPast
     /// 2.60.0 "○○에 전화할까요?"라고 여쭌 콜
     private var kolDaegi: KolBeonho?
+    private var beoseuMot = 0   // 2.516.18 버스 번호를 못 알아들은 횟수
+    /// 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 묻던 것과 다른 일을 시키시는 말인가(안드로이드와 같음)
+    static func ddanMal(_ z: String) -> Bool {
+        ["가자", "가줘", "가고싶", "어디야", "어디있", "어디에", "찾아", "알려줘", "알려주", "어때", "몇시야", "지금몇시", "건의", "틀렸", "불러줘", "전화해", "목적지", "안내해", "예매", "읽어줘", "들려줘", "켜줘", "꺼줘", "뭐야", "택시", "지하철", "계단", "도와줘"].contains(where: { z.contains($0) })
+    }
+    static func panGeumanMal(_ z: String) -> Bool { z.count <= 10 && ["그만", "취소", "됐어", "안탈", "안타"].contains(where: { z.contains($0) }) }
     private var bisangTtae: Date?   // 2.516.18 「119에 전화할까요?」를 여쭌 때
     private var mureum: Mureum = .eopseum
     /// 2.143.0 점지도 먼저 — 말로 하기 밖(걷기 관문·걷는 중 다시 찾기)에서 점지도를 여쭐 때도 「네」를 점지도로 알아듣게
@@ -56,6 +62,7 @@ final class MalHagi: ObservableObject {
     func beoseuBeonhoMutgi(_ q: String) {
         DispatchQueue.main.async {
             self.mureum = .beoseuBeonho
+            self.beoseuMot = 0
             self.mureumTtae = Date()
             self.dapHagi(q, true)
         }
@@ -971,7 +978,7 @@ final class MalHagi: ObservableObject {
                 else if let i = p.gari.firstIndex(where: { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t.contains(w) }) { n = i + 1 }
                 if let n = n, n >= 1, n <= p.gari.count { dap("\(n)번을 골랐습니다.", false); yd.panGol(n - 1); return true }
                 if MalHagi.motDeureumMal(z) { dap("", false); yd.dasiDeutgi(); return true }
-                if z.count <= 12, !z.contains("예매"), !z.contains("시"), !z.contains("가자") { dap("알아듣지 못했습니다. " + YemaeDoumi.panMal(p), true); return true }
+                if z.count <= 12, !z.contains("예매"), !z.contains("시"), !z.contains("가자"), !MalHagi.ddanMal(z) { dap("알아듣지 못했습니다. " + YemaeDoumi.panMal(p), true); return true }
             }
         }
         // 2.504.0 (261213-I114, 이사장님 16시 17분 「1」) 「예약센터에 전화해 줘」 — 고르신 편의 항공사 예약센터로, 말할 내용을 먼저 들려 드리고 여쭘
@@ -2258,7 +2265,14 @@ final class MalHagi: ObservableObject {
                 bt.beonhoJeong(n)
                 return
             }
-            if mureum == .beoseuBeonho && z.count <= 12 && !GeonuiEngine.aniyo(z) {
+            // 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 그만이면 거두고, 다른 일을 시키시거나 세 번째 못 알아들으면 물음을 놓고 보통 말로 받음
+            if mureum == .beoseuBeonho && MalHagi.panGeumanMal(z) {
+                hwaginBiugi()
+                dap("알겠습니다. 버스 번호는 그만 여쭙겠습니다.", false)
+                return
+            }
+            if mureum == .beoseuBeonho && z.count <= 12 && !GeonuiEngine.aniyo(z) && !MalHagi.ddanMal(z) && beoseuMot < 2 {
+                beoseuMot += 1
                 mureumTtae = Date()
                 dap("번호를 알아듣지 못했습니다. 칠 이 일 이 번처럼 숫자로 한 번 더 말씀해 주십시오.", true)
                 return
@@ -2604,6 +2618,7 @@ final class MalHagi: ObservableObject {
         // 3. 그만 — 어디서나
         if sajeon.itda(alts, "geuman") && z.count <= 8 {
             hwaginBiugi()   // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 묻던 목적지·콜 확인도 비움
+            if GilGyehoek.shared.jeanJung != nil && GilGyehoek.shared.jigeum == nil { GilGyehoek.shared.geuman("geuman") }   // 2.516.18 아직 떠나지 않은, 여쭙기만 한 길도 거둠
             SinhogiEngine.shared.chatgiKkeugi()
             SoriEngine.shared.modu_geodugi()
             if BangsongEngine.shared.naneunJung { BangsongEngine.shared.meomchumTogeul() }   // 2.8.0 방송도 멈춤(이어서 틀어로 다시)

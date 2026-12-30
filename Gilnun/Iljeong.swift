@@ -608,6 +608,7 @@ final class Iljeong: ObservableObject {
     @Published var gaengsin = 0
     @Published private(set) var ddeonaMok: [IljeongDdeona] = []
     private(set) var mureum: IljeongMureum?
+    private var sigakMot = 0   // 2.516.18 (할일장 대클 140·145·151·155번, 이사장님 12-30) 묻는 판에 갇히지 않게 — 시각을 못 알아들은 횟수
     private var mureumTtae = Date.distantPast
     private(set) var mureumBeon = 0
     private(set) var beuripingJung = false
@@ -1820,10 +1821,13 @@ final class Iljeong: ObservableObject {
             let p2 = IljeongMal.pulgi(t, now)
             if p2.si == nil && !p2.haruJongil && p2.nal == nil {
                 // 2.117.0 시각을 못 알아들으면 놓지 않고 다시 여쭘(짧은 말일 때)
-                if z.count <= 12 { mutgi(m); dap("몇 시인지 알아듣지 못했습니다. 오후 2시, 아침 9시 반처럼 말씀해 주십시오. 그만두시려면 그만이라고 말씀해 주십시오.", true); return true }
+                if MalHagi.panGeumanMal(z) { mureum = nil; sigakMot = 0; dap("넣지 않았습니다.", false); return true }
+                if z.count <= 12 && !MalHagi.ddanMal(z) && sigakMot < 2 { sigakMot += 1; mutgi(m); dap("몇 시인지 알아듣지 못했습니다. 오후 2시, 아침 9시 반처럼 말씀해 주십시오. 그만두시려면 그만이라고 말씀해 주십시오.", true); return true }
+                sigakMot = 0
                 mureum = nil
                 return false
             }
+            sigakMot = 0
             if let h = p2.si { p.si = h; p.bun = p2.bun; p.kkeutSi = p2.kkeutSi; p.kkeutBun = p2.kkeutBun }
             if p2.haruJongil { p.haruJongil = true }
             if let n = p2.nal { p.nal = n }
@@ -1844,7 +1848,7 @@ final class Iljeong: ObservableObject {
         case .goreugi(let hubo, let hal, let p, let modu):
             if ani && z.count <= 10 { mureum = nil; dap("알겠습니다. 그대로 둡니다.", false); return true }
             guard let b = IljeongMal.beonho(t), b >= 1, b <= hubo.count else {
-                if z.count <= 8 { mutgi(m); dap("1번부터 \(hubo.count)번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
+                if z.count <= 8 && !MalHagi.ddanMal(z) { mutgi(m); dap("1번부터 \(hubo.count)번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
                 mureum = nil
                 return false
             }
@@ -1855,7 +1859,7 @@ final class Iljeong: ObservableObject {
         case .goreugiG(let hubo, let g):
             if ani && z.count <= 10 { mureum = nil; dap("알겠습니다. 그대로 둡니다.", false); return true }
             guard let b = IljeongMal.beonho(t), b >= 1, b <= hubo.count else {
-                if z.count <= 8 { mutgi(m); dap("1번부터 \(hubo.count)번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
+                if z.count <= 8 && !MalHagi.ddanMal(z) { mutgi(m); dap("1번부터 \(hubo.count)번 가운데 몇 번인지 말씀해 주십시오.", true); return true }
                 mureum = nil
                 return false
             }
