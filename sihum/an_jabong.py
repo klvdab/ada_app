@@ -30,10 +30,13 @@ def dat():
     for t in ('Wait','나중에','닫기','시작하기','확인'):
         for x in nodes():
             if x[0]==t and x[1]: adb('shell','input','tap',str((x[2][0]+x[2][2])//2),str((x[2][1]+x[2][3])//2)); time.sleep(2); break
+adb('shell','settings','put','global','hide_error_dialogs','1')
+adb('shell','am','force-stop','com.google.android.apps.nexuslauncher'); time.sleep(20)
 adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(25)
 for _ in range(10):
     if any(x[0].startswith('나눔') and x[1] for x in nodes()): break
-    dat()
+    dat(); jul('앞 창 '+str([x[0][:30] for x in nodes() if x[0]][:4]))
+    if 'jabong' not in adb('shell','dumpsys','window','displays').split('mCurrentFocus')[-1][:200]: adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(8)
     if not any(x[0].startswith('나눔') and x[1] for x in nodes()): mil(0.8,0.3)
 boim('첫 화면')
 if not any(x[0].startswith('나눔') and x[1] for x in nodes()): jul('첫 화면에서 막힘'); raise SystemExit
