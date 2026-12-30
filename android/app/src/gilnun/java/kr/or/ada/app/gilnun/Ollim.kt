@@ -124,7 +124,7 @@ object Ollim {
     fun sijak(c: Context) {
         ctx = c.applicationContext
         if (BuildConfig.PLAY) return   // 261019-P1 플레이 판은 플레이가 업데이트함
-        salpigi(c)
+        salpigi(c) { r -> if (r == true) oraedoenPanAllim(c.applicationContext) }
         try {
             val r = PeriodicWorkRequestBuilder<OllimWorker>(12, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -139,7 +139,31 @@ object Ollim {
     fun dorawatda(a: Activity) {
         if (BuildConfig.PLAY) return
         if (heorakGidarim) { heorakGidarim = false; if (sae != null && seolchiHeorak(a)) olligi(a); return }
-        if (System.currentTimeMillis() - majimakSalpim > 3_600_000L) salpigi(a)
+        if (System.currentTimeMillis() - majimakSalpim > 3_600_000L) salpigi(a) { r -> if (r == true) oraedoenPanAllim(a.applicationContext) }
+    }
+
+    /** 2.516.18 (261230, 이사장님 12-30 16시 12분, 아이폰 2.103.0과 같음) 두 판 번호의 둘째 자리 차이(첫 자리가 다르면 큰 차이로 봄) */
+    fun panChai(sae: String, jigeum: String): Int {
+        val x = sae.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val y = jigeum.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        if (x.size < 2 || y.size < 2) return 0
+        if (x[0] != y[0]) return if (x[0] > y[0]) 99 else 0
+        return x[1] - y[1]
+    }
+
+    /** 2.516.18 오래된 판 알림 — 열 판 넘게 뒤처졌으면 하루 한 번만 말로. 앱을 켜거나 돌아오셨을 때만(뒤 일꾼은 말하지 않음) */
+    private fun oraedoenPanAllim(c: Context) {
+        val p = sae?.pan ?: return
+        val jigeum = jigeumPan(c)
+        if (panChai(p, jigeum) < 10) return
+        val sp = c.getSharedPreferences("ada_ollim", Context.MODE_PRIVATE)
+        val oneul = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        if (sp.getString("oraedoenNal", "") == oneul) return
+        sp.edit().putString("oraedoenNal", oneul).apply()
+        Girok.namgi("ollim_orae", mapOf("pan" to p, "jigeum" to jigeum))
+        main.postDelayed({
+            mal("${aeIreum(c)}이 오래된 ${jigeum}판입니다. 새 판 ${p}이 나와 있습니다. 업데이트하시면 그동안 고친 것이 들어갑니다. 설정의 업데이트 단추를 누르시면 새 판을 받습니다.")
+        }, 6000)
     }
 
     /** 판 번호 한 장을 받아 견줌. kkeut(새 판이 있는가) — 손으로 누른 「새 판 살피기」에서 씀 */

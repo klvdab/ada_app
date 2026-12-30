@@ -179,6 +179,10 @@ class MalSeolHwamyeon : Hwamyeon("말하기 설정") {
         kyeogi(t, "카메라 눈 말소리", { KameraNun.kameraMal }, { KameraNun.kameraMal = it }) {
             if (it) "카메라 눈 말소리를 켰습니다." else "카메라 눈 말소리를 껐습니다. 카메라 눈은 소리로만 알립니다."
         }
+        // 2.516.18 (261230, 이사장님 12-30 16시 12분, 아이폰과 같은 자리·같은 이름) 켤 때 밝기와 시각 알림
+        kyeogi(t, "켤 때 밝기 알림", { Seoljeong.kyeolBalgi }, { Seoljeong.kyeolBalgi = it }) {
+            if (it) "길눈을 켜실 때 밝기와 시각을 알려 드립니다." else "길눈을 켜실 때 밝기와 시각을 알려 드리지 않습니다."
+        }
         // 2.516.14 할일장 50 (이사장님 12-28 16시 5분, 아이폰과 같음) 카메라 눈은 기본이 감음 — 걸을 때만 저절로
         kyeogi(t, "걸을 때 저절로 눈 뜨기 — 걷는 안내나 점지도 따라 걷기를 시작하면 카메라 눈을 뜸", { Seoljeong.georeumNun }, { Seoljeong.georeumNun = it }) {
             if (it) "걸으실 때 카메라 눈을 저절로 뜹니다." else "걸으실 때도 카메라 눈을 저절로 뜨지 않습니다. 둘러보기의 카메라 눈으로 여십시오."
