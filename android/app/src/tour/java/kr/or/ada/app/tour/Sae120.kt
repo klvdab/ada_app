@@ -260,6 +260,12 @@ internal fun TourActivity.ijeumGwanHwamyeon() {
 internal fun TourActivity.pwHwamyeon(gangje: Boolean) {
     geul("비밀번호 바꾸기", jemok = true)
     // 261215-T13 (새방클) 새로 정해야 할 때는 새 비밀번호 한 칸만
+    // 1.8.0 261231-T17 비밀번호 바꾸기는 홈페이지 내 정보에서(최고관리자 아이디만 여기서)(새방클, 이사장님 지시 261231)
+    if (!isMaster()) {
+        geul("비밀번호는 협회 홈페이지 내 정보에서 바꿉니다. 아래 홈페이지 내 정보 열기를 눌러 로그인한 뒤 바꾸시고, 바꾼 비밀번호로 이 앱에 들어오십시오.")
+        danchu("홈페이지 내 정보 열기", keun = true) { hpYeolgi("https://ada.or.kr/lvd_login/mypage.php") }
+        allimJul(); return
+    }
     if (gangje) geul("새로 쓰실 비밀번호를 한 번만 넣어 주십시오. 네 글자 이상이면 됩니다.")
     var old = ""; var n1 = ""; var n2 = ""
     if (!gangje) ipryeok("지금 비밀번호", "", bimil = true) { old = it }

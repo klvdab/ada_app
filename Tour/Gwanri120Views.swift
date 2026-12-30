@@ -52,6 +52,11 @@ struct PwView: View {
         Form {
             Section {
                 // 261215-T13 (새방클, 이사장님 승인 「1」) 새로 정해야 할 때는 새 비밀번호 한 칸만
+                // 1.8.0 261231-T17 비밀번호 바꾸기는 홈페이지 내 정보에서(최고관리자 아이디만 여기서)(새방클, 이사장님 지시 261231)
+                if !store.isMaster {
+                    Text("비밀번호는 협회 홈페이지 내 정보에서 바꿉니다. 아래 홈페이지 내 정보 열기를 눌러 로그인한 뒤 바꾸시고, 바꾼 비밀번호로 이 앱에 들어오십시오.")
+                    Link("홈페이지 내 정보 열기", destination: URL(string: "https://ada.or.kr/lvd_login/mypage.php")!)
+                } else {
                 if gangje { Text("새로 쓰실 비밀번호를 한 번만 넣어 주십시오. 네 글자 이상이면 됩니다.").font(.headline) }
                 if !gangje { SecureField("지금 비밀번호", text: $old) }
                 SecureField("새 비밀번호 (네 글자 이상)", text: $new1)
@@ -68,6 +73,7 @@ struct PwView: View {
                         } else { mal = TourAPI.err(j); store.say(mal) }
                     }
                 }
+                }   // 1.8.0 최고관리자만 여기서 바꿈
                 if !mal.isEmpty { Text(mal) }
             }
         }

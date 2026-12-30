@@ -80,7 +80,7 @@ sealed class Hw {
 
 class TourActivity : Activity() {
     companion object {
-        const val PAN = "1.7.0"; const val BILDEU = "261217-T16-T15"   // 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
+        const val PAN = "1.8.0"; const val BILDEU = "261231-T17"   // 261231-T17 가입·들어오기·비밀번호는 홈페이지 하나로, 내 자료 받기·탈퇴(새방클, 이사장님 지시 261231) / 261215-T13 가입 칸 셋(이름·전화번호·비밀번호)과 「비밀번호를 잊었어요」(뒤 네 자리로 되돌림, 새 비밀번호 한 칸), 서버를 새로 지음(새방클, 이사장님 지시 「좀 단순하게」·승인 「1」). 261204-T12 투어 글쓰기 덜기, 토큰 없이 규칙으로 — 말로 지점 채우기(저절로 나누기)·메모 정리하기·규칙으로 고치기(새방클, 이사장님 승인 261204 「1」)
         const val WEB_JUSO = "https://lvd.ada.or.kr/lvdts/lvdts.html"
         const val PAN_IREUM = "LVD투어스튜디오 ${PAN}판 (빌드 ${BILDEU})"
         const val SAJIN = 71; const val HEORAK_KAMERA = 72; const val HEORAK_JARI = 73; const val HEORAK_MIC = 74; const val SAJIN_GAJYEO = 75; const val HEORAK_GEOLEUM = 76
@@ -322,7 +322,7 @@ class TourActivity : Activity() {
             if (!sijakham) geul("들어오는 중입니다.") else if (s12.sinCheong) sinCheongHwamyeon() else if (s12.ijeum) ijeumHwamyeon() else login()
             return
         }
-        if (me?.optBoolean("mustChange") == true) { tabbar.visibility = View.GONE; meori(); pwHwamyeon(true); return }
+        if (me?.optBoolean("mustChange") == true && isMaster()) { tabbar.visibility = View.GONE; meori(); pwHwamyeon(true); return }
         tabbar.visibility = View.VISIBLE
         if (stacks[tab].size > 1) danchu("뒤로") { onBackPressed() }
         when (val h = cur()) {
@@ -393,9 +393,9 @@ class TourActivity : Activity() {
     // ── 들어오기 ──
     internal fun login() {
         meori()
-        geul("아이디는 가입하신 전화번호입니다. 웹 투어스튜디오와 같은 전화번호와 비밀번호로 들어오십시오. 홈페이지 아이디가 아닙니다. 가입하지 않으셨으면 아래 가입 신청을 눌러 주십시오.")   // 261201 새방클(이사장님 승인)
-        val id = EditText(this).apply { hint = "전화번호 (아이디)"; inputType = InputType.TYPE_CLASS_TEXT; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
-        val pw = EditText(this).apply { hint = "비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+        geul("협회 홈페이지(ada.or.kr) 회원 아이디나 휴대전화 번호와 홈페이지 비밀번호로 들어오십시오. 웹 투어스튜디오와 시지각도 같은 아이디입니다. 아직 회원이 아니시면 아래 홈페이지 회원가입을 눌러 홈페이지에서 가입해 주십시오.")   // 1.8.0 261231-T17 가입·들어오기는 홈페이지 하나로(새방클, 이사장님 지시 261231)
+        val id = EditText(this).apply { hint = "홈페이지 아이디 또는 휴대전화 번호"; inputType = InputType.TYPE_CLASS_TEXT; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
+        val pw = EditText(this).apply { hint = "홈페이지 비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; background = kadeuBg(); setPadding(dp(14), dp(12), dp(14), dp(12)) }
         body.addView(id, lp(8)); body.addView(pw, lp(6))
         val mal = TextView(this).apply { setTextColor(Saek.geulja(this@TourActivity)) }
         danchu("들어가기", keun = true) {
@@ -416,10 +416,13 @@ class TourActivity : Activity() {
             }
         }
         body.addView(mal, lp(8))
-        danchu("가입 신청") { s12.sinCheong = true; draw() }
-        danchu("비밀번호를 잊었어요") { s12.ijeum = true; draw() }   // 261215-T13 (새방클, 이사장님 승인 「1」)
+        // 1.8.0 261231-T17 회원가입·아이디 찾기·비밀번호 찾기는 홈페이지에서 — 인터넷 창으로 엶(새방클, 이사장님 지시 261231)
+        danchu("홈페이지 회원가입") { hpYeolgi("https://ada.or.kr/lvd_login/join.php") }
+        danchu("아이디 찾기") { hpYeolgi("https://ada.or.kr/lvd_login/idchatgi.php") }
+        danchu("비밀번호 찾기") { hpYeolgi("https://ada.or.kr/lvd_login/pwchatgi.php") }
         geul(PAN_IREUM, jakge = true)
     }
+    internal fun hpYeolgi(ju: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ju))) } catch (_: Exception) { malhagi("인터넷 창을 열지 못했습니다. 인터넷 창에서 ada.or.kr 에 들어가 주십시오."); draw() } }   // 1.8.0
     internal fun naga(m: String) {
         val tk = Api.token
         if (tk.isNotEmpty()) pool.execute { Api.call("logout", tk = tk) }
@@ -924,6 +927,13 @@ class TourActivity : Activity() {
     internal fun doum(i: Int) { val d = DOUM.getOrNull(i) ?: return; geul(d.first, jemok = true); geul(d.second) }
     internal fun bakkwin() {
         geul("무엇이 바뀌었나", jemok = true)
+        geul("1.8.0판 (빌드 261231-T17, 2026-12-31)", jemok = true)
+        listOf(
+            "가입과 들어오기를 협회 홈페이지 하나로 합쳤습니다(이사장님 지시). 홈페이지 회원 아이디나 휴대전화 번호와 홈페이지 비밀번호로 들어옵니다.",
+            "들어오기 화면에 홈페이지 회원가입, 아이디 찾기, 비밀번호 찾기를 두었습니다. 누르면 인터넷 창에 홈페이지 화면이 열립니다.",
+            "비밀번호 바꾸기는 홈페이지 내 정보에서 합니다.",
+            "설정 탭에 내 자료 받기와 탈퇴를 더했습니다.",
+        ).forEach { geul(it) }
         geul("1.5.0판 (빌드 261204-T12, 2026-12-04)", jemok = true)
         listOf(
             "말로 지점 채우기: 말로 대본 쓰기의 넣을 칸 「저절로 나누기」로 말하면 문장마다 알맞은 칸으로 나누어 먼저 알리고, 붙이기로 붙임. 칸 이름을 말하면 그 칸으로.",
@@ -1568,7 +1578,7 @@ val DOUM: List<Pair<String, String>> = listOf(
     "새로고침과 업데이트" to "설정 맨 위의 새로고침은 코스 목록과 지금 코스를 서버에서 다시 받습니다. 그 아래 업데이트는 새 판이 있는지 살피고, 있으면 받아서 설치 화면을 엽니다.",
     "말소리" to "설정의 앱 안내 말소리를 끄면 앱이 스스로 말하는 안내가 꺼지고, 안내는 화면에 글로 남습니다.",
     "내 자료 받기와 탈퇴" to "설정 탭의 「내 자료 받기와 탈퇴」에 있습니다. 「내 자료 받기」를 누르면 내 코스·사진·소리·제출본을 한 묶음(zip)으로 만들어 받기 화면을 엽니다. 받는 주소는 2시간 동안만 열립니다. 탈퇴는 비밀번호를 넣고 확인 칸에 「지웁니다」라고 넣은 뒤 「탈퇴하기」를 누르면 계정과 자료를 모두 지웁니다. 지운 것은 되살릴 수 없으니 먼저 내 자료를 받아 두십시오. 최고관리자 계정은 앱에서 지울 수 없습니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
-    "비밀번호를 잊었을 때" to "들어오기 화면의 「비밀번호를 잊었어요」를 누르고 가입하신 전화번호만 넣어 보내십시오. 아이디는 가입하신 전화번호이니 따로 찾을 것이 없습니다. 협회에서 비밀번호를 휴대폰 번호 뒤 네 자리로 되돌려 드리면, 그 네 자리로 들어오셔서 새 비밀번호 한 칸만 넣으시면 됩니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
+    "아이디나 비밀번호를 잊었을 때" to "들어오기 화면의 아이디 찾기나 비밀번호 찾기를 누르면 인터넷 창에 홈페이지의 찾기 화면이 열립니다. 홈페이지에서 찾으신 뒤 앱으로 돌아와 들어오십시오.",
     "최고관리자 — 비밀번호 잊은 분" to "비밀번호를 잊은 분이 알리면 코스 탭 알림에 「비밀번호 잊은 분」이 뜹니다. 눌러서 그분 줄의 「뒤 네 자리로 되돌리기」를 누르면 비밀번호가 그분 휴대폰 번호 뒤 네 자리로 바뀝니다. 그분께 「뒤 네 자리로 들어오시라」고만 알려 드리면 됩니다. 잘못 온 알림은 「내리기」로 지웁니다.",   // 261230 새방클 — 아이폰 도움말과 맞춤(이사장님 지시 261229)
     "웹 투어스튜디오와 함께 쓰기" to "앱과 웹은 같은 서버의 같은 코스를 씁니다. 1.2.0판부터 웹에 있는 기능은 앱에도 모두 있습니다. 어느 쪽에서 고쳐도 같습니다. 설정에 웹 투어스튜디오 주소가 글로 보이고, 웹 투어스튜디오 열기와 웹 주소 복사가 있습니다. 주소는 lvd.ada.or.kr/lvdts/lvdts.html 입니다. 많은 글을 고치실 때는 주소를 복사해 컴퓨터로 보내 웹에서 하시면 편합니다.",
     "사진 크게 보기" to "답사 탭의 방금 찍은 사진 크게 보기, 또는 답사 탭과 지점 한 화면의 담긴 사진 목록에서 사진을 두드리면 크게 봅니다. 사진 위에 지점, 몇째 사진인지, 방향, 밝기와 또렷함이 글로 적혀 있습니다. 앞 사진과 다음 사진으로 넘겨 봅니다.",
@@ -1589,9 +1599,9 @@ val DOUM: List<Pair<String, String>> = listOf(
     "코스 지우기와 휴지통" to "코스 탭의 이 코스 지우기를 누르면 한 번 묻고 휴지통으로 보냅니다. 코스 탭 맨 아래 휴지통에서 지운 코스를 골라 되살리면 코스 목록에 다시 들어갑니다. 교본은 지울 수 없습니다.",
     "관리자에게 봐 달라고 알리기" to "코스 탭의 관리자에게 봐 달라고 알리기에 함께 전할 말을 적고(없어도 됩니다) 누르면, 지금 코스를 저장하고 관리자에게 봐 달라고 알립니다.",
     "분야·지역·참가 인원·현장영상해설사 수" to "코스 탭의 코스 정보에서 더 적을 것의 분야와 지역 단추를 눌러 고르고, 참가 인원과 현장영상해설사 수를 숫자로 적습니다. 웹 1단계의 더 적을 것과 같은 칸입니다.",
-    "전화번호로 들어오기" to "투어스튜디오 아이디는 가입하신 전화번호입니다. 들어오기 화면의 전화번호 칸에 01012345678처럼 넣습니다. 010-1234-5678처럼 하이픈을 넣어도 알아서 빼고 받습니다. 홈페이지 아이디는 투어스튜디오 아이디가 아니어서, 넣으면 「투어스튜디오 아이디는 가입하신 전화번호입니다」라고 알려 드립니다. 비밀번호를 다섯 번 틀리면 10분 동안 쉬었다가 다시 하셔야 합니다.",
-    "가입 신청" to "들어오기 화면의 가입 신청에서 이름, 전화번호, 비밀번호를 적어 보냅니다. 전화번호가 아이디가 됩니다. 칸은 이름, 전화번호, 비밀번호 세 개뿐이고, 비밀번호는 네 글자 이상으로 한 번만 넣습니다. 협회에서 확인한 뒤 열어 드립니다.",
-    "비밀번호 바꾸기" to "코스 탭 도구의 비밀번호 바꾸기에서 지금 비밀번호와 새 비밀번호를 넣습니다. 처음 들어오신 분은 들어오자마자 이 화면이 먼저 나옵니다.",
+    "홈페이지 아이디로 들어오기" to "투어스튜디오는 협회 홈페이지(ada.or.kr) 회원 아이디로 씁니다. 들어오기 화면의 첫 칸에 홈페이지 아이디나 휴대전화 번호를 넣고, 둘째 칸에 홈페이지 비밀번호를 넣은 뒤 들어가기를 누르십시오. 휴대전화 번호는 01012345678처럼 넣어도 되고 하이픈을 넣어도 됩니다. 웹 투어스튜디오와 시지각도 같은 아이디입니다. 홈페이지 회원이면 누구나 가입 신청 없이 바로 씁니다. 해설사 교육 과정에 등록된 분은 과정 이름이 함께 남습니다.",
+    "회원가입" to "가입은 협회 홈페이지 한 곳에서만 받습니다. 들어오기 화면의 홈페이지 회원가입을 누르면 인터넷 창에 홈페이지 회원가입 화면이 열립니다. 가입을 마치신 뒤 앱으로 돌아와 그 아이디와 비밀번호로 들어오십시오. 도움이 필요하시면 협회(02-363-4455)로 전화해 주십시오.",
+    "비밀번호 바꾸기" to "비밀번호는 협회 홈페이지 내 정보에서 바꿉니다. 코스 탭 도구의 비밀번호 바꾸기를 누르고 홈페이지 내 정보 열기를 누르면 인터넷 창이 열립니다. 홈페이지에서 바꾼 비밀번호로 앱과 웹 모두 들어오십니다. 최고관리자 아이디만 앱 안에서 바꿉니다.",
     "다음 할 일" to "코스를 열면 코스 탭에 다음 할 일이 한 줄 나옵니다. 장소 정하기, 답사, 대본 쓰기, 원칙 점검, 협회 승인까지 이 코스에서 지금 해야 할 것을 알려 드립니다.",
     "씨앗 코스" to "코스 탭의 이 코스로 시작하기에서 씨앗 코스 고르기를 누르고 씨앗 코스를 고르면, 분야·집합 장소와 지점 이름이 미리 들어간 새 코스가 만들어져 열립니다.",
     "고르기로 채우기" to "지점 한 화면의 현장 자료 아래 「고르기로 채우기」에서 붙일 칸(이동 구간 안내 또는 조심할 것), 방향(시계 방향), 계단 칸 수와 오르내림(계단이 없으면 경사), 손잡이, 바닥, 턱, 점자블록을 차례로 고르면 「만들 문장」이 나옵니다. 예: 3시 방향으로 계단 4칸을 올라갑니다. 손잡이는 3시 쪽(오른쪽)에 있습니다. 바닥은 돌입니다. 「이 문장을 … 칸 끝에 붙이기」를 누르면 그 칸 끝에 새 줄로 붙고, 고른 것은 처음으로 돌아갑니다. 손으로 치는 글을 줄이려는 기능입니다. 교본에서는 보이지 않으니 내 코스로 복사한 뒤 쓰십시오.",

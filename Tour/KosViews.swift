@@ -13,12 +13,12 @@ struct LoginView: View {
             Form {
                 Section { Meori().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 Section {
-                    Text("아이디는 가입하신 전화번호입니다. 웹 투어스튜디오와 같은 전화번호와 비밀번호로 들어오십시오. 홈페이지 아이디가 아닙니다. 가입하지 않으셨으면 아래 가입 신청하기를 눌러 주십시오.")   // 261201 새방클(이사장님 승인)
-                    TextField("전화번호 (아이디)", text: $id)
+                    Text("협회 홈페이지(ada.or.kr) 회원 아이디나 휴대전화 번호와 홈페이지 비밀번호로 들어오십시오. 웹 투어스튜디오와 시지각도 같은 아이디입니다. 아직 회원이 아니시면 아래 홈페이지 회원가입을 눌러 홈페이지에서 가입해 주십시오.")   // 1.8.0 261231-T17 가입·들어오기는 홈페이지 하나로(새방클, 이사장님 지시 261231)
+                    TextField("홈페이지 아이디 또는 휴대전화 번호", text: $id)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textContentType(.username)
-                    SecureField("비밀번호", text: $pw)
+                    SecureField("홈페이지 비밀번호", text: $pw)
                         .textContentType(.password)
                     Button(bappeum ? "들어가는 중입니다" : "들어가기") {
                         Task {
@@ -33,8 +33,10 @@ struct LoginView: View {
                     if !mal.isEmpty { Text(mal).accessibilityFocused($malF) }
                 }
                 Section {
-                    NavigationLink("가입 신청하기") { SignupView().dwiro() }
-                    NavigationLink("비밀번호를 잊었어요") { IjeumView().dwiro() }   // 261215-T13 (새방클)
+                    // 1.8.0 261231-T17 회원가입·아이디 찾기·비밀번호 찾기는 홈페이지에서(새방클, 이사장님 지시 261231) — 인터넷 창으로 엽니다
+                    Link("홈페이지 회원가입", destination: URL(string: "https://ada.or.kr/lvd_login/join.php")!)
+                    Link("아이디 찾기", destination: URL(string: "https://ada.or.kr/lvd_login/idchatgi.php")!)
+                    Link("비밀번호 찾기", destination: URL(string: "https://ada.or.kr/lvd_login/pwchatgi.php")!)
                     Text(Pan.ireum).font(.footnote)
                 }
             }
