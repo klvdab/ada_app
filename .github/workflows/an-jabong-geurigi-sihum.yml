@@ -3,7 +3,7 @@ name: an-jabong-geurigi-sihum
 on:
   push:
     branches: [sihum-jeonsu]
-    paths: ["sihum/an_jabong_geurigi.py", ".github/workflows/an-jabong-geurigi-sihum.yml"]
+    paths: ["sihum/an_jabong_geurigi.py", "android/app/src/jabong/java/kr/or/ada/app/jabong/SihumGeotgi.kt", ".github/workflows/an-jabong-geurigi-sihum.yml"]
 permissions:
   contents: read
 jobs:
