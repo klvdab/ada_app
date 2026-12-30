@@ -178,6 +178,7 @@ object Geurigi {
      *  폰 걸음 센서가 시작 전에 쌓아 둔 걸음을 한꺼번에 보내 출발하자마자 수십 걸음이 얹히던 일 — 그 헛걸음은 기준에 더해 뺌 */
     private var gijunBoneun = 0L
     private var st2Gijun = -1
+    private var manboGijun = 0   // 2.516.18 다시 걷기 때까지 이미 걸은 걸음
     private var gijunGeomsa: GeoreumGijun? = null
     private var meomchumSt0 = 0
     private var openPair: JSONObject? = null   // name, st, lat, lon, idx, t, pi
@@ -241,7 +242,8 @@ object Geurigi {
         if (!MomSensor.dollyeo) return
         // 2) 몸 센서 걸음보다 훨씬 많이 늘어난 걸음
         if (st2Gijun < 0) { st2Gijun = MomSensor.georeumSu; return }
-        val manbo = Wichi.georeumSu - stGijun
+        // 2.516.18 (할일장 대클 211번, 이사장님 12-30) 다시 걷기 뒤에 늘어난 걸음끼리만 견줌 — 앞서 걸은 걸음까지 헛걸음으로 빼 사라지던 일
+        val manbo = Wichi.georeumSu - stGijun - manboGijun
         val mom = MomSensor.georeumSu - st2Gijun
         val neom = manbo - mom
         // 몸 센서는 처음 몇 걸음을 늦게 알아채므로 넉넉히 — 몸 센서 걸음의 두 배보다 10걸음 넘게 많고, 차이가 15걸음 넘을 때만
@@ -255,6 +257,7 @@ object Geurigi {
     private fun gijunBogiSijak() {
         gijunBoneun = System.currentTimeMillis() + 15000
         gijunGeomsa = GeoreumGijun()
+        manboGijun = maxOf(0, Wichi.georeumSu - stGijun)
         st2Gijun = if (MomSensor.dollyeo) MomSensor.georeumSu else -1
     }
 

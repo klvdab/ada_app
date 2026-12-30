@@ -64,6 +64,9 @@ for _ in range(10):
 boim('첫 화면')
 if not any(x[0].startswith('나눔') and x[1] for x in nodes()): jul('첫 화면에서 막힘'); raise SystemExit
 
+def kyeojim(i):
+    x=adb('shell','dumpsys','sensorservice'); y=x[x.find('active connections'):] if 'active connections' in x else ''
+    a=adb('shell','dumpsys','audio'); jul(f'켜짐|{i}|센서 쓰는 줄 {sum(P in l for l in y.splitlines())}|마이크 '+' '.join(l.strip()[:120] for l in a[a.find('RecordActivityMonitor'):].splitlines()[:12] if 'jabong' in l or 'session' in l)[:300])
 def gam(n=700): L=[x[0] for x in nodes() if x[0]]; return ' / '.join(L[:-4])[:n]
 geot('N;',5)
 if meomchum('만남점 열기') or 'jabong' not in adb('shell','dumpsys','window','displays').split('mCurrentFocus')[-1][:200]:
@@ -78,7 +81,7 @@ if any(x[0].startswith('확인 시작') for x in nodes()):
     geot('G14',10); nure('표시에 닿았습니다'); jul('닿음|'+gam(300))
     nure('찻길을 건너지 않았습니다'); time.sleep(12); jul('통신 없이 보내기|'+gam(300))
     nure('그만두기'); jul('그만둠|'+gam(200)); 
-    nure('확인 시작'); time.sleep(2); adb('shell','input','keyevent','4'); time.sleep(3); jul('확인 중 뒤로 가기|'+gam(300))
+    kyeojim('시작 전'); nure('확인 시작'); time.sleep(3); kyeojim('확인 중'); adb('shell','input','keyevent','4'); time.sleep(4); kyeojim('뒤로 간 뒤'); jul('확인 중 뒤로 가기|'+gam(300))
     geot('G3',4); adb('shell','input','keyevent','4'); time.sleep(2)
     for _ in range(3): 
         if any(x[0].startswith('보아드림 받기') and x[1] for x in nodes()): break
