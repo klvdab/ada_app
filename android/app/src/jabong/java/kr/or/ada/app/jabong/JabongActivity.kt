@@ -198,6 +198,7 @@ class JabongActivity : AppCompatActivity() {
         Ollim.sijak(this)
         kr.or.ada.app.Allimjang.sijak(this, "jabong", "길눈 점지도", Ollim.JULI) { Ollim.seoljeongNureum(it) }   // 261216-AJ1 알림장(새방클, 이사장님 승인 「1」)
         JbBowan.bulleo(this, true) { dasiGeurigi() }   // 2.13.0 켤 때 보완 부탁도 살핌
+        SihumGeotgi.sijak(this)   // 시험 전용 가지(sihum-jeonsu)만
         Ollim.intentBoda(this, intent)
     }
 

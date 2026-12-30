@@ -49,6 +49,8 @@ object MomSensor : SensorEventListener {
     @Volatile var gamjiSu = 0; private set            // 안드로이드 걸음 감지 센서가 센 걸음(대조용)
     @Volatile var hapseong: Double? = null; private set
     @Volatile var nujeokDol = 0.0; private set
+    /** 시험 전용 가지(sihum-jeonsu)만 — 흉내 폰에서 걸음과 도는 각을 넣음. 나가는 판에는 넣지 않음 */
+    fun sihumNeoki(g: Int, dol: Double) { georeumSu += g; nujeokDol += dol }
     @Volatile var sangtae: String? = null; private set
     @Volatile var nopi: Double? = null; private set   // 기압으로 잰 상대 높이(미터)
     @Volatile private var nachimban = -1.0
