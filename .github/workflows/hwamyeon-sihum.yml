@@ -42,7 +42,7 @@ jobs:
           xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" || sleep 60
           for p in location location-always microphone camera motion contacts calendar photos; do xcrun simctl privacy "$U" grant $p kr.or.ada.app || true; done
           xcrun simctl location "$U" set 37.5534,127.0107
-          xcodebuild test-without-building -project AdaApp.xcodeproj -scheme GilnunHwamyeon -derivedDataPath dd -destination "id=$U" 2>&1 | tee t.log | grep -aE "UIJUL|error|Test Case|passed|failed" | head -3000 || true
+          xcodebuild test-without-building -project AdaApp.xcodeproj -scheme GilnunHwamyeon -only-testing:GilnunUITests/HwamyeonSetJjae -derivedDataPath dd -destination "id=$U" 2>&1 | tee t.log | grep -aE "UIJUL|error|Test Case|passed|failed" | head -3000 || true
           grep -aE "UIJUL2?" t.log | sed 's/^.*UIJUL //' > hwamyeon.txt; wc -l hwamyeon.txt
       - uses: actions/upload-artifact@v4
         if: always()

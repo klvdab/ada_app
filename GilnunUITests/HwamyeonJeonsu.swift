@@ -131,3 +131,42 @@ final class HwamyeonDulJjae: XCTestCase {
         }
     }
 }
+
+// 3단계 — 「새로 보이는 것 없음」이던 단추 다섯이 정말 안 열리는지 가림(할일장 대클 191).
+//   가: 앱을 새로 켜고 글 칸을 건드리지 않은 채 누름 / 나: 글로 적어 찾기를 열었다가 적기 그만두기로 닫은 뒤 누름
+final class HwamyeonSetJjae: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+    func jul(_ s: String) { print("UIJUL3 " + s.replacingOccurrences(of: "\n", with: " ")) }
+    let danchu = ["점지도 — 둘레의", "즐겨찾기 — 자주", "요즘 찾으신 곳", "차 부르기", "교통편 — 기차"]
+
+    func kyeogi() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]; app.launchEnvironment["TZ"] = "Asia/Seoul"
+        app.launch(); sleep(10)
+        for _ in 0..<3 { let b = app.buttons["시작하기"]; if b.exists { b.tap(); sleep(3) } else { break } }
+        app.tabBars.buttons["길 찾기"].tap(); sleep(2)
+        return app
+    }
+    func bonda(_ app: XCUIApplication, _ gallae: String, _ d: String) {
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", d)).firstMatch
+        guard b.waitForExistence(timeout: 5) else { jul("\(gallae)|\(d)|못 찾음"); return }
+        let tab = app.tabBars.buttons["길 찾기"]
+        for _ in 0..<10 { if b.isHittable && b.frame.maxY < tab.frame.minY - 10 { break }; app.swipeUp(velocity: .slow); usleep(500_000) }
+        jul("\(gallae)|\(d)|자리|\(b.frame) 탭 위끝 \(tab.frame.minY) 누를수있음 \(b.isHittable) 자판 \(app.keyboards.count)")
+        b.tap(); sleep(4)
+        let cheot = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "하던 일 멈추기")).firstMatch.exists
+        let l = app.staticTexts.allElementsBoundByIndex.prefix(12).map { $0.label } + app.buttons.allElementsBoundByIndex.prefix(12).map { $0.label }
+        jul("\(gallae)|\(d)|\(cheot ? "첫 화면 그대로" : "열림")|제목 \(app.navigationBars.firstMatch.identifier)|\(l.joined(separator: " / "))")
+    }
+    func testGa() { for d in danchu { let app = kyeogi(); bonda(app, "가", d); app.terminate() } }
+    func testNa() {
+        for d in danchu {
+            let app = kyeogi()
+            let g = app.buttons["어디로 가실까요 — 글로 적어 찾기"]
+            if g.waitForExistence(timeout: 5) { g.tap(); sleep(3) }
+            let k = app.buttons["적기 그만두기 — 자판 닫기"]
+            if k.exists { k.tap(); sleep(2) } else { jul("나|\(d)|적기 그만두기 못 찾음") }
+            bonda(app, "나", d); app.terminate()
+        }
+    }
+}
