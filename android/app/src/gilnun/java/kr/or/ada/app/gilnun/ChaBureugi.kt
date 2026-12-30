@@ -294,13 +294,17 @@ internal object ChaBureugi {
     }
 
     /** 2.516.4 과제 11(이사장님 12-25, 아이폰과 같음) 비상 — 119를 차 부르기를 거치지 않고 바로 겁니다 */
-    fun bisangGeolgi() { Girok.namgi("bisang_georeum"); jeonhwaGeolgi("119") }
+    //   2.516.18 (261230) 안드로이드는 긴급 번호를 앱이 바로 걸지 못하게 막아, 119가 적힌 전화 화면을 엶 — 안내 말이 들린 뒤 2.5초
+    fun bisangGeolgi() {
+        Girok.namgi("bisang_georeum")
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ jeonhwaGeolgi("119", hwamyeonMan = true) }, 2500)
+    }
 
     @android.annotation.SuppressLint("MissingPermission")
-    private fun jeonhwaGeolgi(beonho: String) {
+    private fun jeonhwaGeolgi(beonho: String, hwamyeonMan: Boolean = false) {
         val a = hwalseong?.get()?.takeIf { !it.isFinishing }
         val c: Context = a ?: ctx ?: return
-        val i = Intent(if (barohalsuMal(c)) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$beonho"))
+        val i = Intent(if (!hwamyeonMan && barohalsuMal(c)) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$beonho"))
         if (a == null) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             c.startActivity(i)

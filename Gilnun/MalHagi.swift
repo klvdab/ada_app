@@ -43,6 +43,7 @@ final class MalHagi: ObservableObject {
     private var gilMureumTtae = Date.distantPast
     /// 2.60.0 "○○에 전화할까요?"라고 여쭌 콜
     private var kolDaegi: KolBeonho?
+    private var bisangTtae: Date?   // 2.516.18 「119에 전화할까요?」를 여쭌 때
     private var mureum: Mureum = .eopseum
     /// 2.143.0 점지도 먼저 — 말로 하기 밖(걷기 관문·걷는 중 다시 찾기)에서 점지도를 여쭐 때도 「네」를 점지도로 알아듣게
     func jeomMureumAllim(_ q: String) {
@@ -1970,6 +1971,20 @@ final class MalHagi: ObservableObject {
             Girok.shared.namgi("malhagi_tongyeok_mageum", ["mal": String(t.prefix(30)), "omgim": true])
             hwaginBiugi(); dap("", false); Tongyeok.shared.malroOmgigi(t); return
         }
+        // 2.516.18 (261230, 이사장님 12-30 20시 36분 「1」, 안드로이드와 같음) 119를 부르시는 말은 다른 물음(버스 번호·일정·탈것)에 걸려 있어도 가장 먼저 받음
+        let zb = MalSajeon.ttuk(t)
+        if let b = bisangTtae, !zb.isEmpty {
+            bisangTtae = nil   // 다른 일을 말씀하시면 거둠 — 나중의 「네」나 「택시 불러 줘」가 119로 가지 않게
+            if kolDaegi?.bigo == "bisang", Date().timeIntervalSince(b) < 120, let k = kolDaegi {
+                if let d = MalHagi.bisangDap(zb) {
+                    hwaginBiugi()
+                    if d { kolGeolgiK(k, dap) } else { dap("알겠습니다. 걸지 않겠습니다.", false) }
+                    return
+                }
+            }
+            if kolDaegi?.bigo == "bisang" { kolDaegi = nil; if mureum == .kolHwagin { mureum = .eopseum } }
+        }
+        if MalHagi.geupMal(zb) { bisangMutgi(t, dap); return }
         if let md = malsoriDaegi {
             malsoriDaegi = nil
             if Date().timeIntervalSince(md.ttae) < 60, let h = MalHagi.hwaginDap1(t) ?? (MalSajeon.ttuk(t).hasPrefix("켜") ? .ye : nil) {
@@ -2965,13 +2980,7 @@ final class MalHagi: ObservableObject {
         // 5. 영상통화 — 가장 급한 일
         // 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 길눈이 아무것도 하지 않던 일) — 비상·위급·응급·위험해·살려 줘는 곧바로 119 걸지 여쭘
         if MalHagi.bisangMal(z) {
-            hwaginBiugi()
-            kolDaegi = KolBeonho(ireum: "119", jeonhwa: "119", bigo: "bisang")
-            mureum = .kolHwagin
-            mureumTtae = Date()
-            Girok.shared.namgi("bisang_mureum", ["mal": String(t.prefix(20))])
-            let gos = AnnaeEngine.shared.majimakGil.isEmpty ? "" : " 지금 계신 곳은 \(AnnaeEngine.shared.majimakGil) 근처입니다."
-            dap("119에 전화할까요? 네라고 하시면 바로 겁니다.\(gos) 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+            bisangMutgi(t, dap)
             return
         }
         if sajeon.itda(alts, "doum") || z.contains("화상통화") || z.contains("영상통화") || z.contains("보아드림") || z.contains("봐드림") {
@@ -5422,10 +5431,43 @@ final class MalHagi: ObservableObject {
 
     /// 2.39.0 고른 콜에 바로 걸기(지역 이름을 함께 알려 드림)
     /// 2.516.4 과제 11 — 비상을 알리는 말인가(비상구·비상계단·비상등처럼 곳 이름은 뺌)
-    static func bisangMal(_ z: String) -> Bool {
-        let gos = ["비상구", "비상계단", "비상등", "비상벨어디", "비상문", "비상깜빡이", "비상금"]
-        if gos.contains(where: { z.contains($0) }) { return false }
+    static func bisangMal(_ z0: String) -> Bool {
+        // 2.516.18 (이사장님 12-30 20시 36분) 119·구급차를 부르는 말, 「119」만 하신 말도 비상. 비상벨·응급실은 곳을 찾는 말이라 빼고 봄
+        if geupMal(z0) || ["119", "119요", "119야"].contains(ilIlGu(z0)) { return true }
+        let gos = ["비상구", "비상계단", "비상등", "비상문", "비상깜빡이", "비상금"]
+        if gos.contains(where: { z0.contains($0) }) { return false }
+        let z = z0.replacingOccurrences(of: "안전비상벨", with: "").replacingOccurrences(of: "비상벨", with: "").replacingOccurrences(of: "응급실", with: "")
         return ["비상", "위급", "응급", "위험해", "살려줘", "살려주세요", "사람살려", "다쳤어", "쓰러졌"].contains(where: { z.contains($0) })
+    }
+
+    private func bisangMutgi(_ t: String, _ dap: @escaping (String, Bool) -> Void) {
+        hwaginBiugi()
+        kolDaegi = KolBeonho(ireum: "119", jeonhwa: "119", bigo: "bisang")
+        mureum = .kolHwagin
+        mureumTtae = Date()
+        bisangTtae = Date()
+        Girok.shared.namgi("bisang_mureum", ["mal": String(t.prefix(20))])
+        let gos = AnnaeEngine.shared.majimakGil.isEmpty ? "" : " 지금 계신 곳은 \(AnnaeEngine.shared.majimakGil) 근처입니다."
+        dap("119에 전화할까요? 네라고 하시면 바로 겁니다.\(gos) 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+    }
+    private static func ilIlGu(_ z: String) -> String { z.replacingOccurrences(of: "일일구", with: "119").replacingOccurrences(of: "백십구", with: "119") }
+    /// 2.516.18 다른 물음에 걸려 있어도 받을 급한 말 — 119·구급차를 부르는 말과 살려 줘. 버스 119번처럼 번호로 쓰신 말은 뺌(안드로이드와 같음)
+    static func geupMal(_ z0: String) -> Bool {
+        let z = ilIlGu(z0)
+        func it(_ l: [String]) -> Bool { l.contains(where: { z.contains($0) }) }
+        if z.count > 24 { return false }
+        if z.count <= 12 && it(["살려줘", "살려주세요", "사람살려"]) { return true }
+        if it(["버스", "정류", "노선", "호선", "미터", "킬로", "정거장", "아파트", "전화번호"]) { return false }
+        if z.contains("119") && it(["불러", "부르", "전화", "걸어", "걸자", "연결", "호출", "신고", "도와"]) { return true }
+        return it(["구급차", "앰뷸런스", "앰블런스", "엠뷸런스", "응급차", "소방차"]) && it(["불러", "부르", "전화", "호출", "보내", "와줘", "필요"])
+    }
+    /// 「119에 전화할까요?」의 대답 — 네면 참, 아니오면 거짓, 다른 말이면 nil
+    static func bisangDap(_ z: String) -> Bool? {
+        if geupMal(z) { return true }
+        switch hwaginDap1(z) { case .some(.ye): return true; case .some(.ani): return false; default: break }
+        if ["아니", "취소", "그만", "하지마", "걸지마", "됐어", "괜찮"].contains(where: { z.contains($0) }) { return false }
+        if z.count <= 8 && !z.contains("모르") && ["네", "예", "응", "넵"].contains(where: { z.hasSuffix($0) }) { return true }
+        return ["불러", "불러줘", "불러주세요", "전화해", "전화해줘", "전화해주세요", "걸어", "걸어줘", "걸어주세요", "빨리", "얼른", "빨리불러줘", "빨리걸어줘", "빨리전화해줘", "통화"].contains(z) ? true : nil
     }
 
     private func kolGeolgiK(_ k: KolBeonho, _ dap: @escaping (String, Bool) -> Void) {

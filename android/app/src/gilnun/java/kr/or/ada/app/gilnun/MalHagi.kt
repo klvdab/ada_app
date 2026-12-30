@@ -1592,6 +1592,19 @@ object MalHagi {
             Girok.namgi("malhagi_tongyeok_mageum", mapOf("mal" to t.take(30), "omgim" to true))
             hwaginBiugi(); dap("", false); Tongyeok.malroOmgigi(t); return
         }
+        // 2.516.18 (261230, 이사장님 12-30 20시 36분 「1」, 아이폰과 같음) 119를 부르시는 말은 다른 물음(버스 번호·일정·탈것)에 걸려 있어도 가장 먼저 받음
+        run {
+            val zb = MalSajeon.ttuk(t)
+            if (System.currentTimeMillis() - bisangDaegi < 120000 && zb.isNotEmpty()) {
+                bisangDaegi = 0L   // 다른 일을 말씀하시면 거둠 — 나중의 「네」가 119로 가지 않게
+                when (bisangDap(zb)) {
+                    true -> { hwaginBiugi(); dap("119 전화 화면을 엽니다. 화면 아래쪽 통화 단추를 두 번 누르십시오.", false); ChaBureugi.bisangGeolgi(); return }
+                    false -> { hwaginBiugi(); dap("알겠습니다. 걸지 않겠습니다.", false); return }
+                    null -> {}
+                }
+            }
+            if (geupMal(zb)) { bisangMutgi(t, dap); return }
+        }
         // 2.505.0 (261218, 이사장님 12-18) 나만의 길 — 시작·표시·도착·이름·따라 걷기
         NaeGeurigi.malDap(alts0.firstOrNull() ?: t, hwalseong?.get(), ctx)?.let { (m, ieo) -> hwaginBiugi(); dap(m, ieo); return }
         val s = MalSajeon
@@ -2048,7 +2061,7 @@ object MalHagi {
         }
         // 1-2-3b. 2.516.4 과제 11 「119에 전화할까요?」의 대답 — 네면 바로 겁니다(2분 동안)
         if (now - bisangDaegi < 120000 && z.length <= 12) {
-            if (ye && !ani) { bisangDaegi = 0L; dap("119에 겁니다.", false); ChaBureugi.bisangGeolgi(); return }
+            if (ye && !ani) { bisangDaegi = 0L; dap("119 전화 화면을 엽니다. 화면 아래쪽 통화 단추를 두 번 누르십시오.", false); ChaBureugi.bisangGeolgi(); return }
             if (ani) { bisangDaegi = 0L; dap("알겠습니다. 걸지 않겠습니다.", false); return }
         }
         // 1-2-4. 2.31.0 「○○에 전화할까요?」의 대답 — 네일 때만 겁니다
@@ -2295,9 +2308,7 @@ object MalHagi {
         if (KeunNun.kyeojim && KeunNun.modeuMal(z)) { dap("", false); return }
         // 4-9. 2.516.4 과제 11(이사장님 12-25 「비상 상황」에 아무것도 하지 않던 일, 아이폰과 같음) 비상·위급·응급·위험해·살려 줘 — 119 걸지 여쭘
         if (bisangMal(z)) {
-            bisangDaegi = now
-            Girok.namgi("bisang_mureum", mapOf("mal" to t.take(20)))
-            dap("119에 전화할까요? 네라고 하시면 바로 겁니다. 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+            bisangMutgi(t, dap)
             return
         }
         // 5. 2.6.0 긴급통화 — 가장 급한 일(아이폰과 같은 말)
@@ -4356,11 +4367,38 @@ object MalHagi {
     /** 2.31.0 부르는 말인가 — 전화·불러·걸어·연결·호출·콜 해 */
     /** 2.71.0 (261021-A59, 이사장님 승인 2026-10-21 「그래」, 아이폰 2.103.0과 같음) 「○○에 전화할까요?」를 여쭌 때만 — 말끝이 네·예·응(아니가 없을 때), 다시 거는 말, 「통화」면 네로 받음 */
     /** 2.516.4 과제 11 — 비상을 알리는 말인가(비상구·비상계단처럼 곳 이름은 뺌) */
-    fun bisangMal(z: String): Boolean {
-        if (listOf("비상구", "비상계단", "비상등", "비상문", "비상깜빡이", "비상금").any { z.contains(it) }) return false
+    fun bisangMal(z0: String): Boolean {
+        // 2.516.18 (이사장님 12-30 20시 36분) 119·구급차를 부르는 말, 「119」만 하신 말도 비상. 비상벨·응급실은 곳을 찾는 말이라 빼고 봄
+        if (geupMal(z0) || ilIlGu(z0).trimEnd('요', '야') == "119") return true
+        if (listOf("비상구", "비상계단", "비상등", "비상문", "비상깜빡이", "비상금").any { z0.contains(it) }) return false
+        val z = z0.replace("안전비상벨", "").replace("비상벨", "").replace("응급실", "")
         return listOf("비상", "위급", "응급", "위험해", "살려줘", "살려주세요", "사람살려", "다쳤어", "쓰러졌").any { z.contains(it) }
     }
     private var bisangDaegi = 0L
+    private fun bisangMutgi(t: String, dap: (String, Boolean) -> Unit) {
+        hwaginBiugi()
+        bisangDaegi = System.currentTimeMillis()
+        Girok.namgi("bisang_mureum", mapOf("mal" to t.take(20)))
+        dap("119에 전화할까요? 네라고 하시면 119 전화 화면을 바로 엽니다. 가족이나 해설사를 부르시려면 도와줘라고 말씀해 주십시오.", true)
+    }
+    private fun ilIlGu(z: String) = z.replace("일일구", "119").replace("백십구", "119")
+    /** 2.516.18 다른 물음에 걸려 있어도 받을 급한 말 — 119·구급차를 부르는 말과 살려 줘. 버스 119번처럼 번호로 쓰신 말은 뺌(아이폰과 같음) */
+    fun geupMal(z0: String): Boolean {
+        val z = ilIlGu(z0)
+        if (z.length > 24) return false
+        if (z.length <= 12 && listOf("살려줘", "살려주세요", "사람살려").any { z.contains(it) }) return true
+        if (listOf("버스", "정류", "노선", "호선", "미터", "킬로", "정거장", "아파트", "전화번호").any { z.contains(it) }) return false
+        if (z.contains("119") && listOf("불러", "부르", "전화", "걸어", "걸자", "연결", "호출", "신고", "도와").any { z.contains(it) }) return true
+        return listOf("구급차", "앰뷸런스", "앰블런스", "엠뷸런스", "응급차", "소방차").any { z.contains(it) } && listOf("불러", "부르", "전화", "호출", "보내", "와줘", "필요").any { z.contains(it) }
+    }
+    /** 「119에 전화할까요?」의 대답 — 네면 참, 아니오면 거짓, 다른 말이면 null */
+    fun bisangDap(z: String): Boolean? {
+        if (geupMal(z)) return true
+        when (hwaginDap1(z)) { HwaginDap.YE -> return true; HwaginDap.ANI -> return false; else -> {} }
+        if (listOf("아니", "취소", "그만", "하지마", "걸지마", "됐어", "괜찮").any { z.contains(it) }) return false
+        if (z.length <= 8 && !z.contains("모르") && listOf("네", "예", "응", "넵").any { z.endsWith(it) }) return true
+        return if (z in setOf("불러", "불러줘", "불러주세요", "전화해", "전화해줘", "전화해주세요", "걸어", "걸어줘", "걸어주세요", "빨리", "얼른", "빨리불러줘", "빨리걸어줘", "빨리전화해줘", "통화")) true else null
+    }
 
     fun kolHwaginNe(alts: List<String>): Boolean {
         val a = alts.firstOrNull() ?: return false

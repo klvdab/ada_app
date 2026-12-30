@@ -13,12 +13,15 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
-    static let bild = "261229-I165"
+    static let bild = "261230-I166"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.516.18", bild: "261230-I166", nal: "2026-12-30", naeyong: [
+            "119 불러 줘(이사장님 12-30 20시 36분) — 「119 불러 줘」·「119에 전화해 줘」·「구급차 불러 줘」를 비상으로 받아 119에 전화할까요라고 여쭘. 버스 번호나 일정을 여쭙는 중에도 바로 받음. 응급실·안전비상벨은 곳 찾기로"
+        ]),
         Gochim(pan: "2.516.17", bild: "261229-I165", nal: "2026-12-29", naeyong: [
             "★지하철 두 역 사이를 말로 — 신도림에서 서울역까지 지하철 몇 분, 서면에서 해운대까지 몇 정거장, 어디서 갈아타는지(서울교통공사·부산교통공사 자료)",
             "★여객선 — 국토교통부 운항 정보로 더 넓게 찾음, 교통 화면 표·시간표 찾기의 여객선도 열림",
