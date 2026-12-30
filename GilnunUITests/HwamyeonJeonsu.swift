@@ -74,7 +74,7 @@ final class HwamyeonDulJjae: XCTestCase {
     override func setUp() { continueAfterFailure = true }
     func jul(_ s: String) { print("UIJUL2 " + s.replacingOccurrences(of: "\n", with: " ")) }
     let tabs = ["길 찾기", "둘러보기", "음악·방송", "나눔", "설정"]
-    let ppae = ["보아드림", "말로 하기", "하던 일 멈추기", "지금 내 자리 듣기", "업데이트", "새로고침"]
+    let ppae = ["보아드림", "말로 하기", "하던 일 멈추기", "지금 내 자리 듣기", "업데이트", "새로고침", "위치 허락", "마이크 허락", "알림장 다시 보기"]
 
     func ireumdeul(_ app: XCUIApplication) -> [String] {
         var l: [String] = []
@@ -85,6 +85,11 @@ final class HwamyeonDulJjae: XCTestCase {
         return l
     }
     func doragagi(_ app: XCUIApplication, _ tab: String) {
+        if app.keyboards.count > 0 {
+            let k = app.buttons["적기 그만두기 — 자판 닫기"]
+            if k.exists && k.isHittable { k.tap() } else { app.swipeDown(velocity: .fast) }
+            sleep(1)
+        }
         let nb = app.navigationBars.buttons.element(boundBy: 0)
         if nb.exists && nb.isHittable { nb.tap(); sleep(1) }
         for ireum in ["닫기", "완료", "돌아가기", "취소", "그만"] {
@@ -102,11 +107,18 @@ final class HwamyeonDulJjae: XCTestCase {
             guard app.tabBars.buttons[tab].exists else { continue }
             app.tabBars.buttons[tab].tap(); sleep(2)
             let gibon = Set(ireumdeul(app))
-            let danchu = app.buttons.allElementsBoundByIndex.map { $0.label }.filter { l in !l.isEmpty && !tabs.contains(where: { l.hasPrefix($0) }) && !ppae.contains(where: { l.hasPrefix($0) }) }
+            var danchu: [String] = []
+            for _ in 0..<12 {
+                for l in app.buttons.allElementsBoundByIndex.map({ $0.label }) where !l.isEmpty && !danchu.contains(l) && !tabs.contains(where: { l.hasPrefix($0) }) && !ppae.contains(where: { l.hasPrefix($0) }) && !["Continue","shift","다음 키보드","받아쓰기","검색","적기 그만두기 — 자판 닫기","시작하기"].contains(l) { danchu.append(l) }
+                app.swipeUp(velocity: .fast)
+            }
+            for _ in 0..<14 { app.swipeDown(velocity: .fast) }
+            jul("\(tab)|단추 수|\(danchu.count)")
             for d in danchu {
                 let b = app.buttons[d]
                 guard b.exists else { jul("\(tab)|\(d)|못 찾음"); continue }
-                if !b.isHittable { for _ in 0..<6 { app.swipeUp(); if b.isHittable { break } } }
+                if app.keyboards.count > 0 { let k = app.buttons["적기 그만두기 — 자판 닫기"]; if k.exists { k.tap(); sleep(1) } }
+                if !b.isHittable { for _ in 0..<14 { app.swipeUp(velocity: .slow); if b.isHittable { break } } }
                 guard b.isHittable else { jul("\(tab)|\(d)|누를 수 없음"); continue }
                 b.tap(); sleep(3)
                 if app.alerts.count > 0 { let a = app.alerts.element(boundBy: 0); jul("\(tab)|\(d)|알림창|\(a.label)"); a.buttons.element(boundBy: 0).tap(); sleep(1) }
