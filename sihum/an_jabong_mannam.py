@@ -66,7 +66,7 @@ if not any(x[0].startswith('나눔') and x[1] for x in nodes()): jul('첫 화면
 
 def kyeojim(i):
     x=adb('shell','dumpsys','sensorservice'); y=x[x.find('active connections'):] if 'active connections' in x else ''
-    a=adb('shell','dumpsys','audio'); jul(f'켜짐|{i}|센서 쓰는 줄 {sum(P in l for l in y.splitlines())}|마이크 '+' '.join(l.strip()[:120] for l in a[a.find('RecordActivityMonitor'):].splitlines()[:12] if 'jabong' in l or 'session' in l)[:300])
+    a=adb('shell','dumpsys','audio'); jul(f'켜짐|{i}|센서 쓰는 줄 {sum('kr.or.ada' in l for l in y.splitlines())}|마이크 '+' '.join(l.strip()[:120] for l in a[a.find('RecordActivityMonitor'):].splitlines()[:12] if 'jabong' in l or 'session' in l)[:300])
 def gam(n=700): L=[x[0] for x in nodes() if x[0]]; return ' / '.join(L[:-4])[:n]
 geot('N;',5)
 if meomchum('만남점 열기') or 'jabong' not in adb('shell','dumpsys','window','displays').split('mCurrentFocus')[-1][:200]:
