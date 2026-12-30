@@ -178,7 +178,15 @@ final class HwamyeonNetJjae: XCTestCase {
     func kyeogi(_ tab: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]; app.launchEnvironment["TZ"] = "Asia/Seoul"
-        app.launch(); sleep(10)
+        app.launch(); sleep(6)
+        // 위치·마이크 허락 창(스프링보드)을 차례로 허용 — 앞 돌림은 이것을 닫지 않아 위치를 못 받았을 수 있음
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<8 {
+            var n = false
+            for i in ["앱을 사용하는 동안 허용", "허용", "확인", "Allow While Using App", "Allow", "OK"] { let b = sb.buttons[i]; if b.exists { jul("허락 창|\(sb.alerts.firstMatch.label)|\(i)"); b.tap(); n = true; sleep(2); break } }
+            if !n { sleep(1); if !sb.alerts.firstMatch.exists { break } }
+        }
+        sleep(4)
         for _ in 0..<3 { let b = app.buttons["시작하기"]; if b.exists { b.tap(); sleep(3) } else { break } }
         app.tabBars.buttons[tab].tap(); sleep(2)
         return app
@@ -206,10 +214,14 @@ final class HwamyeonNetJjae: XCTestCase {
     func testPyeolchigi() {
         for (tab, d) in [("설정", "폰 펼치기"), ("설정", "더 보기"), ("길 찾기", "그 밖에")] {
             let app = kyeogi(tab)
-            guard let b = chatgi(app, d) else { jul("펼침|\(d)|못 찾음"); continue }
+            let q = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", d))
+            let tabY = app.tabBars.firstMatch.frame.minY
+            var b: XCUIElement? = nil
+            for _ in 0..<20 { let e = q.firstMatch; if e.exists && e.isHittable && e.frame.maxY < tabY - 10 { b = e; break }; app.swipeUp(velocity: .slow); usleep(600_000) }
+            guard let b else { jul("펼침|\(d)|못 찾음"); app.terminate(); continue }
             let y = b.frame.minY; b.tap(); sleep(3)
-            let n = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", String(d.prefix(3)))).firstMatch
-            jul("펼침|\(d)|누르기 전 높이 \(y)|누른 뒤 높이 \(n.exists ? n.frame.minY : -1)"); app.terminate()
+            let n = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", String(d.prefix(1)))).allElementsBoundByIndex.prefix(6).map { "\($0.label) \(Int($0.frame.minY))" }
+            jul("펼침|\(d)|누르기 전 높이 \(Int(y))|누른 뒤 \(n.joined(separator: " / "))"); app.terminate()
         }
     }
 }
