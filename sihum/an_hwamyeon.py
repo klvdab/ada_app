@@ -43,7 +43,7 @@ tabs=['길 찾기','둘러보기','음악·방송','나눔','설정']
 # 2단계 — 단추마다 눌러 둘째 화면 이름(UIJUL2), 뒤로 가기로 돌아옴
 def jul2(s): print('UIJUL2 '+s.replace('\n',' '),flush=True)
 ppae=('보아드림','말로 하기','하던 일 멈추기','지금 내 자리 듣기','업데이트','새로고침','위치 허락','마이크 허락')
-tabs_2=['설정']
+tabs_2=['길 찾기','둘러보기','음악·방송','나눔','설정']
 def ireumdeul():
     r=dump(); return [] if r is None else [(t or d) for t,d,cl,ck,b in nodes(r) if (t or d)]
 def tab_yeolgi(tab):
@@ -54,8 +54,15 @@ def tab_yeolgi(tab):
 for tab in tabs_2:
     if not tab_yeolgi(tab): continue
     gibon=set(ireumdeul())
-    r=dump()
-    danchu=[t or d for t,d,cl,ck,b in (nodes(r) if r is not None else []) if ck and (t or d) and not any((t or d).startswith(x) for x in tabs) and not any((t or d).startswith(x) for x in ppae)]
+    danchu=[]
+    for _ in range(10):
+        r=dump()
+        for t,d,cl,ck,b in (nodes(r) if r is not None else []):
+            l=t or d
+            if ck and l and l not in danchu and not any(l.startswith(x) for x in tabs) and not any(l.startswith(x) for x in ppae): danchu.append(l)
+        mil_wi()
+    for _ in range(10): mil_arae()
+    jul2(f'{tab}|단추 수|{len(danchu)}')
     for dn in danchu:
         found=None
         for _ in range(8):
