@@ -29,7 +29,7 @@ object SihumGeotgi {
             'G' -> { val n = v.toInt(); for (j in 1..n) h.postDelayed({ neo(1, 0.0) }, j * 500L); h.postDelayed({ da() }, n * 500L + 100) }
             'D' -> { for (j in 1..6) h.postDelayed({ neo(j % 2, v.toDouble() / 6) }, j * 330L); h.postDelayed({ da() }, 2100) }
             'M' -> { Geurigi.malgeotgiBadeum(listOf(v), null); h.postDelayed({ da() }, 1500) }
-            'N' -> { act?.yeolgi(MannamGilHwamyeon(org.json.JSONObject().put("id", "SIHUM").put("gilA", "시험 가").put("gilB", "시험 나").put("si", 3).put("sijakMal", "첫 표시").put("kkeutMal", "다음 표시").put("geori", 13.0).put("lat", 37.55).put("lon", 127.01))); h.postDelayed({ da() }, 1500) }
+            'N' -> { act?.yeolgi(MannamGilHwamyeon(org.json.JSONObject().put("id", "SIHUM").put("gilA", "시험 가").put("gilB", "시험 나").put("si", 3).put("sijakMal", "첫 표시").put("kkeutMal", "다음 표시").put("geori", 13.0).put("geori2", 9.0).put("lat", 37.55).put("lon", 127.01))); h.postDelayed({ da() }, 1500) }
             'S' -> h.postDelayed({ da() }, v.toLong() * 1000)
         }
     }

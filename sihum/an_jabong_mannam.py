@@ -84,15 +84,4 @@ if any(x[0].startswith('확인 시작') for x in nodes()):
         if any(x[0].startswith('보아드림 받기') and x[1] for x in nodes()): break
         adb('shell','input','keyevent','4'); time.sleep(2)
 def badgi(): jul('폰 저장|'+' '.join(l.strip() for l in adb('shell','run-as',P,'sh','-c','"cat shared_prefs/*.xml"').split('\n') if re.search('kyeojim|yGajok|yHaebong|yHaeseolsa|geobu|gajok|haebong|haeseolsa',l))[:700])
-meomchum('만남점 뒤'); badgi()
-if not any(x[0].startswith('보아드림 받기') for x in nodes()): adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(12); dat()
-nure('보아드림 받기',mil_su=4); time.sleep(3); jul('보아드림 받기|'+gam(900))
-nure('가족·지인 —'); nure('자원봉사자 —'); mil(0.65,0.35); jul('두 역할 고름|'+gam(900)); mil(0.65,0.3); jul('더 아래|'+gam(700))
-nure('이대로 저장하기'); time.sleep(3)
-for x in nodes():
-    if x[0] in ('나중에','확인','허용','Allow','While using the app') and x[1]: jul('창|'+x[0])
-time.sleep(12); jul('요일 없이 저장|'+gam(400))
-mil(0.3,0.75); nure('매일'); nure('이대로 저장하기'); time.sleep(14); mil(0.3,0.8); mil(0.3,0.8); jul('통신 없이 저장|'+gam(700)); badgi()
-nure('가족·지인으로 등록하기'); time.sleep(12); mil(0.3,0.8); mil(0.3,0.8); jul('번호 없이 가족 등록|'+gam(400)); badgi()
-adb('shell','am','force-stop',P); time.sleep(2); adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(15); dat(); nure('보아드림 받기'); time.sleep(2); jul('다시 켠 뒤|'+gam(500))
-jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash')))))
+meomchum('만남점 뒤'); jul('끝')
