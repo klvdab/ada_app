@@ -55,6 +55,9 @@ final class HwamyeonJeonsu: XCTestCase {
         sleep(12)
         dakgi(app)
         jul("첫화면|0|시작|탭 \(app.tabBars.buttons.count)개")
+        // 알림장 같은 첫 안내를 「시작하기」로 닫음
+        for _ in 0..<3 { let b = app.buttons["시작하기"]; if b.exists { b.tap(); sleep(3) } else { break } }
+        dakgi(app)
         for tab in ["길 찾기", "둘러보기", "음악·방송", "나눔", "설정"] {
             let t = app.tabBars.buttons[tab]
             if !t.exists { jul("\(tab)|없음|탭을 못 찾음"); continue }

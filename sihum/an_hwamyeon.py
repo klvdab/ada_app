@@ -23,6 +23,17 @@ for _ in range(4):
             x,y=mid(b); adb('shell','input','tap',str(x),str(y)); hit=True; time.sleep(2); break
     if not hit: break
     r=dump()
+r=dump()
+if r is not None:
+    for t,d,cl,ck,b in nodes(r): jul(f'첫화면|0|{"단추" if ck else "글"}:{cl}|{t}|{d}|{b}')
+for nm in ('시작하기','확인','닫기'):
+    r=dump()
+    for t,d,cl,ck,b in (nodes(r) if r is not None else []):
+        if t==nm or d==nm: x,y=mid(b); adb('shell','input','tap',str(x),str(y)); time.sleep(3); break
+r=dump()
+if r is not None:
+    for t,d,cl,ck,b in nodes(r):
+        if t or d: jul(f'닫은뒤|0|{"단추" if ck else "글"}:{cl}|{t}|{d}|{b}')
 tabs=['길 찾기','둘러보기','음악·방송','나눔','설정']
 for tab in tabs:
     r=dump(); pos=None
