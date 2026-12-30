@@ -459,6 +459,9 @@ object Wichi : SensorEventListener, LocationListener {
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
+    /** 시험 전용 가지(sihum-jeonsu)만 — 흉내 폰 걸음·나침반. 나가는 판에는 넣지 않음 */
+    fun sihumNeoki(g: Int, n: Double) { georeumSu += g; nachimban = n }
+
     /** 1초마다 — 위성이 끊기거나 흐리면 걸음으로 자리를 이어 셈 */
     private fun iegoSem() {
         val j = jigeum ?: return

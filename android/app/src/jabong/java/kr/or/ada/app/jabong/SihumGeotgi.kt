@@ -17,7 +17,7 @@ object SihumGeotgi {
         val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { hagi((i?.getStringExtra("m") ?: "").split(";"), 0) } }
         if (android.os.Build.VERSION.SDK_INT >= 33) a.applicationContext.registerReceiver(r, IntentFilter("SIHUM_GEOTGI"), Context.RECEIVER_EXPORTED) else a.applicationContext.registerReceiver(r, IntentFilter("SIHUM_GEOTGI"))
     }
-    private fun neo(g: Int, d: Double) { Wichi.georeumSu += g; nachim = (nachim + d + 360) % 360; try { Wichi.nachimban = nachim } catch (_: Throwable) {}; MomSensor.sihumNeoki(g, d) }
+    private fun neo(g: Int, d: Double) { nachim = (nachim + d + 360) % 360; Wichi.sihumNeoki(g, nachim); MomSensor.sihumNeoki(g, d) }
     private fun hagi(l: List<String>, k: Int) {
         if (k >= l.size) { Log.i("SIHUMG", "끝 ${Geurigi.sangtaeMal()}"); return }
         val m = l[k]; if (m.isEmpty()) { hagi(l, k + 1); return }
