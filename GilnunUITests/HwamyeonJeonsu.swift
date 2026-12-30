@@ -50,7 +50,7 @@ final class HwamyeonJeonsu: XCTestCase {
 
     func testTabMada() {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]; app.launchEnvironment["TZ"] = "Asia/Seoul"
         app.launch()
         sleep(12)
         dakgi(app)
@@ -100,7 +100,7 @@ final class HwamyeonDulJjae: XCTestCase {
     }
     func testDanchuMada() {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]; app.launchEnvironment["TZ"] = "Asia/Seoul"
         app.launch(); sleep(12)
         for _ in 0..<3 { let b = app.buttons["시작하기"]; if b.exists { b.tap(); sleep(3) } else { break } }
         for tab in tabs {

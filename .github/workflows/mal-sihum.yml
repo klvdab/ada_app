@@ -47,7 +47,7 @@ jobs:
           xcrun simctl location "$U" set 37.5534,127.0107
           export SIMCTL_CHILD_SIHUM_MAL="$(cat sihum/mal.txt)"
           N=$(tr '|' '\n' < sihum/mal.txt | wc -l); S=$((N * 22 + 90))
-          (xcrun simctl launch --console-pty "$U" "$BID" -AppleLanguages "(ko)" -AppleLocale ko_KR > out.log 2>&1 &) ; 
+          (SIMCTL_CHILD_TZ=Asia/Seoul xcrun simctl launch --console-pty "$U" "$BID" -AppleLanguages "(ko)" -AppleLocale ko_KR > out.log 2>&1 &) ; 
           if [ -f sihum/umjigim.txt ]; then (while read -r w sp pts; do [ -z "$w" ] && continue; sleep "$w"; echo "UMJIGIM $sp $pts"; xcrun simctl location "$U" start --speed="$sp" $pts || echo "UMJIGIM 실패"; done < sihum/umjigim.txt) & fi   # 시험 전용: 자리 옮기기
           for i in $(seq 1 $((S / 5))); do sleep 5; grep -q "SIHUM 끝" out.log && break; done
           sleep 6; xcrun simctl io "$U" screenshot sajin.png || true
