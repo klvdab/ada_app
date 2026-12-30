@@ -647,7 +647,7 @@ class ByodActivity : Activity() {
             h.post {
                 bangDanchu.isEnabled = true
                 if (doumalYeollim) return@post
-                if (flintDap) { sijakhagi(); return@post }
+                if (flintDap) { wifiSilpae = 0; sijakhagi(); return@post }
                 // 1.16.0 (261105-B26, 이사장님 승인) 어디서 막혔는지 말하고 기록, 와이파이에 붙어 있지 않으면 저절로 붙어 봄
                 val wae = Flint.wae(this)
                 try { Girok.namgi("flint_mot_chatgi", mapOf("wae" to wae.first, "mal" to wae.second, "juso" to ByodService.jusoChatgi())); Girok.jeojang() } catch (_: Exception) { }
@@ -666,7 +666,14 @@ class ByodActivity : Activity() {
                     }.start()
                     return@post
                 }
-                val munje = wae.second
+                var munje = wae.second
+                // 1.23.0 (261230 새방클, 이사장님 승인 「1」 할일장 42번) 방금 붙어 보았는데도 안 붙었으면 까닭을 가려 말하고, 세 번째부터 곁의 분께 플 확인을 청하도록
+                if ((wae.first == "wifi_eopseum" || wae.first == "dareun_wifi") && wifiHaebon > 0L && now - wifiHaebon < 40_000) {
+                    wifiSilpae++
+                    try { Girok.namgi("wifi_butgi_an_doem", mapOf("wae" to wae.first, "beonjjae" to wifiSilpae.toString())); Girok.jeojang() } catch (_: Exception) { }
+                    munje = "방송 와이파이 " + Flint.SSID + " 에 붙지 못했습니다. 폰이 묻는 연결을 누르셨는데도 안 되면 플이 꺼져 있거나 멀리 있는 것입니다. 플이 켜져 있는지, 플 가까이 계신지 확인한 뒤 와이파이 다시 붙기를 눌러 주십시오."
+                    if (wifiSilpae >= 3) munje += " 여러 번 붙지 못했습니다. 플의 전원 불이 켜져 있는지 곁에 있는 분께 확인을 부탁해 주십시오."
+                }
                 malhagi(munje)
                 val dlg = android.app.AlertDialog.Builder(this).setTitle("공유기 확인").setMessage(munje)
                     // 1.18.2 (261203-B37, 새방클, 이사장님 지시 261203 「설정화면으로 가고 오고 하는 일 없게」) 와이파이는 앱이 붙음
@@ -679,6 +686,7 @@ class ByodActivity : Activity() {
         }.start()
     }
     private var wifiHaebon = 0L   // 1.16.0 저절로 붙어 본 때 — 1분에 한 번만
+    private var wifiSilpae = 0   // 1.23.0 (261230 새방클) 와이파이 붙기 연달아 안 된 수
 
     // 1.16.0 듣기 화면 저절로 뜨기, 음향 콘솔 입력 — 방송 전에도 공유기에 붙어 있으면 바꿈
     private fun tteugiMal(j: org.json.JSONObject?) = when (j?.optString("ttuigi")) {

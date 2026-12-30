@@ -224,6 +224,7 @@ struct CheotView: View {
     @State private var hsIreum = ""
     @State private var hsBimil = ""
     @State private var wifiHaebon = Date.distantPast   // 1.16.0
+    @State private var wifiSilpae = 0   // 1.25.0 (261230 새방클) 와이파이 붙기 연달아 안 된 수
     @AppStorage("haengsa_jemok") private var haengsaJemok = ""   // 1.3.0
     @AppStorage("haeseolsa") private var haeseolsa = ""
     @AppStorage("haeseolsa_phone") private var haeseolsaPhone = ""   // 1.5.0 인터넷 방송에 씀(협회 명단 번호)
@@ -545,9 +546,15 @@ struct CheotView: View {
                         wifiHaebon = Date()
                         let t = "와이파이 \(Flint.SSID) 에 붙어 봅니다. 아이폰이 연결할지 물으면 연결을 누르십시오."
                         allyeo(t); malhagi(t)
-                        Flint.wifiButgi { ok in
-                            if ok { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { gongyugiSalpigo() } }
-                            else { gongyugiGeul = mal; gongyugiBoim = true; malhagi(mal) }
+                        Flint.wifiButgiWae { w in   // 1.25.0 (261230 새방클, 할일장 42번) 안 붙으면 까닭을 가려 말함
+                            if w.isEmpty { wifiSilpae = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { gongyugiSalpigo() }; return }
+                            wifiSilpae += 1
+                            ByodGirok.shared.namgi("wifi_butgi_an_doem", ["wae": w, "beonjjae": String(wifiSilpae)])
+                            var m = mal
+                            if w == "geojeol" { m = "아이폰이 묻는 연결을 누르지 않아 방송 와이파이에 붙지 못했습니다. 와이파이 다시 붙기를 누르고, 아이폰이 물으면 연결을 눌러 주십시오." }
+                            else if w == "an_boim" { m = "방송 와이파이 \(Flint.SSID) 이 보이지 않습니다. 플이 켜져 있는지, 플 가까이 계신지 확인한 뒤 와이파이 다시 붙기를 눌러 주십시오." }
+                            if wifiSilpae >= 3 { m += " 여러 번 붙지 못했습니다. 플의 전원 불이 켜져 있는지 곁에 있는 분께 확인을 부탁해 주십시오." }
+                            gongyugiGeul = m; gongyugiBoim = true; malhagi(m)
                         }
                         return
                     }

@@ -44,6 +44,27 @@ enum Flint {
         }
     }
 
+    /// 1.25.0 (261230 새방클, 이사장님 승인 「1」 할일장 42번) 붙기가 안 될 때 까닭을 가림 — wifiButgi 는 그대로 두고 새로 더함
+    /// 돌려주는 까닭: "" 붙음, "geojeol" 사람이 연결을 누르지 않음, "an_boim" 방송 와이파이가 보이지 않음(플이 꺼졌거나 멂), "gita" 그 밖
+    static func wifiButgiWae(_ kkeut: @escaping (String) -> Void) {
+        let c = NEHotspotConfiguration(ssid: SSID)
+        c.joinOnce = false
+        NEHotspotConfigurationManager.shared.apply(c) { e in
+            var wae = ""
+            if let n = e as NSError? {
+                if n.domain == NEHotspotConfigurationErrorDomain {
+                    switch n.code {
+                    case NEHotspotConfigurationError.alreadyAssociated.rawValue: wae = ""
+                    case NEHotspotConfigurationError.userDenied.rawValue: wae = "geojeol"
+                    case NEHotspotConfigurationError.unableToJoin.rawValue, NEHotspotConfigurationError.pending.rawValue: wae = "an_boim"
+                    default: wae = "gita"
+                    }
+                } else { wae = "gita" }
+            }
+            DispatchQueue.main.async { kkeut(wae) }
+        }
+    }
+
     /// 1.16.0 방송 전에도 설정을 바꿀 수 있게 공유기에 피디 번호를 물음(공유기 1.9.0부터)
     static func pdMutgi(_ kkeut: @escaping (Bool) -> Void) {
         if !pdBeonho.isEmpty { kkeut(true); return }
