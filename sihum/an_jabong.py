@@ -46,8 +46,16 @@ nure('이 글 신고하기'); boim('신고 묻는 창'); nure('그만두기',mil
 nure('신고하기·보지 않기 접기'); boim('접은 뒤')
 # 둘째 글 — 커서가 첫 글이 아니라 누른 글에 있는지
 b2=nure('신고하기·보지 않기 펼치기',1); L=nodes(); jul('둘째 글|커서 '+str([(x[0],x[2]) for x in L if x[3]])+'|접기 단추 '+str([x[2] for x in L if x[0].startswith('신고하기·보지 않기 접기')])); boim('둘째 글 펼침')
-byeol=[x[0] for x in nodes() if x[0].endswith('님 글 보지 않기')]
-if byeol: nure(byeol[0]); time.sleep(5); boim('보지 않기 뒤'); jul('같은 별명 남음 '+str(sum(byeol[0].replace(' 님 글 보지 않기','')+' ·' in x[0] for x in nodes())))
+byeol=[]
+for _ in range(6):
+    byeol=[x[0] for x in nodes() if x[0].endswith('님 글 보지 않기')]
+    if byeol: break
+    mil(0.65,0.45)
+jul('보지 않기 단추 '+str(byeol))
+if byeol:
+    nure(byeol[0]); time.sleep(6); mil(0.3,0.8); mil(0.3,0.8); boim('보지 않기 뒤')
+    jul('같은 별명 남음 '+str(sum(x[0].startswith(byeol[0].replace(' 님 글 보지 않기','')+' ·') for x in nodes())))
+    jul('폰 저장 '+re.sub(r'\s+',' ',adb('shell','run-as',P,'sh','-c','"grep -A3 -h nanumBojiAneum shared_prefs/*.xml"'))[:300])
 adb('shell','input','keyevent','4'); time.sleep(2)
 nure('알림·설정'); nure('더 보기 펼치기'); boim('더 보기')
 nure('회원 탈퇴'); boim('탈퇴 묻는 창'); nure('그만두기',mil_su=1) or nure('그만두기'.upper(),mil_su=1); boim('탈퇴 그만둔 뒤')
