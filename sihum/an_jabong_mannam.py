@@ -31,10 +31,17 @@ def dat():
         for x in nodes():
             if x[0]==t and x[1]: adb('shell','input','tap',str((x[2][0]+x[2][2])//2),str((x[2][1]+x[2][3])//2)); time.sleep(2); break
 import json
+MEOM=[0]
 def geot(m,cho):
-    adb('logcat','-c'); subprocess.run(['adb','shell',"am broadcast -a SIHUM_GEOTGI -p "+P+" --es m '"+m+"'"],capture_output=True); time.sleep(cho)
+    adb('logcat','-b','main','-c'); subprocess.run(['adb','shell',"am broadcast -a SIHUM_GEOTGI -p "+P+" --es m '"+m+"'"],capture_output=True); time.sleep(cho)
     for l in adb('logcat','-d','-s','SIHUMG:I').splitlines():
         if 'SIHUMG' in l: jul('걸음|'+l.split('SIHUMG')[-1][:260])
+def meomchum(i):
+    c=adb('logcat','-d','-b','crash','-v','raw')
+    n=c.count('FATAL EXCEPTION')
+    if n>MEOM[0]:
+        MEOM[0]=n; jul('앱이 멈춤|'+i+'|'+' ~ '.join(c.splitlines()[-40:])[:1800])
+    return n
 def pail(n):
     x=adb('shell','run-as',P,'cat','files/'+n)
     try: return json.loads(x)
@@ -58,22 +65,28 @@ boim('첫 화면')
 if not any(x[0].startswith('나눔') and x[1] for x in nodes()): jul('첫 화면에서 막힘'); raise SystemExit
 
 def gam(n=700): L=[x[0] for x in nodes() if x[0]]; return ' / '.join(L[:-4])[:n]
-geot('N;',4); jul('만남점 첫 화면|'+gam())
-nure('확인 시작'); time.sleep(3); jul('시작|'+gam())
-geot('G2',4); nure('여기서 갈라짐'); jul('두 걸음에서 누름(막아야 함)|'+gam(260))
-geot('G16;D45;D45',16); nure('여기서 갈라짐'); jul('갈라짐|'+gam(260))
-nure('갈라짐 자리 다시 남기기'); jul('다시 남기기|'+gam(200)); geot('G2',4); nure('여기서 갈라짐'); jul('다시 갈라짐|'+gam(200))
-geot('G2',4); nure('표시에 닿았습니다'); jul('두 걸음에서 닿음(막아야 함)|'+gam(200))
-geot('G14',10); nure('표시에 닿았습니다'); jul('닿음|'+gam(300))
-nure('찻길을 건너지 않았습니다'); time.sleep(12); jul('통신 없이 보내기|'+gam(300))
-nure('그만두기'); jul('그만둠|'+gam(200)); 
-nure('확인 시작'); time.sleep(2); adb('shell','input','keyevent','4'); time.sleep(3); jul('확인 중 뒤로 가기|'+gam(300))
-geot('G3',4); adb('shell','input','keyevent','4'); time.sleep(2)
-for _ in range(3): 
-    if any(x[0].startswith('보아드림 받기') and x[1] for x in nodes()): break
-    adb('shell','input','keyevent','4'); time.sleep(2)
+geot('N;',5)
+if meomchum('만남점 열기') or 'jabong' not in adb('shell','dumpsys','window','displays').split('mCurrentFocus')[-1][:200]:
+    jul('앱 밖으로 나감 '+adb('logcat','-d','-t','400').replace('\n',' ~ ')[-1500:]); adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(15); dat()
+jul('만남점 첫 화면|'+gam())
+if any(x[0].startswith('확인 시작') for x in nodes()):
+    nure('확인 시작'); time.sleep(3); jul('시작|'+gam())
+    geot('G2',4); nure('여기서 갈라짐'); jul('두 걸음에서 누름(막아야 함)|'+gam(260))
+    geot('G16;D45;D45',16); nure('여기서 갈라짐'); jul('갈라짐|'+gam(260))
+    nure('갈라짐 자리 다시 남기기'); jul('다시 남기기|'+gam(200)); geot('G2',4); nure('여기서 갈라짐'); jul('다시 갈라짐|'+gam(200))
+    geot('G2',4); nure('표시에 닿았습니다'); jul('두 걸음에서 닿음(막아야 함)|'+gam(200))
+    geot('G14',10); nure('표시에 닿았습니다'); jul('닿음|'+gam(300))
+    nure('찻길을 건너지 않았습니다'); time.sleep(12); jul('통신 없이 보내기|'+gam(300))
+    nure('그만두기'); jul('그만둠|'+gam(200)); 
+    nure('확인 시작'); time.sleep(2); adb('shell','input','keyevent','4'); time.sleep(3); jul('확인 중 뒤로 가기|'+gam(300))
+    geot('G3',4); adb('shell','input','keyevent','4'); time.sleep(2)
+    for _ in range(3): 
+        if any(x[0].startswith('보아드림 받기') and x[1] for x in nodes()): break
+        adb('shell','input','keyevent','4'); time.sleep(2)
 def badgi(): jul('폰 저장|'+' '.join(l.strip() for l in adb('shell','run-as',P,'sh','-c','"cat shared_prefs/*.xml"').split('\n') if re.search('kyeojim|yGajok|yHaebong|yHaeseolsa|geobu|gajok|haebong|haeseolsa',l))[:700])
-badgi(); nure('보아드림 받기'); time.sleep(3); jul('보아드림 받기|'+gam(900))
+meomchum('만남점 뒤'); badgi()
+if not any(x[0].startswith('보아드림 받기') for x in nodes()): adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(12); dat()
+nure('보아드림 받기',mil_su=4); time.sleep(3); jul('보아드림 받기|'+gam(900))
 nure('가족·지인 —'); nure('자원봉사자 —'); mil(0.65,0.35); jul('두 역할 고름|'+gam(900)); mil(0.65,0.3); jul('더 아래|'+gam(700))
 nure('이대로 저장하기'); time.sleep(3)
 for x in nodes():
