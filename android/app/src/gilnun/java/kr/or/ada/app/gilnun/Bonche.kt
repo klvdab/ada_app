@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261229-A159"
+    const val bild = "261230-A160"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,11 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.18", "261230-A160", "2026-12-30", listOf(
+            "걸음 나눔 신고하기·보지 않기(이사장님 12-30 15시 33분, 아이폰과 같게) — 글을 여신 화면의 펼치기 안에서 불쾌한 글을 신고하면 바로 가려지고 협회가 살핌. 그 분 글 보지 않기를 누르면 이 폰에서 그 별명의 글과 댓글을 감춤",
+            "나눔 마당의 드립니다·찾습니다에도 불쾌한 글 신고하기 — 이름을 길게 누르거나 톡백 동작 메뉴에서",
+            "도움말 「걸음 나눔과 게시판, 함께하기」와 「나눔 마당 — 쓰지 않는 물건 주고받기」 고침"
+        )),
         Gochim("2.516.17", "261229-A159", "2026-12-29", listOf(
             "★지하철 두 역 사이를 말로 — 신도림에서 서울역까지 지하철 몇 분, 서면에서 해운대까지 몇 정거장, 어디서 갈아타는지(서울교통공사·부산교통공사 자료)",
             "★여객선 — 국토교통부 운항 정보로 더 넓게 찾음, 교통 화면 표·시간표 찾기의 여객선도 열림",
