@@ -1625,10 +1625,12 @@ class GeoreumNanumHwamyeon : JbHwamyeon("걸음 나눔") {
     private var pyeol = false
     private var sseulGeul = ""
     private val baksu = HashMap<String, Int>()   // 2.8.0 글마다 응원 박수 수
+    private var singoPyeol = ""   // 2.516.18 신고하기·보지 않기를 펼친 글
 
     override fun chaeugi(t: JabongActivity) {
         t.pyeolchigi("한마디 적기", pyeol) { pyeol = !pyeol }
         if (pyeol) {
+            t.geul("욕설, 비방, 불쾌한 글은 올릴 수 없으며, 신고되면 바로 가려집니다.")   // 2.516.18 아이폰 2.28.0과 같게
             t.ipryeok("봉사 이야기나 응원 한마디", sseulGeul, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE) { sseulGeul = it }
             t.danchu("올리기") {
                 val g = sseulGeul.trim()
@@ -1650,7 +1652,7 @@ class GeoreumNanumHwamyeon : JbHwamyeon("걸음 나눔") {
             else { t.geul("이야기를 불러오고 있습니다.", true); if (!bureuneun) bulreogi(t) }
             return
         }
-        if (l.isEmpty()) { t.geul("아직 이야기가 없습니다. 첫 한마디를 남겨 주십시오.", true); return }
+        if (l.isEmpty()) t.geul(if (modu == 0) "아직 이야기가 없습니다. 첫 한마디를 남겨 주십시오." else "이 쪽에는 보여 드릴 이야기가 없습니다.", true)   // 2.516.18 가린 글만 있는 쪽에서도 더 보기가 나오게
         for (g in l) {
             var m = "${g.meori}. ${g.geul}"
             if (g.dat.isNotEmpty()) m += " 댓글 ${g.dat.size}개: " + g.dat.joinToString(" ") { "${it.byeol}, ${it.geul}." }
@@ -1664,10 +1666,40 @@ class GeoreumNanumHwamyeon : JbHwamyeon("걸음 나눔") {
                     t.dasiGeurigi()
                 }
             }
+            singoKan(t, g)
         }
         if ((bu + 1) * 5 < modu) t.danchu("더 보기") { bu += 1; mok = null; bulreogi(t) }
         if (bu > 0) t.danchu("이전 보기") { bu -= 1; mok = null; bulreogi(t) }
     }
+
+    /** 2.516.18 (261230, 이사장님 12-30 14시 41분 「기능 복구 시작하자」) 신고하기·보지 않기 — 아이폰 2.28.0과 같은 자리·같은 말.
+     *  글마다 이름이 같은 단추라, 펼치고 접은 뒤 커서를 누르신 그 글의 단추에 둠 */
+    private fun singoKan(t: JabongActivity, g: NnNanumGeul) {
+        val yeol = singoPyeol == g.id
+        val b = t.danchu(if (yeol) "신고하기·보지 않기 접기" else "신고하기·보지 않기 펼치기") {
+            singoPyeol = if (yeol) "" else g.id
+            singoKeoseo = g.id
+            t.dasiGeurigi()
+        }
+        if (singoKeoseo == g.id) { singoKeoseo = ""; t.chojeom(b) }
+        if (!yeol) return
+        t.danchu("이 글 신고하기 — 바로 가려지고 협회가 살핍니다") {
+            t.hwagin("이 글을 신고할까요? 바로 가려지고 협회가 살펴봅니다.", "신고하기") {
+                NnGeoreumNanum.singo(t, g.id) { ok, m ->
+                    t.runOnUiThread {
+                        Sori.mal(m.ifEmpty { if (ok) "신고를 받았습니다." else "신고하지 못했습니다." })
+                        if (ok) { singoPyeol = ""; mok = null; bulreogi(t); t.dasiGeurigi() }
+                    }
+                }
+            }
+        }
+        t.danchu("${g.byeol} 님 글 보지 않기") {
+            NnGeoreumNanum.bojiAnkiDeohagi(t, g.byeol)
+            Sori.mal("이제 이 폰에서는 ${g.byeol} 님의 글과 댓글을 보여 드리지 않습니다.")
+            singoPyeol = ""; mok = null; bulreogi(t); t.dasiGeurigi()
+        }
+    }
+    private var singoKeoseo = ""
 
     private fun bulreogi(t: JabongActivity) {
         bureuneun = true
@@ -1675,7 +1707,7 @@ class GeoreumNanumHwamyeon : JbHwamyeon("걸음 나눔") {
             t.runOnUiThread {
                 bureuneun = false
                 if (r == null) { mot = true; Sori.mal("불러오지 못했습니다.") } else {
-                    mok = r.first; modu = r.second
+                    mok = NnGeoreumNanum.georeugi(t, r.first); modu = r.second   // 2.516.18 신고한 글·보지 않기로 한 분의 글은 뺌
                     Hamkke.baksuSu(r.first.map { "nn:" + it.id }) { m -> baksu.putAll(m); t.dasiGeurigi() }   // 2.8.0
                 }
                 t.dasiGeurigi()
@@ -1727,6 +1759,8 @@ class NaeGirokTab : JbHwamyeon("내 기록") {
 
 class AllimTab : JbHwamyeon("알림·설정") {
     private var deo = false
+    private var taltoeJam = ""   // 2.516.18 회원 탈퇴에 쓸 네 자리 숫자(폰에 없을 때만)
+    private var taltoeJung = false
     override fun chaeugi(t: JabongActivity) {
         JbBowan.kan(t)   // 2.13.0 보완 부탁 — 있을 때만 맨 위에
         t.danchu("말소리 — 지금 " + (if (Seoljeong.malKyeojim) "켜짐, 누르면 꺼짐" else "꺼짐, 누르면 켜짐")) {
@@ -1755,6 +1789,22 @@ class AllimTab : JbHwamyeon("알림·설정") {
             t.danchu("판 기록 — 자봉 앱 ${JabongPan.pan}") { t.yeolgi(PanHwamyeon()) }
             t.danchu("이 폰에서 등록 지우기 — 나스 기록은 그대로") {
                 t.hwagin("이 폰에서 등록을 지울까요? 자봉 번호와 네 자리 숫자로 언제든 다시 이어 쓰실 수 있습니다.", "지우기") { JabongNae.ijeugi() }
+            }
+            // 2.516.18 (261230, 이사장님 12-30 14시 41분, 아이폰 2.28.0과 같은 자리·같은 말) 회원 탈퇴 — 협회 등록에서 이름·연락처까지 지움
+            if (JabongNae.deungrokham) {
+                t.danchu("회원 탈퇴 — 협회 등록에서 내 이름과 연락처 지우기") {
+                    if (taltoeJung) return@danchu
+                    t.hwagin("회원 탈퇴를 할까요? 협회 등록에서 이름, 연락처, 1365 아이디, 네 자리 숫자가 지워지고 이 폰의 등록도 지워집니다. 그려 주신 길은 시각장애인을 위해 이름 없이 그대로 남습니다. 되돌릴 수 없으며, 다시 쓰시려면 새로 등록하셔야 합니다.", "탈퇴하기") {
+                        taltoeJung = true
+                        JabongNae.taltoe(taltoeJam) { er ->
+                            t.runOnUiThread {
+                                taltoeJung = false; taltoeJam = ""
+                                Sori.mal(er ?: "회원 탈퇴를 마쳤습니다. 그동안 함께해 주셔서 고맙습니다.")
+                            }
+                        }
+                    }
+                }
+                if (!JabongNae.jamIssum) t.ipryeok("등록 때 정하신 네 자리 숫자", taltoeJam, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) { taltoeJam = it }
             }
         }
     }
@@ -1864,7 +1914,8 @@ class DoumalHwamyeon : JbHwamyeon("도움말") {
             "나눔 탭 — 그려 주세요" to "나눔 탭 맨 위에 있습니다. 길손님이 그려 주었으면 하고 부탁한 길이 다섯 개씩 나오며, 아직 안 그려진 부탁이 먼저 나옵니다. 줄을 누르시면 출발지와 도착지, 남긴 말이 나오고, 이 길 그리러 가기를 누르시면 그리기 탭으로 옮겨 가 어디부터 어디까지 걸으면 되는지 말씀드립니다. 걷기 시작을 누르시면 출발지와 도착지 이름이 부탁대로 들어가고, 다 그려 올리셔서 협회 점검을 통과하면 저절로 큰 박수와 함께 길손님께 다 그렸다고 알려집니다. 점검을 거치지 않은 길이 길손님께 가지 않도록 손으로 다 그렸습니다를 누르는 단추는 없앴습니다. 그리기 화면에서 부탁 길 그만두기를 누르시면 보통 그리기로 돌아갑니다. 응원 한마디 남기기로 짧은 말을 남기실 수 있고, 이름 대신 자봉 번호로 적힙니다. 길손님이 출발지를 이름 없이 위성 위치로 남긴 부탁은 출발지 이름 확인 필요로 나오고, 걷기 시작을 누르면 출발 자리 주소를 저절로 적습니다. 새 부탁은 건물이나 가게 이름으로만 올라옵니다.",
             // 261019 이사장님 승인 「1」 — 기록판은 올려서 점검을 통과한 길만 셈함
             "함께한 기록판" to "나눔 탭 셋째 줄에 있습니다. 모두 그린 길 수, 이번 주 함께 그린 길과 거리, 이번 주 가장 많이 그려 주신 분(자봉 번호, 1등부터 3등), 모두 보낸 응원 박수를 크게 보여 드리고 소리로도 읽어 드립니다. 그린 길을 올려 협회 점검에서 받아들여지면 그 길이 기록판에 저절로 셈해집니다. 이번 주 모든 자봉님께 응원 박수 보내기는 한 주에 한 번 보낼 수 있습니다. 기록판은 협회 리눅스 서버가 맡으며, 서버가 잠시 쉬면 쉬고 있다고 알려 드립니다.",
-            "나눔 탭 — 걸음 나눔과 나눔 마당" to "걸음 나눔은 시각장애인과 자원봉사자가 함께 쓰는 이야기 마당입니다. 다섯 개씩 나오고, 글마다 응원 박수 단추가 있어 한 글에 한 번 박수를 보낼 수 있습니다. 한마디 적기를 펼쳐 봉사 이야기나 응원 한마디를 올리시면 박수로 고마움을 전합니다. 이름 대신 자봉 번호로 적힙니다. 더 보기 펼치기 안에 나눔 마당(드립니다, 찾습니다, 글 올리기, 다 나눴습니다)과 함께하기(자원봉사 교육과 제도 안내, 다 읽었습니다 남기기)가 있습니다.",
+            "나눔 탭 — 걸음 나눔과 나눔 마당" to "걸음 나눔은 시각장애인과 자원봉사자가 함께 쓰는 이야기 마당입니다. 불쾌한 글은 글마다 있는 신고하기·보지 않기 펼치기에서 신고하시면 바로 가려지고 협회가 살펴보며, 그 분 글 보지 않기로 이 폰에서 그 별명의 글을 감출 수 있습니다. 욕설, 비방, 불쾌한 글은 올릴 수 없습니다. 다섯 개씩 나오고, 글마다 응원 박수 단추가 있어 한 글에 한 번 박수를 보낼 수 있습니다. 한마디 적기를 펼쳐 봉사 이야기나 응원 한마디를 올리시면 박수로 고마움을 전합니다. 이름 대신 자봉 번호로 적힙니다. 더 보기 펼치기 안에 나눔 마당(드립니다, 찾습니다, 글 올리기, 다 나눴습니다)과 함께하기(자원봉사 교육과 제도 안내, 다 읽었습니다 남기기)가 있습니다.",
+            "회원 탈퇴" to "알림·설정 탭의 더 보기 펼치기 안에 회원 탈퇴 단추가 있습니다. 누르시면 한 번 더 여쭙고, 탈퇴하기를 누르시면 협회 등록 창고에서 이름, 연락처, 1365 아이디, 네 자리 숫자를 지우고 이 폰의 등록도 지웁니다. 그려 주신 길은 시각장애인을 위해 이름 없이 그대로 남습니다. 되돌릴 수 없으며, 다시 쓰시려면 새로 등록하셔야 합니다. 폰에 네 자리 숫자가 없으면 단추 아래 칸에 등록 때 정하신 네 자리 숫자를 먼저 적어 주십시오. 이 폰에서만 등록을 지우고 나중에 이어 쓰시려면 이 폰에서 등록 지우기를 누르십시오.",
             "판 기록" to "알림·설정 탭의 더 보기 안에 있습니다. 판마다 무엇을 고쳤는지 적어 둡니다."
         )
     }

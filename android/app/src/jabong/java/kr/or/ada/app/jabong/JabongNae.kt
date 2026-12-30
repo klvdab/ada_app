@@ -122,6 +122,24 @@ object JabongNae {
         }
     }
 
+    /** 2.516.18 (261230, 이사장님 12-30 14시 41분, 아이폰 2.28.0과 같음 — 이사장님 승인 2026-10-20 「그래」) 회원 탈퇴 —
+     *  협회 등록 창고(deung.php taltoe)에서 이름·연락처·1365 아이디·네 자리 숫자를 비우고 이 폰에서도 지움. 그려 주신 길은 그대로. 성공하면 null, 안 되면 까닭 */
+    fun taltoe(jamIp: String, kkeut: (String?) -> Unit) {
+        val jam = if (jamIssum) (yeolsoe?.getString("jbJam", "") ?: "") else jamIp.filter { it.isDigit() }
+        if (!deungrokham) { kkeut("등록된 자봉 번호가 없습니다."); return }
+        if (jam.length != 4) { kkeut("등록 때 정하신 네 자리 숫자를 적어 주십시오."); return }
+        val b = beonho
+        mutgi("taltoe", JSONObject().put("beonho", b).put("jam", jam)) { j ->
+            if (j == null) { kkeut("통신이 닿지 않았습니다. 잠시 뒤 다시 눌러 주십시오."); return@mutgi }
+            if (!j.optBoolean("ok", false)) { kkeut(j.optString("msg", "").ifEmpty { "탈퇴하지 못했습니다." }); return@mutgi }
+            Girok.namgi("jabong_taltoe", mapOf("beonho" to b))
+            yeolsoe?.edit()?.remove("jbJam")?.apply()
+            d?.edit()?.putInt("jb.geurinSu", 0)?.putInt("jb.gyoyukPan", 0)?.putBoolean("jb.gyoyukMotBonaem", false)?.apply()
+            dameum("", "", "", "")
+            kkeut(null)
+        }
+    }
+
     /** 이 폰에서 등록을 지움(나스 기록은 그대로) */
     fun ijeugi() {
         dameum("", "", "", "")
