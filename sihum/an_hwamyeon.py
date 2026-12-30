@@ -40,34 +40,10 @@ if r is not None:
     for t,d,cl,ck,b in nodes(r):
         if t or d: jul(f'닫은뒤|0|{"단추" if ck else "글"}:{cl}|{t}|{d}|{b}')
 tabs=['길 찾기','둘러보기','음악·방송','나눔','설정']
-for tab in tabs:
-    r=dump(); pos=None
-    if r is not None:
-        for t,d,cl,ck,b in nodes(r):
-            if (t==tab or d==tab or d.startswith(tab)): pos=mid(b)
-    if not pos: jul(f'{tab}|없음|탭을 못 찾음'); continue
-    adb('shell','input','tap',str(pos[0]),str(pos[1])); time.sleep(3)
-    bon=set(); gaman=0
-    for jang in range(30):
-        r=dump(); sae=0
-        if r is None: time.sleep(2); continue
-        for t,d,cl,ck,b in nodes(r):
-            for l in (t,d):
-                if not l: continue
-                k=cl+'|'+l
-                if k in bon: continue
-                bon.add(k); sae+=1; jul(f'{tab}|{jang}|{"단추" if ck else "글"}:{cl}|{l}')
-        if sae==0:
-            gaman+=1
-            if gaman>=2: break
-        else: gaman=0
-        mil_wi()
-    jul(f'{tab}|끝|모두 {len(bon)}')
-    for _ in range(12): mil_arae()
-
 # 2단계 — 단추마다 눌러 둘째 화면 이름(UIJUL2), 뒤로 가기로 돌아옴
 def jul2(s): print('UIJUL2 '+s.replace('\n',' '),flush=True)
-ppae=('보아드림','말로 하기','하던 일 멈추기','지금 내 자리 듣기','업데이트','새로고침')
+ppae=('보아드림','말로 하기','하던 일 멈추기','지금 내 자리 듣기','업데이트','새로고침','위치 허락','마이크 허락')
+tabs_2=['설정']
 def ireumdeul():
     r=dump(); return [] if r is None else [(t or d) for t,d,cl,ck,b in nodes(r) if (t or d)]
 def tab_yeolgi(tab):
@@ -75,7 +51,7 @@ def tab_yeolgi(tab):
     for t,d,cl,ck,b in (nodes(r) if r is not None else []):
         if t==tab or d==tab: x,y=mid(b); adb('shell','input','tap',str(x),str(y)); time.sleep(2); return True
     return False
-for tab in tabs:
+for tab in tabs_2:
     if not tab_yeolgi(tab): continue
     gibon=set(ireumdeul())
     r=dump()
