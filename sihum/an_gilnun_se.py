@@ -32,6 +32,11 @@ def dat():
 adb('shell','settings','put','global','hide_error_dialogs','1')
 adb('shell','am','force-stop','com.google.android.apps.nexuslauncher'); time.sleep(20)
 adb('shell','am','start','-n',P+'/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(25)
+import sys
+if 'yet' in sys.argv:
+    def orae(): return re.sub(r'\s+',' ',adb('shell','run-as',P,'cat','shared_prefs/ada_ollim.xml'))
+    jul('길눈 옛 판 '+re.sub(r'\s+',' ',''.join(re.findall(r'versionName=\S+',adb('shell','dumpsys','package',P))))+' '+orae())
+    boim('옛 판 앞 창'); jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash'))))); raise SystemExit
 for _ in range(10):
     if any(x[0].startswith('나눔') and x[1] for x in nodes()): break
     dat()
