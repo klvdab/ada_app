@@ -88,7 +88,7 @@ for tab in tabs_2:
 def jul3(x): print('UIJUL3 '+x.replace('\n',' '),flush=True)
 def jogeum(): adb('shell','input','swipe',str(W//2),str(int(H*0.6)),str(W//2),str(int(H*0.4)),'600'); time.sleep(1.2)
 def chatgi3(dn):
-    jeon=None
+    jeon=None; gat=0
     for _ in range(40):
         r=dump(); L=list(nodes(r)) if r is not None else []
         for t,d,cl,ck,b in L:
@@ -96,10 +96,11 @@ def chatgi3(dn):
                 m=list(map(int,re.findall(r'\d+',b)))
                 if m[3]<H*0.82 and m[1]>H*0.08: return b,(t or d)
         ih=[(t or d) for t,d,cl,ck,b in L if (t or d)]
-        if ih==jeon: return None,ih
-        jeon=ih; jogeum()
+        gat=gat+1 if ih==jeon else 0
+        if gat>=3: return None,ih
+        jeon=ih; jogeum() if gat==0 else mil_wi()
     return None,jeon
-for tab,dn in [('길 찾기','그 밖에'),('설정','기기 설정'),('설정','말로 하기 설정'),('설정','폰'),('설정','더 보기')]:
+for tab,dn in [('길 찾기','그 밖에'),('설정','더 보기'),('설정','말하기 설정')]:
     adb('shell','am','force-stop','kr.or.ada.app'); time.sleep(2)
     adb('shell','am','start','-n','kr.or.ada.app/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(12)
     if not tab_yeolgi(tab): jul3(f'{tab}|{dn}|탭 못 엶'); continue

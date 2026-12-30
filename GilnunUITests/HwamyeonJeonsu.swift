@@ -170,3 +170,46 @@ final class HwamyeonSetJjae: XCTestCase {
         }
     }
 }
+
+// 4단계 — 할일장 194·196번: 말로 하기 설정 속 화면, 위치를 넉넉히 기다린 뒤 점지도·차 부르기, 펼친 뒤 화면 자리가 그대로인지
+final class HwamyeonNetJjae: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+    func jul(_ s: String) { print("UIJUL4 " + s.replacingOccurrences(of: "\n", with: " ")) }
+    func kyeogi(_ tab: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]; app.launchEnvironment["TZ"] = "Asia/Seoul"
+        app.launch(); sleep(10)
+        for _ in 0..<3 { let b = app.buttons["시작하기"]; if b.exists { b.tap(); sleep(3) } else { break } }
+        app.tabBars.buttons[tab].tap(); sleep(2)
+        return app
+    }
+    func chatgi(_ app: XCUIApplication, _ d: String) -> XCUIElement? {
+        let b = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (elementType == %d OR elementType == %d)", d, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.disclosureTriangle.rawValue)).firstMatch
+        let tabY = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<20 { if b.exists && b.isHittable && b.frame.maxY < tabY - 10 { return b }; app.swipeUp(velocity: .slow); usleep(600_000) }
+        return nil
+    }
+    func ireum(_ app: XCUIApplication) -> [String] { (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex + app.switches.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex).map { $0.label }.filter { !$0.isEmpty } }
+    func testMalSeoljeong() {
+        let app = kyeogi("설정")
+        guard let b = chatgi(app, "말로 하기 설정") else { jul("말로 하기 설정|못 찾음"); return }
+        b.tap(); sleep(3); var bon = Set<String>()
+        for k in 0..<8 { var sae = 0; for l in ireum(app) where !bon.contains(l) { bon.insert(l); sae += 1; jul("말로 하기 설정|\(k)|\(l)") }; if sae == 0 { break }; app.swipeUp(velocity: .slow); sleep(1) }
+    }
+    func testWichiGidarim() {
+        for d in ["점지도 — 둘레의", "차 부르기"] {
+            let app = kyeogi("길 찾기"); sleep(45)
+            guard let b = chatgi(app, d) else { jul("\(d)|못 찾음"); continue }
+            b.tap(); sleep(15); for l in ireum(app).prefix(30) { jul("위치 기다림|\(d)|\(l)") }; app.terminate()
+        }
+    }
+    func testPyeolchigi() {
+        for (tab, d) in [("설정", "폰 펼치기"), ("설정", "더 보기"), ("길 찾기", "그 밖에")] {
+            let app = kyeogi(tab)
+            guard let b = chatgi(app, d) else { jul("펼침|\(d)|못 찾음"); continue }
+            let y = b.frame.minY; b.tap(); sleep(3)
+            let n = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", String(d.prefix(3)))).firstMatch
+            jul("펼침|\(d)|누르기 전 높이 \(y)|누른 뒤 높이 \(n.exists ? n.frame.minY : -1)"); app.terminate()
+        }
+    }
+}
