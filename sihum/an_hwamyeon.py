@@ -43,7 +43,7 @@ tabs=['길 찾기','둘러보기','음악·방송','나눔','설정']
 # 2단계 — 단추마다 눌러 둘째 화면 이름(UIJUL2), 뒤로 가기로 돌아옴
 def jul2(s): print('UIJUL2 '+s.replace('\n',' '),flush=True)
 ppae=('보아드림','말로 하기','하던 일 멈추기','지금 내 자리 듣기','업데이트','새로고침','위치 허락','마이크 허락')
-tabs_2=['길 찾기','둘러보기','음악·방송','나눔','설정']
+tabs_2=[]   # 2단계는 52654845572에서 마침
 def ireumdeul():
     r=dump(); return [] if r is None else [(t or d) for t,d,cl,ck,b in nodes(r) if (t or d)]
 def tab_yeolgi(tab):
@@ -83,3 +83,37 @@ for tab in tabs_2:
             adb('shell','am','start','-n','kr.or.ada.app/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(6); jul2(f'{tab}|{dn}|(뒤로 가기로 앱 밖으로 나감)')
         tab_yeolgi(tab)
         for _ in range(8): mil_arae()
+
+# 3단계 — 할일장 190번 ①②③ 가림: 기기 설정, 그 밖에 펼치기, 폰 펼치기, 더 보기 펼치기 (조금씩 밀어 단추를 화면 가운데쯤 두고 누름)
+def jul3(x): print('UIJUL3 '+x.replace('\n',' '),flush=True)
+def jogeum(): adb('shell','input','swipe',str(W//2),str(int(H*0.6)),str(W//2),str(int(H*0.4)),'600'); time.sleep(1.2)
+def chatgi3(dn):
+    jeon=None
+    for _ in range(40):
+        r=dump(); L=list(nodes(r)) if r is not None else []
+        for t,d,cl,ck,b in L:
+            if ck and (t or d).startswith(dn):
+                m=list(map(int,re.findall(r'\d+',b)))
+                if m[3]<H*0.82 and m[1]>H*0.08: return b,(t or d)
+        ih=[(t or d) for t,d,cl,ck,b in L if (t or d)]
+        if ih==jeon: return None,ih
+        jeon=ih; jogeum()
+    return None,jeon
+for tab,dn in [('길 찾기','그 밖에'),('설정','기기 설정'),('설정','말로 하기 설정'),('설정','폰'),('설정','더 보기')]:
+    adb('shell','am','force-stop','kr.or.ada.app'); time.sleep(2)
+    adb('shell','am','start','-n','kr.or.ada.app/kr.or.ada.app.gilnun.GilnunActivity'); time.sleep(12)
+    if not tab_yeolgi(tab): jul3(f'{tab}|{dn}|탭 못 엶'); continue
+    b,ir=chatgi3(dn)
+    if not b: jul3(f'{tab}|{dn}|못 찾음|마지막 화면 {" / ".join(ir or [])}'); continue
+    jeon=set(ireumdeul()); x,y=mid(b); jul3(f'{tab}|{dn}|누름|{ir}|{b}')
+    adb('shell','input','tap',str(x),str(y)); time.sleep(3)
+    bon=set()
+    for k in range(12):
+        r=dump(); sae=0
+        for t,d,cl,ck,bb in (nodes(r) if r is not None else []):
+            l=t or d
+            if l and l not in bon:
+                bon.add(l); sae+=1
+                jul3(f'{tab}|{dn}|{k}|{"새" if l not in jeon else "전"}|{"단추" if ck else "글"}:{cl}|{l}')
+        if k and not sae: break
+        jogeum()
