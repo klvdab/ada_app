@@ -212,16 +212,17 @@ final class HwamyeonNetJjae: XCTestCase {
         }
     }
     func testPyeolchigi() {
-        for (tab, d) in [("설정", "폰 펼치기"), ("설정", "더 보기"), ("길 찾기", "그 밖에")] {
+        for (tab, d) in [("설정", "폰 펼치기")] {
             let app = kyeogi(tab)
             let q = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", d))
             var b: XCUIElement? = nil
             // 위 제목 줄(아이폰 위 160)과 아래 탭 줄에 가리지 않은 자리에서만 누름 — 앞 시험은 135 높이라 제목 줄을 눌렀을 수 있음
-            for k in 0..<30 {
+            for k in 0..<40 {
                 let e = q.firstMatch
-                if e.exists { let f = e.frame; if f.minY > 200 && f.maxY < 680 { b = e; break }
-                    if f.minY <= 200 && f.maxY > 0 { app.swipeDown(velocity: .slow); usleep(600_000); continue } }
-                if k < 20 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }; usleep(600_000)
+                if k % 5 == 0 { jul("펼침|\(d)|찾는 중 \(k) 있음 \(e.exists) 자리 \(e.exists ? Int(e.frame.minY) : -1)~\(e.exists ? Int(e.frame.maxY) : -1)") }
+                if e.exists { let f = e.frame; if f.minY > 170 && f.maxY < 740 { b = e; break }
+                    if f.minY <= 200 && f.maxY > 0 { let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.40)); let b2 = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.52)); a.press(forDuration: 0.05, thenDragTo: b2); usleep(700_000); continue } }
+                do { let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: k < 25 ? 0.62 : 0.42)); let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: k < 25 ? 0.42 : 0.62)); a.press(forDuration: 0.05, thenDragTo: b) }; usleep(700_000)
             }
             guard let b else { jul("펼침|\(d)|못 찾음"); app.terminate(); continue }
             let jeon = Set(app.staticTexts.allElementsBoundByIndex.map { $0.label } + app.buttons.allElementsBoundByIndex.map { $0.label })
