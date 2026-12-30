@@ -24,7 +24,7 @@ def nure(t,n=0,mal=True,mil_su=25):
         ih=[x[0] for x in L]; gat=gat+1 if ih==jeon else 0
         if gat>=2: break
         jeon=ih; mil(0.65,0.4)
-    jul(f'못 찾음|{t}|화면 {" / ".join(x[0] for x in nodes() if x[0])[:600]}'); return None
+    jul(f'못 찾음|{t}|화면 {" / ".join(x[0] for x in nodes() if x[0])[-250:]}'); return None
 def boim(i): jul(f'{i}|'+' / '.join((('▶' if f else '')+('['+t+']' if c else t)) for t,c,b,f,k in nodes() if t)[:1500])
 def dat():
     for t in ('Wait','나중에','닫기','시작하기','확인'):
@@ -56,20 +56,21 @@ def gil(g,i):
 adb('shell','svc','wifi','disable'); adb('shell','svc','data','disable'); time.sleep(6)
 if '1 received' in adb('shell','ping','-c','1','-W','3','8.8.8.8') or ' 200' in adb('shell','curl -s -m 5 -o /dev/null -w " %{http_code}" https://lvd.ada.or.kr/sihum/pan.json'): jul('통신이 안 끊겨 그만둠'); raise SystemExit
 jul('통신 끊김 확인')
-nure('그리기'); boim('그리기 첫 화면')
+nure('점지도 그리기'); boim('그리기 첫 화면')
 nure('걷기 시작'); time.sleep(3); boim('걷기 시작 뒤')
+if not pail('jabong_geurigi_jigeum.json'): jul('그리기가 시작되지 않아 그만둠'); raise SystemExit
 geot('G30;D90;G24',36); gil(pail('jabong_geurigi_jigeum.json'),'중간 저장')
 nure('계단 시작'); boim('계단 시작 뒤'); geot('G10',8); nure('계단 끝'); boim('계단 끝 뒤')
 geot('G20;M횡단보도 건너기 시작;G16;M횡단보도 건너기 끝;G10;M볼라드;G4;M아니야;G10;M점자블록 끊김;G6;M오늘 점심 뭐 먹지;G4',60); boim('말로 표시 뒤')
 nure('다른 표시와 도구'); boim('다른 표시와 도구')
-c=[x for x in nodes() if x[0].startswith('잠깐')]; nure('잠깐'); time.sleep(2); boim('멈춘 뒤'); geot('G10',8)
+adb('shell','am','start','-a','kr.or.ada.app.jabong.JAMKKAN','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(2); boim('멈춘 뒤'); geot('G10',8)
 nure('다시 걷기'); time.sleep(2); geot('G15;D-90;G20',24); gil(pail('jabong_geurigi_jigeum.json'),'앱 끄기 전')
 adb('shell','am','force-stop',P); time.sleep(3); adb('shell','am','start','-n',P+'/kr.or.ada.app.jabong.JabongActivity'); time.sleep(20)
 for _ in range(4): dat()
-nure('그리기'); boim('다시 켠 뒤'); gil(pail('jabong_geurigi_jigeum.json'),'다시 켠 뒤 기록')
+boim('다시 켠 첫 화면'); nure('점지도 그리기'); boim('다시 켠 뒤'); gil(pail('jabong_geurigi_jigeum.json'),'다시 켠 뒤 기록')
 nure('다시 걷기'); time.sleep(2); geot('G10',8)
 nure('다 걸었습니다'); time.sleep(4); boim('마친 뒤')
 m=pail('jabong_geurin_gil.json') or []; jul('그린 길 수 '+str(len(m))); gil(m[0] if m else None,'마친 길')
 time.sleep(70); m=pail('jabong_geurin_gil.json') or []; jul('1분 뒤 올림 '+str([g.get('olim') for g in m])); boim('1분 뒤')
-nure('그린 길'); nure('1',mil_su=1) if False else None; boim('그린 길 펼침')
+mil(0.3,0.8); nure('그린 길'); nure('1',mil_su=1) if False else None; boim('그린 길 펼침')
 jul('앱 멈춤 '+str(len(re.findall('FATAL EXCEPTION',adb('logcat','-d','-b','crash')))))
