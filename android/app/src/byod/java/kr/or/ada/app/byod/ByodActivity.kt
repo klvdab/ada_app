@@ -626,7 +626,9 @@ class ByodActivity : Activity() {
             h.postDelayed({ sangtaeGochigi(true) }, 300)
             return
         }
-        if (!heorakDoem() || (MudaeNokhwa.kyeojim(this) && !MudaeNokhwa.heorak(this))) { sijakGidarim = true; heorakMutgi(); return }   // 1.9.0 무대 영상 녹화를 켜 두셨으면 카메라 허락도
+        // 1.23.0 (261231-B42) 인터넷 방송을 함께 하면 영상용 카메라 허락도 한 번 여쭘(거절하셔도 방송은 나가고 인터넷은 소리만)
+        val kamMutgi = Inteonet.hamkke(this) && !MudaeNokhwa.heorak(this) && !kameraMureum
+        if (!heorakDoem() || (MudaeNokhwa.kyeojim(this) && !MudaeNokhwa.heorak(this)) || kamMutgi) { sijakGidarim = true; heorakMutgi(); return }   // 1.9.0 무대 영상 녹화를 켜 두셨으면 카메라 허락도
         gongyugiSalpigo()
     }
 
@@ -882,6 +884,8 @@ class ByodActivity : Activity() {
             .setNegativeButton("닫기", null).show()
     }
 
+    private var kameraMureum = false   // 1.23.0 인터넷 영상용 카메라 허락을 이번에 여쭈었는지(거절하시면 다시 조르지 않음)
+
     private fun heorakDoem(): Boolean {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
         return true
@@ -890,7 +894,7 @@ class ByodActivity : Activity() {
     private fun heorakMutgi() {
         val l = arrayListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (MudaeNokhwa.kyeojim(this) && !MudaeNokhwa.heorak(this)) l.add(Manifest.permission.CAMERA)   // 1.9.0 (261024-B17) 무대 영상 녹화
+        if ((MudaeNokhwa.kyeojim(this) || Inteonet.hamkke(this)) && !MudaeNokhwa.heorak(this)) { l.add(Manifest.permission.CAMERA); kameraMureum = true }   // 1.9.0 (261024-B17) 무대 영상 녹화, 1.23.0 인터넷 영상
         requestPermissions(l.toTypedArray(), 7)
     }
 
