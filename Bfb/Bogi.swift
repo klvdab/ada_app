@@ -21,6 +21,12 @@ final class BogiTeulgae: ObservableObject {
     private var kkeutGamsi: AnyCancellable?
     var naogi: (() -> Void)?   // 2.15.0 방송이 끝났을 때 첫 화면으로
     private var gidariJung = false   // 2.15.0 보내는 쪽이 잠시 멈춰 기다리는 중
+    // 2.21.0 (261231 새방클, 이사장님 승인 23:40 「1」) 송출 폰이 화질을 낮추거나 잠시 소리만 보내면 방을 닫고 같은 이름으로 새 방을 엶 —
+    //   그때 「끝났습니다」 하고 나가 버리던 것을, 같은 현장영상해설사·같은 제목의 새 방을 20초까지 찾아 따라감
+    private var bonWho = ""
+    private var bonJemok = ""
+    private var ieoChatneun = false
+    private var ieoSijak = Date.distantPast
 
     init() {
         NotificationCenter.default.addObserver(self, selector: #selector(kkeunkimBatgi(_:)), name: AVAudioSession.interruptionNotification, object: nil)
@@ -35,9 +41,12 @@ final class BogiTeulgae: ObservableObject {
         UIAccessibility.post(notification: .announcement, argument: t)
     }
 
-    func sijak(_ sid: String) {
+    func sijak(_ sid: String, jemok: String = "") {
         self.sid = sid
         dasiSu = 0
+        ieoChatneun = false
+        if let b = Deut.shared.bogiBang, b.id == sid { bonWho = b.who; bonJemok = b.jemok }   // 2.21.0
+        if bonJemok.isEmpty { bonJemok = jemok }
         teulgi()
     }
 
@@ -80,7 +89,7 @@ final class BogiTeulgae: ObservableObject {
         // 2.15.0 (261128 새방클) 다시 연결하기 전에 방송이 아직 살아 있는지 중계에 물음 — 보내는 쪽이 멈췄는데 남은 영상 조각을 35~40초마다 되풀이해 틀던 일(11-28 볼권리 8차)
         // 2.15.0 보완: 방이 닫혔을 때만 첫 화면으로. 방은 열려 있는데 조각이 45초 넘게 안 오면(보내는 쪽 「일시정지」·인터넷 끊김) 닫지 않고 기다렸다가 다시 나오면 저절로 이음
         bangSalpigi { [weak self] st in
-            guard let s = self, !s.sid.isEmpty, !s.kkeunkim else { return }
+            guard let s = self, !s.sid.isEmpty, !s.kkeunkim, !s.ieoChatneun else { return }   // 2.21.0 새 방을 찾는 중이면 그대로
             switch st {
             case 0: s.bangKkeunnam()
             case 2: s.gidarigi()
@@ -91,6 +100,74 @@ final class BogiTeulgae: ObservableObject {
 
     /// 2.15.0 방이 닫힘 — 알리고 3초 뒤 첫 화면으로(그 사이 뒤로를 누르셨으면 아무것도 안 함)
     private func bangKkeunnam() {
+        guard !ieoChatneun else { return }
+        ieoChatneun = true; ieoSijak = Date()
+        gidariJung = false
+        dasiBoim = false
+        allyeo("보내는 쪽이 방송을 새로 여는지 잠시 살펴봅니다.")
+        ieoChatgi()
+    }
+
+    /// 2.21.0 이름 끝의 「(이어서)」·「(다시 연결)」은 빼고 견줌(웹 듣기 화면과 같게)
+    private func gibon(_ t: String) -> String { t.replacingOccurrences(of: "(\\s*\\((이어서|다시 연결)\\))+\\s*$", with: "", options: .regularExpression) }
+
+    /// 2.21.0 같은 현장영상해설사·같은 제목의 새 방을 3초마다 찾음 — 영상이 있으면 그 자리에서 이어 보이고, 소리만이면 첫 화면에서 소리로, 20초 안에 없으면 끝
+    private func ieoChatgi() {
+        let s0 = sid
+        guard let u = URL(string: Deut.JUNGYE + "/moklok?_c=\(Int(Date().timeIntervalSince1970))") else { bangKkeunnamJinjja(); return }
+        var r = URLRequest(url: u); r.timeoutInterval = 6; r.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: r) { [weak self] d, _, _ in
+            var hit: [String: Any]? = nil
+            if let s = self, let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let rows = j["rows"] as? [[String: Any]], !s.bonWho.isEmpty {
+                hit = rows.first { r in
+                    let jong = r["jong"] as? String ?? ""
+                    let rs = r["sid"] as? String ?? ""
+                    return ["live", "bangsong"].contains(jong) && !rs.isEmpty && rs != s0 && Deut.majiCho(r) <= 30
+                        && (r["who"] as? String ?? "") == s.bonWho && s.gibon(r["title"] as? String ?? "") == s.gibon(s.bonJemok)
+                }
+            }
+            DispatchQueue.main.async {
+                guard let s = self, s.sid == s0, s.ieoChatneun else { return }
+                let jinan = Date().timeIntervalSince(s.ieoSijak)
+                if let h = hit {
+                    let b = InteonetBang(id: h["sid"] as? String ?? "", jemok: h["title"] as? String ?? s.bonJemok, who: h["who"] as? String ?? s.bonWho, cho: h["cho"] as? Int ?? 0, yeongsang: h["hls"] as? Bool ?? false)
+                    let soriMan = !((h["mime"] as? String ?? "").contains("video"))
+                    if b.yeongsang {
+                        s.sid = b.id; s.ieoChatneun = false; s.dasiSu = 0
+                        Deut.shared.ieoBogi(b)
+                        s.allyeo("같은 방송이 새로 열렸습니다. 영상을 이어 보여 드립니다.")
+                        BfbGirok.shared.namgi("bogi", ["mal": "새 방으로 영상 따라감", "sid": b.id, "jeon": s0])
+                        s.teulgi()
+                        return
+                    }
+                    if soriMan || jinan >= 20 {
+                        s.sid = b.id; s.ieoChatneun = false
+                        Deut.shared.ieoBogi(InteonetBang(id: b.id, jemok: b.jemok, who: b.who, cho: b.cho, yeongsang: false))
+                        s.allyeo("보내는 쪽이 지금 소리만 보내고 있어 소리로 이어 들려 드립니다. 영상이 다시 오면 첫 화면에 영상으로 보기가 나옵니다.")
+                        BfbGirok.shared.namgi("bogi", ["mal": "새 방이 소리만이라 소리로", "sid": b.id, "jeon": s0])
+                        let jigeum = b.id
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak s] in
+                            guard let s = s, s.sid == jigeum else { return }
+                            s.naogi?()
+                        }
+                        return
+                    }
+                }
+                if jinan < 20 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak s] in
+                        guard let s = s, s.sid == s0, s.ieoChatneun else { return }
+                        s.ieoChatgi()
+                    }
+                    return
+                }
+                s.ieoChatneun = false
+                s.bangKkeunnamJinjja()
+            }
+        }.resume()
+    }
+
+    /// 새 방도 없을 때 — 정말 끝남. 알리고 3초 뒤 첫 화면으로
+    private func bangKkeunnamJinjja() {
         gidariJung = false
         dasiBoim = false
         allyeo("이 방송은 끝났습니다. 첫 화면으로 돌아갑니다.")
@@ -133,6 +210,10 @@ final class BogiTeulgae: ObservableObject {
             if let d = d, let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], j["ok"] as? Bool == true {
                 let on = j["on"] as? Bool ?? false
                 let maji = (j["maji"] as? NSNumber)?.doubleValue ?? 0
+                if on, let w0 = j["who"] as? String, !w0.isEmpty {   // 2.21.0 새 방을 찾을 때 견줄 이름
+                    let t0 = j["title"] as? String ?? ""
+                    DispatchQueue.main.async { [weak self] in self?.bonWho = w0; if !t0.isEmpty { self?.bonJemok = t0 } }
+                }
                 st = !on ? 0 : (maji < 45 ? 1 : 2)
             }
             DispatchQueue.main.async { kkeut(st) }
@@ -208,7 +289,7 @@ struct BogiHwamyeon: View {
         .onAppear {
             Deut.shared.bogiSijak()
             UIApplication.shared.isIdleTimerDisabled = true   // 보는 동안 화면이 꺼지지 않게
-            teul.sijak(sid)
+            teul.sijak(sid, jemok: jemok)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cheotCursor = true }
             teul.naogi = { naoda() }   // 2.15.0
         }

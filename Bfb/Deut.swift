@@ -641,6 +641,18 @@ final class Deut: NSObject, ObservableObject, URLSessionDataDelegate {
 
     // MARK: 2.5.0 영상으로 보기 — 보는 동안 소리를 쉬고, 나오면 지금 자리부터 이어 들려 드림
 
+    /// 2.21.0 (261231 새방클) 영상으로 보는 중 같은 방송이 새 방으로 열렸을 때 — 듣는 방송을 그 방으로 옮김(소리는 영상 화면을 나온 뒤 bogiKkeut 가 새 방으로 틂)
+    func ieoBogi(_ b: InteonetBang) {
+        guard kyeojim, !b.id.isEmpty else { return }
+        teunWho = b.who
+        kkeunBang = nil
+        gil = .inteonet(b.id)
+        gorgi = []
+        jemok = b.jemok
+        bogiBang = b.yeongsang ? b : nil
+        if b.yeongsang { bogiDugi(b) }
+    }
+
     func bogiSijak() {
         bogiJung = true
         inetDaegiKkeugi()   // 2.12.1

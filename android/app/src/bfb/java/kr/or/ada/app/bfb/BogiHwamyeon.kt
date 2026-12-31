@@ -44,6 +44,12 @@ class BogiHwamyeon : Activity() {
     private var dasiSu = 0           // 끊겨서 저절로 다시 붙은 수
     private var gidariJung = false   // 2.14.0 보내는 쪽이 잠시 멈춰 기다리는 중
     private var boyeojunMal = ""
+    // 2.20.0 (261231 새방클, 이사장님 승인 23:40 「1」) 송출 폰이 화질을 낮추거나 잠시 소리만 보내면 방을 닫고 같은 이름으로 새 방을 엶 —
+    //   그때 「끝났습니다」 하고 나가 버리던 것을, 같은 현장영상해설사·같은 제목의 새 방을 20초까지 찾아 따라감
+    private var bonWho = ""
+    private var bonJemok = ""
+    private var ieoChatneun = false
+    private var ieoSijak = 0L
 
     private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
@@ -158,6 +164,8 @@ class BogiHwamyeon : Activity() {
         }
 
         Deut.bogiJung = true   // 듣기 일꾼은 소리를 쉼
+        Deut.bogiBang?.let { if (it.sid == sid) { bonWho = it.who; bonJemok = it.jemok } }   // 2.20.0
+        if (bonJemok.isEmpty()) bonJemok = jemok
         if (sid.isEmpty()) { allim("볼 방송을 찾지 못했습니다. 뒤로 가서 다시 골라 주십시오."); return }
         allim("영상을 불러오고 있습니다.")
         if (!tonghwaJung()) teulgi() else { tonghwa = true; allim("전화 중이라 통화가 끝나면 영상을 틀어 드립니다.") }
@@ -179,6 +187,7 @@ class BogiHwamyeon : Activity() {
 
     /** 2.14.0 중계 대답에 따라 — 0 방이 닫힘(첫 화면으로), 2 보내는 쪽이 잠시 멈춤(기다림), 1 살아 있음(다시 이음) */
     private fun dwiil(st: Int) {
+        if (ieoChatneun) return   // 2.20.0 새 방을 찾는 중
         when (st) {
             0 -> bangKkeunnam()
             2 -> gidarigi()
@@ -188,6 +197,64 @@ class BogiHwamyeon : Activity() {
 
     /** 2.14.0 방이 닫힘 — 알리고 3초 뒤 첫 화면으로 */
     private fun bangKkeunnam() {
+        if (ieoChatneun) return
+        ieoChatneun = true; ieoSijak = System.currentTimeMillis()
+        gidariJung = false
+        dasiDanchu.visibility = View.GONE
+        allim("보내는 쪽이 방송을 새로 여는지 잠시 살펴봅니다.")
+        ieoChatgi()
+    }
+
+    /** 2.20.0 이름 끝의 「(이어서)」·「(다시 연결)」은 빼고 견줌(웹 듣기 화면과 같게) */
+    private fun gibon(t: String) = t.replace(Regex("(\\s*\\((이어서|다시 연결)\\))+\\s*$"), "")
+
+    /** 2.20.0 같은 현장영상해설사·같은 제목의 새 방을 3초마다 찾음 — 영상이 있으면 그 자리에서 이어 보이고, 소리만이면 첫 화면에서 소리로, 20초 안에 없으면 끝 */
+    private fun ieoChatgi() {
+        val s0 = sid
+        Thread {
+            var hit: org.json.JSONObject? = null
+            try {
+                val c = java.net.URL(Deut.JUNGYE + "/moklok?_c=" + System.currentTimeMillis()).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 6000; c.useCaches = false
+                val a = org.json.JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("rows")
+                if (a != null && bonWho.isNotEmpty()) for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val jong = o.optString("jong")
+                    if (jong != "live" && jong != "bangsong") continue
+                    if (o.optString("sid") == s0 || o.optString("sid").isEmpty() || o.optInt("maji", 0) > 30) continue
+                    if (o.optString("who") == bonWho && gibon(o.optString("title")) == gibon(bonJemok)) { hit = o; break }
+                }
+            } catch (_: Exception) { }
+            hd.post {
+                if (isFinishing || sid != s0 || !ieoChatneun) return@post
+                val h = hit
+                val jinan = System.currentTimeMillis() - ieoSijak
+                if (h != null && h.optBoolean("hls", false)) {
+                    sid = h.optString("sid"); ieoChatneun = false; dasiSu = 0
+                    Deut.bogiBang = Deut.InteonetBang(sid, h.optString("title"), h.optString("who"), h.optInt("cho"), true)
+                    allim("같은 방송이 새로 열렸습니다. 영상을 이어 보여 드립니다.")
+                    try { Girok.namgi("bogi", mapOf("mal" to "새 방으로 영상 따라감", "sid" to sid, "jeon" to s0)) } catch (_: Exception) { }
+                    teulgi()
+                    return@post
+                }
+                val soriMan = h != null && !h.optString("mime").contains("video")
+                if (h != null && (soriMan || jinan >= 20000)) {
+                    sid = h.optString("sid"); ieoChatneun = false
+                    Deut.bogiBang = null
+                    allim("보내는 쪽이 지금 소리만 보내고 있어 소리로 이어 들려 드립니다. 영상이 다시 오면 첫 화면에 영상으로 보기가 나옵니다.")
+                    try { Girok.namgi("bogi", mapOf("mal" to "새 방이 소리만이라 소리로", "sid" to sid, "jeon" to s0)) } catch (_: Exception) { }
+                    hd.postDelayed({ if (!isFinishing) dwiro() }, 3000)
+                    return@post
+                }
+                if (jinan < 20000) { hd.postDelayed({ if (!isFinishing && ieoChatneun) ieoChatgi() }, 3000); return@post }
+                ieoChatneun = false
+                bangKkeunnamJinjja()
+            }
+        }.start()
+    }
+
+    /** 새 방도 없을 때 — 정말 끝남. 알리고 3초 뒤 첫 화면으로 */
+    private fun bangKkeunnamJinjja() {
         gidariJung = false
         dasiDanchu.visibility = View.GONE
         allim("이 방송은 끝났습니다. 첫 화면으로 돌아갑니다.")
@@ -224,6 +291,7 @@ class BogiHwamyeon : Activity() {
                 c.connectTimeout = 6000; c.readTimeout = 6000; c.useCaches = false
                 val j = org.json.JSONObject(c.inputStream.bufferedReader().readText())
                 if (j.optBoolean("ok", false)) {
+                    if (j.optBoolean("on", false)) { val w0 = j.optString("who"); val t0 = j.optString("title"); if (w0.isNotEmpty()) hd.post { bonWho = w0; if (t0.isNotEmpty()) bonJemok = t0 } }   // 2.20.0
                     st = if (!j.optBoolean("on", false)) 0 else if (j.optDouble("maji", 0.0) < 45) 1 else 2
                 }
             } catch (_: Exception) { }

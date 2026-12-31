@@ -696,7 +696,7 @@ class DeutService : Service() {
                         if (flintKeu()) { Deut.flintBium = false; Deut.keuEopseumTtae = 0L; Deut.bakkum("행사장 방송이 시작되어 현장 방송으로 바꿉니다.", true); break }
                     } else if (Deut.flintBium) { Deut.flintBium = false; Deut.keuEopseumTtae = 0L }   // 플을 벗어남 — 보통 인터넷 방송 듣기로
                     val j = jungyeMutgi("/sangtae?sid=$sid")
-                    if (j != null && !j.optBoolean("on", true)) {   // 2.11.1 같은 방송이 새 방으로 연결되는지 먼저 봄(끝났다는 말은 아닐 때만)
+                    if (j != null && (!j.optBoolean("on", true) || j.optInt("maji", 0) > 30)) {   // 2.20.0 (261231) 아이폰처럼 30초 넘게 자료가 끊긴 방도 끝난 것으로 보고 새 방을 찾음. 2.11.1 같은 방송이 새 방으로 연결되는지 먼저 봄(끝났다는 말은 아닐 때만)
                         kkeunWho = teunWho; kkeunJemok = Deut.jemok; kkeunTtae = System.currentTimeMillis()
                         Deut.bakkum("방송을 다시 찾고 있습니다.", false); break
                     }
