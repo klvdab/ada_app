@@ -434,7 +434,7 @@ object BogiNun : KameraNunBupum {
 
     /** 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌 */
     fun ilgiMal(z: String) = z.length <= 12 && listOf("읽어", "읽으", "읽자", "읽을").any { z.contains(it) } &&
-        listOf("메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간").none { z.contains(it) }
+        listOf("메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간", "짧게", "보통으로").none { z.contains(it) }   // 2.516.19 「짧게 읽어 줘」는 말 길이
 
     /** 2.515.0 (261223-A143) 전체 읽기가 다음 장면 하나를 받음 */
     fun hanJangBatgi(f: (KameraJang) -> Unit) = synchronized(jamulsoe) { hanJang = f }
@@ -511,6 +511,7 @@ object BogiNun : KameraNunBupum {
         // 2.516.12 (이사장님 12-28 10시 41분, 아이폰과 같음) 커서 따라 읽기 — 「커서 따라 읽어 줘」「마우스 따라 읽어 줘」, 끄기는 「커서 그만」·「모두 봐 줘」
         if (KeoseoIlgi.mal(z)) {
             if (kkeum) { if (gwansim == Gwansim.KEOSEO) { gwansim = Gwansim.MODU; chaek = false; bakkwieosseum() }; dap("커서 따라 읽기를 껐습니다.", false); return true }
+            if (kyeojim && gwansim == Gwansim.KEOSEO && z.contains("찾")) { KeoseoIlgi.dasiChatgi(); dap("", false); return true }   // 2.516.19
             if (kyeojim) { gwansimBakkugi(a, Gwansim.KEOSEO); dap("", false) } else { chaek = false; gwansim = Gwansim.KEOSEO; malroJeonghaem = true; yeolgi(a, dap) }
             return true
         }
@@ -587,7 +588,10 @@ object BogiNun : KameraNunBupum {
 
     private fun yeolgi(a: GilnunActivity?, dap: (String, Boolean) -> Unit) {
         if (kyeojim) { malroJeonghaem = false; dap("", false); bakkwieosseum(); return }
-        if (a == null) { dap("지금은 카메라를 쓸 수 없습니다.", false); return }
+        // 2.516.19 (할일장 대클 269번, 아이폰과 같음) 길눈이 화면 뒤에 있으면 카메라를 열 수 없음 — 까닭과 하실 일을 말함
+        if (a == null || !a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            Girok.namgi("nun_dwi_mothaem"); dap("길눈이 화면에 없어 카메라를 켤 수 없습니다. 폰 잠금을 풀고 길눈을 여신 뒤 다시 말씀해 주십시오.", false); return
+        }
         dap("", false)   // 카메라가 켜지면 「카메라 눈을 떴습니다」로 알림
         KameraNun.dulreoYeolgi(a, BogiHwamyeon())
     }

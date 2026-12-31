@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261229-A159"
+    const val bild = "261231-A161"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,26 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.19", "261231-A161", "2026-12-31", listOf(
+            "★빠른 부름(이사장님 12-31 21시 38분 「그래」) — 설정에서 켜시면 새 부름말 감지기로 하이 길눈·길눈아를 바로 알아들음. 처음은 꺼져 있음. 마이크에서 소리가 안 오면 예전처럼 받아쓰기로 들음",
+            "부름말 녹음 고침 — 소리가 하나도 안 담기던 폰은 마이크 길을 바꿔 다시 담고, 다른 소리가 섞이거나 소리가 없으면 그 자리에서 다시 여쭘",
+            "TV 보기(아이폰과 같게) — 채널이 하나도 안 나오던 것 고침",
+            "더 보기를 펼치면 화면 맨 위로 가던 것 고침 — 보시던 자리와 톡백 커서를 그대로 둠",
+            "커서 따라 읽기(이사장님 12-31 시험) — 같은 줄을 되풀이 읽던 것 고침. 켜면 카메라가 보통 넓이로 바뀌었다가 끄시면 돌아옴. 화면이 흔들려 커서를 놓치면 놓쳤다고 알림",
+            "「커서 찾아 줘」라고 하시면 카메라 눈이 꺼지던 것 고침 — 켜 둔 채 커서를 다시 찾음",
+            "길눈이 화면에 없을 때 「눈 떠」라고 하시면 아무 말이 없던 것 고침 — 까닭과 하실 일을 알림",
+            "「짧게 읽어 줘」·「보통으로 읽어 줘」로도 말 길이를 바꿈",
+            "「몇 시 방향이야」에 지금 시각을 말하던 것 고침 — 다음에 가실 쪽을 말함",
+            "「고마워」·「안녕」·「읽어」 같은 짧은 말을 가게 이름으로 찾던 것, 「제주 가는」을 주식으로 듣던 것 고침",
+            "시험 녹화는 아직 없는 기능이라고 바르게 말함",
+            "걸음 나눔 신고하기·보지 않기(이사장님 12-30 15시 33분, 아이폰과 같게) — 글을 여신 화면의 펼치기 안에서 불쾌한 글을 신고하면 바로 가려지고 협회가 살핌. 그 분 글 보지 않기를 누르면 이 폰에서 그 별명의 글과 댓글을 감춤",
+            "나눔 마당의 드립니다·찾습니다에도 불쾌한 글 신고하기 — 이름을 길게 누르거나 톡백 동작 메뉴에서",
+            "듣기 예약에 지금 틀어 보기(이사장님 12-30 16시 12분, 아이폰과 같게) — 정해 둔 예약의 방송을 바로 들어 봄. 예약은 그대로",
+            "설정 말하기 설정에 켤 때 밝기 알림 켜고 끄기(아이폰과 같게) — 끄시면 길눈을 켤 때 밝기와 시각을 말하지 않고 카메라도 열지 않음. 처음은 켜짐",
+            "오래된 판 알림(아이폰과 같게) — 열 판 넘게 뒤처지면 하루 한 번 말로 알림",
+            "도움말 「켤 때 밝기 알림」·「오래된 판을 쓰고 계실 때」 더함, 「걸음 나눔과 게시판, 함께하기」·「나눔 마당 — 쓰지 않는 물건 주고받기」·「듣기 예약」 고침",
+            "도움말 「빠른 부름」·「짧은 인사말과 몇 시 방향」·「커서 따라 읽기가 달라졌습니다」 더함"
+        )),
         Gochim("2.516.18", "261231-A160", "2026-12-31", listOf(
             "그만(이사장님 12-30) — 그만·멈춰·취소·조용히 해는 하던 말과 여쭙던 것만 거두고 길 안내는 계속. 문까지 이끌기, 말로 적은 길, 발 앞 계단 알림도 끄지 않음",
             "어떻게 가실까요·몇 번 버스를 타십니까를 여쭐 때 그만이라고 하시면 안내를 시작하거나 되묻지 않고 그 물음만 거둠",
@@ -1293,6 +1313,10 @@ object Seoljeong {
         get() = d.getBoolean("hiJamgeum", false)
         set(v) { d.edit().putBoolean("hiJamgeum", v).apply() }
     /** 2.26.0 하이 길눈 부르기(처음은 꺼짐 — 이사장님 승인) */
+    /** 2.516.19 빠른 부름 — 새 부름말 감지기로 하이 길눈 듣기(처음은 꺼짐) */
+    var ppareunBureum: Boolean
+        get() = d.getBoolean("ppareunBureum", false)
+        set(v) { d.edit().putBoolean("ppareunBureum", v).apply() }
     var hiGilnun: Boolean
         get() = d.getBoolean("hiGilnun", false)
         set(v) { d.edit().putBoolean("hiGilnun", v).apply() }
@@ -1300,6 +1324,10 @@ object Seoljeong {
     var georeumNun: Boolean
         get() = d.getBoolean("georeumNun", true)
         set(v) { d.edit().putBoolean("georeumNun", v).apply() }
+    /** 2.516.18 켤 때 밝기 알림(아이폰 gn.kyeolBalgi 와 같음, 처음은 켜짐) */
+    var kyeolBalgi: Boolean
+        get() = d.getBoolean("kyeolBalgi", true)
+        set(v) { d.edit().putBoolean("kyeolBalgi", v).apply() }
     /** 말 빠르기 0 아주 느리게 ~ 4 아주 빠르게 */
     var bbareugiDan: Int
         get() = d.getInt("bbareugiDan", 2)

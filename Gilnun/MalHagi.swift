@@ -2464,6 +2464,8 @@ final class MalHagi: ObservableObject {
             return
         }
         // 2.516.18 (할일장 대클 68) 「짧게 말해」, 「말 짧게」, 「보통으로 말해」, 「자세히 말하기」 — 말 길이
+        // 2.516.19 (할일장 대클 136번) 「몇 시 방향이야」에 지금 시각을 대답하던 일 — 다음에 가실 쪽을 말함
+        if MalHagi.siBanghyangMal(z) { dap(AnnaeEngine.shared.daeumGalrimMal(), false); return }
         if let v = MalHagi.malGiliMalEseo(z) { MalHagi.malGiliJeong(v); Girok.shared.namgi("mal_gili", ["v": v]); dap(MalHagi.malGiliMal(v), false); return }
         if let g = YeyakDoumi.malEseo(z) { dap("", false); YeyakDoumi.sijak(g); return }   // 2.516.17 (할일장 대클 67) 「2번 예약해 줘」도 일정보다 먼저
         // 2.516.18 (이사장님 12-29 20시 14분 「가까운 버스정류장을 찾으라 했더니 이상한 답만」) 「가까운 버스 정류장 찾아 줘·알려 줘·어디야」 —
@@ -3336,6 +3338,7 @@ final class MalHagi: ObservableObject {
             pyoMureumHagi(t, z, dap)
             return
         }
+        if !gagiMal, tg == nil, let m = MalHagi.ilsangMal(z) { Girok.shared.namgi("ilsang_mal", ["mal": z]); dap(m, false); return }   // 2.516.19
         if !gagiMal, let ep = EopneunGineung.dap(z) {
             Girok.shared.namgi("malhagi_eopneun", ["k": EopneunGineung.galrae(z) ?? "", "mal": String((alts.first ?? "").prefix(60))])
             dap(ep, false)
@@ -6015,11 +6018,27 @@ final class MalHagi: ObservableObject {
         return z.contains("찍어서알려") || z.contains("찍어서읽어") || z.contains("찍어서설명") || z.hasSuffix("찍어줘") || z.hasSuffix("찍어줄래") || z.contains("앞에있는거찍")
     }
 
+    /// 2.516.19 (할일장 대클 136번) 가실 쪽을 시계 방향으로 묻는 말 — 지하철 문·출구를 묻는 말은 뺌
+    static func siBanghyangMal(_ z: String) -> Bool {
+        z.count <= 14 && (z.contains("몇시방향") || z.contains("몇시쪽")) && !["문", "내려", "내리", "출구", "지하철", "열차"].contains(where: { z.contains($0) })
+    }
+    /// 2.516.19 (할일장 대클 81·164·269번) 곳 이름으로 찾던 짧은 일상말 — 말 전체가 이것뿐일 때만
+    static func ilsangMal(_ z: String) -> String? {
+        switch z {
+        case "고마워", "고마워요", "고맙습니다", "감사합니다", "감사해요", "고맙다", "길눈아고마워": return "네, 언제든 불러 주십시오."
+        case "안녕", "안녕하세요", "안녕하십니까", "길눈아안녕": return "네, 안녕하십니까. 가실 곳이나 궁금하신 것을 말씀해 주십시오."
+        case "사랑해", "사랑해요", "사랑합니다": return "고맙습니다. 더 잘 도와드리겠습니다."
+        case "여기야", "나여기야": return "지금 계신 곳을 알고 싶으시면 지금 어디야라고 말씀해 주십시오."
+        case "읽어", "읽어줘", "읽어봐", "읽어주세요", "보면", "봐", "봐줘", "봐봐", "보자": return "카메라로 앞을 보시려면 눈 떠라고 말씀해 주십시오. 글을 읽으시려면 눈을 뜬 뒤 읽어 줘라고 하시면 됩니다."
+        default: return nil
+        }
+    }
+
     /// 2.516.18 (할일장 대클 68) 말 길이 바꾸는 말 — 1 짧게 · 2 보통 · 3 자세히
     static func malGiliMalEseo(_ z: String) -> Int? {
         guard z.count <= 16 else { return nil }
-        if ["짧게말해", "짧게말하기", "말짧게", "말을짧게", "짧게말씀", "간단명료하게말해"].contains(where: { z.contains($0) }) { return 1 }
-        if ["보통으로말해", "보통으로말하기", "말보통", "말길이보통"].contains(where: { z.contains($0) }) { return 2 }
+        if ["짧게말해", "짧게말하기", "말짧게", "말을짧게", "짧게말씀", "간단명료하게말해", "짧게읽어"].contains(where: { z.contains($0) }) { return 1 }
+        if ["보통으로말해", "보통으로말하기", "말보통", "말길이보통", "보통으로읽어"].contains(where: { z.contains($0) }) { return 2 }
         if ["자세히말하기", "길게말해", "말길게", "말길이자세히", "말을길게"].contains(where: { z.contains($0) }) { return 3 }
         return nil
     }
@@ -6234,6 +6253,7 @@ final class MalHagi: ObservableObject {
 enum EopneunGineung {
     private struct Galrae { let ireum: String; let itda: [String]; let anida: [String]; let deotmal: String }
     private static let MOK: [Galrae] = [
+        Galrae(ireum: "시험 녹화", itda: ["시험녹화", "녹화시작", "녹화해", "녹화끝", "녹화그만"], anida: ["방송", "일정"], deotmal: ""),   // 2.516.19 말벗이 하는 척 대답하던 일
         Galrae(ireum: "메일 읽기와 보내기", itda: ["메일", "이메일"], anida: [], deotmal: ""),
         Galrae(ireum: "알람", itda: ["알람", "모닝콜", "깨워줘", "깨워줄", "깨워주"], anida: ["듣기예약", "라디오"], deotmal: "정한 시각에 알려 드리려면 일정으로 넣어 주십시오. 내일 아침 7시 기상 일정 넣어 줘처럼 말씀하시면 그 시각 전에 알려 드립니다."),
         Galrae(ireum: "연락처 찾기", itda: ["연락처", "전화번호부", "주소록", "전화번호", "번호알려", "번호뭐"], anida: ["콜", "택시", "센터", "협회", "역", "병원", "가게", "식당", "112", "119"], deotmal: ""),
@@ -6253,9 +6273,16 @@ enum EopneunGineung {
         Galrae(ireum: "폰 소리 크기 조절", itda: ["볼륨", "음량", "소리크게", "소리작게", "소리줄여", "소리키워", "소리높여", "소리낮춰", "음소거", "무음"], anida: ["말소리", "목소리"], deotmal: "폰 옆의 음량 단추로 조절해 주십시오. 길눈 말소리만 끄시려면 말소리 꺼라고 말씀하십시오."),
     ]
 
+    /// 2.516.19 (할일장 대클 128번) 「제주 가는」·「전주 가는」을 붙여 쓰면 「주가」가 생겨 주식으로 들리던 일
+    static func jugaAnim(_ zl: String) -> Bool {
+        var n = zl
+        for g in ["제주가", "전주가", "광주가", "경주가", "파주가", "여주가", "원주가", "청주가", "충주가", "진주가", "양주가", "나주가", "공주가", "상주가", "영주가", "성주가", "무주가", "아주가", "자주가"] { n = n.replacingOccurrences(of: g, with: "") }
+        return !n.contains("주가")
+    }
+
     private static func chatgi(_ z: String) -> Galrae? {
         let zl = z.lowercased()
-        return MOK.first { g in g.itda.contains { zl.contains($0) } && !g.anida.contains { zl.contains($0) } }
+        return MOK.first { g in g.itda.contains { zl.contains($0) && !($0 == "주가" && EopneunGineung.jugaAnim(zl)) } && !g.anida.contains { zl.contains($0) } }
     }
 
     /** 길눈에 없는 기능을 청하는 말이면 그 대답, 아니면 nil — z 는 띄어쓰기를 뺀 말 */

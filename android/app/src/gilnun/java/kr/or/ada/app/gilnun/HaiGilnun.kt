@@ -43,6 +43,7 @@ object HaiGilnun {
     fun sijak(c: Context) {
         ctx = c.applicationContext
         BureumGamji.junbiHagi(c)   // 2.515.0 길눈 전용 부름말 감지기 — 처음 한 번 읽고 스스로 대조
+        BureumGwiDeutgi.junbiHagi(c)   // 2.516.19 새 부름말 감지기
         if (dolgo) return
         dolgo = true
         main.postDelayed(salpim, 1500)
@@ -227,6 +228,15 @@ object HaiGilnun {
             !MalHagi.pyeonjipJung &&       // 2.31.0 길 찾기 편집창에 글자를 넣으시는 중에는 듣지 않음
             !nokeumJung                     // 2.515.0 부름말 녹음 중에는 쉼
         if (!deureoya) { datgi(); return }
+        // 2.516.19 (할일장 대클 272번) 「빠른 부름」을 켜셨으면 받아쓰기 대신 새 감지기가 들음 — 못 듣는 폰은 전처럼 받아쓰기로
+        if (Seoljeong.ppareunBureum && BureumGwiDeutgi.junbi && !BureumGwiDeutgi.mulleonam) {
+            if (sr == null && System.currentTimeMillis() >= dasiTtae) BureumGwiDeutgi.yeolgi { mal, gab ->
+                val jega = Sori.jegaBureumMal
+                Girok.namgi("gwi_gamji", mapOf("mal" to mal, "gab" to gab.toDouble(), "badeum" to !jega, "kkadak" to (if (jega) "jega_mal" else "")))
+                if (!jega) bureumBadeum("gamji_$mal")
+            }
+            return
+        }
         if (sr == null && System.currentTimeMillis() >= dasiTtae) yeolgi(c)
     }
 
@@ -340,6 +350,7 @@ object HaiGilnun {
     }
 
     fun datgi() {
+        BureumGwiDeutgi.datgi()   // 2.516.19
         val r = sr ?: return
         sr = null
         try { r.cancel() } catch (e: Exception) {}

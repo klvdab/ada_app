@@ -435,7 +435,7 @@ final class BogiNun: ObservableObject {
     /// 카메라 눈이 켜져 있을 때의 「읽어」 — 메일·뉴스처럼 다른 것을 읽어 달라는 말은 뺌
     static func ilgiMal(_ z: String) -> Bool {
         z.count <= 12 && ["읽어", "읽으", "읽자", "읽을"].contains(where: { z.contains($0) })
-            && !["메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간"].contains(where: { z.contains($0) })
+            && !["메일", "뉴스", "기사", "문자", "공지", "일정", "날씨", "소식", "책읽기", "글자만", "글씨만", "시간", "짧게", "보통으로"].contains(where: { z.contains($0) })   // 2.516.19 「짧게 읽어 줘」는 말 길이
     }
 
     /// 지금 앞에 있는 글을 모두
@@ -529,6 +529,7 @@ final class BogiNun: ObservableObject {
         // 2.516.12 (이사장님 12-28 10시 41분) 커서 따라 읽기 — 「커서 따라 읽어 줘」「마우스 따라 읽어 줘」, 끄기는 「커서 그만」·「모두 봐 줘」
         if KeoseoIlgi.mal(z) {
             if kkeum { if gwansim == .keoseo { gwansimBakkugi(.modu, malHagi: false) }; dap("커서 따라 읽기를 껐습니다.", false); return true }
+            if kyeojim, gwansim == .keoseo, z.contains("찾") { KeoseoIlgi.shared.dasiChatgi(); dap("", false); return true }   // 2.516.19
             if kyeojim { gwansimBakkugi(.keoseo); dap("", false) } else { chaek = false; gwansim = .keoseo; yeolgi(dap) }
             return true
         }
@@ -606,6 +607,13 @@ final class BogiNun: ObservableObject {
     }
 
     private func yeolgi(_ dap: @escaping (String, Bool) -> Void) {
+        // 2.516.19 (할일장 대클 269번, 이사장님 12-31 21시 4분 「눈 떠」에 아무 말이 없던 일) 길눈이 화면 뒤에 있으면 아이폰이 카메라를 못 열게 막음 — 까닭과 하실 일을 말함
+        if !kyeojim, UIApplication.shared.applicationState == .background, !Nun.shared.bakkatItda, !KameraNunIl.angyeongSseum {
+            chaek = false; gwansim = .modu; JeoncheIlgi.shared.yeyak = false; GongganBogi.shared.yeyak = false
+            Girok.shared.namgi("nun_dwi_mothaem", [:])
+            dap("길눈이 화면에 없어 카메라를 켤 수 없습니다. 폰 잠금을 풀고 길눈을 여신 뒤 다시 말씀해 주십시오.", false)
+            return
+        }
         dap("", false)   // 카메라가 켜지면 「카메라 눈을 떴습니다」로 알림
         if kyeojim { bakkwieosseum(true); return }
         TabGil.shared.tab = 1

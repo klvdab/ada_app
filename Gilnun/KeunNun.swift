@@ -35,6 +35,8 @@ final class KeunNun {
     // 2.516.2 큰 눈이 조용해지지 않게(이사장님 12-25 2시 4분 승인, 10시 59분 대클이 다시 만듦) — jul
     private var dasiSajin = false            // 다음 장은 기다리지 않고 사진 방식으로 다시 물음
     private var sajinKkaji = Date.distantPast // 이때까지는 실시간 통로 말고 사진 방식
+    private var neurimSu = 0                 // 2.516.19 5초 넘게 걸린 대답이 이어진 수
+    private var neurimT = Date.distantPast
     private var liveNappeum = 0              // 실시간 통로에서 쓸 수 없는 대답이 이어진 수
     private var malJimun: [UInt8]?           // 마지막으로 해설을 말한 장면
     private var malTj = Date()               // 마지막으로 해설을 말한 때
@@ -251,6 +253,12 @@ final class KeunNun {
                     } else { why = mal == nil ? "bin" : "kan_mot" }
                     if why.isEmpty {
                         self.liveNappeum = 0
+                        // 2.516.19 (할일장 대클 267번) 대답이 5초 넘게 두 번 이어지면 통로를 새로 엶(그동안은 사진 방식) — 1분에 한 번까지만
+                        self.neurimSu = ms > 5000 && jong != "jasehi" ? self.neurimSu + 1 : 0
+                        if self.neurimSu >= 2, Date().timeIntervalSince(self.neurimT) > 60 {
+                            self.neurimSu = 0; self.neurimT = Date()
+                            KeunNunLive.shared.beorigo("neurim")
+                        }
                         DispatchQueue.main.async { self.badeum(["ok": true, "mal": mal ?? ""], jong: jong, ms: ms, kb: 0, bakkwim: bk, live: true) }
                         return
                     }

@@ -2004,6 +2004,8 @@ object MalHagi {
         guganMuneun(z)?.let { gal -> hwaginBiugi(); dap(AnnaeEngine.guganDap(gal), false); return }
         // 2.516.17 (할일장 대클 67, 아이폰과 같음) 「식당 예약해 줘」를 일정으로 넣던 일 — 예약할 곳 말은 일정보다 먼저
         // 2.516.18 (할일장 대클 68, 아이폰과 같음) 「짧게 말해」, 「말 짧게」, 「보통으로 말해」, 「자세히 말하기」 — 말 길이
+        // 2.516.19 (할일장 대클 136번, 아이폰과 같음) 「몇 시 방향이야」에 지금 시각을 대답하던 일 — 다음에 가실 쪽을 말함
+        if (siBanghyangMal(z)) { dap(AnnaeEngine.daeumGalrimMal(), false); return }
         malGiliMalEseo(z)?.let { v -> malGiliJeong(v); Girok.namgi("mal_gili", mapOf("v" to v)); dap(malGiliMal(v), false); return }
         // 2.516.18 (이사장님 12-29 20시 14분, 아이폰과 같음) 「가까운 버스 정류장 찾아 줘·알려 줘·어디야」 — 지금 자리에서 가까운 정류장 세 곳을 거리·번호와 함께, 첫 곳은 가실 곳으로
         if (jeongryuMalMan(z)) {
@@ -2618,6 +2620,7 @@ object MalHagi {
             return
         }
         if (!gagiMal) {
+            ilsangMal(z)?.let { m -> Girok.namgi("ilsang_mal", mapOf("mal" to z)); dap(m, false); return }   // 2.516.19
             val ep = EopneunGineung.dap(z)
             if (ep != null) {
                 Girok.namgi("malhagi_eopneun", mapOf("k" to (EopneunGineung.galrae(z) ?: ""), "mal" to (alts.firstOrNull() ?: "").take(60)))
@@ -4014,11 +4017,24 @@ object MalHagi {
         return z in listOf("버스정류장", "정류장", "버스정거장", "정거장", "버스타는곳")
     }
 
+    /** 2.516.19 (할일장 대클 136번) 가실 쪽을 시계 방향으로 묻는 말 — 지하철 문·출구를 묻는 말은 뺌(아이폰과 같음) */
+    fun siBanghyangMal(z: String): Boolean =
+        z.length <= 14 && (z.contains("몇시방향") || z.contains("몇시쪽")) && listOf("문", "내려", "내리", "출구", "지하철", "열차").none { z.contains(it) }
+    /** 2.516.19 (할일장 대클 81·164·269번) 곳 이름으로 찾던 짧은 일상말 — 말 전체가 이것뿐일 때만(아이폰과 같음) */
+    fun ilsangMal(z: String): String? = when (z) {
+        "고마워", "고마워요", "고맙습니다", "감사합니다", "감사해요", "고맙다", "길눈아고마워" -> "네, 언제든 불러 주십시오."
+        "안녕", "안녕하세요", "안녕하십니까", "길눈아안녕" -> "네, 안녕하십니까. 가실 곳이나 궁금하신 것을 말씀해 주십시오."
+        "사랑해", "사랑해요", "사랑합니다" -> "고맙습니다. 더 잘 도와드리겠습니다."
+        "여기야", "나여기야" -> "지금 계신 곳을 알고 싶으시면 지금 어디야라고 말씀해 주십시오."
+        "읽어", "읽어줘", "읽어봐", "읽어주세요", "보면", "봐", "봐줘", "봐봐", "보자" -> "카메라로 앞을 보시려면 눈 떠라고 말씀해 주십시오. 글을 읽으시려면 눈을 뜬 뒤 읽어 줘라고 하시면 됩니다."
+        else -> null
+    }
+
     /** 2.516.18 (할일장 대클 68) 말 길이 바꾸는 말 — 1 짧게 · 2 보통 · 3 자세히 */
     fun malGiliMalEseo(z: String): Int? {
         if (z.length > 16) return null
-        if (listOf("짧게말해", "짧게말하기", "말짧게", "말을짧게", "짧게말씀", "간단명료하게말해").any { z.contains(it) }) return 1
-        if (listOf("보통으로말해", "보통으로말하기", "말보통", "말길이보통").any { z.contains(it) }) return 2
+        if (listOf("짧게말해", "짧게말하기", "말짧게", "말을짧게", "짧게말씀", "간단명료하게말해", "짧게읽어").any { z.contains(it) }) return 1
+        if (listOf("보통으로말해", "보통으로말하기", "말보통", "말길이보통", "보통으로읽어").any { z.contains(it) }) return 2
         if (listOf("자세히말하기", "길게말해", "말길게", "말길이자세히", "말을길게").any { z.contains(it) }) return 3
         return null
     }

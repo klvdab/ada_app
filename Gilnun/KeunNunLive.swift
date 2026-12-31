@@ -89,6 +89,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             var t = "지금 들어온 가장 최근 장면을 해설하십시오. 처음에 받은 칸 채우는 법과 원칙 그대로, JSON 하나로만 대답합니다(wiheom, cheot, sigye, geudaero). sigye의 mal은 'N시 방향'으로 시작하고 '보다' 계열 말과 '왼쪽·오른쪽'은 쓰지 않습니다.\n" + (self.kkeut[jong] ?? "")
             let cheot = self.cheotTurn; self.cheotTurn = false
             if KeunNun.bam { t += "지금은 어두운 곳이다(밤눈). 불빛(가로등·간판·차 불빛·신호등 색)과 그 시계 방향, 밝은 길과 어두운 곳, 불빛에 드러난 사람과 차를 먼저 말한다. 어두워 알 수 없는 것은 지어내지 말고 '어두워 알 수 없음'이라고 한다.\n" }
+            if jong != "jasehi" { t += "sigye는 가장 중요한 것 두 칸까지만 넣는다. 글자를 읽을 때 말고는 우리말로만 쓴다.\n" }   // 2.516.19 짧게 답해 빨리 끝나게(할일장 대클 267번)
             if cheot { t += "이 통로에서 드리는 첫 해설이니, 앞 이야기 없이 처음부터 온전히 해설한다. geudaero는 false로 한다.\n" }
             if !ijeon.isEmpty && (jong == "gabyeoun" || jong == "cha") && !cheot {
                 t += "바로 앞에 이렇게 해설해 드렸다: 「\(ijeon)」 — cheot는 늘 넣되, sigye에는 새로 생기거나 바뀐 것만 넣는다. 아무것도 달라지지 않았으면 geudaero를 true로 한다.\n"
@@ -194,6 +195,9 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
                        ("왼쪽 9시 방향", "9시 방향"), ("오른쪽 3시 방향", "3시 방향"), ("왼쪽에", "9시 방향에"), ("오른쪽에", "3시 방향에"), ("왼편에", "9시 방향에"), ("오른편에", "3시 방향에")] {
             t = t.replacingOccurrences(of: a, with: b)
         }
+        // 2.516.19 (할일장 대클 267번) 엉뚱하게 섞여 나오던 히브리·아랍·러시아 글자 낱말과 앞머리 「보행 모드」 같은 상태 말을 뺌
+        t = t.split(separator: " ").filter { w in !w.unicodeScalars.contains { (0x0400...0x052F).contains($0.value) || (0x0590...0x06FF).contains($0.value) || (0x0900...0x0E7F).contains($0.value) } }.joined(separator: " ")
+        t = t.replacingOccurrences(of: #"^(보행|드라이빙|상세|자동)\s?모드(입니다)?[.,:]?\s*"#, with: "", options: .regularExpression)
         t = t.trimmingCharacters(in: .whitespacesAndNewlines)
         if let l = t.last, !".!?".contains(l), !t.isEmpty { t += "." }
         return t
@@ -320,7 +324,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
             }
         }
         if let u = o["usageMetadata"] as? [String: Any] {
-            Girok.shared.namgi("keunnun_live", ["in": u["promptTokenCount"] ?? 0, "out": u["responseTokenCount"] ?? u["candidatesTokenCount"] ?? 0])
+            Girok.shared.namgi("keunnun_live", ["in": u["promptTokenCount"] ?? 0, "out": u["responseTokenCount"] ?? u["candidatesTokenCount"] ?? 0, "saenggak": u["thoughtsTokenCount"] ?? 0, "geul": dap.count])
         }
         // 2.516.2 끊는다는 알림(구글은 10분쯤마다 끊고 60초쯤 앞서 알려 줌) — 바로 끊지 않고 새 통로를 먼저 열어 두었다가 옮겨 탐
         if o["goAway"] != nil {

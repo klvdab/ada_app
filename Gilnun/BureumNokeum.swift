@@ -7,6 +7,43 @@ import AVFoundation
 import MessageUI
 import SwiftUI
 
+/// 2.516.19 (할일장 대클 272번) 담은 녹음을 그 자리에서 살핌 — 보이스오버·라디오 소리가 섞이거나, 말끝이 잘리거나, 소리가 아예 안 담긴 것을 걸러 다시 담게 함(안드로이드 NokeumSalpim 과 같은 셈)
+enum NokeumSalpim {
+    /// 괜찮으면 빈 글, 아니면 까닭(eopda·jageum·sikkeureowo·apgyeop·jallim)
+    static func bogi(_ x: [Float], _ rate: Double, bureum: Bool) -> String {
+        let k = max(1, Int(rate * 0.05))
+        var e = [Float]()
+        var i = 0
+        while i + k <= x.count {
+            var h: Float = 0
+            for j in i..<(i + k) { h += x[j] * x[j] }
+            e.append((h / Float(k)).squareRoot()); i += k
+        }
+        guard e.count >= 10, let keun = e.max() else { return "eopda" }
+        if keun < 0.0003 { return "eopda" }
+        if !bureum { return "" }
+        if keun < 0.01 { return "jageum" }
+        let badak = e.sorted()[e.count / 5]
+        if badak > 0.02 && keun < badak * 5 { return "sikkeureowo" }
+        let jul = badak + 0.15 * (keun - badak)
+        let mal = e.indices.filter { e[$0] > jul }
+        guard let cheot = mal.first, let kkeut = mal.last else { return "jageum" }
+        if cheot < 2 { return "apgyeop" }                    // 삐 소리 뒤 0.1초 안에 벌써 소리가 남 — 다른 소리가 겹침
+        if kkeut >= e.count - 2 { return "jallim" }          // 끝 0.1초까지 소리가 이어짐 — 말끝이 잘림
+        if kkeut - cheot > 34 { return "sikkeureowo" }       // 부름말은 길어야 1.7초
+        return ""
+    }
+    static func mal(_ k: String) -> String {
+        switch k {
+        case "eopda": return "소리가 담기지 않았습니다. 다시 담겠습니다."
+        case "jageum": return "목소리가 너무 작게 담겼습니다. 다시 담겠습니다."
+        case "sikkeureowo": return "둘레 소리가 함께 담겼습니다. 다시 담겠습니다."
+        case "apgyeop": return "다른 소리가 겹쳤습니다. 삐 소리가 난 뒤에 말씀해 주십시오."
+        default: return "말씀 끝이 잘렸습니다. 삐 소리가 나면 바로 말씀해 주십시오."
+        }
+    }
+}
+
 final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControllerDelegate {
     static let shared = BureumNokeum()
 
@@ -68,6 +105,11 @@ final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControlle
             SoriEngine.shared.mal("마이크를 쓸 수 없습니다. 설정에서 길눈의 마이크를 켜 주십시오.")
             return
         }
+        // 2.516.19 라디오나 음악이 나오면 녹음에 섞임
+        if BangsongEngine.shared.itda {
+            SoriEngine.shared.mal("라디오나 음악이 나오는 동안에는 담을 수 없습니다. 끄신 뒤 다시 눌러 주십시오.")
+            return
+        }
         dolda = true; meomchum = false
         MalDeutgi.nokeumJung = true
         MalDeutgi.shared.nokeumBatgi = { [weak self] b in self?.batgi(b) }
@@ -78,16 +120,31 @@ final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControlle
         Task { @MainActor in
             await self.malGidarim(m.annae + " 멈추시려면 멈추기 단추를 누르십시오.")
             var n = n0
+            var geodeup = 0, geoleum = 0
             while n < n0 + m.su && !self.meomchum {
                 let ttara = m.k == "dareun" ? Self.dareunMal[n % Self.dareunMal.count] : nil
                 if let t = ttara { await self.malGidarim(t) }
                 self.jigeum = "\(m.ireum) \(n - n0 + 1)번째"
                 SoriEngine.shared.sori(.deutgi)
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                try? await Task.sleep(nanoseconds: 400_000_000)   // 2.516.19 삐 소리가 담기지 않게 0.25초에서 늘림
                 self.jamgeum.lock(); self._sori = []; self._damneun = true; self.jamgeum.unlock()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                try? await Task.sleep(nanoseconds: 2_300_000_000)   // 2.516.19 말끝이 잘리지 않게 2초에서 늘림
                 self.jamgeum.lock(); self._damneun = false; let a = self._sori, r = self._rate; self._sori = []; self.jamgeum.unlock()
                 if self.meomchum { break }
+                // 2.516.19 담은 것을 바로 살펴, 못 쓸 녹음은 까닭을 알리고 다시 담음. 잇달아 다섯 번이면 멈춤
+                let kk = NokeumSalpim.bogi(a, r, bureum: m.k == "hai" || m.k == "gilnuna")
+                if !kk.isEmpty {
+                    geodeup += 1; geoleum += 1
+                    Girok.shared.namgi("bureum_nokeum_georeum", ["k": m.k, "kkadak": kk])
+                    if geodeup >= 5 {
+                        await self.malGidarim(kk == "eopda" ? "소리가 계속 담기지 않아 멈춥니다. 다른 앱이 마이크를 쓰고 있지 않은지 살펴 주십시오."
+                            : "다른 소리가 계속 섞여 멈춥니다. 조용한 곳에서 다시 눌러 주십시오.")
+                        break
+                    }
+                    await self.malGidarim(NokeumSalpim.mal(kk))
+                    continue
+                }
+                geodeup = 0
                 if a.count > Int(r * 1.5), self.wavSseugi(a, r, m.k, n, ttara) { n += 1 }
                 if (n - n0) % 10 == 0 && n > n0 && n < n0 + m.su { await self.malGidarim("\(n - n0)번 담았습니다.") }
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -95,7 +152,7 @@ final class BureumNokeum: NSObject, ObservableObject, MFMailComposeViewControlle
             self.kkeut()
             self.seGi()
             SoriEngine.shared.mal("\(m.ireum) \(n - n0)번을 담았습니다. 모두 \(self.moduSu)개입니다.")
-            Girok.shared.namgi("bureum_nokeum_kkeut", ["k": m.k, "damum": n - n0, "modu": self.moduSu])
+            Girok.shared.namgi("bureum_nokeum_kkeut", ["k": m.k, "damum": n - n0, "georeum": geoleum, "modu": self.moduSu])
         }
     }
 
@@ -235,7 +292,7 @@ struct BureumNokeumView: View {
     var body: some View {
         List {
             Section {
-                Text("하이 길눈과 길눈아를 더 빨리 알아듣는 길눈 전용 감지기를 기르려고 목소리를 담습니다. 갈래 단추를 누르시면 길눈이 안내하고, 삐 소리마다 2초씩 담습니다. 담은 것은 이 폰에만 있다가 「녹음한 것 보내기」를 누르실 때만 협회로 갑니다.")
+                Text("하이 길눈과 길눈아를 더 빨리 알아듣는 길눈 전용 감지기를 기르려고 목소리를 담습니다. 갈래 단추를 누르시면 길눈이 안내하고, 삐 소리마다 2초쯤 담습니다. 조용한 곳에서 담아 주십시오. 다른 소리가 섞이거나 말끝이 잘리면 알려 드리고 다시 담습니다. 담은 것은 이 폰에만 있다가 「녹음한 것 보내기」를 누르실 때만 협회로 갑니다.")
                     .font(.body)
             }
             Section("담기") {
@@ -243,12 +300,11 @@ struct BureumNokeumView: View {
                     Button { n.sijak(m) } label: {
                         Text("\(m.ireum) 담기 — \(m.su)번, 지금까지 \(n.su[m.k] ?? 0)개")
                     }
-                    .buttonStyle(KeunDanchu())
-                    .disabled(n.dolda)
+                    .buttonStyle(KeunDanchu())   // 2.516.19 담는 동안 단추를 흐리게 하지 않음 — 보이스오버가 바뀐 단추를 읽어 그 소리가 녹음에 담겼음
                     .accessibilityInputLabels(["\(m.ireum) 담기"])
                 }
                 if n.dolda {
-                    Text(n.jigeum).font(.title3)
+                    Text(n.jigeum).font(.title3).accessibilityHidden(true)   // 2.516.19 담는 동안 읽히지 않게
                     Button("멈추기") { n.meomchugi() }
                         .buttonStyle(KeunDanchu())
                 }

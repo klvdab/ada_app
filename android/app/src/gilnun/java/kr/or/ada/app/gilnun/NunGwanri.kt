@@ -62,6 +62,7 @@ object SijakBalgi : KameraNunBupum {
         if (hanbeon) return
         hanbeon = true
         main.postDelayed({
+            if (!Seoljeong.kyeolBalgi) return@postDelayed   // 2.516.18 설정 「켤 때 밝기 알림」을 끄셨으면 카메라도 열지 않음
             if (!Kamera.heorakItda(a) || BogiNun.kyeojim || !GineungPan.doena("kamera") || GinGeup.sangtae != GinGeupSangtae.EOPSEUM) {
                 Sori.mal(JodoAllim.ttaeMal(), MalGeup.JEONGBO); return@postDelayed
             }

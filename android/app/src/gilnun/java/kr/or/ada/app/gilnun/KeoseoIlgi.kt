@@ -14,7 +14,7 @@ object KeoseoIlgi {
         private set
     var majimak = ""
         private set
-    private const val W = 160
+    private const val W = 320
     private var beon = 0
     private var ijeon: IntArray? = null
     private var H = 0
@@ -33,13 +33,17 @@ object KeoseoIlgi {
         if (x.isEmpty() || y.isEmpty()) return 0.0
         return x.intersect(y).size.toDouble() / minOf(x.size, y.size)
     }
+    private var hubo = ""             // 2.516.19 같은 자리에서 달리 읽힌 글 — 두 번 이어 같게 읽혀야 새 글로 봄
+    private var heundeulSijak = 0L
+    private var nochimT = 0L
+    private var jeonNeolbi: Kamera.Neolbi? = null
     private var chatgiAllimT = 0L
     private var sijakT = 0L
 
     /** 커서 따라 읽는 동안에는 다른 눈의 말이 끼어들지 않게 */
     val jongyong: Boolean get() = kyeojim
 
-    private val OYEON = listOf("고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘", "콘서", "컨서")
+    private val OYEON = listOf("고속", "고서", "거서", "코서", "커저", "커소", "고소", "거소", "커스", "코스", "커쏘", "콘서", "컨서", "가서")   // 2.516.19 「가서 따라 읽어 줘」로 적힌 일(아이폰과 같음)
     fun mal(z: String): Boolean {
         if (z.length > 16) return false
         if (z.contains("커서") || z.contains("마우스따라") || z.contains("마우스를따라") || z.contains("마우스읽")) return true
@@ -52,6 +56,9 @@ object KeoseoIlgi {
         if (kyeojim) return
         kyeojim = true; beon += 1
         ijeon = null; choX = -1.0; majimakJul = ""
+        hubo = ""; heundeulSijak = 0L; nochimT = 0L
+        // 2.516.19 커서를 읽는 동안은 보통 넓이로, 끄면 쓰시던 넓이로(아이폰과 같음)
+        jeonNeolbi = if (Kamera.neolbi != Kamera.Neolbi.BOTONG) Kamera.neolbi.also { Kamera.neolbiBakkugi(Kamera.Neolbi.BOTONG, false) } else null
         sijakT = System.currentTimeMillis(); heundeulT = sijakT; chatgiAllimT = sijakT
         Girok.namgi("keoseo_ilgi", mapOf("kyeogi" to true))
         val b = beon
@@ -61,11 +68,18 @@ object KeoseoIlgi {
     fun kkeugi() {
         if (!kyeojim) return
         kyeojim = false; beon += 1
+        jeonNeolbi?.let { if (Kamera.neolbi == Kamera.Neolbi.BOTONG) Kamera.neolbiBakkugi(it, false) }; jeonNeolbi = null
         Girok.namgi("keoseo_ilgi", mapOf("kkeugi" to true, "cho" to ((System.currentTimeMillis() - sijakT) / 1000).toInt()))
     }
 
     /** 「읽어」 — 지금 커서 줄을 다시 */
     fun dasiIlgi() { majimakJul = ""; majimakJulT = 0L; ilgunT = 0L }
+
+    /** 2.516.19 「커서 찾아 줘」 — 켜 둔 채 커서를 처음부터 다시 찾음(아이폰과 같음) */
+    fun dasiChatgi() {
+        choX = -1.0; majimakJul = ""; hubo = ""; nochimT = 0L; chatgiAllimT = System.currentTimeMillis()
+        Sori.mal("커서를 다시 찾습니다. 글자를 치시거나 마우스를 움직여 주십시오.")
+    }
 
     private fun jang(b: Int) {
         if (!kyeojim || b != beon) return
@@ -107,20 +121,32 @@ object KeoseoIlgi {
         for (y in 0 until ch * k) { val ro = y * W
             for (x in 0 until cw * k) { val i = ro + x
                 if (kotlin.math.abs(g[i] - p[i]) > 28) { modu += 1; kan[(y / k) * cw + x / k] += 1 } } }
-        if (modu.toDouble() / (W * H) > 0.05) { heundeulT = now; return false }
+        if (modu.toDouble() / (W * H) > 0.05) {
+            heundeulT = now
+            // 2.516.19 0.6초 넘게 흔들리면 앞에 찾은 커서 자리는 믿을 수 없음 — 다시 찾음
+            if (heundeulSijak == 0L) heundeulSijak = now
+            if (now - heundeulSijak > 600 && choX >= 0) { choX = -1.0; nochimT = now }
+            return false
+        }
+        heundeulSijak = 0L
         var minX = cw; var minY = ch; var maxX = -1; var maxY = -1; var su = 0
         for (cy in 0 until ch) for (cx in 0 until cw) if (kan[cy * cw + cx] >= 3) {
             su += 1; minX = minOf(minX, cx); maxX = maxOf(maxX, cx); minY = minOf(minY, cy); maxY = maxOf(maxY, cy) }
-        if (su in 1..24 && now - heundeulT > 400) {
+        if (su in 1..60 && now - heundeulT > 400) {
             var x = (minX + maxX + 1) / 2.0 / cw
             val y = (minY + maxY + 1) / 2.0 / ch
             if ((maxX - minX + 1).toDouble() / cw > 0.25 && choX >= 0) {
                 val l = (minX + 0.5) / cw; val r = (maxX + 0.5) / cw
                 x = if (kotlin.math.abs(l - choX) > kotlin.math.abs(r - choX)) l else r
             }
-            choX = x; choY = y; choT = now
+            choX = x; choY = y; choT = now; nochimT = 0L
         }
         if (choX < 0) {
+            if (nochimT > 0 && now - nochimT > 3000 && now - heundeulT > 1000) {
+                nochimT = 0L; chatgiAllimT = now
+                main.post { Sori.mal("커서를 놓쳤습니다. 글자를 치시거나 마우스를 움직여 주십시오.") }
+                return false
+            }
             if (now - chatgiAllimT > 15000 && now - heundeulT > 2000) { chatgiAllimT = now; main.post { Sori.mal("커서를 찾는 중입니다. 글자를 치시거나 마우스를 움직여 주십시오.") } }
             return false
         }
@@ -136,6 +162,13 @@ object KeoseoIlgi {
         val gateunJari = kotlin.math.abs(cx - majimakJulX) < 0.02 && kotlin.math.abs(cy - majimakJulY) < 0.02
         if (gateunJari && now - majimakJulT < 10000 && (t.length < 3 || bisut(t, majimakJul) >= 0.8)) return
         if (t.length < 3 && majimakJul.isNotEmpty() && now - majimakJulT < 10000) return
+        // 2.516.19 커서가 같은 줄에 있으면 카메라가 글을 조금씩 달리 읽어도 되읽지 않음. 정말 바뀐 것은 잇달아 두 번 같게 읽혔을 때만(아이폰과 같음)
+        val gateunJul = kotlin.math.abs(cy - majimakJulY) < 0.03 && kotlin.math.abs(cx - majimakJulX) < 0.25
+        if (gateunJul && majimakJul.isNotEmpty()) {
+            if (bisut(t, majimakJul) >= 0.6 && kotlin.math.abs(t.length - majimakJul.length) < 3) { hubo = ""; return }
+            if (hubo.isEmpty() || bisut(t, hubo) < 0.8 || kotlin.math.abs(t.length - hubo.length) > 2) { hubo = t; return }
+        }
+        hubo = ""
         majimakJul = t; majimakJulT = now; majimakJulX = cx; majimakJulY = cy
         majimak = t
         Girok.namgi("keoseo_jul", mapOf("geulja" to t.length, "x" to (cx * 100).toInt(), "y" to (cy * 100).toInt()))

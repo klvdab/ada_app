@@ -153,11 +153,12 @@ class NnMulMokHwamyeon(private val jong: String) : Hwamyeon(if (jong == "deurim"
                 val b = t.danchu(g.julMal) { Sori.mal(g.jaseMal) }
                 nnDongjak(t, b, listOf(
                     (if (g.jeonhwa != null) "전화 걸기" else "연락처 듣기") to { yeonrak(t, g) },
-                    "다 나눴습니다 — 이 글 내리기" to { naerigi(t, g) }
+                    "다 나눴습니다 — 이 글 내리기" to { naerigi(t, g) },
+                    "불쾌한 글 신고하기 — 바로 내림" to { naerigi(t, g) }   // 2.516.18 (이사장님 12-30 15시 33분, 아이폰 2.102.0과 같게)
                 ))
                 b
             }
-            t.geul("이름을 두드리시면 자세히 읽어 드립니다. 전화와 글 내리기는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
+            t.geul("이름을 두드리시면 자세히 읽어 드립니다. 전화, 글 내리기, 불쾌한 글 신고하기는 이름을 길게 누르시거나 톡백 동작 메뉴에서 고르십시오.")
         } else if (l != null) {
             t.geul("${ireum}에 아직 올라온 글이 없습니다. 첫 글을 올려 주시면 다음 분께서 바로 보십니다.", true)
         } else if (mot) {
@@ -285,7 +286,7 @@ class NnNanumGeulHwamyeon : Hwamyeon("걸음 나눔") {
         if (byeol == null) byeol = NnGeoreumNanum.byeol(t)
         t.pyeolchigi("한마디 적기", jeokgi) { jeokgi = !jeokgi }
         if (jeokgi) {
-            t.geul("걸으신 이야기, 그려 주신 이야기, 이 프로그램에 바라시는 것을 자유롭게 적는 자리입니다. 전화번호나 주소는 적지 마십시오.")
+            t.geul("걸으신 이야기, 그려 주신 이야기, 이 프로그램에 바라시는 것을 자유롭게 적는 자리입니다. 전화번호나 주소는 적지 마십시오. 욕설, 비방, 불쾌한 글은 올릴 수 없으며, 신고되면 바로 가려집니다.")
             nnKan(t, "별명 (본명을 적지 않으셔도 됩니다)", byeol ?: "") { byeol = it }
             nnKan(t, "하실 말씀", geul, yeoreoJul = true) { geul = it }
             nnKan(t, "지울 때 쓸 네 자리 숫자", jam, sutja = true) { jam = it }
@@ -295,7 +296,7 @@ class NnNanumGeulHwamyeon : Hwamyeon("걸음 나눔") {
             ob.setOnClickListener { olligi(t, ob) }
         }
         if (mok.isEmpty()) {
-            t.geul(if (mot) "글을 불러오지 못했습니다." else if (badeum) "적힌 글이 없습니다." else "불러오는 중입니다.", true)
+            t.geul(if (mot) "글을 불러오지 못했습니다." else if (badeum && modu > 0) "이 쪽에는 보여 드릴 글이 없습니다." else if (badeum) "적힌 글이 없습니다." else "불러오는 중입니다.", true)
         } else {
             var cheot: View? = null
             for (g in mok) {
@@ -305,10 +306,12 @@ class NnNanumGeulHwamyeon : Hwamyeon("걸음 나눔") {
                 }
                 if (cheot == null) cheot = b
             }
-            if (bu + 5 < modu) t.danchu("더 보기") { bu += 5; bulreogi(t) }
-            if (bu > 0) t.danchu("이전 보기") { bu = maxOf(0, bu - 5); bulreogi(t) }
             val c = cheot
             if (chojeomHal && c != null) { chojeomHal = false; t.chojeomOmgigi(c) }
+        }
+        if (!mot && badeum) {   // 2.516.18 가린 글만 있는 쪽에서도 넘기기가 나오게
+            if (bu + 5 < modu) t.danchu("더 보기") { bu += 5; bulreogi(t) }
+            if (bu > 0) t.danchu("이전 보기") { bu = maxOf(0, bu - 5); bulreogi(t) }
         }
         if (gaengsinHal && !batneun) { gaengsinHal = false; bulreogi(t) }
     }
@@ -323,7 +326,7 @@ class NnNanumGeulHwamyeon : Hwamyeon("걸음 나눔") {
                 mot = true
                 Sori.mal("글을 불러오지 못했습니다.")
             } else {
-                mok = r.first
+                mok = NnGeoreumNanum.georeugi(t, r.first)   // 2.516.18 신고한 글·보지 않기로 한 분의 글과 댓글은 뺌
                 modu = r.second
                 chojeomHal = true
             }
@@ -367,6 +370,8 @@ class NnNanumSangseHwamyeon(private val g: NnNanumGeul) : Hwamyeon("걸음 나�
     private var olineun = false
     private var datPyeol = false
     private var garimPyeol = false
+    private var singoPyeol = false    // 2.516.18 신고하기·보지 않기
+    private var singoKeoseo = false
     private var cheotBoim = true
 
     override fun chaeugi(t: GilnunActivity) {
@@ -392,6 +397,24 @@ class NnNanumSangseHwamyeon(private val g: NnNanumGeul) : Hwamyeon("걸음 나�
         if (garimPyeol) {
             nnKan(t, "적으실 때 넣으신 네 자리 숫자", garimJam, sutja = true) { garimJam = it }
             t.danchu("이 글 가리기") { garigi(t) }
+        }
+        // 2.516.18 (261230, 이사장님 12-30 15시 33분 「없는 부분이 찾아지면 그것도 수정해야하는거지」, 아이폰 2.102.0과 같은 자리·같은 말) 신고하기·보지 않기
+        val sb = t.danchu(if (singoPyeol) "신고하기·보지 않기 접기" else "신고하기·보지 않기 펼치기") { singoPyeol = !singoPyeol; singoKeoseo = true; t.dasiGeurigi() }
+        if (singoKeoseo) { singoKeoseo = false; t.chojeomOmgigi(sb) }   // 누르신 단추에 커서를 그대로 둠
+        if (singoPyeol) {
+            t.danchu("이 글 신고하기 — 바로 가려지고 협회가 살핍니다") {
+                nnMureum(t, "이 글을 신고할까요? 바로 가려지고 협회가 살펴봅니다.", "신고하기") {
+                    NnGeoreumNanum.singo(t, g.id) { ok, m ->
+                        Sori.mal(m.ifEmpty { if (ok) "신고를 받았습니다." else "신고하지 못했습니다." })
+                        if (ok && nnBoinda(t, this)) t.dwiro()
+                    }
+                }
+            }
+            t.danchu("${g.byeol} 님 글 보지 않기") {
+                NnGeoreumNanum.bojiAnkiDeohagi(t, g.byeol)
+                Sori.mal("이제 이 폰에서는 ${g.byeol} 님의 글과 댓글을 보여 드리지 않습니다.")
+                t.dwiro()
+            }
         }
     }
 

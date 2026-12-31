@@ -1394,10 +1394,24 @@ object Bangsong {
                     if (id.isEmpty() || nm.isEmpty()) continue
                     rl.add(Chaeneol(id, nm, r.bsGeul("freq"), "radio", r.bsGeul("grp")))
                 }
-                val hap = if (rl.isNotEmpty()) ArrayList(ls.filter { it.kind != "radio" } + rl) else ls
-                if (hap.isNotEmpty()) chaeneolDeul = hap
-                allim()
-                kkeut()
+                // 2.516.19 (아이폰 2.127.0과 같음) TV도 길눈 전용 목록에서 — 옛 목록(bfblive/sori.php)이 없어져 안드로이드에 TV가 하나도 안 나오던 일
+                mutgi("/jeom/radio.php", listOf("a" to "list", "kind" to "tv")) { tj ->
+                    val ta = tj?.optJSONArray("list")
+                    val tl = ArrayList<Chaeneol>()
+                    if (ta != null) for (i in 0 until ta.length()) {
+                        val r = ta.optJSONObject(i) ?: continue
+                        val id = r.bsGeul("id")
+                        val nm = r.bsGeul("name")
+                        if (id.isEmpty() || nm.isEmpty()) continue
+                        tl.add(Chaeneol(id, nm, r.bsGeul("freq"), "tv", r.bsGeul("grp")))
+                    }
+                    val hap = ArrayList<Chaeneol>()
+                    hap.addAll(if (rl.isNotEmpty()) rl else ls.filter { it.kind == "radio" })
+                    hap.addAll(if (tl.isNotEmpty()) tl else ls.filter { it.kind != "radio" })
+                    if (hap.isNotEmpty()) chaeneolDeul = hap
+                    allim()
+                    kkeut()
+                }
             }
         }
     }
@@ -1444,7 +1458,7 @@ object Bangsong {
         Girok.namgi("bangsong", mapOf("id" to c.id))
         // 2.86.0 (261029-A74, 이사장님 승인 2026-10-29 「1」, 아이폰 2.122.0과 같음) 방송사 주소를 폰이 직접(나스 중계 없이) — 나스가 아직 모르면 예전처럼
         // 2.86.0 (261029-A74, 이사장님 승인 2026-10-29) 라디오는 길눈 전용 목록이 알려 주는 길로 — 폰이 방송사 공식 주소를 직접 받음(나스 중계 없음)
-        if (c.kind == "radio") {
+        if (c.kind == "radio" || c.kind == "tv") {   // 2.516.19 TV도(아이폰과 같음)
             mutgi("/jeom/radio.php", listOf("a" to "url", "id" to c.id)) { r ->
                 if (jigeumChaeneol?.id != c.id) return@mutgi
                 if (r == null || !r.optBoolean("ok", false)) { chaeneolSori(c); return@mutgi }
@@ -1464,7 +1478,7 @@ object Bangsong {
                         chaeneolNote = ""
                         gaengsinR?.let { main.removeCallbacks(it) }
                         gaengsinR = null
-                        teulgi(s, BangsongJong.RADIO, c.name)
+                        teulgi(s, if (c.kind == "tv") BangsongJong.TV else BangsongJong.RADIO, c.name)
                     }
                 }
             }

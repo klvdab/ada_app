@@ -2,12 +2,16 @@
 import Foundation
 
 enum JabongPan {
-    static let pan = "2.509.0"
-    static let bild = "261218-I56"
+    static let pan = "2.516.19"
+    static let bild = "261231-I57"
     static var appBild: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "" }
 
     struct Gochim: Identifiable { let id = UUID(); let pan: String; let bild: String; let nal: String; let naeyong: [String] }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.516.19", bild: "261231-I57", nal: "2026-12-31", naeyong: [
+            "회원 탈퇴를 하시면 보아드림 받기도 함께 꺼짐 — 탈퇴하신 뒤에도 폰이 울리던 것 고침",
+            "판 번호가 2.509.0으로 나오던 것을 앱스토어 판 번호와 같게 고침",
+        ]),
         Gochim(pan: "2.509.0", bild: "261218-I56", nal: "2026-12-18", naeyong: [
             "★만남점 확인하기(이사장님 승인 12-18 18시 30분) — 두 점지도가 만나 갈라지는 자리를 봉사자가 걸어서 확인. 한 길의 표시에서 시작해 갈라지는 자리를 누르거나 말로 남기고 다음 표시까지 걸음. 위성 없이 걸음과 몸이 돈 각도로만 자리를 정함",
             "서로 다른 두 분의 걸음이 맞으면 협회 서버가 확인된 만남점으로 정함. 찻길을 건너는 자리는 건널목 표시가 있어야 인정",

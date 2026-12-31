@@ -238,6 +238,31 @@ object NnGeoreumNanum {
         }
     }
 
+    /** 자봉 2.516.18 (261230, 이사장님 12-30 14시 41분 「기능 복구 시작하자」, 아이폰 2.28.0과 같음) 신고하기 — 서버가 곧바로 가리고 협회가 살핌. (됨, 알림 말) */
+    fun singo(c: Context, id: String, kkeut: (Boolean, String) -> Unit) {
+        NanumNas.get("nanum.php", listOf("a" to "singo", "id" to id, "mun" to "iyong")) { j ->
+            if (j == null) { kkeut(false, "닿지 못했습니다. 잠시 뒤 다시 눌러 주십시오."); return@get }
+            val ok = NanumNas.cham(j, "ok")
+            if (ok) deohagi(c, "nn.nanumSingo", id)
+            kkeut(ok, NanumNas.gul(j, "msg"))
+        }
+    }
+
+    /** 이 폰에서 보지 않을 별명 더하기 */
+    fun bojiAnkiDeohagi(c: Context, byeol: String) = deohagi(c, "nn.nanumBojiAneum", byeol)
+
+    private fun deohagi(c: Context, ki: String, v: String) {
+        val d = NnJeojang.d(c)
+        d.edit().putStringSet(ki, HashSet(d.getStringSet(ki, emptySet()) ?: emptySet()).apply { add(v) }).apply()
+    }
+
+    /** 신고한 글과 보지 않기로 한 분의 글·댓글을 뺌 */
+    fun georeugi(c: Context, l: List<NnNanumGeul>): List<NnNanumGeul> {
+        val ga = NnJeojang.d(c).getStringSet("nn.nanumSingo", emptySet()) ?: emptySet()
+        val bo = NnJeojang.d(c).getStringSet("nn.nanumBojiAneum", emptySet()) ?: emptySet()
+        return l.filter { it.id !in ga && it.byeol !in bo }.map { g -> if (g.dat.any { it.byeol in bo }) g.copy(dat = g.dat.filter { it.byeol !in bo }) else g }
+    }
+
     /** 가리기 — (됨, 알림 말) */
     fun garigi(id: String, jam: String, kkeut: (Boolean, String) -> Unit) {
         NanumNas.get("nanum.php", listOf("a" to "jiugi", "id" to id, "jam" to jam)) { j ->

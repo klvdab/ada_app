@@ -179,6 +179,10 @@ class MalSeolHwamyeon : Hwamyeon("말하기 설정") {
         kyeogi(t, "카메라 눈 말소리", { KameraNun.kameraMal }, { KameraNun.kameraMal = it }) {
             if (it) "카메라 눈 말소리를 켰습니다." else "카메라 눈 말소리를 껐습니다. 카메라 눈은 소리로만 알립니다."
         }
+        // 2.516.18 (261230, 이사장님 12-30 16시 12분, 아이폰과 같은 자리·같은 이름) 켤 때 밝기와 시각 알림
+        kyeogi(t, "켤 때 밝기 알림", { Seoljeong.kyeolBalgi }, { Seoljeong.kyeolBalgi = it }) {
+            if (it) "길눈을 켜실 때 밝기와 시각을 알려 드립니다." else "길눈을 켜실 때 밝기와 시각을 알려 드리지 않습니다."
+        }
         // 2.516.14 할일장 50 (이사장님 12-28 16시 5분, 아이폰과 같음) 카메라 눈은 기본이 감음 — 걸을 때만 저절로
         kyeogi(t, "걸을 때 저절로 눈 뜨기 — 걷는 안내나 점지도 따라 걷기를 시작하면 카메라 눈을 뜸", { Seoljeong.georeumNun }, { Seoljeong.georeumNun = it }) {
             if (it) "걸으실 때 카메라 눈을 저절로 뜹니다." else "걸으실 때도 카메라 눈을 저절로 뜨지 않습니다. 둘러보기의 카메라 눈으로 여십시오."
@@ -872,6 +876,17 @@ class MalHagiSeolHwamyeon : Hwamyeon("말로 하기 설정") {
             }
             // 2.27.0 화면이 꺼져도 하이 길눈 듣기(하이 길눈을 켜신 때만 보임, 처음은 꺼짐)
             if (Seoljeong.hiGilnun) {
+                // 2.516.19 (할일장 대클 272번, 이사장님 승인 2026-12-31) 빠른 부름 — 새 감지기(처음은 꺼짐)
+                val pb = t.danchu("") { }
+                fun pgeul() { pb.text = "빠른 부름 — " + (if (Seoljeong.ppareunBureum) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)") }
+                pgeul()
+                pb.setOnClickListener {
+                    if (!Seoljeong.ppareunBureum && !BureumGwiDeutgi.junbi) { Sori.mal("이 폰에서는 빠른 부름을 쓸 수 없습니다. 하이 길눈은 전처럼 듣습니다."); return@setOnClickListener }
+                    Seoljeong.ppareunBureum = !Seoljeong.ppareunBureum
+                    HaiGilnun.datgi(); pgeul()
+                    Sori.mal(if (Seoljeong.ppareunBureum) "빠른 부름을 켭니다. 하이 길눈이나 길눈아라고 부르시면 새 감지기가 바로 알아듣습니다. 잘 안 되면 여기서 끄십시오. 전처럼 듣습니다."
+                        else "빠른 부름을 끕니다. 하이 길눈은 전처럼 듣습니다.")
+                }
                 val jb = t.danchu("") { }
                 fun jgeul() { jb.text = "화면이 꺼져도 하이 길눈 듣기 — " + (if (Seoljeong.hiJamgeum) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)") }
                 jgeul()

@@ -120,7 +120,7 @@ object JbMannam {
         if (naemMom) { MomSensor.kkeugi(); naemMom = false }
         act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
-    fun geuman() { if (dan == Dan.JEON || dan == Dan.BONAEGI) return; kkeugi(); dan = Dan.JEON; alrigi("확인을 그만두었습니다.") }
+    fun geuman(allim: Boolean = true) { if (dan == Dan.JEON || dan == Dan.BONAEGI) return; kkeugi(); dan = Dan.JEON; if (allim) alrigi("확인을 그만두었습니다.") }
 }
 
 class MannamHwamyeon : JbHwamyeon("만남점 확인하기") {

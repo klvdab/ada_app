@@ -23,6 +23,38 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+/** 2.516.19 (할일장 대클 272번) 담은 녹음을 그 자리에서 살핌 — 톡백·라디오 소리가 섞이거나, 말끝이 잘리거나, 소리가 아예 안 담긴 것을 걸러 다시 담게 함(아이폰과 같은 셈) */
+object NokeumSalpim {
+    /** 괜찮으면 빈 글, 아니면 까닭(eopda·jageum·sikkeureowo·apgyeop·jallim) */
+    fun bogi(x: ShortArray, rate: Int, bureum: Boolean): String {
+        val k = maxOf(1, rate / 20)
+        val e = ArrayList<Float>()
+        var i = 0
+        while (i + k <= x.size) { var h = 0.0; for (j in i until i + k) { val v = x[j] / 32767.0; h += v * v }; e.add(kotlin.math.sqrt(h / k).toFloat()); i += k }
+        if (e.size < 10) return "eopda"
+        val keun = e.max()
+        if (keun < 0.0003f) return "eopda"
+        if (!bureum) return ""
+        if (keun < 0.01f) return "jageum"
+        val badak = e.sorted()[e.size / 5]
+        if (badak > 0.02f && keun < badak * 5) return "sikkeureowo"
+        val jul = badak + 0.15f * (keun - badak)
+        val cheot = e.indexOfFirst { it > jul }; val kkeut = e.indexOfLast { it > jul }
+        if (cheot < 0) return "jageum"
+        if (cheot < 2) return "apgyeop"              // 삐 소리 뒤 0.1초 안에 벌써 소리가 남 — 다른 소리가 겹침
+        if (kkeut >= e.size - 2) return "jallim"     // 끝 0.1초까지 소리가 이어짐 — 말끝이 잘림
+        if (kkeut - cheot > 34) return "sikkeureowo" // 부름말은 길어야 1.7초
+        return ""
+    }
+    fun mal(k: String): String = when (k) {
+        "eopda" -> "소리가 담기지 않았습니다. 다시 담겠습니다."
+        "jageum" -> "목소리가 너무 작게 담겼습니다. 다시 담겠습니다."
+        "sikkeureowo" -> "둘레 소리가 함께 담겼습니다. 다시 담겠습니다."
+        "apgyeop" -> "다른 소리가 겹쳤습니다. 삐 소리가 난 뒤에 말씀해 주십시오."
+        else -> "말씀 끝이 잘렸습니다. 삐 소리가 나면 바로 말씀해 주십시오."
+    }
+}
+
 object BureumNokeum {
     class Mok(val k: String, val ireum: String, val su: Int, val annae: String)
     val mokrok = listOf(
@@ -60,6 +92,8 @@ object BureumNokeum {
         if (ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Sori.mal("마이크를 쓸 수 없습니다. 설정 탭의 마이크 허락을 눌러 길눈의 마이크를 켜 주십시오."); return
         }
+        // 2.516.19 라디오나 음악이 나오면 녹음에 섞임
+        if (Bangsong.itda) { Sori.mal("라디오나 음악이 나오는 동안에는 담을 수 없습니다. 끄신 뒤 다시 눌러 주십시오."); return }
         val ac = c.applicationContext
         dolda = true; meomchum = false
         HaiGilnun.nokeumJung = true; HaiGilnun.datgi()
@@ -69,10 +103,13 @@ object BureumNokeum {
         Thread {
             var n = n0
             var ar: AudioRecord? = null
+            var geodeup = 0; var geoleum = 0; var gil = 0
+            // 2.516.19 어떤 폰은 받아쓰기용 마이크 길로 소리가 전혀 안 들어옴(12-28·29 두 대의 녹음 88개가 모두 무음) — 다른 길로 바꾸어 봄
+            val gildeul = intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.CAMCORDER)
             try {
                 Thread.sleep(400)   // 받아쓰기가 마이크를 놓을 틈
                 val bs = maxOf(AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 3200)
-                ar = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bs * 2)
+                ar = AudioRecord(gildeul[gil], 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bs * 2)
                 if (ar.state != AudioRecord.STATE_INITIALIZED) { Sori.mal("마이크를 열지 못했습니다. 잠시 뒤 다시 눌러 주십시오."); return@Thread }
                 malGidarim(m.annae + " 멈추시려면 멈추기 단추를 누르십시오.")
                 ar.startRecording()
@@ -80,19 +117,41 @@ object BureumNokeum {
                 while (n < n0 + m.su && !meomchum) {
                     val ttara = if (m.k == "dareun") dareunMal[n % dareunMal.size] else null
                     if (ttara != null) malGidarim(ttara)
-                    jigeum = "${m.ireum} ${n - n0 + 1}번째"; main.post { bakkwim?.invoke() }
+                    jigeum = "${m.ireum} ${n - n0 + 1}번째"   // 2.516.19 담는 동안 화면을 다시 그리지 않음 — 톡백이 새 화면을 읽어 그 소리가 녹음에 담겼음
                     Eum.naegi(EumJong.HWAKSIN)
-                    // 삐 소리가 담기지 않게 0.25초 버림, 그 뒤 2초 담기
-                    var beorim = 4000
-                    while (beorim > 0) { val r = ar.read(bu, 0, minOf(bu.size, beorim)); if (r <= 0) break; beorim -= r }
-                    val damgi = ShortArray(32000); var o = 0
-                    while (o < damgi.size && !meomchum) { val r = ar.read(damgi, o, minOf(1600, damgi.size - o)); if (r <= 0) break; o += r }
+                    // 2.516.19 삐 소리가 담기지 않게 0.4초 버림(전에는 0.25초), 그 뒤 2.3초 담기(전에는 2초 — 말끝이 잘림)
+                    var beorim = 6400
+                    while (beorim > 0) { val r = ar!!.read(bu, 0, minOf(bu.size, beorim)); if (r <= 0) break; beorim -= r }
+                    val damgi = ShortArray(36800); var o = 0
+                    while (o < damgi.size && !meomchum) { val r = ar!!.read(damgi, o, minOf(1600, damgi.size - o)); if (r <= 0) break; o += r }
                     if (meomchum) break
+                    // 2.516.19 담은 것을 바로 살펴, 못 쓸 녹음은 까닭을 알리고 다시 담음. 잇달아 다섯 번이면 멈춤
+                    val kk = NokeumSalpim.bogi(damgi.copyOf(o), 16000, m.k == "hai" || m.k == "gilnuna")
+                    if (kk.isNotEmpty()) {
+                        geodeup += 1; geoleum += 1
+                        Girok.namgi("bureum_nokeum_georeum", mapOf("k" to m.k, "kkadak" to kk, "gil" to gil))
+                        if (kk == "eopda" && gil < gildeul.size - 1) {
+                            gil += 1
+                            try { ar?.stop() } catch (_: Exception) {}
+                            ar?.release()
+                            ar = AudioRecord(gildeul[gil], 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bs * 2)
+                            if (ar!!.state != AudioRecord.STATE_INITIALIZED) { malGidarim("마이크를 열지 못했습니다. 잠시 뒤 다시 눌러 주십시오."); break }
+                            ar!!.startRecording()
+                        } else if (geodeup >= 5) {
+                            malGidarim(if (kk == "eopda") "소리가 계속 담기지 않아 멈춥니다. 다른 앱이 마이크를 쓰고 있지 않은지 살펴 주십시오."
+                                else "다른 소리가 계속 섞여 멈춥니다. 조용한 곳에서 다시 눌러 주십시오.")
+                            break
+                        }
+                        malGidarim(NokeumSalpim.mal(kk))
+                        while (ar!!.read(bu, 0, bu.size, AudioRecord.READ_NON_BLOCKING) > 0) {}
+                        continue
+                    }
+                    geodeup = 0
                     if (o >= 24000 && wavSseugi(ac, damgi.copyOf(o), m.k, n, ttara)) n += 1
                     if ((n - n0) % 10 == 0 && n > n0 && n < n0 + m.su) malGidarim("${n - n0}번 담았습니다.")
                     // 기다리는 동안 쌓인 소리는 버림
                     Thread.sleep(400)
-                    while (ar.read(bu, 0, bu.size, AudioRecord.READ_NON_BLOCKING) > 0) {}
+                    while (ar!!.read(bu, 0, bu.size, AudioRecord.READ_NON_BLOCKING) > 0) {}
                 }
             } catch (e: Exception) {
                 Girok.namgi("bureum_nokeum_oryu", mapOf("e" to (e.message ?: e.javaClass.simpleName).take(100)))
@@ -103,7 +162,7 @@ object BureumNokeum {
                 dolda = false; jigeum = ""
                 val modu = moduSu(ac)
                 Sori.mal("${m.ireum} ${n - n0}번을 담았습니다. 모두 ${modu}개입니다.")
-                Girok.namgi("bureum_nokeum_kkeut", mapOf("k" to m.k, "damum" to n - n0, "modu" to modu))
+                Girok.namgi("bureum_nokeum_kkeut", mapOf("k" to m.k, "damum" to n - n0, "georeum" to geoleum, "gil" to gil, "modu" to modu))
                 main.post { bakkwim?.invoke() }
             }
         }.start()
@@ -200,7 +259,7 @@ class BureumNokeumHwamyeon : Hwamyeon("부름말 녹음") {
     private var jiulkka = false
     override fun chaeugi(t: GilnunActivity) {
         BureumNokeum.bakkwim = { t.dasiGeurigi() }
-        t.geul("하이 길눈과 길눈아를 더 빨리 알아듣는 길눈 전용 감지기를 기르려고 목소리를 담습니다. 갈래 단추를 누르시면 길눈이 안내하고, 삐 소리마다 2초씩 담습니다. 담은 것은 이 폰에만 있다가 「녹음한 것 보내기」를 누르실 때만 협회로 갑니다.")
+        t.geul("하이 길눈과 길눈아를 더 빨리 알아듣는 길눈 전용 감지기를 기르려고 목소리를 담습니다. 갈래 단추를 누르시면 길눈이 안내하고, 삐 소리마다 2초쯤 담습니다. 조용한 곳에서 담아 주십시오. 다른 소리가 섞이거나 말끝이 잘리면 알려 드리고 다시 담습니다. 담은 것은 이 폰에만 있다가 「녹음한 것 보내기」를 누르실 때만 협회로 갑니다.")
         for (m in BureumNokeum.mokrok) {
             val b = t.danchu("${m.ireum} 담기 — ${m.su}번, 지금까지 ${BureumNokeum.su(t, m.k)}개") { t.maikHeorak { ok -> if (ok) BureumNokeum.sijak(t, m) else Sori.mal("마이크 허락이 없어 담지 못합니다.") } }
             b.isEnabled = !BureumNokeum.dolda

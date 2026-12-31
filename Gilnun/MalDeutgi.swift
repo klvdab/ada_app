@@ -144,6 +144,7 @@ final class MalDeutgi: NSObject {
         if rms > _gwiKeugi { _gwiKeugi = rms }
         if rms > MalDeutgi.malKeugi { _gwiCho += cho }
         jamgeum.unlock()
+        BureumGwi.shared.neoki(buf)     // 2.516.19 새 부름말 감지기(할일장 대클 272번) — 폰 마이크와 안경 마이크 모두
         if angyeong { sg?(buf); if qMat { q?.append(buf) }; return }
         if qMat { q?.append(buf) }
         qYet?.append(buf)
@@ -729,6 +730,7 @@ final class MalDeutgi: NSObject {
 
     private func sijak(_ b: Bangsik) -> Bool {
         // 2.516.5 (261226 하루 기록) 전용 감지기가 2683번 울렸는데 진짜 부르신 8번에는 한 번도 울리지 않음 — 쓸모가 없어 다시 기를 때까지 끔(전지 아낌)
+        if GineungPan.shared.gapEo("bureum_gwi", 1) >= 1 { BureumGwi.shared.junbiHagi() }   // 2.516.19 새 부름말 감지기 — 처음 한 번 읽고 스스로 대조(서버에서 끌 수 있음)
         if GineungPan.shared.gapEo("bureum_gamji", 0) >= 1 { BureumGamji.shared.junbiHagi() }   // 2.515.0 빌드 5 처음 한 번 감지기를 읽고 스스로 대조
         // 2.27.0 새 알아듣기 부품 — 준비된 iOS 26 폰에서
         // 2.31.0 새 부품은 하이 길눈 부르기에만 씀 — 명령은 옛 받아쓰기가 곧바로 알아들음(10월 1일 기록)
@@ -1004,6 +1006,12 @@ final class MalDeutgi: NSObject {
         let ms = (CACurrentMediaTime() - mk) * 1000
         if mk > 0 && ms >= 0 && ms < 3000 { g["ppareugi_ms"] = Int(ms) }
         // 2.515.0 빌드 5 길눈 전용 감지기와 견줌 — 감지기가 3초 안에 먼저 알아들었으면 몇 밀리초 먼저였는지
+        // 2.516.19 새 감지기와 받아쓰기 가운데 누가 먼저였는지
+        if BureumGwi.shared.junbi {
+            g["gwi_gamji"] = true
+            if CACurrentMediaTime() - gamjiT < 3 { g["gwi_ap_ms"] = Int((CACurrentMediaTime() - gamjiT) * 1000) }
+        }
+        majimakBureumT = CACurrentMediaTime()
         if BureumGamji.shared.deutneunda {
             g["gamji"] = true
             if let m = BureumGamji.shared.majimak, CACurrentMediaTime() - m.t < 3 {
@@ -1027,6 +1035,19 @@ final class MalDeutgi: NSObject {
             Girok.shared.namgi("hai_gilnun", g)
         }
         bureumDeureum?()
+    }
+
+    // 2.516.19 (할일장 대클 272번, 이사장님 승인 2026-12-31 23시 15분 「그래」) 새 부름말 감지기 — 받아쓰기보다 먼저 알아들으면 바로 부름으로 받음
+    private var gamjiT = 0.0            // 감지기가 마지막으로 알아들은 때
+    private var majimakBureumT = 0.0    // 마지막으로 부름을 받은 때
+    func gamjiBureum(_ mal: String, _ gab: Double) {
+        let t = CACurrentMediaTime()
+        // 부름을 기다리는 때만, 길눈이 제 입으로 부름말을 말한 때와 녹음 중은 빼고, 방금 받은 부름은 거듭 받지 않음
+        let kkadak = bangsik != .bureum ? "deutneun_jung" : MalDeutgi.nokeumJung ? "nokeum" : SoriEngine.shared.jegaBureumMal ? "jega_mal" : t - majimakBureumT < 2 ? "banggeum" : ""
+        Girok.shared.namgi("gwi_gamji", ["mal": mal, "gab": (gab * 1000).rounded() / 1000, "badeum": kkadak.isEmpty, "kkadak": kkadak])
+        guard kkadak.isEmpty else { return }
+        gamjiT = t
+        bureumBadeum("gamji_" + mal)
     }
 
     /// 「길눈」이 들렸는데 부름으로 받지 않은 말 — 말머리가 아니거나 토씨가 붙음(같은 자리는 한 번만 남김)

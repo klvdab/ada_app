@@ -518,6 +518,10 @@ class DeutgiYeyakHwamyeon : Hwamyeon("듣기 예약") {
                     Sori.mal(if (h.kyeojim) "이 예약을 다시 켰습니다." else "이 예약을 꺼 두었습니다.")
                     t.dasiGeurigi()
                 }
+                // 2.516.18 (261230, 이사장님 12-30 16시 12분, 아이폰과 같게) 정해 둔 방송을 바로 들어 봄 — 예약은 그대로
+                t.danchu("지금 틀어 보기 — ${h.julMal}") {
+                    Bangsong.chaeneolTeulgi(Bangsong.chaeneolDeul.firstOrNull { it.id == h.chaeneolId } ?: Chaeneol(h.chaeneolId, h.chaeneolIreum, "", "radio"))
+                }
                 t.danchu("이 예약 지우기 — ${h.julMal}") { y.jiugi(h.id); Sori.mal("예약을 지웠습니다."); t.dasiGeurigi() }
             }
         }

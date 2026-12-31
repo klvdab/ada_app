@@ -414,6 +414,8 @@ struct AllimTab: View {
             Button("탈퇴하기", role: .destructive) {
                 Task {
                     let kkadak = await nae.taltoe(jam: taltoeJam)
+                    // 2.516.19 (할일장 대클 205번) 탈퇴하신 분 폰이 계속 울리지 않게 보아드림 받기도 끔
+                    if kkadak == nil { _ = await daegi.jeojang(gajok: false, haebong: false, haeseolsa: false, byeol: "", surye: "", tel: "", yoil: [], si: 0, kkeut: 0) }
                     await MainActor.run {
                         taltoeJam = ""
                         SoriEngine.shared.mal(kkadak ?? "회원 탈퇴를 마쳤습니다. 그동안 함께해 주셔서 고맙습니다.")

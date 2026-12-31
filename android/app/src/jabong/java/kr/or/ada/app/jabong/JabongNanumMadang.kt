@@ -93,6 +93,17 @@ class JbMulHanGeonHwamyeon(private val g: NnMulGeul, ireum: String) : JbHwamyeon
                 }
             }
         }
+        // 2.516.19 (할일장 대클 209번, 아이폰·안드로이드 길눈과 같음) 불쾌한 글 신고 — 바로 내림
+        t.danchu("불쾌한 글 신고하기 — 바로 내림") {
+            t.hwagin("이 글을 신고할까요? 신고하시면 바로 내려집니다.", "신고하기") {
+                NnMulnanum.naerigi(g.id) { ok ->
+                    t.runOnUiThread {
+                        if (ok) { Sori.mal("신고를 받아 글을 내렸습니다. 알려 주셔서 고맙습니다."); JbMulMokHwamyeon.dasiBulreo = true; t.dwiro() }
+                        else Sori.mal("신고하지 못했습니다. 통신을 확인해 주십시오.")
+                    }
+                }
+            }
+        }
     }
 }
 

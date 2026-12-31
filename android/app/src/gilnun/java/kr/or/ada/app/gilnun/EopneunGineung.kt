@@ -8,7 +8,15 @@ object EopneunGineung {
     /** (이름, 이 말들 가운데 하나가 있으면, 이 말들이 있으면 아님, 덧붙이는 말) — z 는 띄어쓰기를 뺀 말 */
     private class Galrae(val ireum: String, val itda: List<String>, val anida: List<String>, val deotmal: String = "")
 
+    /** 2.516.19 (할일장 대클 128번, 아이폰과 같음) 「제주 가는」·「전주 가는」을 붙여 쓰면 「주가」가 생겨 주식으로 들리던 일 */
+    fun jugaAnim(zl: String): Boolean {
+        var n = zl
+        for (g in listOf("제주가", "전주가", "광주가", "경주가", "파주가", "여주가", "원주가", "청주가", "충주가", "진주가", "양주가", "나주가", "공주가", "상주가", "영주가", "성주가", "무주가", "아주가", "자주가")) n = n.replace(g, "")
+        return !n.contains("주가")
+    }
+
     private val MOK = listOf(
+        Galrae("시험 녹화", listOf("시험녹화", "녹화시작", "녹화해", "녹화끝", "녹화그만"), listOf("방송", "일정")),   // 2.516.19 말벗이 하는 척 대답하던 일(아이폰과 같음)
         Galrae("메일 읽기와 보내기", listOf("메일", "이메일"), emptyList()),
         Galrae("알람", listOf("알람", "모닝콜", "깨워줘", "깨워줄", "깨워주"), listOf("듣기예약", "라디오"),
             "정한 시각에 알려 드리려면 일정으로 넣어 주십시오. 내일 아침 7시 기상 일정 넣어 줘처럼 말씀하시면 그 시각 전에 알려 드립니다."),
@@ -37,7 +45,7 @@ object EopneunGineung {
     fun dap(z: String): String? {
         val zl = z.lowercase()
         for (g in MOK) {
-            if (g.itda.none { zl.contains(it) }) continue
+            if (g.itda.none { zl.contains(it) && !(it == "주가" && jugaAnim(zl)) }) continue
             if (g.anida.any { zl.contains(it) }) continue
             val josa = IljeongMal.eun(g.ireum)
             return "죄송합니다. ${g.ireum}$josa 아직 길눈에 없는 기능입니다." + (if (g.deotmal.isNotEmpty()) " " + g.deotmal else "") +
@@ -58,6 +66,6 @@ object EopneunGineung {
     /** 이용 기록에 남길 갈래 이름 */
     fun galrae(z: String): String? {
         val zl = z.lowercase()
-        return MOK.firstOrNull { g -> g.itda.any { zl.contains(it) } && g.anida.none { zl.contains(it) } }?.ireum
+        return MOK.firstOrNull { g -> g.itda.any { zl.contains(it) && !(it == "주가" && jugaAnim(zl)) } && g.anida.none { zl.contains(it) } }?.ireum
     }
 }
