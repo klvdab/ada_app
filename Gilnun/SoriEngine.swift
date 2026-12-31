@@ -478,6 +478,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         naerigiJakeop?.cancel()
         sesyeonKyeogi()
         BangsongEngine.shared.malSijak(m.geup)   // 2.8.0 방송 소리를 작게(경고는 멈춤)
+        SihumNokhwa.shared.jeokgi("길눈", m.t)   // 2.516.19 시험 녹화
         let u = AVSpeechUtterance(string: m.t)
         u.voice = moksori()
         u.rate = Seoljeong.shared.malBbareugi
@@ -733,6 +734,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 }
                 self.daehwaPlayer = nil
             }
+            SihumNokhwa.shared.jeokgi("길눈", t)   // 2.516.19 시험 녹화
             let u = AVSpeechUtterance(string: t)
             u.voice = self.moksori()
             u.rate = Seoljeong.shared.malBbareugi

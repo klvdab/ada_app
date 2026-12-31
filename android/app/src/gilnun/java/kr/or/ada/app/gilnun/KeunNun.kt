@@ -39,6 +39,8 @@ object KeunNun : KameraNunBupum {
     private var malhanMal = ""
     private var malhanT = 0L
     private var handoT = 0L
+    private var httpMot = 0              // 2.516.19 잇달아 대답을 못 받은 수
+    private var mothaeAllim = false
 
     /** 카메라 눈이 뜨면(BogiNun) */
     fun sijak() {
@@ -216,8 +218,15 @@ object KeunNun : KameraNunBupum {
                 if (!kyeojim) return@post
                 if (!ok) {
                     if (why == "hando" || why == "kkeojim" || why == "yeolsoe") { handoT = System.currentTimeMillis(); if (mal.isNotEmpty()) Sori.mal(mal) }
+                    else {
+                        // 2.516.19 (할일장 대클 214번, 아이폰 2.516.2와 같음) 말없이 넘어가던 것 — 자세히 보아 달라 하셨으면 바로, 아니면 두 번 이어 못 받을 때 한 번
+                        httpMot += 1
+                        if (jong == "jasehi") Sori.mal(mal.ifEmpty { "큰 눈이 지금 대답하지 못했습니다. 폰 눈은 그대로 봅니다." })
+                        else if (httpMot >= 2 && !mothaeAllim) { mothaeAllim = true; Sori.mal("큰 눈이 지금 대답하지 못합니다. 폰 눈은 그대로 봅니다.") }
+                    }
                     return@post
                 }
+                httpMot = 0; mothaeAllim = false
                 if (mal.startsWith("그대로입니다") && jong != "jasehi") return@post
                 val m = mal.trim()
                 if (m.isEmpty()) return@post

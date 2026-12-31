@@ -26,6 +26,24 @@ object Beoseu {
         }
     }
 
+    /** 2.516.19 (할일장 대클 114번, 아이폰과 같음) 한 번에 가는 버스 — 몇 번을 어느 정류장에서 타고 몇 정거장 뒤 어디서 내리는지(협회 서버 beoseu_gil.php). 못 찾으면 null */
+    class HanBeon(val noseon: String, val tal: Jeongryujang, val naeril: Jeongryujang, val mal: String)
+    fun hanBeon(la: Double, lo: Double, ma: Double, mo: Double, kkeut: (HanBeon?) -> Unit) {
+        Tongsin.json("beoseu_gil.php", mapOf("lat" to Chatgi.f6(la), "lon" to Chatgi.f6(lo), "mlat" to Chatgi.f6(ma), "mlon" to Chatgi.f6(mo)), 16000) { o ->
+            val g = o?.optJSONArray("gil")?.optJSONObject(0)
+            val t = jeongryu(g?.optJSONObject("tal")); val r = jeongryu(g?.optJSONObject("naeril"))
+            if (o == null || !o.optBoolean("ok", false) || g == null || t == null || r == null) { kkeut(null); return@json }
+            kkeut(HanBeon(g.optString("noseon"), t, r, o.optString("mal")))
+        }
+    }
+    private fun jeongryu(r: org.json.JSONObject?): Jeongryujang? {
+        if (r == null) return null
+        val la = Jeomjido.su(r, "lat") ?: return null
+        val lo = Jeomjido.su(r, "lon") ?: return null
+        val no = r.optString("no")
+        return Jeongryujang(if (no.isNotEmpty() && no.all { it.isDigit() }) no else "", r.optString("nm"), la, lo)
+    }
+
     /** 오는 버스 — 말로 된 한 덩이(못 받으면 까닭) */
     fun douchak(j: Jeongryujang, kkeut: (String) -> Unit) {
         val q = hashMapOf("a" to "douchak", "lat" to Chatgi.f6(j.lat), "lon" to Chatgi.f6(j.lon), "nm" to j.ireum)

@@ -224,6 +224,7 @@ object BogiNun : KameraNunBupum {
             if (!kyeojim) return
             jikigi()
             if (!kyeojim) return
+            if (System.currentTimeMillis() / 1000 % 30 == 0L && NunGwanri.jeonjiSalpim()) return   // 2.516.19 30초마다 전지 살핌
             if (System.currentTimeMillis() - saeT > 600000) {
                 kkeugi(false)
                 Sori.mal("10분 동안 알려 드린 것이 없어 카메라 눈을 껐습니다.")

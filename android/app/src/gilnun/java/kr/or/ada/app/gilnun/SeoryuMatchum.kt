@@ -45,6 +45,23 @@ object SeoryuMatchum : KameraNunBupum {
     private var majimakMal = ""
     private var majimakMalT = 0L
     private var majimakTtingT = 0L
+    // 2.516.19 (할일장 대클 214번) 폰 기울기 — 서류와 나란하지 않으면 알림. 벽에 붙은 서류도 찍으실 수 있어 12초 뒤에는 막지 않음
+    @Volatile private var giulgi = 0.0
+    private var giulT = 0L
+    private var sm: android.hardware.SensorManager? = null
+    private val sl = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val g = kotlin.math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble())
+            if (g > 1) giulgi = Math.toDegrees(kotlin.math.acos(min(1.0, abs(e.values[2]) / g)))
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+    private fun giulgiKyeogi(c: android.content.Context) {
+        giulgi = 0.0; giulT = 0L
+        val m = c.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        val s = m.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) ?: m.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+        sm = m; m.registerListener(sl, s, android.hardware.SensorManager.SENSOR_DELAY_UI)
+    }
 
     /** 2.516.14 할일장 53 카드 찍기 — 맞추기는 서류와 같고, 찍는 순간 읽은 숫자만 돌려줌(사진은 만들지 않음) */
     fun sijakKadeu(a: GilnunActivity, nm: String, byeon: () -> Unit, k: (KadeuIlgi.Gyeol?) -> Unit) {
@@ -58,6 +75,7 @@ object SeoryuMatchum : KameraNunBupum {
         annaeMal = "카메라를 여는 중입니다."
         Kamera.heorak(a, this, "서류 찍기를") {
             kyeojim = true
+            giulgiKyeogi(a.applicationContext)
             if (kadeu) Sori.mal("$nm 찍기입니다. " + (if (nm.contains("뒷면")) "카드를 뒤집어 뒷면이 위로 오게 " else "카드를 앞면이 위로 오게 ") + "밝은 곳 탁자 위에 놓고, 폰을 카드 위 20센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍고 숫자만 읽습니다. 사진은 남기지 않습니다.")
             else Sori.mal("$nm 찍기입니다. 서류를 밝은 곳 탁자 위에 놓고, 폰을 서류 위 30센티쯤에서 화면이 위로 오게 나란히 들어 주십시오. 맞으면 저절로 찍습니다.")
             Girok.namgi("seoryu_matchum", mapOf("sijak" to true))
@@ -74,6 +92,7 @@ object SeoryuMatchum : KameraNunBupum {
         main.post {
             if (!kyeojim && kkeut == null && kadeuKkeut == null) return@post
             kyeojim = false
+            sm?.unregisterListener(sl); sm = null
             Kamera.kkeugi(this)
             if (mal != null) Sori.mal(mal)
             Girok.namgi("seoryu_matchum", mapOf("kkeut" to (bm != null || gyeol != null), "cho" to ((System.currentTimeMillis() - sijakT) / 1000), "dasi" to dasiSu, "kadeu" to kadeu))
@@ -138,6 +157,10 @@ object SeoryuMatchum : KameraNunBupum {
                 }
                 else if (gaeT || neolbi > 0.95) mal = "너무 가깝습니다. 폰을 조금 떼십시오."
                 else if (neolbi < 0.45) mal = "조금 더 가까이 대십시오."
+                else if (giulgi > 25) {
+                    if (giulT == 0L) giulT = System.currentTimeMillis()
+                    if (System.currentTimeMillis() - giulT < 12000) mal = "폰이 기울었습니다. 폰을 서류와 나란히 눕혀 주십시오."
+                }
                 val eogin = min(1.0, max(abs(ddx), abs(ddy)) * 3 + max(0.0, 0.6 - neolbi) * 1.5 + min(gak, 30.0) / 60)
                 if (mal.isNotEmpty()) { matneunSu = 0; ijeonX = -1.0; malHagi(mal, 1 - eogin); j.kkeut(); return@addOnSuccessListener }
                 matneunSu = if (ijeonX >= 0 && abs(ijeonX - cx) < 0.03 && abs(ijeonY - cy) < 0.03) matneunSu + 1 else 1

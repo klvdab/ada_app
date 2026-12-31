@@ -249,7 +249,8 @@ object TaxiMiteo {
         val dt = min(30.0, max(0.0, (w.ttae - a.ttae) / 1000.0))
         if (dt <= 0) return
         var d = Wichi.geori(a.lat, a.lon, w.lat, w.lon)
-        val v = w.sokdo
+        // 2.516.19 (할일장 대클 138·178번, 아이폰과 같음) 폰이 빠르기를 안 주면(0) 달린 거리는 느는데 요금이 기본에서 안 오르던 일 — 자리가 오차보다 넉넉히 옮겨졌으면 거리와 때로 빠르기를 셈
+        val v = if (w.sokdo < 1 && d >= max(15.0, w.ochae) && d / dt <= 45) d / dt else w.sokdo
         if (v < 1 && d < 15) d = 0.0
         if (v > 0) d = min(d, v * dt * 1.5 + 5)
         dalinM += d

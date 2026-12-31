@@ -144,6 +144,7 @@ final class MalDeutgi: NSObject {
         if rms > _gwiKeugi { _gwiKeugi = rms }
         if rms > MalDeutgi.malKeugi { _gwiCho += cho }
         jamgeum.unlock()
+        SihumNokhwa.shared.sori(buf)    // 2.516.19 시험 녹화 중일 때만 담음(할일장 대클 270번)
         BureumGwi.shared.neoki(buf)     // 2.516.19 새 부름말 감지기(할일장 대클 272번) — 폰 마이크와 안경 마이크 모두
         if angyeong { sg?(buf); if qMat { q?.append(buf) }; return }
         if qMat { q?.append(buf) }

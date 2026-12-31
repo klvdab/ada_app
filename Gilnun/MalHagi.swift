@@ -2318,6 +2318,11 @@ final class MalHagi: ObservableObject {
             BeoseuTagi.shared.tatda(n)
             return
         }
+        // 2.516.19 (할일장 대클 114번) 버스로 가시는 중의 「몇 번 버스 타」·「어디서 내려」
+        if YeojeongEngine.shared.jigeum?.beoseu != nil, let m = BeoseuTagi.shared.gilMal, ["몇번버스", "무슨버스", "버스몇번", "어디서내려", "어디서내리", "어디에서내려", "내릴정류장", "어디서타"].contains(where: { z.contains($0) }) {
+            dap(m, false)
+            return
+        }
         if mureum == .beoseuBeonho || BeoseuTagi.shared.sangtae != .eopseum || z.contains("번탈") || z.contains("번기다") || z.contains("번지켜") || z.contains("번버스탈") {
             let bt = BeoseuTagi.shared
             if z.contains("오는버스") && (z.contains("다") || z.contains("모두") || z.contains("전부")) {
@@ -2464,6 +2469,8 @@ final class MalHagi: ObservableObject {
             return
         }
         // 2.516.18 (할일장 대클 68) 「짧게 말해」, 「말 짧게」, 「보통으로 말해」, 「자세히 말하기」 — 말 길이
+        // 2.516.19 (할일장 대클 270번, 이사장님 12-31 21시 15분) 시험 녹화 — 협회 시험용 폰에서만
+        if SihumNokhwa.shared.malro(z, dap) { return }
         // 2.516.19 (할일장 대클 136번) 「몇 시 방향이야」에 지금 시각을 대답하던 일 — 다음에 가실 쪽을 말함
         if MalHagi.siBanghyangMal(z) { dap(AnnaeEngine.shared.daeumGalrimMal(), false); return }
         if let v = MalHagi.malGiliMalEseo(z) { MalHagi.malGiliJeong(v); Girok.shared.namgi("mal_gili", ["v": v]); dap(MalHagi.malGiliMal(v), false); return }
@@ -5163,12 +5170,23 @@ final class MalHagi: ObservableObject {
                 dap(apMal + "아직 위치를 잡는 중이라 가까운 정류장을 찾지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false)
                 return
             }
-            SoriEngine.shared.mal(apMal + "가까운 정류장을 찾는 중입니다.", .jeongbo)
+            SoriEngine.shared.mal(apMal + "타실 버스를 찾는 중입니다.", .jeongbo)
             Task {
+                // 2.516.19 (할일장 대클 114번) 가장 가까운 정류장만 말하던 것 — 몇 번 버스를 어디서 타고 어디서 내리는지부터
+                if let h = await Beoseu.hanBeon(w.lat, w.lon, j.lat, j.lon) {
+                    DispatchQueue.main.async {
+                        Girok.shared.namgi("beoseu_gil", ["noseon": h.noseon, "tal": h.tal.ireum, "naeril": h.naeril.ireum])
+                        dap(h.mal, false)
+                        AnnaeEngine.shared.beoseuGagi(j, h.tal)
+                        BeoseuTagi.shared.miriJeong(h)
+                        GilGil.shared.cheotHwamyeon()
+                    }
+                    return
+                }
                 let r = await Beoseu.gakkaun(w.lat, w.lon)
                 DispatchQueue.main.async {
                     if let jr = r?.first {
-                        dap("가장 가까운 정류장은 \(Beoseu.julMal(jr))입니다.", false)
+                        dap("한 번에 가는 버스를 찾지 못했습니다. 가장 가까운 정류장은 \(Beoseu.julMal(jr))입니다.", false)
                         AnnaeEngine.shared.beoseuGagi(j, jr)
                         GilGil.shared.cheotHwamyeon()
                     } else {
@@ -6253,7 +6271,7 @@ final class MalHagi: ObservableObject {
 enum EopneunGineung {
     private struct Galrae { let ireum: String; let itda: [String]; let anida: [String]; let deotmal: String }
     private static let MOK: [Galrae] = [
-        Galrae(ireum: "시험 녹화", itda: ["시험녹화", "녹화시작", "녹화해", "녹화끝", "녹화그만"], anida: ["방송", "일정"], deotmal: ""),   // 2.516.19 말벗이 하는 척 대답하던 일
+        Galrae(ireum: "녹화", itda: ["녹화시작", "녹화해", "녹화끝", "녹화그만"], anida: ["방송", "일정"], deotmal: ""),   // 2.516.19 말벗이 하는 척 대답하던 일
         Galrae(ireum: "메일 읽기와 보내기", itda: ["메일", "이메일"], anida: [], deotmal: ""),
         Galrae(ireum: "알람", itda: ["알람", "모닝콜", "깨워줘", "깨워줄", "깨워주"], anida: ["듣기예약", "라디오"], deotmal: "정한 시각에 알려 드리려면 일정으로 넣어 주십시오. 내일 아침 7시 기상 일정 넣어 줘처럼 말씀하시면 그 시각 전에 알려 드립니다."),
         Galrae(ireum: "연락처 찾기", itda: ["연락처", "전화번호부", "주소록", "전화번호", "번호알려", "번호뭐"], anida: ["콜", "택시", "센터", "협회", "역", "병원", "가게", "식당", "112", "119"], deotmal: ""),

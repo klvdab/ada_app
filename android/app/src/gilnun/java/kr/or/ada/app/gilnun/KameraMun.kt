@@ -56,6 +56,7 @@ object MunChatgi : KameraNunBupum {
     private var chatneunMalSu = 0
     private var boinT = 0L
     private var ireotdaMal = false
+    private var munkkajiMotMal = false   // 2.516.19 문까지 안내 중 30초 알림은 한 번만
     private var majatda = false
     private val ilgeunGeul = HashSet<String>()
     private val geulSun = ArrayList<String>()   // 읽은 차례대로
@@ -100,7 +101,7 @@ object MunChatgi : KameraNunBupum {
                 sijakT = System.currentTimeMillis()
                 malT = 0L
                 majimakSi = 0; majimakGeoreum = 0; gakkaum = 99.0
-                chatneunMalSu = 0; ireotdaMal = false; majatda = false
+                chatneunMalSu = 0; ireotdaMal = false; munkkajiMotMal = false; majatda = false
                 ilgeunGeul.clear(); geulSun.clear(); apGeul = HashSet()
                 sangtae = "문을 찾는 중입니다."
                 Girok.namgi("munchatgi", mapOf("eodi" to e, "android" to "geul"))
@@ -212,6 +213,12 @@ object MunChatgi : KameraNunBupum {
                     mal("30초 동안 문을 찾지 못했습니다. 문패나 호수를 아시면 105호 찾아 줘처럼 말씀하십시오. 그 글자로 문을 찾아 드립니다. 사진 읽어 주기나 보아드림 서비스로 현장영상해설사에게 요청하실 수도 있습니다.")   // 2.86.0 / 2.56.0 「요청하실」
                 }
                 return
+            }
+            // 2.516.19 (할일장 대클 214번, 아이폰 2.103.0과 같음) 문까지 안내 중에도 30초 동안 카메라가 문을 한 번도 못 보면 한 번 알려 드림
+            if (!munBoim && !ireotdaMal && el > 30 && eodiseo == "munkkaji" && !munkkajiMotMal) {
+                munkkajiMotMal = true
+                mal("카메라로는 아직 문을 찾지 못했습니다. 위성으로 알려 드리는 방향과 걸음 수로 가십시오.")
+                Girok.namgi("munchatgi_mot", mapOf("eodi" to eodiseo))
             }
             if (el > 90) {
                 kkeugi(false)

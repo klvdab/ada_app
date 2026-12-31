@@ -209,6 +209,44 @@ object GinGeup {
     var kameraSangtae = ""
         private set
     private val kameraJikimR = Runnable { kameraJikim() }
+    // 2.516.19 (할일장 대클 214번, 아이폰 2.516.10과 같음) 통화 도중 길눈이 뒤로 가거나 화면이 잠겨 영상이 멈추면 알리고, 앞으로 오면 다시 켬
+    private var jisokJang = 0
+    private var jisokMeomchum = 0
+    private val jisokR = object : Runnable {
+        override fun run() {
+            if (pc == null) return
+            val n = kameraJang.get()
+            if (sangtae != GinGeupSangtae.TONGHWA) { jisokJang = n; main.removeCallbacks(this); main.postDelayed(this, 5000); return }   // 아직 연결 중
+            if (n > jisokJang) {
+                if (jisokMeomchum >= 1) {
+                    kameraSangtae = if (kameraDwi) "뒤쪽 카메라 영상이 가고 있습니다." else "앞쪽 카메라 영상이 가고 있습니다."
+                    geulBakkum("통화 중입니다. $kameraSangtae")
+                    Sori.tokbaek?.invoke("영상이 다시 갑니다.")
+                    Girok.namgi("gingeup_kamera", mapOf("dan" to "dasi_gam", "cho" to jisokMeomchum * 5))
+                }
+                jisokMeomchum = 0
+            } else {
+                jisokMeomchum += 1
+                val ap = Seongneung.apE
+                val m = if (ap) "카메라 영상이 멈췄습니다. 다시 켜는 중입니다." else "길눈이 뒤로 가 있어 영상이 가지 않습니다. 화면을 켜고 길눈을 여시면 바로 영상이 갑니다."
+                kameraSangtae = m
+                if (jisokMeomchum == 1) {
+                    geulBakkum("통화 중입니다. $m")
+                    Girok.namgi("gingeup_kamera", mapOf("dan" to "jungdan", "ap" to ap))
+                }
+                if (jisokMeomchum % 3 == 1) Sori.tokbaek?.invoke(m)
+                if (ap && jisokMeomchum % 3 == 1) {
+                    val c = ctx; val v = vSrc
+                    jisokJang = n
+                    if (c != null && v != null) kameraSijak(c, v, 0)
+                }
+            }
+            jisokJang = n
+            main.removeCallbacks(this)
+            main.postDelayed(this, 5000)
+        }
+    }
+    private fun jisokSijak() { jisokJang = kameraJang.get(); main.removeCallbacks(jisokR); main.postDelayed(jisokR, 5000) }
 
     /** 3초마다 진도 묻기 — 요청 중일 때만 이어 돎 */
     private val jindoR = object : Runnable {
@@ -665,6 +703,7 @@ object GinGeup {
     /** 카메라·통화·소리 자리를 모두 치움 — 화면 줄에서만 부름(WebRTC 의 알림 줄에서 부르면 멈춰 섬) */
     private fun chiugi() {
         main.removeCallbacks(kameraJikimR)   // 2.72.0
+        main.removeCallbacks(jisokR); jisokMeomchum = 0   // 2.516.19
         kameraSangtae = ""
         kameraJunbiMal = ""
         kameraAllimHam = false
@@ -897,6 +936,7 @@ object GinGeup {
         Girok.namgi("gingeup_kamera", mapOf("dan" to "jang_doem", "dwi" to kameraDwi, "jang" to n, "chasu" to kameraChasu))
         val mal = if (kameraDwi) "카메라가 켜졌습니다. 뒤쪽 카메라로 비추고 있습니다." else "뒤쪽 카메라가 켜지지 않아 앞쪽 카메라로 비추고 있습니다."
         kameraAllimNeoki(mal)
+        jisokSijak()   // 2.516.19
     }
 
     private fun kameraMotham(mal: String) {

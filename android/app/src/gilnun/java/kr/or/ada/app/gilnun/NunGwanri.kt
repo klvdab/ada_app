@@ -18,13 +18,30 @@ object NunGwanri {
     val georeumJung: Boolean
         get() = JeomEngine.georeoJung || (YeojeongEngine.jigeum != null && YeojeongEngine.talgeot == Talgeot.GEOREUM)
 
+    private var jeonjiAllim = false
+    /** 2.516.19 (할일장 대클 214번, 아이폰과 같음) 저절로 뜬 눈이 떠 있는 동안 전지가 20퍼센트 아래로 내려가면 까닭을 말하고 쉼 */
+    fun jeonjiSalpim(): Boolean {
+        if (!jadongIda) return false
+        val bm = Kamera.hwalseongEotgi()?.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return false
+        if (bm.isCharging || bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) !in 0..19) return false
+        jadongIda = false
+        BogiNun.kkeugi(false)
+        if (!jeonjiAllim) { jeonjiAllim = true; Sori.mal("폰 전지가 20퍼센트 아래라 늘 보는 눈을 쉽니다. 눈 떠라고 하시면 다시 봅니다.") }
+        Girok.namgi("nun_gwanri", mapOf("gam" to "jeonji"))
+        return true
+    }
+
     fun georeumTteugi(wae: String) {
         main.post {
             val a = Kamera.hwalseongEotgi() ?: return@post
             if (!georeumJung || !Seoljeong.georeumNun || BogiNun.kyeojim || !Kamera.heorakItda(a) || !GineungPan.doena("kamera") || Tongyeok.dolda) return@post
             if (GinGeup.sangtae != GinGeupSangtae.EOPSEUM) return@post
             val bm = a.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-            if (bm != null && !bm.isCharging && bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..19) return@post
+            if (bm != null && !bm.isCharging && bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..19) {
+                if (!jeonjiAllim) { jeonjiAllim = true; Sori.mal("폰 전지가 20퍼센트 아래라 걸을 때 저절로 뜨는 눈을 쉽니다. 눈 떠라고 하시면 봅니다.", MalGeup.JEONGBO) }   // 2.516.19 (할일장 대클 214번) 까닭을 한 번
+                return@post
+            }
+            jeonjiAllim = false
             jadongIda = true
             BogiNun.kyeogi(a)
             Eum.naegi(EumJong.DINGDONG)   // 말은 카메라 눈이 「걸으시는 동안 카메라 눈을 떴습니다」로 함

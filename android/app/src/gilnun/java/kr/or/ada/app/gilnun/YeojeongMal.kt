@@ -526,11 +526,21 @@ object YeojeongMal {
                     dap(apMal + "아직 위치를 잡는 중이라 가까운 정류장을 찾지 못했습니다. 잠시 뒤 다시 말씀해 주십시오.", false)
                     return
                 }
-                Sori.mal(apMal + "가까운 정류장을 찾는 중입니다.", MalGeup.JEONGBO)
+                Sori.mal(apMal + "타실 버스를 찾는 중입니다.", MalGeup.JEONGBO)
+                // 2.516.19 (할일장 대클 114번, 아이폰과 같음) 가장 가까운 정류장만 말하던 것 — 몇 번 버스를 어디서 타고 어디서 내리는지부터
+                Beoseu.hanBeon(w.lat, w.lon, j.lat, j.lon) { h ->
+                if (h != null) {
+                    Girok.namgi("beoseu_gil", mapOf("noseon" to h.noseon, "tal" to h.tal.ireum, "naeril" to h.naeril.ireum))
+                    dap(h.mal, false)
+                    AnnaeEngine.beoseuGagi(j, h.tal)
+                    BeoseuTagi.miriJeong(h)
+                    hwalseong()?.cheotHwamyeonEuro(null)
+                    return@hanBeon
+                }
                 Beoseu.gakkaun(w.lat, w.lon) { r ->
                     val jr = r?.firstOrNull()
                     if (jr != null) {
-                        dap("가장 가까운 정류장은 ${Beoseu.julMal(jr)}입니다.", false)
+                        dap("한 번에 가는 버스를 찾지 못했습니다. 가장 가까운 정류장은 ${Beoseu.julMal(jr)}입니다.", false)
                         AnnaeEngine.beoseuGagi(j, jr)
                         hwalseong()?.cheotHwamyeonEuro(null)
                     } else {
@@ -538,6 +548,7 @@ object YeojeongMal {
                         yeoJjum(Mureum.BANGSIK)
                         dap("가까운 정류장을 찾지 못했습니다. 걸어서, 차로, 지하철로 가운데 어떻게 가실까요?", true)
                     }
+                }
                 }
             }
         }

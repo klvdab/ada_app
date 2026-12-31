@@ -29,6 +29,21 @@ enum Beoseu {
         }
     }
 
+    /// 2.516.19 (할일장 대클 114번) 한 번에 가는 버스 — 몇 번을 어느 정류장에서 타고 몇 정거장 뒤 어디서 내리는지(협회 서버 beoseu_gil.php). 못 찾으면 nil
+    struct HanBeon { var noseon: String; var tal: Jeongryujang; var naeril: Jeongryujang; var mal: String }
+    static func hanBeon(_ la: Double, _ lo: Double, _ ma: Double, _ mo: Double) async -> HanBeon? {
+        let f = { (x: Double) in String(format: "%.6f", x) }
+        guard let o = await Chatgi.json("beoseu_gil.php", ["lat": f(la), "lon": f(lo), "mlat": f(ma), "mlon": f(mo)]), (o["ok"] as? Bool) == true,
+              let g = (o["gil"] as? [[String: Any]])?.first, let n = g["noseon"] as? String, let m = o["mal"] as? String,
+              let t = jeongryu(g["tal"]), let r = jeongryu(g["naeril"]) else { return nil }
+        return HanBeon(noseon: n, tal: t, naeril: r, mal: m)
+    }
+    private static func jeongryu(_ x: Any?) -> Jeongryujang? {
+        guard let r = x as? [String: Any], let la = Chatgi.su(r["lat"]), let lo = Chatgi.su(r["lon"]), let nm = r["nm"] as? String else { return nil }
+        let no = (r["no"] as? String) ?? ""
+        return Jeongryujang(no: !no.isEmpty && no.allSatisfy({ $0.isNumber }) ? no : "", ireum: nm, lat: la, lon: lo)
+    }
+
     /// 오는 버스 — 말로 된 한 덩이(못 받으면 까닭)
     static func douchak(_ j: Jeongryujang) async -> String {
         var q = ["a": "douchak", "lat": String(format: "%.6f", j.lat), "lon": String(format: "%.6f", j.lon), "nm": j.ireum]

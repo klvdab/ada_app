@@ -34,8 +34,17 @@ object BeoseuTagi {
     private var naerilGakka = 99999.0
 
     /** 「143번 버스 탔어」 — 정류장에서 기다린 적이 없어도 바로 버스 안 안내 */
+    /** 2.516.19 (할일장 대클 114번, 아이폰과 같음) 한 번에 가는 버스를 미리 정해 둠 */
+    var gilMal: String? = null
+        private set
+    fun miriJeong(h: Beoseu.HanBeon) {
+        noseon = h.noseon
+        naeril = Naeril(h.naeril.ireum, h.naeril.no, h.naeril.lat, h.naeril.lon)
+        gilMal = h.mal
+    }
+
     fun tatda(n: String) {
-        if (n != noseon) { sangtae = Sangtae.EOPSEUM; naeril = null }   // 다른 버스로 바로잡으심
+        if (n != noseon) { sangtae = Sangtae.EOPSEUM; naeril = null; gilMal = null }   // 다른 버스로 바로잡으심
         noseon = n
         if (YeojeongEngine.jigeum != null) AnnaeEngine.beoseuTatda() else tanHu()
     }
@@ -70,6 +79,7 @@ object BeoseuTagi {
 
     /** 타실 버스를 정함 — 정류장을 모르면 가까운 정류장을 찾아 씀 */
     fun beonhoJeong(n: String) {
+        if (n != noseon) { naeril = null; gilMal = null }   // 2.516.19 다른 버스로 바꾸심
         noseon = n
         Girok.namgi("beoseu_beonho", mapOf("noseon" to n))
         if (jr != null) { gidarimSijak(); return }
@@ -96,7 +106,7 @@ object BeoseuTagi {
         sangtae = Sangtae.GIDARIM
         gotMalSu = 0; ppareunSu = 0; majimakMal = ""; allin.clear()
         Sori.mal("${noseon}번을 지켜보겠습니다. 오면 바로 알려 드리고, 타시면 정류장마다 알려 드립니다.")
-        naerilChatgi()
+        if (naeril == null) naerilChatgi()
         dolgiSijak(20000)
     }
 
@@ -292,6 +302,7 @@ object BeoseuTagi {
         noseon = ""
         jr = null
         naeril = null
+        gilMal = null
         allin.clear()
     }
 }

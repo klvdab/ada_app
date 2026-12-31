@@ -48,6 +48,7 @@ final class Bonche {
         MeomchumJikim.jaguk("몸통 GineungPan")
         GineungPan.shared.sijak()       // 2.515.0 빌드 8 (이사장님 12-23) 길눈 관리 화면의 설정 받기 — 꺼진 기능·값·새로 연 것
         if !Seoljeong.jabongApp { Pyochang.shared.sijak() }   // 2.514.0 (이사장님 12-21) 우수 이용자 허락 살피기
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { SihumNokhwa.shared.junbi() }   // 2.516.19 못 올린 시험 녹화를 와이파이에서 올림(할일장 대클 270번)
         GongjiEngine.shared.sijak()     // 2.9.0 알림 — 15분마다, 긴급 공지는 첫 화면 맨 위
         Heundeul.shared.sijak()         // 2.9.0 흔들면(설정에서 켬)
         JihacheolEngine.shared.ieoGagi()   // 지하철 타고 가던 중이면 역 알림을 이어 감

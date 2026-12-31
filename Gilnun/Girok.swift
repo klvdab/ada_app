@@ -87,6 +87,10 @@ final class Girok {
             row["la"] = (w.lat * 1e6).rounded() / 1e6; row["lo"] = (w.lon * 1e6).rounded() / 1e6
             row["oc"] = Int(w.ochae); row["sd"] = Int(w.sokdo * 3.6); row["bg"] = Int(w.banghyang)
         }
+        // 2.516.19 시험 녹화 중이면 같은 때에 적어 둠(할일장 대클 270번)
+        if SihumNokhwa.shared.dolda, let d = try? JSONSerialization.data(withJSONObject: row.filter { $0.key != "t" && $0.key != "e" }, options: [.sortedKeys]) {
+            SihumNokhwa.shared.jeokgi(e == "malhagi" ? "말씀" : "기록", e == "malhagi" ? "\(row["mal"] ?? "")" : e + " " + (String(data: d, encoding: .utf8) ?? ""))
+        }
         // 2.141.0 (261126) 건의할 때 바로 앞 상황을 함께 보내려고 마지막 기록 이름 열다섯 개를 따로 둠
         let ttae = Date()
         q.async {

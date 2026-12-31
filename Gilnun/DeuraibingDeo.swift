@@ -294,7 +294,8 @@ final class TaxiMiteo {
         let dt = min(30, max(0, w.ttae.timeIntervalSince(a.ttae)))
         if dt <= 0 { return }
         var d = WichiEngine.geori(a.lat, a.lon, w.lat, w.lon)
-        let v = w.sokdo
+        // 2.516.19 (할일장 대클 138·178번) 폰이 빠르기를 안 주면(0) 달린 거리는 느는데 요금이 기본에서 안 오르던 일 — 자리가 오차보다 넉넉히 옮겨졌으면 거리와 때로 빠르기를 셈
+        let v = w.sokdo < 1 && d >= max(15, w.ochae) && d / dt <= 45 ? d / dt : w.sokdo
         // 서 있을 때 위치가 흔들려 거리가 붙지 않게, 빠르기로 잰 거리를 넘지 않게
         if v < 1 && d < 15 { d = 0 }
         if v > 0 { d = min(d, v * dt * 1.5 + 5) }

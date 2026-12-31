@@ -30,9 +30,17 @@ final class BeoseuTagi {
     private var apNm = ""
     private var naerilGakka = 99999.0
 
+    /// 2.516.19 (할일장 대클 114번) 한 번에 가는 버스를 미리 정해 둠 — 정류장에 닿으면 번호를 여쭙지 않고 그 버스를 지켜보고, 내리실 곳도 정해 둠
+    private(set) var gilMal: String?
+    func miriJeong(_ h: Beoseu.HanBeon) {
+        noseon = h.noseon
+        naeril = (h.naeril.ireum, h.naeril.no, h.naeril.lat, h.naeril.lon)
+        gilMal = h.mal
+    }
+
     /// 「143번 버스 탔어」 — 정류장에서 기다린 적이 없어도 바로 버스 안 안내
     func tatda(_ n: String) {
-        if n != noseon { sangtae = .eopseum; naeril = nil }   // 다른 버스로 바로잡으심
+        if n != noseon { sangtae = .eopseum; naeril = nil; gilMal = nil }   // 다른 버스로 바로잡으심
         noseon = n
         if YeojeongEngine.shared.jigeum != nil { AnnaeEngine.shared.beoseuTatda() } else { tanHu() }
     }
@@ -74,6 +82,7 @@ final class BeoseuTagi {
 
     /// 타실 버스를 정함 — 정류장을 모르면 가까운 정류장을 찾아 씀
     func beonhoJeong(_ n: String) {
+        if n != noseon { naeril = nil; gilMal = nil }   // 2.516.19 다른 버스로 바꾸심
         noseon = n
         Girok.shared.namgi("beoseu_beonho", ["noseon": n])
         if jr != nil {
@@ -116,7 +125,7 @@ final class BeoseuTagi {
         allin = []
         dahamAllim = false
         SoriEngine.shared.mal("\(noseon)번을 지켜보겠습니다. 오면 바로 알려 드리고, 타시면 정류장마다 알려 드립니다.", .annae)
-        naerilChatgi()
+        if naeril == nil { naerilChatgi() }
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dolgi() }
@@ -307,6 +316,7 @@ final class BeoseuTagi {
         noseon = ""
         jr = nil
         naeril = nil
+        gilMal = nil
         allin = []
     }
 }
