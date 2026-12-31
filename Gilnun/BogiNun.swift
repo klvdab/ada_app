@@ -608,7 +608,7 @@ final class BogiNun: ObservableObject {
 
     private func yeolgi(_ dap: @escaping (String, Bool) -> Void) {
         // 2.516.19 (할일장 대클 269번, 이사장님 12-31 21시 4분 「눈 떠」에 아무 말이 없던 일) 길눈이 화면 뒤에 있으면 아이폰이 카메라를 못 열게 막음 — 까닭과 하실 일을 말함
-        if !kyeojim, UIApplication.shared.applicationState == .background, !Nun.shared.bakkatItda, !KameraNunIl.angyeongSseum {
+        if !kyeojim, UIApplication.shared.applicationState == .background, !Nun.shared.bakkatIneun, !KameraNunIl.angyeongSseum {
             chaek = false; gwansim = .modu; JeoncheIlgi.shared.yeyak = false; GongganBogi.shared.yeyak = false
             Girok.shared.namgi("nun_dwi_mothaem", [:])
             dap("길눈이 화면에 없어 카메라를 켤 수 없습니다. 폰 잠금을 풀고 길눈을 여신 뒤 다시 말씀해 주십시오.", false)
