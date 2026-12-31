@@ -56,7 +56,7 @@ enum Flint {
                     switch n.code {
                     case NEHotspotConfigurationError.alreadyAssociated.rawValue: wae = ""
                     case NEHotspotConfigurationError.userDenied.rawValue: wae = "geojeol"
-                    case NEHotspotConfigurationError.unableToJoin.rawValue, NEHotspotConfigurationError.pending.rawValue: wae = "an_boim"
+                    case NEHotspotConfigurationError.internal.rawValue, NEHotspotConfigurationError.pending.rawValue, NEHotspotConfigurationError.unknown.rawValue: wae = "an_boim"   // 261231 짓기 오류 고침 — unableToJoin 은 SDK 에 없음. 와이파이가 안 보일 때 아이폰은 internal(내부 오류)로 돌려줌
                     default: wae = "gita"
                     }
                 } else { wae = "gita" }
