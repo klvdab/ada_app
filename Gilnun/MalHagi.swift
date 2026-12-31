@@ -2321,6 +2321,8 @@ final class MalHagi: ObservableObject {
         // 2.516.19 버스 안에서 「몇 정거장 남았어」·「지금 어디쯤이야」 — 지금 자리에서 찾은 점으로
         if ["몇정거장", "몇정류장", "어디쯤", "얼마나남", "다음정류장", "이번정류장"].contains(where: { z.contains($0) }), let m = BeoseuTagi.shared.jigeumMal() { dap(m, false); return }
         // 2.516.19 (할일장 대클 114번) 버스로 가시는 중의 「몇 번 버스 타」·「어디서 내려」
+        if YeojeongEngine.shared.jigeum?.beoseu != nil, let nr = BeoseuTagi.shared.naerilNm, ["어디서내려", "어디서내리", "어디에서내려", "내릴정류장"].contains(where: { z.contains($0) }) { dap("\(nr) 정류장에서 내리십니다.", false); return }
+        if YeojeongEngine.shared.jigeum?.beoseu != nil, BeoseuTagi.shared.sangtae != .tago, z.contains("몇정거장") || z.contains("몇정류장"), let m = BeoseuTagi.shared.gilMal { dap("아직 버스에 타지 않으셨습니다. " + m, false); return }
         if YeojeongEngine.shared.jigeum?.beoseu != nil, let m = BeoseuTagi.shared.gilMal, ["몇번버스", "무슨버스", "버스몇번", "어디서내려", "어디서내리", "어디에서내려", "내릴정류장", "어디서타"].contains(where: { z.contains($0) }) {
             dap(m, false)
             return
@@ -2474,7 +2476,7 @@ final class MalHagi: ObservableObject {
         // 2.516.19 (할일장 대클 270번, 이사장님 12-31 21시 15분) 시험 녹화 — 협회 시험용 폰에서만
         if SihumNokhwa.shared.malro(z, dap) { return }
         // 2.516.19 (할일장 대클 136번) 「몇 시 방향이야」에 지금 시각을 대답하던 일 — 다음에 가실 쪽을 말함
-        if MalHagi.siBanghyangMal(z) { dap(AnnaeEngine.shared.daeumGalrimMal(), false); return }
+        if MalHagi.siBanghyangMal(z) { dap(AnnaeEngine.shared.gaSilJjokMal(), false); return }
         if let v = MalHagi.malGiliMalEseo(z) { MalHagi.malGiliJeong(v); Girok.shared.namgi("mal_gili", ["v": v]); dap(MalHagi.malGiliMal(v), false); return }
         if let g = YeyakDoumi.malEseo(z) { dap("", false); YeyakDoumi.sijak(g); return }   // 2.516.17 (할일장 대클 67) 「2번 예약해 줘」도 일정보다 먼저
         // 2.516.18 (이사장님 12-29 20시 14분 「가까운 버스정류장을 찾으라 했더니 이상한 답만」) 「가까운 버스 정류장 찾아 줘·알려 줘·어디야」 —
@@ -4712,7 +4714,7 @@ final class MalHagi: ObservableObject {
         //   말씀하신 구·군이 실제 주소와 다르면 먼저 바로잡음
         let apG = gotApMal.isEmpty ? "네, " : gotApMal; gotApMal = ""   // 열셋째 과제
         var m = apG + MalHagi.jiyeokBuchim(h, hubo, huboMal) + h.ireum   // 2.516.4 과제 16 다른 지역에 같은 이름이 있으면 지역을 붙임
-        let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso) + MalHagi.dareunJiyeokMal(h, hubo, huboMal)
+        let jy = ChatgeunMal.jiyeokBaro(huboMal, h.juso)
         if let w = WichiEngine.shared.jigeum {
             let d = WichiEngine.geori(w.lat, w.lon, h.lat, h.lon)
             if d < 30 {
@@ -4720,6 +4722,7 @@ final class MalHagi: ObservableObject {
             } else {
                 let bang = w.banghyang >= 0 ? "\(MunChatgi.sigye(GanpanAllim.bangwi(w.lat, w.lon, h.lat, h.lon) - w.banghyang))시 방향 " : ""
                 m += MalHagi.eun(h.ireum) + jy + " \(bang)약 \(Annae.geoMal(d))에 있습니다."
+                if d > 3000 { m += MalHagi.dareunJiyeokMal(h, hubo, huboMal) }   // 2.516.19 (할일장 대클 82번) 두 말이 한 문장으로 엉키던 것 — 뒤에 따로, 가까운 곳이면 말하지 않음
                 let sd = huboSedae &+ 1
                 huboSedae = sd
                 jasehiGot = (h, d, hwagin)
@@ -5460,7 +5463,7 @@ final class MalHagi: ObservableObject {
         func naeryeo(_ j: Jangso) -> Bool { let n = MalSajeon.ttuk(j.ireum); return dwi.contains { n.hasSuffix($0) && !qz.contains($0) } }
         // 2.516.6 (12-26 「부산 중구청 가자」에 전기차충전소를 잡던 일) 특별시·광역시를 뗀 이름이 말씀과 똑같은 곳이 맨 먼저
         func ppaen(_ s: String) -> String { ["특별자치시", "특별자치도", "특별시", "광역시"].reduce(s) { $0.replacingOccurrences(of: $1, with: "") } }
-        func ttok(_ j: Jangso) -> Bool { ppaen(MalSajeon.ttuk(j.ireum)) == ppaen(qz) }
+        func ttok(_ j: Jangso) -> Bool { ppaen(MalSajeon.ttuk(j.ireum)) == ppaen(qz) || GotGoreugi.gateun(j.ireum, q) }   // 2.516.19 서울신라호텔과 신라호텔은 같은 이름 — 86킬로미터 떨어진 곳이 앞서던 일
         let na = l.filter { !ttok($0) }
         return l.filter { ttok($0) } + na.filter { !naeryeo($0) } + na.filter { naeryeo($0) }
     }

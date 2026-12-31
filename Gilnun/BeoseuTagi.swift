@@ -32,6 +32,7 @@ final class BeoseuTagi {
 
     /// 2.516.19 (할일장 대클 114번) 한 번에 가는 버스를 미리 정해 둠 — 정류장에 닿으면 번호를 여쭙지 않고 그 버스를 지켜보고, 내리실 곳도 정해 둠
     private(set) var gilMal: String?
+    var naerilNm: String? { naeril?.nm }
     func miriJeong(_ h: Beoseu.HanBeon) {
         noseon = h.noseon
         naeril = (h.naeril.ireum, h.naeril.no, h.naeril.lat, h.naeril.lon)

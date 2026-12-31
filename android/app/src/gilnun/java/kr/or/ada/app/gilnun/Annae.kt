@@ -1050,6 +1050,22 @@ object AnnaeEngine {
         return daeumGalrimMal()
     }
 
+    /** 2.516.19 (할일장 대클 136번, 아이폰과 같음) 「몇 시 방향이야」 — 지금 가실 쪽을 시계 방향으로 */
+    fun gaSilJjokMal(): String {
+        if (JeomEngine.georeoJung) return JeomEngine.daeumMuotMal()
+        val w = Wichi.jigeum ?: return "아직 위치를 잡는 중입니다."
+        val y = yj.jigeum ?: return "지금은 길 안내 중이 아닙니다. 가실 곳을 말씀하시면 어느 쪽인지 알려 드립니다."
+        fun jjok(s: Int) = if (s == 12) "12시 방향, 곧바로 가십시오." else "${s}시 방향으로 가십시오."
+        if (ttAn.isNotEmpty()) {
+            val q = ttApJeom(w)
+            val s = sigye(w, q.first, q.second)
+            if (s != 0) return jjok(s) + (if (ttI < ttAn.size) " ${gm(Wichi.geori(w.lat, w.lon, ttAn[ttI].lat, ttAn[ttI].lon))} 앞에서 ${dolgiMal(ttAn[ttI].sign, false)}." else "")
+        }
+        val s = sigye(w, y.mokjeok.lat, y.mokjeok.lon)
+        if (s == 0) return "방향을 아직 잡지 못했습니다. 폰을 몸 앞에 똑바로 드시고 몇 걸음 걸으신 뒤 다시 물어 주십시오."
+        return jjok(s) + " ${y.mokjeok.ireum} 쪽입니다."
+    }
+
     fun daeumGalrimMal(): String {
         if (JeomEngine.georeoJung) return JeomEngine.daeumMuotMal()
         val w = Wichi.jigeum ?: return "아직 위치를 잡는 중입니다."

@@ -37,6 +37,7 @@ object BeoseuTagi {
     /** 2.516.19 (할일장 대클 114번, 아이폰과 같음) 한 번에 가는 버스를 미리 정해 둠 */
     var gilMal: String? = null
         private set
+    val naerilNm: String? get() = naeril?.nm
     fun miriJeong(h: Beoseu.HanBeon) {
         noseon = h.noseon
         naeril = Naeril(h.naeril.ireum, h.naeril.no, h.naeril.lat, h.naeril.lon)

@@ -993,6 +993,22 @@ final class AnnaeEngine: ObservableObject {
         return daeumGalrimMal()
     }
 
+    /// 2.516.19 (할일장 대클 136번) 「몇 시 방향이야」 — 지금 가실 쪽을 시계 방향으로
+    func gaSilJjokMal() -> String {
+        if JeomEngine.shared.georeoJung { return JeomEngine.shared.daeumMuotMal() }
+        guard let w = WichiEngine.shared.jigeum else { return "아직 위치를 잡는 중입니다." }
+        guard let y = yj.jigeum else { return "지금은 길 안내 중이 아닙니다. 가실 곳을 말씀하시면 어느 쪽인지 알려 드립니다." }
+        func jjok(_ s: Int) -> String { s == 12 ? "12시 방향, 곧바로 가십시오." : "\(s)시 방향으로 가십시오." }
+        if !ttAn.isEmpty {
+            let q = ttApJeom(w)
+            let s = sigye(w, q.0, q.1)
+            if s != 0 { return jjok(s) + (ttI < ttAn.count ? " \(gm(WichiEngine.geori(w.lat, w.lon, ttAn[ttI].lat, ttAn[ttI].lon))) 앞에서 \(dolgiMal(ttAn[ttI].sign, jigeum: false))." : "") }
+        }
+        let s = sigye(w, y)
+        if s == 0 { return "방향을 아직 잡지 못했습니다. 폰을 몸 앞에 똑바로 드시고 몇 걸음 걸으신 뒤 다시 물어 주십시오." }
+        return jjok(s) + " \(y.mokjeok.ireum) 쪽입니다."
+    }
+
     func daeumGalrimMal() -> String {
         // 2.10.0 점지도를 따라 걷는 중이면 점지도의 다음 표시·꺾이는 곳
         if JeomEngine.shared.georeoJung { return JeomEngine.shared.daeumMuotMal() }

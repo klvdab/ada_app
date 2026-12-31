@@ -1779,6 +1779,11 @@ object MalHagi {
         // 2.516.19 버스 안에서 「몇 정거장 남았어」·「지금 어디쯤이야」 — 지금 자리에서 찾은 점으로(아이폰과 같음)
         if (listOf("몇정거장", "몇정류장", "어디쯤", "얼마나남", "다음정류장", "이번정류장").any { z.contains(it) }) BeoseuTagi.jigeumMal()?.let { dap(it, false); return }
         // 2.516.19 (할일장 대클 114번, 아이폰과 같음) 버스로 가시는 중의 「몇 번 버스 타」·「어디서 내려」
+        if (YeojeongEngine.jigeum?.beoseu != null) {
+            val nr = BeoseuTagi.naerilNm; val gm0 = BeoseuTagi.gilMal
+            if (nr != null && listOf("어디서내려", "어디서내리", "어디에서내려", "내릴정류장").any { z.contains(it) }) { dap("$nr 정류장에서 내리십니다.", false); return }
+            if (gm0 != null && BeoseuTagi.sangtae != BeoseuTagi.Sangtae.TAGO && (z.contains("몇정거장") || z.contains("몇정류장"))) { dap("아직 버스에 타지 않으셨습니다. $gm0", false); return }
+        }
         BeoseuTagi.gilMal?.let { m ->
             if (YeojeongEngine.jigeum?.beoseu != null && listOf("몇번버스", "무슨버스", "버스몇번", "어디서내려", "어디서내리", "어디에서내려", "내릴정류장", "어디서타").any { z.contains(it) }) { dap(m, false); return }
         }
@@ -2011,7 +2016,7 @@ object MalHagi {
         // 2.516.17 (할일장 대클 67, 아이폰과 같음) 「식당 예약해 줘」를 일정으로 넣던 일 — 예약할 곳 말은 일정보다 먼저
         // 2.516.18 (할일장 대클 68, 아이폰과 같음) 「짧게 말해」, 「말 짧게」, 「보통으로 말해」, 「자세히 말하기」 — 말 길이
         // 2.516.19 (할일장 대클 136번, 아이폰과 같음) 「몇 시 방향이야」에 지금 시각을 대답하던 일 — 다음에 가실 쪽을 말함
-        if (siBanghyangMal(z)) { dap(AnnaeEngine.daeumGalrimMal(), false); return }
+        if (siBanghyangMal(z)) { dap(AnnaeEngine.gaSilJjokMal(), false); return }
         malGiliMalEseo(z)?.let { v -> malGiliJeong(v); Girok.namgi("mal_gili", mapOf("v" to v)); dap(malGiliMal(v), false); return }
         // 2.516.18 (이사장님 12-29 20시 14분, 아이폰과 같음) 「가까운 버스 정류장 찾아 줘·알려 줘·어디야」 — 지금 자리에서 가까운 정류장 세 곳을 거리·번호와 함께, 첫 곳은 가실 곳으로
         if (jeongryuMalMan(z)) {
