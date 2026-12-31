@@ -28,11 +28,20 @@ object YeojeongMal {
 
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 기억해 둔 가실 곳 — 여정이 있거나, 이번 물음 흐름에서 3분 안에 정한 것만
      *  (여정이 끝난 뒤 「택시 탔어」「걸어가자」로 옛 목적지를 향해 안내를 시작하던 일) */
-    private val mokSaengsaeng: Jangso?
+    val mokSaengsaeng: Jangso?
         get() {
             val m = mok ?: return null
             return if (YeojeongEngine.jigeum != null || System.currentTimeMillis() - mokTtae < 180_000) m else null
         }
+
+    /** 2.516.18 열한째 과제 가실 곳 하나로 연결하기(이사장님 12-31 16:20 「1」, 두 폰 같음) — 찾아서 여쭌 곳을 같은 자리에 적음. 「걸어서」·「지하철로」·「택시로」·「택시 탔어」·「다른 길 알려 줘」가 모두 이곳으로.
+     *  가시는 곳이 이미 있으면 적지 않음(바꿀지 먼저 여쭘) */
+    fun chajeunNoki(j: Jangso) {
+        if (YeojeongEngine.jigeum != null) return
+        mok = j; mokTtae = System.currentTimeMillis()
+    }
+    /** 그곳이 아니라고 하셨거나 그만두심 — 적어 둔 곳을 지움(가시는 중이면 그대로) */
+    fun chajeunJiugi() { if (YeojeongEngine.jigeum == null) mok = null }
 
     /** 하던 일 멈추기 때 — 묻던 말과 기다리던 목적지·탈것을 모두 비움 */
     fun mureumChoGihwa() {
@@ -45,6 +54,9 @@ object YeojeongMal {
     fun mureumBiugi() {
         mureum = Mureum.EOPSEUM
     }
+
+    /** 2.516.18 「어떻게 가실까요?」를 여쭙고 2분이 지나지 않았는가 */
+    val bangsikMutneunJung: Boolean get() = mureum == Mureum.BANGSIK && System.currentTimeMillis() - mureumTtae < 120000L
 
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 「점지도로 걸을까요」를 여쭌 때(여쭌 것이 없으면 0) — 마지막에 여쭌 물음을 가리는 데 씀 */
     /** 2.53.0 (261016-A41, 이사장님 승인 2026-10-16 「2」) 「차를 요청할까요」·「어디에 전화할까요」를 여쭌 때(없으면 0) */
@@ -130,10 +142,16 @@ object YeojeongMal {
             }
         }
         // 여정 끝내기(여정이 있을 때만 — 없으면 MalHagi 의 따라 걷기 끝으로 넘김)
-        if (y != null && s.itda(alts, "yeojeong_kkeut")) {
+        if (y != null && (MalHagi.kkeutMal(z) || (s.itda(alts, "yeojeong_kkeut") && !z.contains("끝나")))) {   // 2.516.18 「안내 종료」·「종료해 줘」도
             mureum = Mureum.EOPSEUM
+            MunIkkeulgi.meomchugi()
+            if (MalgilEngine.geotneun) MalgilEngine.geuman(false)
+            if (DoeEngine.sangtae == DoeEngine.Sangtae.ANNAE) DoeEngine.annaeGeuman()
             dap("", false)
             AnnaeEngine.kkeut()
+            // 열한째 과제 — 안내 끝이면 가실 곳·탈것·먼 길 계획·여쭙던 말도 함께 지움
+            mok = null; talgeotDaegi = null
+            GilGyehoek.geuman("annae_kkeut"); MalHagi.chajeunMureumBiugi()
             return true
         }
         // 도착 — "도착", "도착했어", "다 왔어"를 목적지 이름으로 찾지 않고 여정 끝내기로(이사장님 승인 1)
@@ -142,6 +160,7 @@ object YeojeongMal {
             mureum = Mureum.EOPSEUM
             dap("도착하셨습니다. 여정을 마칩니다.", false)
             AnnaeEngine.kkeut()
+            mok = null; talgeotDaegi = null   // 열한째 과제 — 닿은 곳을 다시 가실 곳으로 잡지 않게(먼 길 계획의 다음 차례는 그대로)
             return true
         }
         // 점지도로 걸을까요의 대답
@@ -152,7 +171,16 @@ object YeojeongMal {
             val ani0 = hd0 == HwaginDap.ANI
             if (z.contains("위성") || (mureum == Mureum.JEOM && ani0 && !ye0 && z.length <= 10)) {
                 mureum = Mureum.EOPSEUM
-                dap("위성으로 걷습니다.", false)
+                // 2.516.18 셋째 과제 점지도 말 어긋남(이사장님 12-30 23시 45분 「1」, 두 폰 같음) — 떠나기 전 「아니요」는 시작하지 않음. 「위성」이나 걷던 중 「아니요」는 점지도로 안내한다는 한마디만(엔진이 말함)
+                if (ani0 && !z.contains("위성") && JeomEngine.muleum?.geotdeon != true) {
+                    Girok.namgi("jeom_ani")
+                    JeomEngine.muleumJiugi()
+                    YeojeongEngine.kkeut()
+                    Sori.meomchugi()
+                    dap("알겠습니다. 시작하지 않겠습니다.", false)
+                    return true
+                }
+                dap("", false)
                 JeomEngine.muleumDap(false)
                 return true
             }
@@ -259,20 +287,30 @@ object YeojeongMal {
             if (hoMal != null) JihacheolEngine.hoseonHint = hoMal
             val jihaMal = z.contains("지하철") || z.contains("열차") || z.contains("전철") || hoMal != null ||
                 listOf("신분당", "경의중앙", "공항철도", "수인분당", "경춘선", "우이신설", "신림선", "김포골드", "서해선").any { z.contains(it) }
+            // 열셋째 과제 — 「여기는 고속터미널역이야」라고 알려 주신 자리나 땅속에서 「탔어」만 하시면 지하철(버스를 기다리시던 중이면 버스)
+            val yeokEseo = (TalgeotGamji.jiha || Wichi.jigeum?.sonJari == true) && !z.contains("차") && !z.contains("택시") && !z.contains("버스") && y?.beoseu == null
             val beoseuMal = !jihaMal && z.contains("버스") && !z.contains("고속버스")
             val chaMal = !jihaMal && !beoseuMal && (z.contains("차") || z.contains("택시"))
+            val jihaRo = jihaMal || yeokEseo
             // 2.504.0 (261212) 「택시 탔어」 — 드라이빙 모드면 택시 요금을 세기 시작(아이폰과 같음)
             if (chaMal && z.contains("택시") && AnnaeSeoljeong.deuraibingDoem) TaxiMiteo.sijak()
             if (y != null) {
                 dap("", false)
                 when {
-                    jihaMal -> if (y.jiha != null) JihacheolEngine.tatda(false) else AnnaeEngine.talgeotBarojapgi(Talgeot.JIHACHEOL)
+                    jihaRo -> if (y.jiha != null) JihacheolEngine.tatda(false) else AnnaeEngine.talgeotBarojapgi(Talgeot.JIHACHEOL)
                     beoseuMal || (!chaMal && y.beoseu != null) ->
-                        if (y.beoseu != null) AnnaeEngine.beoseuTatda() else AnnaeEngine.talgeotBarojapgi(Talgeot.BEOSEU)
+                        if (y.beoseu != null) AnnaeEngine.beoseuTatda() else { AnnaeEngine.talgeotBarojapgi(Talgeot.BEOSEU); BeoseuTagi.tanHu() }
                     else -> AnnaeEngine.chaTatda()
                 }
                 hwalseong()?.cheotHwamyeonEuro(null)
+            } else if (m != null && jihaRo) {
+                MalHagi.chajeunMureumBiugi()
+                dap("", false)
+                YeojeongEngine.jeonghagi(Mokjeok(m.ireum, m.lat, m.lon, m.juso))
+                AnnaeEngine.talgeotBarojapgi(Talgeot.JIHACHEOL)
+                hwalseong()?.cheotHwamyeonEuro(null)
             } else if (m != null) {
+                MalHagi.chajeunMureumBiugi()   // 열한째 과제 — 여쭙던 말을 거두고 그곳으로
                 dap("", false)
                 AnnaeEngine.chaTagi(m)
                 hwalseong()?.cheotHwamyeonEuro(null)
@@ -335,6 +373,7 @@ object YeojeongMal {
                     gagi(y.mokjeok.jangso, tg, dap)
                 }
             } else if (m != null) {
+                MalHagi.chajeunMureumBiugi()   // 열한째 과제 — 여쭙던 말을 거두고 그곳으로
                 gagi(m, tg, dap)
             } else {
                 talgeotDaegi = tg
@@ -377,7 +416,7 @@ object YeojeongMal {
         if (tg == Talgeot.JIHACHEOL && d != null && d < 1500 && j.ireum.contains("역") && yeolchaAnTtae == 0L) tg = Talgeot.GEOREUM
         if (tg == null) {
             if (taneunJung) tg = yj.jikimTalgeot ?: (if (yj.sokdoChujeong == Talgeot.JIHACHEOL) Talgeot.JIHACHEOL else Talgeot.CHA)   // 2.9.0 땅속이면 지하철로, 2.36.0 기차·배 지킴이면 그 탈것
-            else if (d == null || d <= 2000) tg = Talgeot.GEOREUM
+            else if (d == null || d <= 3000) tg = Talgeot.GEOREUM   // 걷기 기준 3킬로미터(이사장님 12-12)
         }
         val mk = Mokjeok(j.ireum, j.lat, j.lon, j.juso)
         val a = hwalseong()
@@ -402,12 +441,12 @@ object YeojeongMal {
         }
         when (tg) {
             Talgeot.GEOREUM -> {
-                // 맞는 점지도가 있으면 "점지도로 걸을까요, 위성으로 걸을까요" 한 번 여쭘(네 하시면 점지도)
+                // 맞는 점지도가 있으면 묻지 않고 점지도로(12-10). 2.516.18 셋째 과제 점지도 말 어긋남(이사장님 12-30 23시 45분 「1」, 두 폰 같음) — 마이크는 여럿 가운데 고르실 수 있을 때만
                 a?.cheotHwamyeonEuro(null)
                 AnnaeEngine.georeoGagiBoda(j) { q ->
                     if (q != null) {
                         yeoJjum(Mureum.JEOM)
-                        dap(apMal + q, true)
+                        dap(apMal + q, (JeomEngine.muleum?.hubo?.size ?: 0) > 1)
                     } else {
                         dap(apMal, false)
                     }

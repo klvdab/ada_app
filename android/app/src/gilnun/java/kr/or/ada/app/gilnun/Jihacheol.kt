@@ -57,6 +57,26 @@ object JihacheolEngine : SensorEventListener {
     var dolgo = false
         private set
     private var tabeumGamsi = false
+    /** 열다섯째 과제 역 감지(이사장님 12-31 17시 18분 「지하철역 감지 못하는건 여전하더만」, 두 폰 같음) — 갈아타려고 내리신 뒤 다음 열차에 타신 것을 알 때까지 역을 세지 않음
+     *  (12-31 충무로에서 4호선을 기다리시는 동안 시간만으로 명동·회현을 넘겨, 회현역을 6분 일찍 말함) */
+    private var galaTagi = false
+    private var galaTtae = 0L
+    private var galaYeojjum = false
+    private var gotMalHan = -9
+    /** 열여섯째 과제(이사장님 12-31 17시 24분·26분, 두 폰 같음) — 몇 역 지났는지 세는 것이 아니라 지금 어느 역인지를 찾음 */
+    private val bogi = YeolchaBogi()
+    private var tanI = -9          // 타신 역 번호와 때
+    private var tanTtae = 0L
+    private var dwiSu = 0          // 내 열차가 센 역보다 뒤에 있다고 이어서 온 번수
+    private var silsiMureum = 0L
+    /** 내리시거나 갈아타실 역이라고 말한 뒤 — 걸음 없이 열차가 다시 떠나면 못 내리신 것 */
+    private var jinaYeok = ""
+    private var jinaTtae = 0L
+    private var jinaGeoreum = 0
+    private var jinaHo = ""
+    private var jinaBang = ""
+    private var jinaYeolcha = ""
+    private var dallimAp = 0L      // 지금 달리기 전에 서 있던 밀리초
     private var silsiMutneunJung = false
     private var sedae = 0
     /** 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 앱을 다시 켜서 이어 가는 중(탄 때를 모름) — 땅 위로 나온 것을 15초 걷기로만 봄 */
@@ -198,7 +218,7 @@ object JihacheolEngine : SensorEventListener {
         sm = c.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         // 2.9.0 탈것이 섰다가 떠남으로도 역을 셈
         TalgeotGamji.seotdaTteonam = { t ->
-            if (dolgo && t >= 8 && t <= 120 && !silsiJal && jjimjakNeom()) hanYeok()   // 2.516.7 40초마다 넘기던 것 → 역 사이 걸리는 시간
+            if (dolgo && !galaTagi && t >= 8 && t <= 120 && !silsiJal && jjimjakNeom()) hanYeok()   // 2.516.7 40초마다 넘기던 것 → 역 사이 걸리는 시간
         }
         // 2.9.0 기압으로 땅속에 내려가신 것을 알면 — 타는 역 근처면 역에 닿은 것으로
         TalgeotGamji.jihaJinip = {
@@ -520,7 +540,25 @@ object JihacheolEngine : SensorEventListener {
             if ((yj.jigeum?.jungganJadong ?: false) != v) yj.jungganJadongNoki(v)
         }
 
+    /** 갈아탄 열차에 타심 — 처음 역으로 되돌리지 않고 갈아탄 역에서 이어 셈 */
+    private fun galaTatda(jadong: Boolean) {
+        val g = gil ?: return
+        galaTagi = false
+        tabeumGamsi = false
+        tabeumChang.clear()
+        majimak = System.currentTimeMillis() - (if (jadong) 30000 else 0)
+        jinaJiugi()
+        tanI = g.i; tanTtae = majimak
+        mt.hwagin(g.i, majimak / 1000.0)
+        hwaginDoem = true
+        Girok.namgi("jiha_gala_tam", mapOf("jadong" to jadong, "i" to g.i))
+        val da = if (g.i + 1 < g.jina.size) " 다음은 ${ireum(g.jina[g.i + 1])}역입니다." else ""
+        Sori.mal((if (jadong) "열차가 움직이는 것 같습니다. " else "") + "${hoseon}에 타신 것으로 알겠습니다.$da ${g.to}역까지 ${g.jina.size - 1 - g.i} 정거장 남았습니다.")
+        silsi()
+    }
+
     fun tatda(jadong: Boolean, tanYeokMal: Boolean = false) {
+        if (dolgo && galaTagi) { galaTatda(jadong); return }
         jungganJadong = false
         ieoGamTamMoreum = false
         val g0 = gil ?: return
@@ -537,6 +575,8 @@ object JihacheolEngine : SensorEventListener {
         junbi(g)
         majimak = System.currentTimeMillis()
         tamTtae = majimak
+        jinaJiugi()
+        tanI = -1; tanTtae = majimak - (if (jadong) 30000 else 0)
         silsiEopseumMal = false
         val apmal = if (jadong) "열차가 움직이는 것 같습니다. " else ""
         val dwimal = if (jadong) " 지하철이 아니면 택시야라고 말씀해 주십시오." else ""   // 2.31.0 단정하지 않고 바로잡는 말을 함께
@@ -569,6 +609,7 @@ object JihacheolEngine : SensorEventListener {
         ieoGamTamMoreum = false
         dolgo = false
         tabeumGamsi = false
+        jinaJiugi()
         sedae += 1
         main.removeCallbacks(poller)
         main.removeCallbacks(ticker)
@@ -597,9 +638,12 @@ object JihacheolEngine : SensorEventListener {
         silsiJal = false
         silsiMot = 0
         huboJikyeo = HashMap()
+        bogi.biugi(); tanI = -9; dwiSu = 0
         mt.saero(g.jari ?: emptyList(), g.cho ?: emptyList(), -1, choNow())
         hwaginDoem = g.i < 0
         kkeutJjimjak = false
+        galaTagi = false
+        gotMalHan = -9
     }
 
     private val poller: Runnable = object : Runnable {
@@ -626,6 +670,7 @@ object JihacheolEngine : SensorEventListener {
         val g0 = gil ?: return
         if (g0.kkeutnam || g0.jina.isEmpty()) return
         if (!hwakin && g0.i >= g0.jina.size - 1) return
+        if (galaTagi) { if (!hwakin) return; galaTagi = false; tabeumGamsi = false }   // 타신 것을 모르면 짐작으로 넘기지 않음. 다음 역이 위치로 확인되면 타신 것
         hwaginDoem = hwakin
         kkeutJjimjak = false
         val ida = if (hwakin) "역입니다." else "역쯤입니다."
@@ -644,9 +689,13 @@ object JihacheolEngine : SensorEventListener {
             from = ji
             tanSi = MunBanghyang.si(dg.hoseon, ji)   // 2.502.0 갈아타신 역에서 탈 문
             MunHwagin.dochak()
+            jinaSijak(ji, g0.gugan[hj].hoseon, g0.gugan[hj].bangmyeon)
+            bogi.biugi(); huboJikyeo = HashMap(); tanI = -9; dwiSu = 0
             yeolcha = ""
             silsiJal = false
-            majimak = System.currentTimeMillis() + 180000   // 갈아타는 3분 동안은 세지 않음
+            majimak = System.currentTimeMillis()
+            galaTagi = true; galaTtae = majimak; galaYeojjum = false   // 갈아탄 열차에 타실 때까지 세지 않음
+            tabeumGamsi = true; tabeumChang.clear(); tabeumJeon = 0L
             val bang = if (dg.bangmyeon.isEmpty()) "으로" else " ${dg.bangmyeon} 방면으로"
             mal = "${ji}$ida " + (if (hwakin) "" else "위치로 확인하지 못했으니 차 안 방송을 함께 들어 주십시오. ") + "여기서 내리셔서 ${dg.hoseon}$bang 갈아타십시오. 갈아탄 뒤에도 지나는 역을 이어서 알려 드립니다. 내리실 역까지 $nam 정거장 남았습니다."
         } else if (hj2 >= 0 && nam > 1 && hj2 + 1 < g0.gugan.size) {
@@ -684,7 +733,65 @@ object JihacheolEngine : SensorEventListener {
             dolgo = false
             main.removeCallbacks(poller)
             main.removeCallbacks(ticker)
-            gasokKkeugi()
+            // 못 내리시고 지나가시는 것을 4분 동안 살핌
+            jinaSijak(ji, hoseon, kkeut)
+            val t0 = jinaTtae
+            main.postDelayed({ if (!dolgo && jinaTtae == t0) { jinaJiugi(); gasokKkeugi() } }, 240000)
+        }
+    }
+
+    private fun jinaSijak(yeok: String, ho: String, bang: String) {
+        jinaYeok = yeok; jinaHo = ho; jinaBang = bang; jinaYeolcha = yeolcha
+        jinaTtae = System.currentTimeMillis(); jinaGeoreum = Wichi.georeumSu
+    }
+    private fun jinaJiugi() { jinaYeok = "" }
+
+    /** 못 내리시고 지나가심 — 타고 계신 열차가 지금 어느 역인지 찾아 거기서 길을 다시 짬 */
+    private fun jinachim() {
+        val yk = jinaYeok
+        jinaJiugi()
+        Girok.namgi("jiha_jinachim", mapOf("yeok" to yk, "yeolcha" to jinaYeolcha))
+        Sori.mal("열차가 다시 움직이는 것 같습니다. ${yk}역에서 내리지 못하셨으면 다음 역에서 내려 주십시오." + (if (jinaYeolcha.isEmpty()) " 다음 역 이름을 여기는 약수역이야처럼 말씀해 주시면 거기서 다시 안내합니다." else " 다음 역을 알아보겠습니다."))
+        if (jinaYeolcha.isNotEmpty()) jinaBoda(yk, jinaHo, jinaBang, jinaYeolcha, sedae, 0)
+    }
+
+    private fun jinaBoda(yk: String, ho: String, bang: String, id: String, sd: Int, bon: Int) {
+        if (sd != sedae || bon > 24) return
+        Tongsin.json("yeok.php", mapOf("a" to "silsi", "hoseon" to ho)) { o ->
+            val a = o?.optJSONArray("rows")
+            var y = ""
+            if (a != null) for (n in 0 until a.length()) a.optJSONObject(n)?.let { if (Jeomjido.gul(it, "yeolcha") == id) y = ireum(Jeomjido.gul(it, "yeok")) }
+            main.post {
+                if (sd != sedae || yj.jigeum?.danggye != Danggye.TANEUN_JUNG) return@post
+                if (y.isEmpty() || y == yk) main.postDelayed({ jinaBoda(yk, ho, bang, id, sd, bon + 1) }, 10000)
+                else jinaGil(yk, y, ho, bang)
+            }
+        }
+    }
+
+    private fun jinaGil(yk: String, y: String, ho: String, bang: String) {
+        val m = yj.jigeum?.mokjeok ?: return
+        val sd = sedae
+        gilChatgi(Jangso(m.ireum, m.juso, m.lat, m.lon), buteoYeok = y, hoseon = ho.ifEmpty { null }) { gg, _ ->
+            main.post {
+                if (sd != sedae || yj.jigeum?.danggye != Danggye.TANEUN_JUNG) return@post
+                val ap = "지금 ${y}역입니다. ${yk}역을 지나셨습니다. "
+                val a = gg?.gugan?.firstOrNull()
+                if (gg == null || a == null || gg.jina.isEmpty()) { Sori.mal(ap + "내리셔서 건너편 열차로 되돌아가십시오."); return@post }
+                val g2 = gg.copy(ipguDochak = true, i = -1, kkeutnam = false)
+                yj.jihaNoki(g2)
+                junbi(g2)
+                majimak = System.currentTimeMillis()
+                dolligi()
+                val geudaero = a.hoseon == ho && a.bangmyeon == bang
+                if (!geudaero) { galaTagi = true; galaTtae = majimak; galaYeojjum = false; tabeumGamsi = true; tabeumChang.clear(); tabeumJeon = 0L; jinaGeoreum = Wichi.georeumSu }
+                Girok.namgi("jiha_jina_gil", mapOf("yeok" to y, "to" to g2.to, "su" to g2.jina.size))
+                Sori.mal(ap + when {
+                    geudaero -> "지금 타신 열차 그대로 가시면 됩니다. "
+                    a.hoseon == ho -> "여기나 다음 역에서 내리셔서 건너편 ${a.bangmyeon} 방면 열차를 타십시오. "
+                    else -> "여기서 내리셔서 ${a.hoseon} ${a.bangmyeon} 방면으로 갈아타십시오. "
+                } + "내리실 역은 ${g2.to}역입니다.")
+            }
         }
     }
 
@@ -773,10 +880,12 @@ object JihacheolEngine : SensorEventListener {
     private fun silsi() {
         if (!dolgo || silsiMutneunJung || majimak > System.currentTimeMillis() || hoseon.isEmpty()) return
         silsiMutneunJung = true
+        silsiMureum = System.currentTimeMillis()
         val sd = sedae
+        val ho0 = hoseon
         Tongsin.json("yeok.php", mapOf("a" to "silsi", "hoseon" to hoseon)) { o ->
             silsiMutneunJung = false
-            if (sd != sedae) return@json
+            if (sd != sedae || ho0 != hoseon) return@json
             val rows = ArrayList<org.json.JSONObject>()
             if (o != null && o.optBoolean("ok", false)) {
                 val a = o.optJSONArray("rows")
@@ -788,6 +897,8 @@ object JihacheolEngine : SensorEventListener {
 
     private fun silsiBatda(rows: List<org.json.JSONObject>) {
         if (!dolgo) return
+        for (r in rows) bogi.neoki(Jeomjido.gul(r, "yeolcha"), ireum(Jeomjido.gul(r, "yeok")), ireum(Jeomjido.gul(r, "jong")), choNow())
+        if (galaTagi) return   // 타시기 전 — 어느 열차가 언제 그 역에 있었는지만 적어 둠
         val g = gil ?: return
         if (rows.isEmpty()) {
             silsiMot += 1; silsiJal = false
@@ -805,12 +916,21 @@ object JihacheolEngine : SensorEventListener {
             nae = rows.firstOrNull { Jeomjido.gul(it, "yeolcha") == yeolcha }
             if (nae == null) { yeolcha = ""; silsiJal = false }   // 붙잡았던 열차가 사라짐
         }
+        // 타신 때 그 역에 있던 열차가 으뜸
+        if (nae == null && tanI == g.i && g.i + 1 < g.jina.size) {
+            val id = bogi.tan(ireum(if (g.i >= 0) g.jina[g.i] else from), ireum(g.jina[g.i + 1]), ireum(kkeut), tanTtae / 1000.0, choNow())
+            if (id != null) {
+                nae = rows.firstOrNull { Jeomjido.gul(it, "yeolcha") == id }
+                if (nae != null) { yeolcha = id; Girok.namgi("jiha_yeolcha", mapOf("yeolcha" to id, "yeok" to Jeomjido.gul(nae!!, "yeok"), "gil" to "tan")) }
+            }
+        }
         if (nae == null) {
             // 2.9.0 지금 역(지난 역)과 바로 다음 역에 있는 열차만, 가는 방향이 맞는 것만(아이폰 2.40.0과 같음)
             val chatja = ArrayList<String>()
             chatja.add(ireum(if (g.i >= 0 && g.i < g.jina.size) g.jina[g.i] else from))
-            if (g.i + 1 < g.jina.size) chatja.add(ireum(g.jina[g.i + 1]))
-            val hubo = rows.filter { chatja.contains(ireum(Jeomjido.gul(it, "yeok"))) }
+            // 막 떠나셨는데 벌써 다음 역에 있는 열차는 앞 열차
+            if (g.i + 1 < g.jina.size && System.currentTimeMillis() - majimak >= 45000) chatja.add(ireum(g.jina[g.i + 1]))
+            val hubo = rows.filter { chatja.contains(ireum(Jeomjido.gul(it, "yeok"))) }.sortedBy { chatja.indexOf(ireum(Jeomjido.gul(it, "yeok"))) }
             if (kkeut.isNotEmpty()) nae = hubo.firstOrNull { ireum(Jeomjido.gul(it, "jong")) == ireum(kkeut) }
             // 방면 이름이 달리 오거나 모를 때 — 후보 열차를 지켜보다가 내 길을 따라 한 역 앞으로 나아간 열차만 붙잡음
             if (nae == null) {
@@ -835,19 +955,40 @@ object JihacheolEngine : SensorEventListener {
         if (yeolcha.isEmpty()) return
         val yeok = ireum(Jeomjido.gul(n, "yeok"))
         val ja = g.jina.indexOfLast { ireum(it) == yeok }
+        if (ja < 0 && g.i < 0 && yeok == ireum(from)) return   // 내 열차가 아직 타신 역에 있음
         if (ja < 0) {
             Girok.namgi("jiha_yeolcha_noh", mapOf("kkadak" to "길 밖", "yeok" to yeok))
             yeolcha = ""; silsiJal = false
             return
         }
         // 지나간 시간에 비해 너무 많이 앞서 가면 엉뚱한 열차(역 사이 최소 1분 반)
+        //   이미 내 열차로 확인한 열차면 얼마를 앞서 있든 그 역이 지금 역
         val heoyong = 1 + ((System.currentTimeMillis() - majimak) / 90000).toInt()
-        if (ja - g.i > heoyong) {
+        if (ja - g.i > heoyong && silsiHwagin == 0L) {
             Girok.namgi("jiha_yeolcha_noh", mapOf("kkadak" to "너무 앞섬", "ap" to (ja - g.i)))
             yeolcha = ""; silsiJal = false
             return
         }
-        if (ja >= g.i) silsiHwagin = System.currentTimeMillis()
+        if (ja == g.i && !hwaginDoem) {
+            // 어림했던 역을 열차 위치로 확인 — 내리실 역이거나, 다음 역이 곧이라고 미리 말한 뒤면 바로잡아 다시 말함
+            silsiHwagin = System.currentTimeMillis(); dwiSu = 0
+            val id = yeolcha
+            if (kkeutJjimjak || gotMalHan == g.i) yeokRo(ja, !kkeutJjimjak)
+            else { hwaginDoem = true; majimak = System.currentTimeMillis(); mt.hwagin(ja, choNow()) }
+            if (dolgo && !galaTagi) { yeolcha = id; silsiHwagin = System.currentTimeMillis() }
+            return
+        }
+        if (ja >= g.i) { silsiHwagin = System.currentTimeMillis(); dwiSu = 0 }
+        else if (!hwaginDoem || kkeutJjimjak) {
+            // 센 역이 짐작인데 내 열차는 아직 뒤 역에 있음 — 두 번 이어지면 열차가 있는 역으로 바로잡음(12-31 명동에 계신데 회현이라 한 채 버리던 일)
+            dwiSu += 1
+            if (dwiSu < 2) { main.postDelayed({ silsi() }, 8000); return }
+            val id = yeolcha
+            Girok.namgi("jiha_silsi_dwiro", mapOf("jeon" to g.i, "i" to ja))
+            yeokRo(ja, true)
+            if (dolgo && !galaTagi) { yeolcha = id; silsiHwagin = System.currentTimeMillis() }
+            return
+        }
         var bon = 0
         // 실시간으로 여러 역을 따라잡을 때는 조용히 넘기고 마지막 역(과 갈아타는 역)만 말함
         while ((gil?.i ?: ja) < ja && !(gil?.kkeutnam ?: true) && bon < 12) {
@@ -865,16 +1006,36 @@ object JihacheolEngine : SensorEventListener {
         val g0 = gil
         if (dolgo && g0 != null && !g0.kkeutnam && System.currentTimeMillis() - tamTtae > 120000 &&
             !TalgeotGamji.jiha && TalgeotGamji.chujeong == Talgeot.GEOREUM && TalgeotGamji.wiseongJoeum &&
-            (!ieoGamTamMoreum || TalgeotGamji.georeum15cho)) {   // 2.32.0 앱을 다시 켜 탄 때를 모르면 위성만으로 마치지 않고 15초 넘게 걸으셔야
+            // 열두째 과제 — 한강 다리·지상 구간에서 위성이 잡힌 것만으로 나오신 것으로 보지 않고, 정말 걸으실 때만
+            GasilNoki.jisangNaom(TalgeotGamji.georeum15cho, Math.max(0.0, (Wichi.jigeum?.sokdo ?: 0).toDouble()) * 3.6, (System.currentTimeMillis() - TalgeotGamji.ppareunTtae) / 1000.0)) {
             Girok.namgi("jiha_kkeut_jisang", mapOf("i" to g0.i))
             meomchugi()
             yj.jihaNoki(g0.copy(kkeutnam = true))
             AnnaeEngine.naeryeotda(true, "땅 위로 나오신 것 같습니다. 지하철 안내를 마치고 남은 길을 걸어서 안내합니다.")
             return
         }
-        if (!dolgo || silsiJal) return
+        if (!dolgo) return
+        if (galaTagi) {
+            if (!galaYeojjum && System.currentTimeMillis() - galaTtae > 240_000) {
+                galaYeojjum = true
+                Sori.mal("$hoseon 열차에 타셨으면 지하철 탔어라고 말씀해 주십시오. 그때부터 역을 셉니다.")
+            }
+            return
+        }
         val g = gil ?: return
         if (g.kkeutnam) return
+        // 내리거나 갈아타실 역에 닿기 앞서 한 번 — 12-31 약수역 알림이 내리신 뒤에야 나오던 일
+        if (gotMalHan != g.i && g.i + 1 < g.jina.size && (g.i + 2 == g.jina.size || hwanJa.contains(g.i + 1)) && mt.gotDoch(g.i + 1, jinanCho(), gibonCho(g))) {
+            gotMalHan = g.i
+            Girok.namgi("jiha_got", mapOf("i" to g.i + 1))
+            val w = "${if (g.i + 2 == g.jina.size) "내리실" else "갈아타실"} ${ireum(g.jina[g.i + 1])}역"
+            Sori.mal(if (hwaginDoem) "곧 ${w}입니다. 차 안 방송을 듣고 내려 주십시오."
+                     else "곧 ${w}일 것 같습니다. 시간으로 어림한 것이니 차 안 방송으로 확인하고 내려 주십시오.")
+            Jindong.naerimJeon()
+        }
+        // 내리거나 갈아타실 역 앞에서는 열차 위치를 더 자주 물음
+        if (g.i + 1 < g.jina.size && (g.i + 2 == g.jina.size || hwanJa.contains(g.i + 1)) && System.currentTimeMillis() - silsiMureum >= 10000) silsi()
+        if (silsiJal) return
         if (g.i + 1 < g.jina.size && mt.siganNeom(g.i + 1, jinanCho(), gibonCho(g), choNow())) hanYeok()
     }
 
@@ -921,14 +1082,19 @@ object JihacheolEngine : SensorEventListener {
             dallim = true
             dallimSijak = now
             dallimGeoreum = Wichi.georeumSu
+            dallimAp = if (seonTtae > 0) now - seonTtae else 0L
             if (dolgo && seonTtae > 0) {
                 val t = (now - seonTtae) / 1000.0
-                if (t > 8 && t < 120 && !silsiJal && jjimjakNeom()) hanYeok()
+                if (t > 8 && t < 120 && !silsiJal && !galaTagi && jjimjakNeom()) hanYeok()
             }
             seonTtae = 0L
         }
+        // 내리실 역에 섰다가(10초 넘게) 걸음 없이 다시 20초 달림 — 못 내리심
+        val anGeoreum = jinaYeok.isNotEmpty() && Wichi.georeumSu - jinaGeoreum <= 5
+        if (anGeoreum && dallim && dallimAp >= 10000 && dallimSijak > jinaTtae && now - dallimSijak >= 20000) { jinachim(); return }
+        if (galaTagi && Wichi.georeumSu - jinaGeoreum <= 5) return   // 걸음이 없으면 아직 앞 열차 안 — 갈아타신 것으로 보지 않음
         // 타는 역에 닿은 뒤 — 흔들리며 움직이는데 걸음이 없으면 열차에 탄 것(긴 에스컬레이터를 열차로 잘못 알지 않게 30초)
-        if (!dolgo && tabeumGamsi && dallim && dallimSijak > 0 && now - dallimSijak >= 30000 &&
+        if ((!dolgo || galaTagi) && tabeumGamsi && dallim && dallimSijak > 0 && now - dallimSijak >= 30000 &&
             Wichi.georeumSu - dallimGeoreum <= 3) {
             tabeumGamsi = false
             tabeumChang.clear()
@@ -937,7 +1103,7 @@ object JihacheolEngine : SensorEventListener {
         }
         // 2.502.0 (261207, 이사장님 승인 「1」, 아이폰과 같음) 열차가 역 사이에서 잠깐 덜 흔들려도 — 45초 안에 흔들린 때가 모두 30초를 넘고
         //   걸음이 3걸음 이하, 기압 높이가 2.5미터 넘게 바뀌지 않았으면(에스컬레이터가 아님) 열차에 탄 것
-        if (!dolgo && tabeumGamsi) {
+        if ((!dolgo || galaTagi) && tabeumGamsi) {
             val dt = if (tabeumJeon > 0L) minOf(now - tabeumJeon, 200L) else 50L
             tabeumJeon = now
             if (jigeumDallim) tabeumChang.add(Triple(now, dt, Wichi.georeumSu))

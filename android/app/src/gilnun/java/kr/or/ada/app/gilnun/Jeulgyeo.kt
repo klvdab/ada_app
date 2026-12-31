@@ -123,6 +123,7 @@ object Jeulgyeo {
             for (j in 1..b.length) c[j] = minOf(p[j] + 1, c[j - 1] + 1, p[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); p = c }
         return p[b.length]
     }
+    private val HOSEON = Regex("[0-9]호선")
     /** 비슷한 곳 — (곳, 즐겨찾기인가) */
     fun biseutan(q: String): Pair<Jangso, Boolean>? {
         gatdeonBureogi()
@@ -131,6 +132,7 @@ object Jeulgyeo {
         for ((l, jg) in listOf(mokrok to true, gatdeon to false)) for (h in l) {
             val hz = ttuk(h.ireum); if (hz.length < 2) continue
             if (GYOCHA.containsMatchIn(hz) && !GYOCHA_MAL.containsMatchIn(qz)) continue
+            val qh = HOSEON.find(qz)?.value; val hh = HOSEON.find(hz)?.value; if (qh != null && hh != null && qh != hh) continue   // 열셋째 과제 — 3호선을 말씀하셨는데 6호선을 권하지 않음
             var jeom = -1
             if (hz == qz) jeom = 100
             else if (qz.length >= (if (jg) 3 else 4) && hz.contains(qz)) jeom = 80 - (hz.length - qz.length)   // 다녀온 곳은 네 글자 넘게

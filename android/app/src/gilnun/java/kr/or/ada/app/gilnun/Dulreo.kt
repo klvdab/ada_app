@@ -277,9 +277,18 @@ object Dulreo {
             }
             return
         }
+        // 2.516.18 (이사장님 12-30 23시 12분, 아이폰과 같음) 응급실 — 예전 자료는 성형외과·한방병원·자동차 정비소까지 응급실이라 했음. 갈래가 꼭 「응급실」인 곳만, 5킬로미터 안
+        if (j.id == "eungeup") {
+            rows("dulle.php", mapOf("a" to "chatgi", "q" to "응급실", "m" to "5000")) { r ->
+                kkeut(r?.filter { it.galae.substringAfterLast(">").trim() == "응급실" })
+            }
+            return
+        }
         if (j.natmal.isNotEmpty()) rows("dulle.php", mapOf("a" to "chatgi", "q" to j.natmal, "m" to "1000"), kkeut)
         else rows("dulle.php", mapOf("a" to j.id, "m" to "1000"), kkeut)
     }
+
+    const val EUNGEUP_EOPDA = "5킬로미터 안에서 응급실을 찾지 못했습니다. 급하시면 119 불러 줘라고 말씀해 주십시오."
 
     fun daepiso(natmal: String, kkeut: (List<DrGot>?) -> Unit) =
         rows("dulle.php", mapOf("a" to "chatgi", "q" to natmal, "m" to "3000"), kkeut)

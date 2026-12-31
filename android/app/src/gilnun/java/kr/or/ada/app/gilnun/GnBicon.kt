@@ -19,6 +19,8 @@ object GnBicon {
     /** 번호 → (세기, 들은 때, 종류) */
     private val deul = HashMap<String, Triple<Int, Long, String>>()
     private var kyeojim = false
+    private var swim = false       // 2.516.18 음향신호기에 연결하는 동안 쉬는 중
+    private var ctx: Context? = null
     private var bunTtae = 0L
     private val bunBeonho = HashSet<String>()
 
@@ -70,7 +72,9 @@ object GnBicon {
         }
         try {
             val sc = (c.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter?.bluetoothLeScanner ?: return
-            sc.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), cb)
+            swim = SinhogiEngine.yeongyeolJung   // 신호기에 연결하는 중이면 끝난 뒤에 켬
+            if (!swim) { sc.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), cb); SinhogiEngine.hunYeolim() }
+            ctx = c.applicationContext
             kyeojim = true; deul.clear(); bunTtae = System.currentTimeMillis(); bunBeonho.clear()
             Girok.namgi("jeom_bicon_sijak")
         } catch (e: Exception) { Girok.namgi("jeom_bicon_mot", mapOf("e" to (e.message ?: "").take(60))) }
@@ -79,9 +83,30 @@ object GnBicon {
     @SuppressLint("MissingPermission")
     fun kkeugi(c: Context?) {
         if (!kyeojim) return
-        kyeojim = false
+        kyeojim = false; swim = false
         try { ((c?.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.bluetoothLeScanner)?.stopScan(cb) } catch (e: Exception) {}
         if (bunBeonho.isNotEmpty()) Girok.namgi("jeom_bicon_bun", mapOf("su" to bunBeonho.size, "ap" to (bunBeonho.firstOrNull() ?: "").take(60)))
+    }
+
+    /** 2.516.18 음향신호기에 연결하는 동안 훑기를 쉼 — 쉬게 했으면 참 */
+    @SuppressLint("MissingPermission")
+    fun swigi(): Boolean {
+        if (!kyeojim || swim) return false
+        swim = true
+        try { ((ctx?.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.bluetoothLeScanner)?.stopScan(cb) } catch (e: Exception) {}
+        return true
+    }
+    /** 쉬던 훑기를 다시 켬 — 앱 전체 훑기 열기가 잦으면 10초 뒤에 */
+    @SuppressLint("MissingPermission")
+    fun dasi() {
+        if (!swim) return
+        if (!SinhogiEngine.hunYeolgiDoem()) { main.postDelayed({ if (swim && !SinhogiEngine.yeongyeolJung) dasi() }, 10000); return }
+        swim = false
+        if (!kyeojim) return
+        try {
+            ((ctx?.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.bluetoothLeScanner)?.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), cb)
+            SinhogiEngine.hunYeolim()
+        } catch (e: Exception) {}
     }
 
     /** 지금(4초 안) 들리는 비콘 — 센 것부터 여섯 개, 없으면 null */

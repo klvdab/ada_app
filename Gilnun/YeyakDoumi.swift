@@ -81,21 +81,70 @@ enum YeyakDoumi {
         YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
     }
 
-    /// 같은 갈래의 다른 곳(방금 목록에서 이곳을 뺀 것)을 불러 드림
-    private static func dareunGot(_ g: Got) {
-        let l = majimak.filter { $0.id != g.id }
-        guard !l.isEmpty else { YemaeDoumi.shared.geumanDugi("다른 곳이 목록에 없습니다. 둘러보기에서 다시 찾아 주십시오."); return }
-        goreugiYeolgi(l, "다른 곳")
+    /// 2.516.18 (이사장님 12-29 18시 47분 「5곳을 찾아 놓고는 아무리 다른 말을 해도 추가 검색도 안하고 그 목록만 매달려」) 찾은 곳 모두와 지금 보여 드린 자리
+    private static var pyo: [Got] = []
+    private static var pyoNm = ""
+    private static var pyoSi = 0
+    private static var bon: Set<String> = []
+
+    /// 다른 곳 — 아직 들려 드리지 않은 다음 다섯 곳
+    private static func dareunGot(_ g: Got) { bon.insert(g.id); daeum() }
+
+    /// 2.516.18 「다음」, 「더」, 「다른 곳」 — 다음 다섯 곳. 끝까지 갔으면 이름으로 찾으시라고
+    static func daeum() {
+        let si = pyoSi + 5
+        if si < pyo.count { pyoSi = si; boyeogi(); return }
+        if pyo.isEmpty || (pyo.allSatisfy { bon.contains($0.id) } && pyo.count <= 5) {
+            let p = YemaeDoumi.GoreugiPan(jemok: "예약할 곳", mureum: "찾은 \(pyoNm)\(MalHagi.eul(pyoNm)) 다 들려 드렸습니다. 다른 가게는 이름을 넣어 태백산맥 찾아 줘처럼 말씀하십시오.", gari: ["그만두기"], mokrok: false, goreum: { _ in YemaeDoumi.shared.geumanDugi() }, dwiro: nil)
+            YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p)); return
+        }
+        pyoSi = 0; boyeogi(cheoeum: "찾은 곳을 다 들려 드려서 처음부터 다시 읽습니다. ")
     }
 
-    /// 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기
+    /// 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기 — 2.516.18 다섯 곳씩, 다음, 이름으로 찾기
     static func goreugiYeolgi(_ l0: [Got], _ nm: String) {
-        let l = Array(l0.prefix(5))
-        let gari = l.map { g in g.ireum + (g.meter.map { ", \(Annae.geoMal($0))" } ?? "") }
-        let p = YemaeDoumi.GoreugiPan(jemok: "예약할 곳", mureum: "가까운 \(nm) \(l.count)곳입니다. 예약하실 곳을 골라 주십시오.", gari: gari, mokrok: false, goreum: { i in
-            sijak(l[i])
+        pyo = l0; pyoNm = nm; pyoSi = 0; bon = []
+        boyeogi()
+    }
+
+    private static func boyeogi(cheoeum: String = "") {
+        let l = Array(pyo.dropFirst(pyoSi).prefix(5))
+        for g in l { bon.insert(g.id) }
+        var gari = l.map { g in g.ireum + (g.meter.map { ", \(Annae.geoMal($0))" } ?? "") }
+        if pyoSi + 5 < pyo.count { gari.append("다음 다섯 곳") }
+        let mal = cheoeum + (pyoSi == 0 ? "가까운 \(pyoNm) \(pyo.count)곳 가운데 \(l.count)곳입니다." : "다음 \(l.count)곳입니다.") + " 예약하실 곳을 골라 주십시오. 찾는 가게가 없으면 태백산맥 찾아 줘처럼 이름을 말씀하십시오."
+        let n = l.count
+        let p = YemaeDoumi.GoreugiPan(jemok: "예약할 곳", mureum: mal, gari: gari, mokrok: false, goreum: { i in
+            if i < n { sijak(l[i]) } else { daeum() }
         }, dwiro: nil)
         YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p))
+    }
+
+    /// 2.516.18 예약할 곳을 고르는 중에 하신 말 — 「다음」은 다음 다섯 곳, 그 밖의 이름은 3킬로미터 안에서 그 이름으로 새로 찾음
+    static func goreugiMal(_ z: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
+        if ["다음", "더", "다른곳", "다른데", "딴데", "또"].contains(where: { z.hasPrefix($0) }) || z.contains("더찾") || z.contains("다음다섯") { dap("", false); daeum(); return true }
+        var q = z
+        for w in ["찾아줘", "찾아봐", "찾아", "검색해줘", "검색", "예약해줘", "예약하자", "예약해", "예약", "식당", "가게", "으로", "로", "말고", "있어", "어디"] { q = q.replacingOccurrences(of: w, with: "") }
+        guard q.count >= 2, z.range(of: "^[0-9]", options: .regularExpression) == nil else { return false }
+        ireumChatgi(q, dap)
+        return true
+    }
+
+    static func ireumChatgi(_ q: String, _ dap: @escaping (String, Bool) -> Void) {
+        dap("\(q)\(MalHagi.eul(q)) 찾습니다.", false)
+        Girok.shared.namgi("yeyak_ireum_chatgi", ["q": q])
+        Task {
+            let r = await Dulreo.daepiso(q)
+            await MainActor.run {
+                guard let r = r, !r.isEmpty else {
+                    let p = YemaeDoumi.GoreugiPan(jemok: "예약할 곳", mureum: "3킬로미터 안에서 \(q)\(MalHagi.eul(q)) 찾지 못했습니다. 다른 이름을 말씀하시거나 다음이라고 하시면 앞서 찾은 곳을 이어서 들려 드립니다.", gari: ["다음 다섯 곳", "그만두기"], mokrok: false, goreum: { i in if i == 0 { daeum() } else { YemaeDoumi.shared.geumanDugi() } }, dwiro: nil)
+                    YemaeDoumi.shared.panYeolgi(p, mal: YemaeDoumi.panMal(p)); return
+                }
+                damgi(r)
+                if r.count == 1 { SoriEngine.shared.kkokMal("\(r[0].ireum)\(MalHagi.eul(r[0].ireum)) 찾았습니다."); sijak(r[0]); return }
+                goreugiYeolgi(r, q)
+            }
+        }
     }
 
     /// 2.516.17 (할일장 대클 67) 「식당 예약해 줘」, 「근처 맛집 예약」, 「호텔 예약해 줘」 — 번호·이름 없이 갈래만 말씀하셨을 때(일정으로 넣지 않음)

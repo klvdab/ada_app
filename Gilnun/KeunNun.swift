@@ -352,7 +352,7 @@ final class KeunNun {
         let gyeong = "gn" + UUID().uuidString
         var b = Data()
         func kan(_ k: String, _ v: String) { b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".data(using: .utf8)!) }
-        kan("dev", Girok.shared.dev); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0"); kan("mo", NunModeu.shared.deuraibing ? "cha" : ""); kan("bam", KeunNun.bam ? "1" : "0")
+        kan("dev", Girok.shared.dev); kan("malgil", String(Seoljeong.shared.malGili)); kan("jong", jong); kan("ijeon", ijeon); kan("angyeong", angyeong ? "1" : "0"); kan("mo", NunModeu.shared.deuraibing ? "cha" : ""); kan("bam", KeunNun.bam ? "1" : "0")
         b.append("--\(gyeong)\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
         b.append(jpg); b.append("\r\n--\(gyeong)--\r\n".data(using: .utf8)!)
         var r = URLRequest(url: url)

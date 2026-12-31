@@ -205,10 +205,12 @@ object Kamera {
     }
 
     /** 모든 카메라 눈 끄기 — 말로 하기 "그만", 긴급통화가 시작될 때 */
-    fun modukkeugi(malHagi: Boolean) {
+    fun modukkeugi(malHagi: Boolean, anjeonNamgim: Boolean = false) {
+        // 2.516.18 걷는 중 「그만」 — 발 앞 계단·턱 알림과 문까지 이끄는 카메라는 남김
+        fun namgim(b: KameraNunBupum) = anjeonNamgim && (b === TeokAllim || (b === MunChatgi && MunIkkeulgi.ikkeuneunJung))
         if (BogiNun.kyeojim) BogiNun.kkeugi(malHagi)
-        for (b in bupumDeul.toList()) if (b.kyeojim) b.kkeugi(malHagi)
-        juin?.let { if (it.kyeojim) it.kkeugi(malHagi) }
+        for (b in bupumDeul.toList()) if (b.kyeojim && !namgim(b)) b.kkeugi(malHagi)
+        juin?.let { if (it.kyeojim && !namgim(it)) it.kkeugi(malHagi) }
     }
 
     /** 2.84.0 (261027-A72, 이사장님 승인 2026-10-27 「1」, 아이폰 2.119.0과 같음) 켜져 있는 카메라 눈 — 다른 일을 시키시면 끌 것들(발 앞 계단·턱 알림은 안전 경고, 안면인식은 따로 열어 쓰므로 뺌) */

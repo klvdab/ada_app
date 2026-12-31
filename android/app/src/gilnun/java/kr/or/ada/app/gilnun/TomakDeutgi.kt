@@ -50,6 +50,18 @@ object TomakDeutgi {
         teulgi(f)
     }
 
+    /** 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음) 길눈이 짧은 말을 하는 동안 잠깐 멈췄다가 반 초 앞에서부터 이어 들려 드림 */
+    val naneunJung: Boolean get() = player != null
+    fun jamsi() { try { player?.pause() } catch (e: Exception) {} }
+    fun ieoseo() { val p = player ?: return; main.postDelayed({ ieoBoda(p, 0) }, 400) }
+    private fun ieoBoda(p: MediaPlayer, beon: Int) {
+        if (player !== p) return
+        if (Sori.malAnham) { meomchugi(); return }
+        if (Sori.malhaneunJung && beon < 40) { main.postDelayed({ ieoBoda(p, beon + 1) }, 200); return }
+        try { if (p.isPlaying) return   // 말이 잇달아 나올 때 두 번 되감지 않게
+            p.seekTo(maxOf(0, p.currentPosition - 500)); BangsongDuck.malSijak(MalGeup.ANNAE); p.start() } catch (e: Exception) {}
+    }
+
     /** 2.30.0 전화가 오거나 걸면 곧바로 멈춤 */
     fun meomchugi() {
         main.post {

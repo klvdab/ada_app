@@ -26,7 +26,7 @@ object NasMoksori {
     private val dwi = Executors.newSingleThreadExecutor()
     private var ctx: Context? = null
 
-    private class Mal(val t: String, val geup: MalGeup, val kkeut: (() -> Unit)?, val daesin: ((() -> Unit) -> Unit))
+    private class Mal(val t: String, val geup: MalGeup, val kkeut: (() -> Unit)?, val daesin: ((() -> Unit) -> Unit), val won: Sori.Jul? = null)
     private val jul = ArrayList<Mal>()
     private var jigeum: Mal? = null
     private var player: MediaPlayer? = null
@@ -140,14 +140,17 @@ object NasMoksori {
      * Sori.mal 이 경고가 아닌 말을 세움. kkeut — 다 말한 뒤 할 일(Sori.mal 의 kkeutnamyeon).
      * daesin — 선희 목소리를 쓸 수 없을 때 같은 말을 폰 목소리로 하는 일(다 말하면 받은 함수를 부를 것).
      */
-    fun julSeugi(t: String, geup: MalGeup, kkeut: (() -> Unit)?, daesin: ((() -> Unit) -> Unit)) {
+    fun julSeugi(t: String, geup: MalGeup, kkeut: (() -> Unit)?, won: Sori.Jul? = null, daesin: ((() -> Unit) -> Unit)) {
         main.post {
             // 줄이 길면 알려 드리는 말부터 버림(아이폰 SoriEngine 과 같음)
             if (jul.size >= 4) {
                 val i = jul.indexOfFirst { it.geup == MalGeup.JEONGBO }
                 if (i >= 0) jul.removeAt(i).kkeut?.let { main.post(it) }
             }
-            jul.add(Mal(t, geup, kkeut, daesin))
+            val m = Mal(t, geup, kkeut, daesin, won)
+            // 2.516.18 아홉째 과제 길 안내는 기다리는 카메라 말보다 앞에(아이폰과 같음)
+            val i = if (won != null && won.gal in NamginMal.ANNAE) jul.indexOfFirst { it.won != null && !it.won.gyeonggo && it.won.gal in NamginMal.NUN } else -1
+            if (i >= 0) jul.add(i, m) else jul.add(m)
             if (jigeum == null) daeum()
         }
     }
@@ -234,18 +237,33 @@ object NasMoksori {
         }
     }
 
+    /** 2.516.18 카메라 설명을 하던 중이면 그 말만 끊음(줄은 그대로) — 끊었으면 참. 폰 목소리로 대신 말하던 것은 부른 쪽이 함께 멈춤 */
+    fun nunKkeunki(sae: String): Boolean {
+        val j = jigeum ?: return false
+        val w = j.won ?: return false
+        if (!NamginMal.kkeunki(w.gal, w.gyeonggo, sae)) return false
+        beon += 1
+        player?.let { try { it.stop() } catch (e: Exception) {}; try { it.release() } catch (e: Exception) {} }
+        player = null; jigeum = null
+        j.kkeut?.let { main.post(it) }
+        return true
+    }
+    /** 끊은 뒤 다음 말로 */
+    fun ieo() { if (jigeum == null) daeum() }
+
     /** 하던 말과 줄에 선 말을 모두 멈춤(경고가 올 때, 말로 하기가 마이크를 열 때, Sori.meomchugi). 기다리던 일은 차례로 부름 */
     fun meomchugi() { main.post { meomchugiBaro() } }
 
     /** 2.27.0 화면 줄(main)에서 곧바로 멈춤 — 말 자르고 새로 말하기가 새 말을 넣기 전에 */
-    fun meomchugiBaro() {
+    /** namgil — 2.516.18 아직 시작하지 않은 말을 건네받아 참이면 여기서 거두지 않고 넘김(다 말한 뒤 할 일도 부르지 않음) */
+    fun meomchugiBaro(namgil: ((Sori.Jul) -> Boolean)? = null) {
         run {
             beon += 1
             player?.let { try { it.stop() } catch (e: Exception) {}; try { it.release() } catch (e: Exception) {} }
             player = null
             val l = ArrayList<Mal>()
             jigeum?.let { l.add(it) }
-            l.addAll(jul)
+            for (m in jul) if (namgil == null || m.won == null || !namgil(m.won)) l.add(m)
             jul.clear()
             jigeum = null
             malhaneunJung = false

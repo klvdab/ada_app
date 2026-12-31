@@ -72,6 +72,8 @@ final class Seoljeong: ObservableObject {
     @Published var gyoJinaOn: Bool { didSet { d.set(gyoJinaOn, forKey: "gn.gyoJinaOn") } }
     /// 2.56.0 차 안 안내 정도 1 간단 · 2 보통 · 3 자세히(웹 길눈 0.84.0과 같은 처음 값 보통)
     @Published var chaJeongdo: Int { didSet { d.set(chaJeongdo, forKey: "gn.chaJeongdo") } }
+    /// 2.516.18 (할일장 대클 68, 이사장님 12-29 18시 4분 「짧게 말하기 승인」) 말 길이 1 짧게 · 2 보통(처음 값) · 3 자세히
+    @Published var malGili: Int { didSet { d.set(malGili, forKey: "gn.malGili") } }
     /// 2.25.0 차 안 간판 알림 — 달릴 때 지나는 가게·건물(처음부터 켜짐), 서 있을 때 카메라로 창밖 간판 읽기(처음엔 꺼짐)
     @Published var ganpanOn: Bool { didSet { d.set(ganpanOn, forKey: "gn.ganpanOn") } }
     /// 2.64.0 (261011-I18, 이사장님 승인 2026-10-11 「1」) 배 안에서 지금 자리 말하는 간격(분) — 0이면 끔, 처음 10분
@@ -145,6 +147,7 @@ final class Seoljeong: ObservableObject {
         jidoGeotOn = (ud.object(forKey: "gn.jidoGeotOn") as? Bool) ?? false
         gyoJinaOn = (ud.object(forKey: "gn.gyoJinaOn") as? Bool) ?? true
         chaJeongdo = (ud.object(forKey: "gn.chaJeongdo") as? Int) ?? 2
+        malGili = (ud.object(forKey: "gn.malGili") as? Int) ?? 2
         ganpanOn = (ud.object(forKey: "gn.ganpanOn") as? Bool) ?? true
         baeGap = (ud.object(forKey: "gn.baeGap") as? Int) ?? 10
         ganpanKamera = (ud.object(forKey: "gn.ganpanKamera") as? Bool) ?? false

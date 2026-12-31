@@ -1297,7 +1297,7 @@ final class Iljeong: ObservableObject {
 
     /// 묻던 것을 그만두는 말
     private func geumanMal(_ z: String) -> Bool {
-        z.count <= 8 && ["그만", "됐어", "됐다", "안해", "안할래", "필요없어", "취소", "나중에"].contains { z.contains($0) }
+        (z.count <= 8 && ["그만", "됐어", "됐다", "안해", "안할래", "필요없어", "취소", "나중에"].contains { z.contains($0) }) || MalHagi.geumanMan(z) || MalHagi.kkeutMal(z)
     }
 
     /// 일정 말로 하기 도움

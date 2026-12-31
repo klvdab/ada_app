@@ -168,6 +168,16 @@ final class RemoteDanchu {
             try? s.setActive(true)
             return
         }
+        // 2.516.18 열넷째 과제(이사장님 12-31, 아이폰만) 안경·이어폰의 마이크 길을 쓰는 동안에는 재생 전용으로 바꾸지 않음 —
+        //   12-31 09:16·09:19 메타 안경을 쓰신 채 이어폰 단추가 5초마다 소리 길을 가져가, 말 듣기를 열 때 마이크가 비어 있던 일. 섞기만 풀어 단추는 그대로 길눈으로 옴
+        if s.category == .playAndRecord, s.currentRoute.outputs.contains(where: { $0.portType == .bluetoothHFP }) {
+            if s.categoryOptions.contains(.mixWithOthers) {
+                SoriGirok.nuga = "ieopon_danchu"
+                try? s.setCategory(.playAndRecord, mode: s.mode, options: s.categoryOptions.subtracting(.mixWithOthers))
+                try? s.setActive(true)
+            }
+            return
+        }
         SoriGirok.nuga = "ieopon_danchu"   // 2.126.0 소리 방식을 누가 바꿨는지 기록
         // 2.126.0 (261109-I80, 이사장님 승인 2026-11-09) 방송이 나오는 동안에는 방송과 똑같은 방식(재생·기본)으로 쥠 — 방식이 갈려 소리 크기가 오락가락하지 않게
         try? s.setCategory(.playback, mode: BangsongEngine.shared.itda ? .default : .spokenAudio, options: [])

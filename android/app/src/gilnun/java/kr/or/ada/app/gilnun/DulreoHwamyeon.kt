@@ -77,7 +77,7 @@ fun drEnter(e: EditText, f: () -> Unit) {
 fun gotEuroGagi(t: GilnunActivity, j: Jangso) {
     Jeulgyeo.sseum(j)
     var meolda = false
-    Wichi.jigeum?.let { w -> meolda = Wichi.geori(w.lat, w.lon, j.lat, j.lon) > 2000 }
+    Wichi.jigeum?.let { w -> meolda = Wichi.geori(w.lat, w.lon, j.lat, j.lon) > 3000 }   // 걷기 기준 3킬로미터(이사장님 12-12)
     if (meolda) {
         t.cheotHwamyeonEuro(MokjeokHwamyeon(j))
         Sori.mal("${j.ireum}. 걸어가시기에는 먼 곳이라 어떻게 가실지 고르시는 화면을 엽니다.")
@@ -587,7 +587,7 @@ object DulreoMal {
             val ieo: (List<DrGot>?) -> Unit = { r ->
                 when {
                     r == null -> dap("$nm${drEul(nm)} 찾지 못했습니다. 통신과 위치를 확인해 주십시오.", false)
-                    r.isEmpty() -> dap("1킬로미터 안에 $nm${drI(nm)} 없습니다.", false)
+                    r.isEmpty() -> dap(if (jong.id == "eungeup") Dulreo.EUNGEUP_EOPDA else "1킬로미터 안에 $nm${drI(nm)} 없습니다.", false)
                     else -> {
                         YeyakDoumi.damgi(r)   // 2.516.14 할일장 54
                         // 아이폰은 가까운 세 곳을 하나씩 여쭈어 곧장 안내 — 안드로이드는 세 곳을 들려 드리고 목록 화면을 엶(이름을 두드리면 안내)

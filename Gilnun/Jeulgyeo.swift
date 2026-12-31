@@ -88,6 +88,8 @@ final class Jeulgyeo: ObservableObject {
             for h in l {
                 let hz = Jeulgyeo.ttuk(h.ireum)
                 guard hz.count >= 2 else { continue }
+                // 열셋째 과제 — 3호선을 말씀하셨는데 6호선을 권하지 않음
+                if let a = qz.range(of: "[0-9]호선", options: .regularExpression), let b = hz.range(of: "[0-9]호선", options: .regularExpression), qz[a] != hz[b] { continue }
                 // 교차로·사거리·정류장 같은 이름은 말씀에 그 말이 있을 때만(12-25 「국립현충원교차로」 일)
                 if hz.range(of: "(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)$", options: .regularExpression) != nil,
                    qz.range(of: "(교차로|사거리|삼거리|오거리|입구|정류장|정류소|주차장|출구)", options: .regularExpression) == nil { continue }

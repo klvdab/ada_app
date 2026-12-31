@@ -24,6 +24,30 @@ final class BeoseuTagi {
     private var allin: Set<String> = []
     private var dahamAllim = false
     private var jinanTtae = Date.distantPast
+    /// 열여섯째 과제(이사장님 12-31 17시 24분·26분, 안드로이드와 같음) — 어디서 타셨든 지금 자리에서 다음 정류장을 찾아 말하고, 못 말한 정류장·지나친 정류장도 알아봄
+    private var cheotMal = false
+    private var apNo = ""
+    private var apNm = ""
+    private var naerilGakka = 99999.0
+
+    /// 「143번 버스 탔어」 — 정류장에서 기다린 적이 없어도 바로 버스 안 안내
+    func tatda(_ n: String) {
+        if n != noseon { sangtae = .eopseum; naeril = nil }   // 다른 버스로 바로잡으심
+        noseon = n
+        if YeojeongEngine.shared.jigeum != nil { AnnaeEngine.shared.beoseuTatda() } else { tanHu() }
+    }
+
+    /// 버스에 타신 뒤 — 번호를 알면 정류장마다 알리고, 모르면 번호를 말씀하시는 법을 알려 드림
+    func tanHu() {
+        guard sangtae != .tago else { return }
+        if noseon.isEmpty {
+            SoriEngine.shared.mal("143번 버스 탔어처럼 버스 번호를 말씀해 주시면 정류장마다 알려 드립니다.", .annae)
+            return
+        }
+        if let m = YeojeongEngine.shared.jigeum?.mokjeok { mok = (m.lat, m.lon, m.ireum) }
+        if naeril == nil { naerilChatgi() }
+        taneunSijak(malsseum: true)
+    }
 
     /// 정류장에 닿음 — 타실 버스를 여쭘(이미 정하셨으면 그 버스를 바로 지켜봄)
     func jeongryujangDochak(_ j: Jeongryujang, mokLat: Double, mokLon: Double, mokIreum: String) {
@@ -92,22 +116,27 @@ final class BeoseuTagi {
         allin = []
         dahamAllim = false
         SoriEngine.shared.mal("\(noseon)번을 지켜보겠습니다. 오면 바로 알려 드리고, 타시면 정류장마다 알려 드립니다.", .annae)
-        if let m = mok {
-            let n = noseon
-            Task { @MainActor [weak self] in
-                let o = await Chatgi.json("beoseu.php", ["a": "naeril", "noseon": n,
-                                                          "lat": String(format: "%.6f", m.lat), "lon": String(format: "%.6f", m.lon)])
-                guard let self = self, let l = o?["jeong"] as? [[String: Any]], let x = l.first,
-                      let la = Chatgi.su(x["lat"]), let lo = Chatgi.su(x["lon"]) else { return }
-                self.naeril = ((x["nm"] as? String) ?? "", (x["no"] as? String) ?? "", la, lo)
-                Girok.shared.namgi("beoseu_naeril", ["nm": self.naeril?.nm ?? "", "jr": j.ireum])
-            }
-        }
+        naerilChatgi()
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dolgi() }
         }
         dolgi()
+    }
+
+    private func naerilChatgi() {
+        guard let m = mok else { return }
+        let n = noseon
+        Task { @MainActor [weak self] in
+            let o = await Chatgi.json("beoseu.php", ["a": "naeril", "noseon": n,
+                                                      "lat": String(format: "%.6f", m.lat), "lon": String(format: "%.6f", m.lon)])
+            guard let self = self, self.noseon == n, let l = o?["jeong"] as? [[String: Any]], let x = l.first,
+                  let la = Chatgi.su(x["lat"]), let lo = Chatgi.su(x["lon"]) else { return }
+            let nm = (x["nm"] as? String) ?? ""
+            self.naeril = (nm, (x["no"] as? String) ?? "", la, lo)
+            Girok.shared.namgi("beoseu_naeril", ["nm": nm, "jr": self.jr?.ireum ?? ""])
+            if self.sangtae == .tago { SoriEngine.shared.mal("내리실 정류장은 \(nm)입니다.", .annae) }
+        }
     }
 
     private func dolgi() {
@@ -175,13 +204,14 @@ final class BeoseuTagi {
 
     // MARK: 버스 안
 
-    private func taneunSijak() {
+    private func taneunSijak(malsseum: Bool = false) {
         sangtae = .tago
         allin = []
+        cheotMal = true; apNo = ""; apNm = ""; naerilGakka = 99999; jinanTtae = .distantPast
         dahamAllim = false
         Girok.shared.namgi("beoseu_tam", ["noseon": noseon])
         let ne = naeril.map { " 내리실 정류장은 \($0.nm)입니다." } ?? ""
-        SoriEngine.shared.mal("\(noseon)번에 타신 것으로 보입니다. 정류장마다 알려 드리겠습니다.\(ne)", .annae)
+        SoriEngine.shared.mal("\(noseon)번에 타신 것으로 \(malsseum ? "알겠습니다" : "보입니다"). 정류장마다 알려 드리겠습니다.\(ne)", .annae)
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dolgi() }
@@ -197,9 +227,17 @@ final class BeoseuTagi {
                 allin.insert("naeril_dochak")
                 SoriEngine.shared.mal("\(nr.nm) 정류장입니다. 여기서 내리십시오.", .gyeonggo)
                 Jindong.dochak()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.kkeut(mal: false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+                    guard let self = self, self.sangtae == .tago else { return }
+                    // 1분 뒤에도 빠르게 멀어지고 있으면 못 내리신 것 — 안내를 끝내지 않음
+                    if let w2 = WichiEngine.shared.jigeum, w2.sokdo > 3, WichiEngine.geori(w2.lat, w2.lon, nr.lat, nr.lon) > 200 {
+                        self.naerilJinachim(nr.nm)
+                    } else { self.kkeut(mal: false) }
+                }
                 return
             }
+            if d < naerilGakka { naerilGakka = d }
+            if naerilGakka <= 400 && d > naerilGakka + 300 && !allin.contains("naeril_dochak") { naerilJinachim(nr.nm); return }
             // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 서울 밖처럼 앞쪽 정류장 자료가 없어
             //   「다음 정류장에서 내리십니다」가 나오지 않을 때를 위해, 내리실 정류장 400미터 안에 들면 알람(한 정거장 남짓 앞)
             if d <= 400 && !dahamAllim && allin.insert("naerim_allam").inserted {
@@ -208,7 +246,7 @@ final class BeoseuTagi {
                 Girok.shared.namgi("beoseu_naerim_allam", ["nm": nr.nm, "m": Int(d)])
             }
         }
-        guard Date().timeIntervalSince(jinanTtae) > 12 else { return }
+        guard Date().timeIntervalSince(jinanTtae) > 7 else { return }   // 12초(실제로는 16초마다)였을 때 빨리 달리면 정류장을 건너뛰었음
         jinanTtae = Date()
         let head = w.jinhaeng >= 0 ? w.jinhaeng : w.banghyang
         let n = noseon
@@ -220,7 +258,18 @@ final class BeoseuTagi {
             let no = (ap["no"] as? String) ?? nm
             let ne = self.naeril
             // 이번 정류장 — 앞 150미터 안에 들면 한 번
-            if m <= 150 && !self.allin.contains(no) {
+            let gakka = max(150.0, min(350.0, w.sokdo * 14))   // 빨리 달릴수록 멀리서 미리
+            // 말씀드리지 못한 채 지나간 정류장(터널에서 위치가 끊긴 때 등) — 지금 자리로 바로 맞춤
+            if !self.apNo.isEmpty && self.apNo != no && !self.allin.contains(self.apNo) && w.sokdo > 2 && m > gakka {
+                self.allin.insert(self.apNo)
+                SoriEngine.shared.mal("\(self.apNm) 정류장을 지났습니다. 다음 정류장은 \(nm)입니다.", .annae)
+                Girok.shared.namgi("beoseu_nochim", ["nm": self.apNm, "daeum": nm])
+            } else if self.cheotMal && m > gakka {
+                SoriEngine.shared.mal("다음 정류장은 \(nm)입니다.", .annae)
+            }
+            self.cheotMal = false
+            self.apNo = no; self.apNm = nm
+            if m <= gakka && !self.allin.contains(no) {
                 self.allin.insert(no)
                 var mal = "이번 정류장은 \(nm)입니다."
                 if let ne = ne, ne.no == no {
@@ -237,6 +286,15 @@ final class BeoseuTagi {
                 Girok.shared.namgi("beoseu_jinan", ["nm": nm, "m": Int(m)])
             }
         }
+    }
+
+    /// 내리실 정류장을 지나치심 — 다음 정류장에서 내리시게
+    private func naerilJinachim(_ nm: String) {
+        naeril = nil
+        Girok.shared.namgi("beoseu_jinachim", ["nm": nm])
+        SoriEngine.shared.mal("내리실 \(nm) 정류장을 지나신 것 같습니다. 하차 벨을 누르시고 다음 정류장에서 내려 주십시오.", .gyeonggo)
+        Jindong.dochak()
+        cheotMal = true
     }
 
     /// 버스 안내를 마침(내리셨거나 하던 일 멈춤·여정 끝)

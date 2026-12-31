@@ -88,18 +88,64 @@ object YeyakDoumi {
         YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
     }
 
-    private fun dareunGot(g: DrGot) {
-        val l = majimak.filter { !(it.ireum == g.ireum && it.lat == g.lat && it.lon == g.lon) }
-        if (l.isEmpty()) { YemaeDoumi.geumanDugi("다른 곳이 목록에 없습니다. 둘러보기에서 다시 찾아 주십시오."); return }
-        goreugiYeolgi(l, "다른 곳")
+    /** 2.516.18 (이사장님 12-29 18시 47분 「5곳을 찾아 놓고는 … 그 목록만 매달려」, 아이폰과 같음) 찾은 곳 모두와 지금 보여 드린 자리 */
+    private var pyo: List<DrGot> = emptyList()
+    private var pyoNm = ""
+    private var pyoSi = 0
+    private val bon = HashSet<String>()
+    private fun kki(g: DrGot) = "${g.ireum}|${g.lat}|${g.lon}"
+
+    private fun dareunGot(g: DrGot) { bon.add(kki(g)); daeum() }
+
+    /** 2.516.18 「다음」·「더」·「다른 곳」 — 다음 다섯 곳 */
+    fun daeum() {
+        val si = pyoSi + 5
+        if (si < pyo.size) { pyoSi = si; boyeogi(); return }
+        if (pyo.isEmpty() || (pyo.all { bon.contains(kki(it)) } && pyo.size <= 5)) {
+            val p = YemaeDoumi.GoreugiPan("예약할 곳", "찾은 ${pyoNm}${eul(pyoNm)} 다 들려 드렸습니다. 다른 가게는 이름을 넣어 태백산맥 찾아 줘처럼 말씀하십시오.", listOf("그만두기"), false, { YemaeDoumi.geumanDugi() }, null)
+            YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p)); return
+        }
+        pyoSi = 0; boyeogi("찾은 곳을 다 들려 드려서 처음부터 다시 읽습니다. ")
     }
 
-    /** 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기 */
-    fun goreugiYeolgi(l0: List<DrGot>, nm: String) {
-        val l = l0.take(5)
-        val gari = l.map { g -> g.ireum + (g.meter?.let { ", ${Annae.geoMal(it)}" } ?: "") }
-        val p = YemaeDoumi.GoreugiPan("예약할 곳", "가까운 $nm ${l.size}곳입니다. 예약하실 곳을 골라 주십시오.", gari, false, { i -> sijak(l[i]) }, null)
+    /** 2.516.17 (할일장 대클 67) 찾은 곳 가운데 예약할 곳 고르기 — 2.516.18 다섯 곳씩, 다음, 이름으로 찾기 */
+    fun goreugiYeolgi(l0: List<DrGot>, nm: String) { pyo = l0; pyoNm = nm; pyoSi = 0; bon.clear(); boyeogi() }
+
+    private fun boyeogi(cheoeum: String = "") {
+        val l = pyo.drop(pyoSi).take(5)
+        l.forEach { bon.add(kki(it)) }
+        val gari = ArrayList(l.map { g -> g.ireum + (g.meter?.let { ", ${Annae.geoMal(it)}" } ?: "") })
+        if (pyoSi + 5 < pyo.size) gari.add("다음 다섯 곳")
+        val mal = cheoeum + (if (pyoSi == 0) "가까운 $pyoNm ${pyo.size}곳 가운데 ${l.size}곳입니다." else "다음 ${l.size}곳입니다.") + " 예약하실 곳을 골라 주십시오. 찾는 가게가 없으면 태백산맥 찾아 줘처럼 이름을 말씀하십시오."
+        val n = l.size
+        val p = YemaeDoumi.GoreugiPan("예약할 곳", mal, gari, false, { i -> if (i < n) sijak(l[i]) else daeum() }, null)
         YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+    }
+
+    /** 2.516.18 예약할 곳 고르는 중의 말 — 「다음」은 다음 다섯 곳, 그 밖의 이름은 3킬로미터 안에서 새로 찾음 */
+    fun goreugiMal(z: String, dap: (String, Boolean) -> Unit): Boolean {
+        if (listOf("다음", "더", "다른곳", "다른데", "딴데", "또").any { z.startsWith(it) } || z.contains("더찾") || z.contains("다음다섯")) { dap("", false); daeum(); return true }
+        var q = z
+        for (w in listOf("찾아줘", "찾아봐", "찾아", "검색해줘", "검색", "예약해줘", "예약하자", "예약해", "예약", "식당", "가게", "으로", "로", "말고", "있어", "어디")) q = q.replace(w, "")
+        if (q.length < 2 || Regex("^[0-9]").containsMatchIn(z)) return false
+        ireumChatgi(q, dap)
+        return true
+    }
+
+    fun ireumChatgi(q: String, dap: (String, Boolean) -> Unit) {
+        dap("$q${eul(q)} 찾습니다.", false)
+        Girok.namgi("yeyak_ireum_chatgi", mapOf("q" to q))
+        Dulreo.daepiso(q) { r ->
+            Handler(Looper.getMainLooper()).post {
+                if (r.isNullOrEmpty()) {
+                    val p = YemaeDoumi.GoreugiPan("예약할 곳", "3킬로미터 안에서 $q${eul(q)} 찾지 못했습니다. 다른 이름을 말씀하시거나 다음이라고 하시면 앞서 찾은 곳을 이어서 들려 드립니다.", listOf("다음 다섯 곳", "그만두기"), false, { i -> if (i == 0) daeum() else YemaeDoumi.geumanDugi() }, null)
+                    YemaeDoumi.panYeolgi(p, YemaeDoumi.panMal(p))
+                } else {
+                    damgi(r)
+                    if (r.size == 1) { Sori.mal("${r[0].ireum}${eul(r[0].ireum)} 찾았습니다."); sijak(r[0]) } else goreugiYeolgi(r, q)
+                }
+            }
+        }
     }
 
     /** 2.516.17 (할일장 대클 67) 「식당 예약해 줘」, 「호텔 예약해 줘」 — 번호·이름 없이 갈래만(일정으로 넣지 않음) */

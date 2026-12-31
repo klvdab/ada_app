@@ -81,7 +81,7 @@ enum Chatgi {
                                                "울릉도": Jangso(ireum: "울릉도", juso: "경상북도 울릉군", lat: 37.4845, lon: 130.9057)]
     static func jangso(_ mal: String) async -> [Jangso]? {
         if let s = SEOM_IREUM[mal.replacingOccurrences(of: " ", with: "")] { return [s] }
-        let l = await jangso1(mal)
+        let l = await got(mal)   // 열셋째 과제
         if let l = l, !l.isEmpty { return l }
         // 2.514.0 (261220 전국 시험) 「서울 용산구청」, 「부산 중구청」, 「수원 장안구청」처럼 지역을 붙이면 못 찾던 일 —
         //   지역 이름을 떼고 그 지역 가운데에서 찾은 뒤, 정말 그 지역에 있는 곳만 남김
@@ -118,6 +118,24 @@ enum Chatgi {
             return (j, d, g)
         }
         return hubo.min { $0.1 != $1.1 ? $0.1 < $1.1 : $0.2 < $1.2 }?.0
+    }
+
+    /// 열셋째 과제 — 이름이 아닌 말을 떼고 찾고, 같은 이름은 가까운 곳부터. 가까이에 없으면 지금 계신 시·도를 붙여 한 번 더(안드로이드와 같음)
+    private static func got(_ q0: String) async -> [Jangso]? {
+        guard let w = await MainActor.run(body: { WichiEngine.shared.jigeum }) else { return await jangso1(q0) }
+        let sido = await MainActor.run { JiyeokEngine.shared.majimak?.sido ?? "" }
+        let q = GotGoreugi.dadeum(q0)
+        func ge(_ j: Jangso) -> Double { WichiEngine.geori(w.lat, w.lon, j.lat, j.lon) }
+        if let jr = GotGoreugi.jongRyu(q), let l = await jangso1(jr), l.contains(where: { GotGoreugi.gateun($0.ireum, jr) && ge($0) <= GotGoreugi.MEOLDA }) {
+            return GotGoreugi.goreugi(l, jr, ge)
+        }
+        guard let l0 = await jangso1(q) else { return nil }
+        let l = GotGoreugi.goreugi(l0, q, ge)
+        guard !sido.isEmpty, GotGoreugi.meonBiseut(l.first?.ireum, l.first.map(ge) ?? 0, q) else { return l }
+        let b = GotGoreugi.goreugi(await jangso1(sido + " " + q) ?? [], q, ge)
+        guard let c = b.first, !GotGoreugi.meonBiseut(c.ireum, ge(c), q) else { return l }
+        Girok.shared.namgi("got_sido_dasi", ["mal": String(q.prefix(20)), "got": String(c.ireum.prefix(20))])
+        return b + l.filter { j in !b.contains { $0.ireum == j.ireum && $0.juso == j.juso } }
     }
 
     private static func jangso1(_ mal: String, _ gLa: Double? = nil, _ gLo: Double? = nil) async -> [Jangso]? {

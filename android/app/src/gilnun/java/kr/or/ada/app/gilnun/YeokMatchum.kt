@@ -26,12 +26,14 @@ class YeokMatchum {
 
     /** 새 자리 — 어느 역인지 확실하면 그 역 번호. i 는 지금 센 역, kkaji 는 넘어서면 안 되는 역(갈아타는 역) */
     fun wichi(la: Double, lo: Double, ochae: Double, now: Double, i: Int, kkaji: Int): Int? {
-        if (ochae < 0 || ochae > 150 || jari.isEmpty()) return null
+        if (ochae < 0 || ochae > 300 || jari.isEmpty()) return null
         jari0 = Triple(la, lo, now)
         var k = -1
         var m = GAKKAUM
         for (q in jari.indices) { val d = meo(q, la, lo); if (d != null && d <= m) { m = d; k = q } }
         if (k < 0 || k < hwagI || k > kkaji) return null
+        // 열다섯째 과제 역 감지(이사장님 12-31 17시 18분 「지하철역 감지 못하는건 여전하더만」, 두 폰 같음) — 땅속 와이파이 자리는 오차가 150미터를 넘기 일쑤(12-31 잠원 157, 신사 234). 오차를 다 쳐도 그 역이 가장 가까울 때만 300미터까지 받음
+        if (ochae > 150 && jari.indices.any { q -> q != k && (meo(q, la, lo)?.let { it - ochae <= m + ochae } ?: false) }) return null
         if (hwagI >= 0 && k > hwagI) {   // 걸릴 수 없는 빠르기로 건너뛴 자리는 받지 않음
             val choso = (hwagI + 1..k).sumOf { cho.getOrNull(it) ?: 100.0 } * 0.45
             if (now - hwagTtae < choso) return null
@@ -55,6 +57,9 @@ class YeokMatchum {
         }
         return true
     }
+
+    /** 내리거나 갈아타실 다음 역 n 에 곧 닿는가 — 지난 역을 확인한 뒤 역 사이 걸리는 시간의 3분의 2쯤 */
+    fun gotDoch(n: Int, jinan: Double, gibon: Double): Boolean { val c = cho.getOrNull(n)?.takeIf { it > 0 } ?: gibon; return jinan >= c * 0.65 }
 
     /** 시간만으로 넘길 때 */
     fun siganNeom(n: Int, jinan: Double, gibon: Double, now: Double): Boolean {

@@ -54,7 +54,60 @@ object Sori {
         private set
     /** 2.4.0 듣는 중에 경고가 오면 — 듣기를 그만두게(MalHagi 가 채움) */
     var gyeonggoHook: (() -> Unit)? = null
-    private class Matgim(val t: String, val geup: MalGeup, val f: (() -> Unit)?, val ttae: Long)
+    private class Matgim(val t: String, val geup: MalGeup, val f: (() -> Unit)?, val ttae: Long, val gal: String)
+
+    // ── 2.516.18 여덟째 과제 화면을 만질 때(이사장님 12-31 12시 50분 「그래」, 아이폰과 같음) ──
+    /** 줄에 선 말 하나 — 어느 갈래의 말인가(말을 시킨 자리 이름), 들어온 때, 만지신 뒤 남긴 말인가, 그때의 안내 표시 */
+    class Jul(val t: String, val geup: MalGeup, val gal: String, val f: (() -> Unit)?, val ttae: Long, var manjim: Boolean = false, var pyo: String = "") {
+        val gyeonggo get() = geup == MalGeup.GYEONGGO
+        val cho get() = (System.currentTimeMillis() - ttae) / 1000.0
+    }
+    /** 톡백이 만지신 곳을 읽는 동안 기다리는 말 */
+    private val daegi = ArrayList<Jul>()
+    /** 폰 목소리 줄에 세워 두고 아직 시작하지 않은 말 */
+    private val ttsJul = java.util.Collections.synchronizedMap(LinkedHashMap<String, Jul>())
+    /** 톡백이 만지신 곳을 다 읽을 즈음 */
+    private var ilgiKkaji = 0L
+    /** 폰 목소리가 지금 하는 말 — 아홉째 과제 */
+    @Volatile private var ttsJigeum: Jul? = null
+    /** 폰 목소리로 말하는 동안 기다리는 카메라 말 — 길 안내가 먼저 나가게 조용해진 뒤에 말함 */
+    private val nunJul = ArrayList<Jul>()
+    private fun nunBiugi() { val l = ArrayList(nunJul); nunJul.clear(); l.forEach { beorigi(it) } }
+    private var daegiYeyak = false
+    /** 지금 안내의 표시 — 가실 곳·단계·탈것·점지도·받은 길이 하나라도 바뀌면 달라짐 */
+    private fun annaePyo(): String {
+        val y = YeojeongEngine.jigeum
+        return "${y?.sijak}|${y?.mokjeok?.ireum}|${y?.danggye}|${y?.talgeot}|${JeomEngine.gil?.id}|${JeomEngine.georeoJung}|${MalgilEngine.geotneun}|${DoeEngine.sangtae == DoeEngine.Sangtae.ANNAE}|${AnnaeEngine.gilPyo}"
+    }
+    /** 말을 시킨 자리 이름 — 이 파일을 뺀 첫 자리 */
+    private fun galChatgi(): String {
+        for (e in Throwable().stackTrace) {
+            val n = e.className
+            if (n == "kr.or.ada.app.gilnun.Sori" || n.startsWith("kr.or.ada.app.gilnun.Sori$")) continue
+            return n.substringAfterLast('.').substringBefore('$')
+        }
+        return ""
+    }
+    private fun beorigi(m: Jul) { m.f?.let { main.post(it) } }
+    private fun daegiBiugi() { val l = ArrayList(daegi); daegi.clear(); l.forEach { beorigi(it) } }
+    /** 톡백이 다 읽었으면 기다리던 말을 차례로 내보냄 — 만지신 뒤 남긴 말은 지났거나 안내가 바뀌었으면 버림 */
+    private fun daegiBoda() {
+        if (daegi.isEmpty()) return
+        val nam = ilgiKkaji - System.currentTimeMillis()
+        if (nam > 0) {
+            if (!daegiYeyak) { daegiYeyak = true; main.postDelayed({ daegiYeyak = false; daegiBoda() }, nam + 150) }
+            return
+        }
+        val l = ArrayList(daegi); daegi.clear()
+        val pyo = annaePyo()
+        var beorim = 0
+        for (m in l) {
+            if (m.manjim && (!NamginMal.yuhyo(m.gal, m.gyeonggo, m.cho, m.t) || (!NamginMal.geuphan(m.gal, m.gyeonggo) && m.pyo != pyo))) { beorim += 1; beorigi(m); continue }
+            dunmal.remove(m.t)
+            malHana(m)
+        }
+        if (beorim > 0) Girok.namgi("teochi_beorim", mapOf("n" to beorim))
+    }
     private val matgim = ArrayList<Matgim>()
 
     private var ctxJeojang: Context? = null
@@ -80,7 +133,7 @@ object Sori {
             }
         }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) { ttsMalhaneun = true }
+            override fun onStart(id: String?) { ttsMalhaneun = true; if (id != null) ttsJigeum = ttsJul.remove(id) }
             override fun onDone(id: String?) { kkeut(id) }
             @Deprecated("옛 안드로이드")
             override fun onError(id: String?) { kkeut(id) }
@@ -93,8 +146,9 @@ object Sori {
             ttsMalhaneun = tts?.isSpeaking == true
             if (!malhaneunJung) malKkeutTtae = System.currentTimeMillis()   // 2.101.0
             if (!malhaneunJung) BangsongDuck.malKkeut()   // 2.7.0 b5 0.35초 뒤에도 조용하면 방송을 되돌림
-            val f = id?.let { kkeutJul.remove(it) }
+            val f = id?.let { ttsJul.remove(it); kkeutJul.remove(it) }
             f?.invoke()
+            if (nunJul.isNotEmpty() && !malhaneunJung && daegi.isEmpty()) { val n = nunJul.removeAt(0); dunmal.remove(n.t); malHana(n) }   // 2.516.18 조용해졌으면 기다리던 카메라 말
         }
     }
 
@@ -126,15 +180,21 @@ object Sori {
 
     /** 길눈이 말하기. 다 말한 뒤 할 일이 있으면 kkeutnamyeon 에 */
     fun mal(t0: String, geup: MalGeup = MalGeup.ANNAE, kkeutnamyeon: (() -> Unit)? = null) {
-        val t = t0.trim()
+        val t = Jjalge.juri(t0.trim(), geup)   // 2.516.18 할일장 68 짧게 말하기
         if (t.isEmpty()) { kkeutnamyeon?.let { main.post(it) }; return }
-        main.post {
+        val gal = galChatgi()
+        main.post { malHana(Jul(t, geup, gal, kkeutnamyeon, System.currentTimeMillis())) }
+    }
+
+    private fun malHana(m: Jul) {
+        val t = m.t; val geup = m.geup; val gal = m.gal; val kkeutnamyeon = m.f
+        run {
             // 2.513.0 (261220, 이사장님 승인 16시 41분, 아이폰과 같음) 위험 경고는 말 대신 부저와 진동으로. 처음 세 번은 말을 다 붙이고, 그 뒤로는 어느 쪽으로 몇 걸음처럼 꼭 필요한 것만 짧게, 그 뒤로는 「무슨 경고야」로 들으심
             val bn = if (geup == MalGeup.GYEONGGO && !malAnham && !(jabong() && !Seoljeong.malKyeojim)) bujeoGalla(t) else null
             if (bn != null) {
                 val nw = System.currentTimeMillis()
                 val ap0 = dunmal["부저$bn"]
-                if (ap0 != null && nw - ap0 < 3000) { kkeutnamyeon?.let { main.post(it) }; return@post }
+                if (ap0 != null && nw - ap0 < 3000) { kkeutnamyeon?.let { main.post(it) }; return }
                 dunmal["부저$bn"] = nw
                 majimakGyeonggo = t to nw
                 GinGeup.jindongGilge(false)
@@ -145,10 +205,10 @@ object Sori {
                 majimak = t
                 val hal = if (su >= 3) bujeoKkori(t) else t
                 if (su < 3) p?.edit()?.putInt("bujeo$bn", su + 1)?.apply()
-                if (hal.isEmpty()) { kkeutnamyeon?.let { main.postDelayed(it, 900) }; return@post }
+                if (hal.isEmpty()) { kkeutnamyeon?.let { main.postDelayed(it, 900) }; return }
                 val bb = bujeoBeon
-                main.postDelayed({ if (bb == bujeoBeon) mal(hal, MalGeup.ANNAE, kkeutnamyeon) else kkeutnamyeon?.invoke() }, 1000)   // 부저가 끝난 뒤에 말을 붙임
-                return@post
+                main.postDelayed({ if (bb == bujeoBeon) malHana(Jul(hal, MalGeup.ANNAE, NamginMal.GYEONGGO_MAL, kkeutnamyeon, System.currentTimeMillis())) else kkeutnamyeon?.invoke() }, 1000)   // 부저가 끝난 뒤에 말을 붙임
+                return
             }
             malDeureonTtae = System.currentTimeMillis()   // 2.101.0
             // 2.6.0 긴급통화 중 — 말하지 않고, 경고는 길게 진동
@@ -156,7 +216,7 @@ object Sori {
                 majimak = t
                 if (geup == MalGeup.GYEONGGO) GinGeup.jindongGilge(true)
                 kkeutnamyeon?.let { main.post(it) }
-                return@post
+                return
             }
             // 2.4.0 마이크가 열려 있으면 — 경고는 듣기를 그만두게 하고 곧바로, 다른 말은 맡아 둠
             if (deutneunJung) {
@@ -164,10 +224,17 @@ object Sori {
                     deutneunJung = false
                     gyeonggoHook?.invoke()
                 } else {
-                    matgim.add(Matgim(t, geup, kkeutnamyeon, System.currentTimeMillis()))
+                    matgim.add(Matgim(t, geup, kkeutnamyeon, System.currentTimeMillis(), gal))
                     while (matgim.size > 4) matgim.removeAt(0).f?.let { main.post(it) }
-                    return@post
+                    return
                 }
+            }
+            // 2.516.18 톡백이 만지신 곳을 읽는 동안은 기다렸다가 말함(경고는 곧바로, 아이폰 2.103.0과 같음)
+            if (!NamginMal.geuphan(gal, m.gyeonggo) && Seoljeong.malKyeojim && !jabong() && (daegi.isNotEmpty() || System.currentTimeMillis() < ilgiKkaji)) {
+                // 만지신 뒤 남겨 둔 같은 갈래의 길 안내는 새 안내가 오면 버림(열 걸음 앞 → 지금 도십시오)
+                if (gal in NamginMal.ANNAE) { val yet = daegi.filter { it.manjim && it.gal == gal && it !== m }; daegi.removeAll(yet.toSet()); yet.forEach { beorigi(it) } }
+                daegi.add(m); daegiBoda()
+                return
             }
             majimak = t
             if (t.length > 2) WatchLink.malBonae(t)   // 2.5.0 워치에 마지막 안내로
@@ -178,18 +245,36 @@ object Sori {
                 val gil = (800 + t.length * 120L).coerceAtMost(45000)
                 if (!jabong()) tokbaekKkaji = System.currentTimeMillis() + gil
                 kkeutnamyeon?.let { main.postDelayed(it, gil) }
-                return@post
+                return
             }
             val now = System.currentTimeMillis()
             val ap = dunmal[t]
-            if (ap != null && now - ap < 3000 && kkeutnamyeon == null) return@post
+            if (ap != null && now - ap < 3000 && kkeutnamyeon == null) return
             dunmal[t] = now
             if (dunmal.size > 60) dunmal.entries.removeAll { now - it.value > 10000 }
             val tt = tts
             if (tt == null || !junbi) {
                 tokbaek?.invoke(t)
                 kkeutnamyeon?.let { main.postDelayed(it, 1500) }
-                return@post
+                return
+            }
+            // 2.516.18 아홉째 과제 길 안내가 카메라 설명보다 먼저(이사장님 12-31 13시 6분, 아이폰과 같음) — 카메라 설명을 하던 중이면 끊고 길 안내부터
+            if (geup != MalGeup.GYEONGGO) {
+                if (NasMoksori.kyeojim) {
+                    if (NasMoksori.nunKkeunki(gal)) { tt.stop(); ttsMalhaneun = false; Girok.namgi("nun_kkeunki", mapOf("annae" to t.take(20))); main.post { main.post { NasMoksori.ieo() } } }
+                } else {
+                    val j = ttsJigeum
+                    if (ttsMalhaneun && gal in NamginMal.NUN) { nunJul.add(m); while (nunJul.size > 2) beorigi(nunJul.removeAt(0)); return }
+                    if (ttsMalhaneun && j != null && NamginMal.kkeunki(j.gal, j.gyeonggo, gal)) {
+                        // 뒤에 선 말은 떼어 두었다가 차례대로 다시 세움
+                        val dwi = synchronized(ttsJul) { LinkedHashMap(ttsJul) }; ttsJul.clear()
+                        dwi.keys.forEach { kkeutJul.remove(it) }
+                        ttsJigeum = null; tt.stop(); ttsMalhaneun = false
+                        Girok.namgi("nun_kkeunki", mapOf("annae" to t.take(20)))
+                        dwi.values.forEach { dunmal.remove(it.t); malHana(it) }
+                        majimak = t
+                    }
+                }
             }
             // 2.27.0 말 자르고 새로 말하기(설정에서 켬, 아이폰 2.9.0 malJaru) — 하던 안내를 끊고 새 안내부터(경고는 끊지 않음)
             malHaneunSu += 1
@@ -205,19 +290,20 @@ object Sori {
             // 2.7.0 b6 길눈 목소리(선희, 나스 sori/mal.php) — 경고가 아니면 NasMoksori 줄로. 선희 소리와(못 받으면) 폰 목소리 대신 말하기가 한 줄로 차례대로
             if (geup == MalGeup.GYEONGGO) { tt.stop(); NasMoksori.meomchugiBaro() }   // 2.509.0 경고도 설정한 목소리 하나로 — 하던 말만 끊고 앞세움
             if (NasMoksori.kyeojim) {
-                NasMoksori.julSeugi(t, geup, kkeutnamyeon) { daesinKkeut ->
+                NasMoksori.julSeugi(t, geup, kkeutnamyeon, m) { daesinKkeut ->
                     beon += 1
                     val id2 = "m$beon"
                     kkeutJul[id2] = daesinKkeut
                     tt.setSpeechRate(ppareugi)
                     if (tt.speak(t, TextToSpeech.QUEUE_ADD, Bundle(), id2) != TextToSpeech.SUCCESS) malMotham(id2, t) else jikimi(id2, t, 0)
                 }
-                return@post
+                return
             }
             if (geup == MalGeup.GYEONGGO) NasMoksori.meomchugi()   // 경고는 기다리지 않고 폰 목소리로 곧바로
             beon += 1
             val id = "m$beon"
             if (kkeutnamyeon != null) kkeutJul[id] = kkeutnamyeon
+            ttsJul[id] = m
             tt.setSpeechRate(ppareugi)
             val q = if (geup == MalGeup.GYEONGGO) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             val b = Bundle()
@@ -227,6 +313,7 @@ object Sori {
 
     /** 2.25.0 (전체 점검) 폰 목소리 엔진이 말을 받지 못함 — 기다리는 일을 풀고 엔진을 새로 세움(그대로 두면 「말하는 중」이 남아 안내·방송이 모두 멈춤) */
     private fun malMotham(id: String, t: String) {
+        ttsJul.remove(id)
         Girok.namgi("sori_motham", mapOf("t" to t.take(20)))
         ttsMalhaneun = false
         kkeutJul.remove(id)?.let { main.post(it) }
@@ -275,8 +362,10 @@ object Sori {
 
     /** 2.101.0 (261125, 이사장님 말씀 「화면을 터치하면 그 신호를 반드시 지키도록」) 화면을 만지시면 하던 말을 곧바로 멈춤 — 경고는 끊지 않음 */
     private var malDeureonTtae = 0L
-    fun teochiMeomchum() {
+    /** ilgi — 톡백이 만지신 곳을 읽을 초(2.516.18) */
+    fun teochiMeomchum(ilgi: Double = 0.0) {
         main.post {
+            if (!jabong()) { manjimNamgigi(ilgi); return@post }   // 2.516.18 길눈은 기다리던 길 안내와 경고를 남김
             if (Eum.bujeoMeomchugi()) bujeoBeon += 1
             tokbaekKkaji = 0L; GeoneunEumak.manjim()
             if (!malhaneunJung) return@post
@@ -288,13 +377,46 @@ object Sori {
         }
     }
 
+    /** 2.516.18 여덟째 과제 — 화면을 만지시면 하던 말은 바로 멈추고, 기다리던 길 안내와 경고만 남겨 톡백이 다 읽은 뒤 이어서 말함(경고는 곧바로).
+     *  그만·하던 일 멈추기·부르심은 meomchugi 그대로(기다리던 말까지 거둠) */
+    private fun manjimNamgigi(ilgi: Double) {
+        val now = System.currentTimeMillis()
+        if (ilgi > 0) ilgiKkaji = now + (ilgi * 1000).toLong()
+        Eum.bujeoMeomchugi()   // 부저 소리는 멈추되 뒤에 붙을 경고의 짧은 말은 그대로 둠
+        tokbaekKkaji = 0L; GeoneunEumak.manjim()
+        if (!malhaneunJung && daegi.isEmpty()) return
+        // 앱이 새 화면·결과를 보이며 커서를 옮긴 것(말이 막 들어온 1.5초 안)은 만짐으로 치지 않음
+        if (now - malDeureonTtae < 1500) return
+        val malhadeon = malhaneunJung
+        if (malhadeon) Girok.namgi("teochi_meomchum", mapOf("mal" to majimak.take(20)))
+        // 아직 시작하지 않은 말을 모음 — 남길 말의 「다 말한 뒤 할 일」은 멈출 때 부르지 않게 떼어 둠
+        val seon = ArrayList<Jul>()
+        val ttsId = synchronized(ttsJul) { LinkedHashMap(ttsJul) }
+        ttsJul.clear(); nunBiugi()
+        ttsId.forEach { (id, m) -> kkeutJul.remove(id); seon.add(m) }
+        if (malhadeon) { tts?.stop(); ttsMalhaneun = false }
+        NasMoksori.meomchugiBaro { seon.add(it); true }
+        seon.addAll(daegi); daegi.clear()
+        val pyo = annaePyo()
+        val l = seon.filter { !it.manjim || NamginMal.geuphan(it.gal, it.gyeonggo) || it.pyo == pyo }
+        val nam = NamginMal.goreugi(l.map { NamginMal.Han(it.gal, it.gyeonggo, it.cho, it.t) }).map { l[it] }
+        seon.forEach { if (it !in nam) beorigi(it) }
+        nam.forEach { it.manjim = true; it.pyo = pyo }
+        if (malhadeon) { BangsongDuck.malKkeut(); malKkeutTtae = now }
+        if (nam.isEmpty()) return
+        Girok.namgi("teochi_namgim", mapOf("n" to nam.size, "mal" to nam[0].t.take(20)))
+        for (m in nam) if (NamginMal.geuphan(m.gal, m.gyeonggo)) { dunmal.remove(m.t); malHana(m) } else daegi.add(m)
+        daegiBoda()
+    }
+
     /** 하던 말을 멈춤 */
-    fun meomchugi() { main.post { bujeoBeon += 1; tokbaekKkaji = 0L; Eum.bujeoMeomchugi(); tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
+    fun meomchugi() { main.post { daegiBiugi(); nunBiugi(); bujeoBeon += 1; tokbaekKkaji = 0L; Eum.bujeoMeomchugi(); tts?.stop(); ttsMalhaneun = false; NasMoksori.meomchugi(); BangsongDuck.malKkeut() } }   // 2.7.0 b5·b6
 
     /** 2.4.0 말로 하기가 마이크를 엶 — 하던 말을 멈추고, 닫힐 때까지 경고가 아닌 말은 맡아 둠 */
     fun deutgiSijak() {
         main.post {
             BangsongDuck.deutgi(true)    // 2.7.0 b5 말로 하기가 듣는 동안 방송 멈춤
+            daegiBiugi(); nunBiugi()     // 2.516.18 줄에 선 말과 같이 거둠
             tts?.stop()
             NasMoksori.meomchugi()       // 2.7.0 b6 마이크가 열리면 선희 목소리도 멈춤
             ttsMalhaneun = false
@@ -313,7 +435,7 @@ object Sori {
             val now = System.currentTimeMillis()
             for (m in l) {
                 if (now - m.ttae > 15000) { m.f?.let { main.post(it) }; continue }
-                mal(m.t, m.geup, m.f)
+                malHana(Jul(m.t, m.geup, m.gal, m.f, m.ttae))
             }
         }
     }

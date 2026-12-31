@@ -135,6 +135,12 @@ struct MalSeolDeoView: View {
                 SoriEngine.shared.mal("한 번 말한 뒤 \(s.doepul)초 동안은 다시 말하지 않습니다.")
             }
             .buttonStyle(KeunDanchu())
+            // 2.516.18 (할일장 대클 68) 말 길이 — 짧게면 방향 먼저(「3시로」), 큰 눈 해설도 「3시 컵. 9시 문」처럼
+            Button("말 길이 — 지금 \(["", "짧게", "보통", "자세히"][min(3, max(1, s.malGili))]) (누르면 바뀝니다)") {
+                MalHagi.malGiliJeong(s.malGili >= 3 ? 1 : s.malGili + 1)
+                SoriEngine.shared.mal(MalHagi.malGiliMal(s.malGili))
+            }
+            .buttonStyle(KeunDanchu())
             // 2.56.0 차 안 안내 정도(웹 길눈 0.84.0과 같음) — 바른 길로 가는지 알림과 내리는 곳 안내는 간단에서도 나옴
             Button("차 안 안내 정도 — 지금 \(ChaMat.ireum[min(3, max(1, s.chaJeongdo))]) (누르면 바뀝니다)") {
                 s.chaJeongdo = s.chaJeongdo >= 3 ? 1 : s.chaJeongdo + 1

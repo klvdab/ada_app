@@ -140,7 +140,7 @@ final class AnnaeEngine: ObservableObject {
 
     /// 2.12.6 새 목적지를 정하기 전에 하던 안내를 조용히 모두 끔 — 걷던 점지도, 지하철 안내, 이어 걷기 기록(이사장님 승인 1)
     func saeMokjeokJunbi() {
-        if !(Seoljeong.shared.neulBogi && BogiNun.shared.kyeojim), let k = KameraNunIl.kkeugi() { SoriEngine.shared.mal(k, .jeongbo) }   // 빌드 12 (이사장님 12-24 15시 18분) 늘 보는 눈은 길 안내에도 뜬 채로 길이동모드 — 2.119.0 (261027-I73, 이사장님 승인 2026-10-27 「1」) 길 안내를 시작하면 카메라 눈은 끔(화면 단추로 시작하실 때도)
+        if !(Seoljeong.shared.neulBogi && BogiNun.shared.kyeojim), !KameraNunIl.geudaeroDum, let k = KameraNunIl.kkeugi() { SoriEngine.shared.mal(k, .jeongbo) }   // 빌드 12 (이사장님 12-24 15시 18분) 늘 보는 눈은 길 안내에도 뜬 채로 길이동모드 — 2.119.0 (261027-I73, 이사장님 승인 2026-10-27 「1」) 길 안내를 시작하면 카메라 눈은 끔(화면 단추로 시작하실 때도)
         MunIkkeulgi.shared.meomchugi()   // 2.76.0 안드로이드와 같게(이사장님 승인 2026-10-15 「1」) — 도착 뒤 문까지 이끌기가 새 목적지 안내와 겹치지 않게
         JeomEngine.shared.yeojeongKkeut()
         JihacheolEngine.shared.meomchugi()
@@ -280,6 +280,7 @@ final class AnnaeEngine: ObservableObject {
         yj.danggyeBakkugi(.taneunJung)
         dasiSijak()
         malHagi("버스 안 안내를 시작합니다.")
+        BeoseuTagi.shared.tanHu()
         jigeumBoda()
     }
 
@@ -1187,6 +1188,7 @@ final class AnnaeEngine: ObservableObject {
             dasiSijak()
             malHagi("버스가 움직이는 것 같습니다. 버스 안 안내를 시작합니다.")
             Girok.shared.namgi("jadong_beoseu", [:])
+            BeoseuTagi.shared.tanHu()
             jigeumBoda()
             return
         }
@@ -1260,6 +1262,7 @@ final class AnnaeEngine: ObservableObject {
     }
 
     private func wichiBatda(_ w: Wichi) {
+        dochakNoki()   // 열두째 과제
         guard let y = yj.jigeum else { namEunGeori = nil; GichaAnnae.shared.kkeut(); ChaGeodeul.shared.kkeut(); JidoAllim.shared.kkeut(); return }
         if !(y.danggye == .taneunJung && yj.talgeot == .gicha) { GichaAnnae.shared.kkeut() }   // 2.91.0
         if !(y.danggye == .taneunJung && yj.talgeot != .seonbak && y.jiha == nil) { JidoAllim.shared.kkeut() }   // 2.123.0 지도 알림은 탈것 안(배는 뺌)
@@ -1516,6 +1519,8 @@ final class AnnaeEngine: ObservableObject {
     //   길에서 크게 벗어나면 그 자리에서 다시 길을 찾고, 길을 못 받으면 예전처럼 곧은 방향으로 안내.
     private struct TtAn { let sign: Int; let lat: Double; let lon: Double }
     private var ttPts: [(Double, Double)] = []
+    /// 2.516.18 받은 걷는 길의 표시 — 길을 새로 받으면 달라짐(SoriEngine 이 남긴 말을 버릴지 봄)
+    var gilPyo: String { ttPts.isEmpty ? "-" : "\(ttPts.count),\(ttPts[0].0),\(ttPts[0].1)" }
     private var ttAn: [TtAn] = []
     private var ttI = 1
     private var ttMok: (Double, Double)?
@@ -1526,6 +1531,7 @@ final class AnnaeEngine: ObservableObject {
     private var ttBeoseo = 0
     private var ttYego = -1
     private var ttMalTtae = Date.distantPast
+    private var bangGateun = GasilNoki.Gateun()   // 열두째 과제 — 한자리에서 같은 방향 말을 되풀이하지 않게
 
     private func ttJiugi() { ttPts = []; ttAn = []; ttI = 1; ttMok = nil; ttBeoseo = 0; ttYego = -1; ttGugan = []; ttGuganMi = []; ttGuganAp = [] }
 
@@ -1722,7 +1728,7 @@ final class AnnaeEngine: ObservableObject {
                 if bangHeundeullimMal(w, s) { return true }
                 if s == 12 || s == 11 || s == 1 {
                     if Seoljeong.shared.hwaksinEum { SoriEngine.shared.sori(.hwaksin) }
-                } else if s != 0 {
+                } else if s != 0, bangGateun.malhalkka(s, WichiEngine.shared.oneulGeoreum, w.lat, w.lon, w.ochae) {
                     malHagi("길은 \(s)시 방향입니다.")
                     Jindong.banghyang(s)
                 }
@@ -1761,7 +1767,7 @@ final class AnnaeEngine: ObservableObject {
             if bangHeundeullimMal(w, s) { return true }
             if s == 12 || s == 11 || s == 1 {
                 if Seoljeong.shared.hwaksinEum { SoriEngine.shared.sori(.hwaksin) }
-            } else if s != 0 {
+            } else if s != 0, bangGateun.malhalkka(s, WichiEngine.shared.oneulGeoreum, w.lat, w.lon, w.ochae) {
                 malHagi("길은 \(s)시 방향입니다. 다음 꺾는 곳까지 \(gm(d)).")
                 Jindong.banghyang(s)
             }
@@ -1897,8 +1903,35 @@ final class AnnaeEngine: ObservableObject {
         let georeum = WichiEngine.shared.oneulGeoreum
         guard let gijun = naonGijun else { naonGijun = georeum; return }
         if !w.georeumChu && w.ochae <= 30 && georeum - gijun >= 20 {
+            // 열두째 과제 — 가실 곳이 내린 역 그 자체면 그 역으로 되돌리지 않고 마침(먼 길 계획이 있으면 예전대로)
+            if let y = yj.jigeum, let to = y.jiha?.to, GasilNoki.yeokGeuJache(y.mokjeok.ireum, to), GilGyehoek.shared.jigeum == nil {
+                let mok = y.mokjeok.ireum
+                Girok.shared.namgi("yeok_dochak_kkeut", ["mok": String(mok.prefix(20))])
+                JihacheolEngine.shared.meomchugi()
+                yj.kkeut()
+                ChaBureugi.shared.kolPulgi("kkeut")
+                TalgeotGamji.shared.barojapgi(.georeum)
+                yj.talgeotChoGihwa()
+                namEunGeori = nil
+                dasiSijak()
+                malHagi("\(mok)에 도착하셨습니다. 밖으로 나오신 것 같아 안내를 마칩니다.")
+                NunGwanri.gamgi("dochak", georeumDo: true)
+                return
+            }
             naeryeotda(mal: "밖으로 나오신 것 같습니다. 점지도가 있는지 확인해 드리겠습니다.")
         }
+    }
+
+    /// 열두째 과제 — 도착하고 10분이 지났거나 200미터 넘게 떠나셨으면 그 가실 곳을 말없이 놓음. 점지도로 걷는 중이거나 먼 길 계획 중이면 그대로
+    func dochakNoki() {
+        guard let y = yj.jigeum, y.danggye == .dochak, !JeomEngine.shared.georeoJung, JeomEngine.shared.muleum == nil, !JeomEngine.shared.bulleoneun,
+              jeomSijakMok?.ireum != y.mokjeok.ireum, GilGyehoek.shared.jigeum == nil, !MunIkkeulgi.shared.ikkeuneunJung else { return }
+        let g: Double? = WichiEngine.shared.jigeum.flatMap { $0.ochae > 0 && $0.ochae <= 50 ? WichiEngine.geori($0.lat, $0.lon, y.mokjeok.lat, y.mokjeok.lon) : nil }
+        guard GasilNoki.dochakNoki(jinanCho: Date().timeIntervalSince(y.gaengsin), geori: g) else { return }
+        Girok.shared.namgi("dochak_noki", ["m": Int(g ?? -1)])
+        yj.kkeut()
+        namEunGeori = nil
+        dasiSijak()
     }
 
     private func dochak(_ w: Wichi, _ d: Double, _ y: Yeojeong) {

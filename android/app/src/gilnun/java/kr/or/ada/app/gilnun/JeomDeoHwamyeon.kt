@@ -85,6 +85,12 @@ class JeomSeoljeongHwamyeon : Hwamyeon("점지도와 걸음") {
             Sori.mal(JeomSeol.GAL_MAL[JeomSeol.galSeolmyeong])
             t.dasiGeurigi()
         }
+        // 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음)
+        t.danchu("점지도 경고 말 길이 — 지금 ${JeomMalGilyi.IREUM[JeomSeol.malGilyi]} (누르면 바뀝니다)") {
+            JeomSeol.malGilyi = (JeomSeol.malGilyi + 1) % 3
+            Sori.mal(JeomMalGilyi.MAL[JeomSeol.malGilyi])
+            t.dasiGeurigi()
+        }
         t.danchu(if (pyeol) "점지도 안내 설정 접기" else "점지도 안내 설정 펼치기") { pyeol = !pyeol; t.dasiGeurigi() }
         if (pyeol) {
             t.danchu("걸을 때 확신음 — " + (if (JeomSeol.hwaksinEum) "켜져 있음 (누르면 끕니다)" else "꺼져 있음 (누르면 켭니다)")) {

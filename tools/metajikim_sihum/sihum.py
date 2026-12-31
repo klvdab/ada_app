@@ -15,7 +15,9 @@ class J:
             if s.g>=40: return s.sil()
             return 'sori' if s.g%3==0 else None
         if meom:
-            s.m+=1; return s.sil() if s.m>=12 else None
+            s.m+=1
+            if s.m in(3,9,18): return 'ieo'
+            return s.sil() if s.m>=30 else None
         s.m=0
         if jang>5: return s.sil()
         s.a+=1
@@ -45,7 +47,8 @@ A.append(run('14시 9분·17시 52분: 23초 뒤 첫 장면 → 끊지 않음',l
 A.append(run('묻는 창에 50초 만에 답하심 → 끊지 않음',lambda t:dict(jang=None if t<70 else .1,anim=5<t<55),lambda r:r==[]))
 A.append(run('짝 숫자를 60초 보여 드림 → 끊지 않음',lambda t:dict(jang=None if t<75 else .1,jjak=5<t<66),lambda r:r==[]))
 A.append(run('안경을 벗으심 → 5~8초에 쉼',lambda t:dict(jang=.1 if t<30 else t-30,beo=t>=30),lambda r:r and r[-1][1]=='beoseum' and r[-1][0]<=37))
-A.append(run('옆을 건드려 잠깐 멈춤 → 12초 뒤 다시',lambda t:dict(jang=.1 if t<30 else t-30,meom=t>=30),lambda r:r[0][0]==41))
+A.append(run('옆을 건드려 잠깐 멈춤 → 3초 뒤 이어 가기, 5초에 다시 보임 → 끊지 않음',lambda t:dict(jang=.1 if t<30 or t>=35 else t-30,meom=30<=t<35),lambda r:r==[(32,'ieo')]))
+A.append(run('이어 가기가 안 들으면 30초 뒤 다시 연결',lambda t:dict(jang=.1 if t<30 else t-30,meom=t>=30),lambda r:[x[1] for x in r[:3]]==['ieo']*3 and r[3]==(59,('dasi',1))))
 A.append(run('한 번도 안 됨 → 네 번 뒤 폰 카메라',lambda t:dict(jang=None),lambda r:len(r)==5 and r[-1][1]=='pogi'))
 A.append(run('1초 안팎 출렁임 → 그대로',lambda t:dict(jang=(t%4)),lambda r:r==[]))
 for a,b in [("매탄 10,000,000,000,000,000 연결해","메타안경연결해"),("매트 환경 연결해","메타안경연결해"),("매트 안경 연결해 줘","메타안경연결해줘"),("Meta 안경 연결해","메타안경연결해"),("메탈 안경 켜줘","메타안경켜줘"),("안경 꺼 줘","안경꺼줘"),("환경부 전화번호","환경부전화번호"),("10,000,000원","10000000원")]:

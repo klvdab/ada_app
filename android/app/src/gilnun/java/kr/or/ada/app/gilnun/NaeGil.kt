@@ -55,10 +55,20 @@ object JeomSeol {
     var mokSoriBangsik: Int
         get() { val v = d?.getInt("mokSoriBangsik", 0) ?: 0; return if (v in 0..2) v else 0 }
         set(v) { d?.edit()?.putInt("mokSoriBangsik", if (v in 0..2) v else 0)?.apply() }
+    /** 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음) 점지도 경고 말 길이 — 0 짧게, 1 보통(처음값), 2 자세히 */
+    var malGilyi: Int
+        get() { val v = d?.getInt("jeomMalGilyi", 1) ?: 1; return if (v in 0..2) v else 1 }
+        set(v) { d?.edit()?.putInt("jeomMalGilyi", if (v in 0..2) v else 1)?.apply() }
     /** 2.508.0 (이사장님 승인 2026-12-18 16시 34분) 갈림길 설명 방법 — 0 랜드마크로(처음값), 1 길 이름으로, 2 둘 다 */
     var galSeolmyeong: Int
         get() { val v = d?.getInt("galSeolmyeong", 0) ?: 0; return if (v in 0..2) v else 0 }
         set(v) { d?.edit()?.putInt("galSeolmyeong", if (v in 0..2) v else 0)?.apply() }
+    /** 2.516.18 갈림길에서 「다른 방향은 갈림길 설명해 줘라고 물으십시오」를 처음 세 번만 덧붙임(아이폰과 같음) */
+    fun galMutgi(): Boolean {
+        val n = d?.getInt("galMutgiSu", 0) ?: return false
+        if (n < 3) d?.edit()?.putInt("galMutgiSu", n + 1)?.apply()
+        return n < 3
+    }
     val GAL_IREUM = listOf("랜드마크로", "길 이름으로", "길 이름과 랜드마크 둘 다")
     val GAL_MAL = listOf("갈림길을 랜드마크로 설명합니다. 12시 방향 경동시장 쪽처럼 말씀드리고, 알려진 곳이 없는 쪽은 길 이름으로 말씀드립니다.",
         "갈림길을 길 이름으로 설명합니다. 12시 방향 고산자로처럼 말씀드립니다.",

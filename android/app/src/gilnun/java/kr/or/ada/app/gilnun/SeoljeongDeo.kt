@@ -210,6 +210,11 @@ class MalSeolHwamyeon : Hwamyeon("말하기 설정") {
             s.doepul = if (s.doepul == 4) 6 else if (s.doepul == 6) 10 else 4
             "한 번 말한 뒤 ${s.doepul}초 동안은 다시 말하지 않습니다."
         }
+        // 2.516.18 (할일장 대클 68, 아이폰과 같음) 말 길이 — 짧게면 방향 먼저(「3시로」), 큰 눈 해설도 「3시 컵. 9시 문」처럼
+        dolligi(t, { "말 길이 — 지금 ${listOf("", "짧게", "보통", "자세히")[AnnaeSeoljeong.malGili.coerceIn(1, 3)]} (누르면 바뀝니다)" }) {
+            MalHagi.malGiliJeong(if (AnnaeSeoljeong.malGili >= 3) 1 else AnnaeSeoljeong.malGili + 1)
+            MalHagi.malGiliMal(AnnaeSeoljeong.malGili)
+        }
         // 2.27.0 차 안 안내 정도(웹 길눈 0.84.0과 같음) — 바른 길로 가는지 알림과 내리는 곳 안내는 간단에서도 나옴
         dolligi(t, { "차 안 안내 정도 — 지금 ${ChaMat.ireum[ChaMat.jeongdo]} (누르면 바뀝니다)" }) {
             ChaMat.jeongdo = if (ChaMat.jeongdo >= 3) 1 else ChaMat.jeongdo + 1

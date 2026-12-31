@@ -72,6 +72,26 @@ final class JihacheolEngine {
     private func jjimjakNeom(_ g: JihaGil) -> Bool {
         g.i + 1 < g.jina.count && mt.neomgyeodo(g.i + 1, jinan: Date().timeIntervalSince(majimak), gibon: gibonCho(g), now: Date().timeIntervalSince1970)
     }
+    /// 열다섯째 과제 역 감지(이사장님 12-31 17시 18분 「지하철역 감지 못하는건 여전하더만」, 두 폰 같음) — 갈아타려고 내리신 뒤 다음 열차에 타신 것을 알 때까지 역을 세지 않음
+    ///   (12-31 충무로에서 4호선을 기다리시는 동안 시간만으로 명동·회현을 넘겨, 회현역을 6분 일찍 말함)
+    private var galaTagi = false
+    private var galaTtae = Date.distantPast
+    private var galaYeojjum = false
+    private var gotMalHan = -9
+    /// 열여섯째 과제(이사장님 12-31 17시 24분·26분, 두 폰 같음) — 몇 역 지났는지 세는 것이 아니라 지금 어느 역인지를 찾음
+    private var bogi = YeolchaBogi()
+    private var tanI = -9          // 타신 역 번호와 때
+    private var tanTtae = Date.distantPast
+    private var dwiSu = 0          // 내 열차가 센 역보다 뒤에 있다고 이어서 온 번수
+    private var silsiMureum = Date.distantPast
+    /// 내리시거나 갈아타실 역이라고 말한 뒤 — 걸음 없이 열차가 다시 떠나면 못 내리신 것
+    private var jinaYeok = ""
+    private var jinaTtae = Date.distantPast
+    private var jinaGeoreum = 0
+    private var jinaHo = ""
+    private var jinaBang = ""
+    private var jinaYeolcha = ""
+    private var dallimAp = 0.0     // 지금 달리기 전에 서 있던 초
     private var silsiMot = 0
     private var majimak = Date()
     private var hwanJa: [Int] = []
@@ -102,7 +122,7 @@ final class JihacheolEngine {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] t in
                 guard let self = self, self.dolgo, t >= 8, t <= 120, !self.silsiJal,
-                      let g = self.gil, self.jjimjakNeom(g) else { return }   // 2.516.7 40초마다 한 역씩 넘기던 것 → 역 사이 걸리는 시간
+                      !self.galaTagi, let g = self.gil, self.jjimjakNeom(g) else { return }   // 2.516.7 40초마다 한 역씩 넘기던 것 → 역 사이 걸리는 시간
                 self.hanYeok()
             }
             .store(in: &ssak)
@@ -428,7 +448,25 @@ final class JihacheolEngine {
     /// 2.61.0 세대 번호를 올림(탈것을 바로잡으실 때)
     func sedaeOllim() { sedae += 1 }
 
+    /// 갈아탄 열차에 타심 — 처음 역으로 되돌리지 않고 갈아탄 역에서 이어 셈
+    private func galaTatda(jadong: Bool) {
+        guard let g = gil else { return }
+        galaTagi = false
+        tabeumGamsi = false
+        tabeumChang = []
+        majimak = jadong ? Date().addingTimeInterval(-30) : Date()
+        jinaJiugi()
+        tanI = g.i; tanTtae = majimak
+        mt.hwagin(g.i, now: majimak.timeIntervalSince1970)
+        hwaginDoem = true
+        Girok.shared.namgi("jiha_gala_tam", ["jadong": jadong, "i": g.i])
+        let da = g.i + 1 < g.jina.count ? " 다음은 \(JihacheolEngine.ireum(g.jina[g.i + 1]))역입니다." : ""
+        SoriEngine.shared.mal((jadong ? "열차가 움직이는 것 같습니다. " : "") + "\(hoseon)에 타신 것으로 알겠습니다.\(da) \(g.to)역까지 \(g.jina.count - 1 - g.i) 정거장 남았습니다.")
+        silsi()
+    }
+
     func tatda(jadong: Bool, tanYeokMal: Bool = false) {
+        if dolgo && galaTagi { galaTatda(jadong: jadong); return }
         jungganJadong = false
         ieoGamTamMoreum = false
         guard var g = gil else { return }
@@ -447,6 +485,8 @@ final class JihacheolEngine {
         junbi(g)
         majimak = Date()
         tamTtae = Date()
+        jinaJiugi()
+        tanI = -1; tanTtae = Date().addingTimeInterval(jadong ? -30 : 0)
         silsiEopseumMal = false
         let apmal = jadong ? "열차가 움직이는 것 같습니다. " : ""
         // 2.60.0 (이사장님 승인) 저절로 시작할 때는 단정하지 않고 바로잡는 말을 함께
@@ -527,6 +567,7 @@ final class JihacheolEngine {
         sedae += 1   // 2.61.0 늦게 돌아온 길 찾기를 버림
         dolgo = false
         tabeumGamsi = false
+        jinaJiugi()
         poller?.invalidate()
         ticker?.invalidate()
         poller = nil
@@ -555,9 +596,12 @@ final class JihacheolEngine {
         silsiJal = false
         silsiMot = 0
         huboJikyeo = [:]
+        bogi.biugi(); tanI = -9; dwiSu = 0
         mt.saero(jari: g.jari ?? [], cho: g.cho ?? [], i: -1, now: Date().timeIntervalSince1970)
         hwaginDoem = g.i < 0
         kkeutJjimjak = false
+        galaTagi = false
+        gotMalHan = -9
     }
 
     private func dolligi() {
@@ -577,6 +621,7 @@ final class JihacheolEngine {
     private func hanYeok(malHam: Bool = true, hwakin: Bool = false, apMal: String = "") {
         guard dolgo, var g = gil, !g.kkeutnam, !g.jina.isEmpty else { return }
         if !hwakin && g.i >= g.jina.count - 1 { return }
+        if galaTagi { if !hwakin { return }; galaTagi = false; tabeumGamsi = false }   // 타신 것을 모르면 짐작으로 넘기지 않음. 다음 역이 위치로 확인되면 타신 것
         hwaginDoem = hwakin
         kkeutJjimjak = false
         let ida = hwakin ? "역입니다." : "역쯤입니다."
@@ -592,9 +637,13 @@ final class JihacheolEngine {
             from = ji
             tanSi = MunBanghyang.si(dg.hoseon, ji)   // 2.502.0 갈아타신 역에서 탈 문
             MunHwagin.shared.dochak()
+            jinaSijak(ji, ho: g.gugan[hj].hoseon, bang: g.gugan[hj].bangmyeon)
+            bogi.biugi(); huboJikyeo = [:]; tanI = -9; dwiSu = 0
             yeolcha = ""
             silsiJal = false
-            majimak = Date().addingTimeInterval(180)   // 갈아타는 3분 동안은 세지 않음
+            majimak = Date()
+            galaTagi = true; galaTtae = Date(); galaYeojjum = false   // 갈아탄 열차에 타실 때까지 세지 않음
+            tabeumGamsi = true; tabeumChang = []; tabeumJeon = nil
             let bang = dg.bangmyeon.isEmpty ? "으로" : " \(dg.bangmyeon) 방면으로"
             mal = "\(ji)\(ida) " + (hwakin ? "" : "위치로 확인하지 못했으니 차 안 방송을 함께 들어 주십시오. ") + "여기서 내리셔서 \(dg.hoseon)\(bang) 갈아타십시오. 갈아탄 뒤에도 지나는 역을 이어서 알려 드립니다. 내리실 역까지 \(nam) 정거장 남았습니다."
         } else if let hj2 = hwanJa.firstIndex(of: g.i + 1), nam > 1, hj2 + 1 < g.gugan.count {
@@ -634,7 +683,83 @@ final class JihacheolEngine {
             ticker?.invalidate()
             poller = nil
             ticker = nil
-            motion.stopAccelerometerUpdates()
+            // 못 내리시고 지나가시는 것을 4분 동안 살핌
+            jinaSijak(ji, ho: hoseon, bang: kkeut)
+            let t0 = jinaTtae
+            DispatchQueue.main.asyncAfter(deadline: .now() + 240) { [weak self] in
+                guard let self = self, !self.dolgo, self.jinaTtae == t0 else { return }
+                self.jinaJiugi()
+                self.motion.stopAccelerometerUpdates()
+            }
+        }
+    }
+
+    private func jinaSijak(_ yeok: String, ho: String, bang: String) {
+        jinaYeok = yeok; jinaHo = ho; jinaBang = bang; jinaYeolcha = yeolcha
+        jinaTtae = Date(); jinaGeoreum = WichiEngine.shared.oneulGeoreum
+    }
+    private func jinaJiugi() { jinaYeok = "" }
+
+    /// 못 내리시고 지나가심 — 타고 계신 열차가 지금 어느 역인지 찾아 거기서 길을 다시 짬
+    private func jinachim() {
+        let yk = jinaYeok
+        jinaJiugi()
+        Girok.shared.namgi("jiha_jinachim", ["yeok": yk, "yeolcha": jinaYeolcha])
+        SoriEngine.shared.mal("열차가 다시 움직이는 것 같습니다. \(yk)역에서 내리지 못하셨으면 다음 역에서 내려 주십시오." + (jinaYeolcha.isEmpty ? " 다음 역 이름을 여기는 약수역이야처럼 말씀해 주시면 거기서 다시 안내합니다." : " 다음 역을 알아보겠습니다."))
+        if !jinaYeolcha.isEmpty { jinaBoda(yk, ho: jinaHo, bang: jinaBang, id: jinaYeolcha, sd: sedae) }
+    }
+
+    private func jinaBoda(_ yk: String, ho: String, bang: String, id: String, sd: Int) {
+        Task {
+            for _ in 0...24 {
+                var y = ""
+                if let d = try? await Tongsin.shared.get("yeok.php", ["a": "silsi", "hoseon": ho]), !d.badadunGeot,
+                   let o = try? JSONSerialization.jsonObject(with: d.data) as? [String: Any],
+                   let r = (o["rows"] as? [[String: Any]])?.first(where: { ($0["yeolcha"] as? String) == id }) {
+                    y = JihacheolEngine.ireum((r["yeok"] as? String) ?? "")
+                }
+                let yy = y
+                let kkeutnam: Bool = await MainActor.run {
+                    guard sd == self.sedae, self.yj.jigeum?.danggye == .taneunJung else { return true }
+                    if yy.isEmpty || yy == yk { return false }
+                    self.jinaGil(yk, yy, ho: ho, bang: bang)
+                    return true
+                }
+                if kkeutnam { return }
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+            }
+        }
+    }
+
+    private func jinaGil(_ yk: String, _ y: String, ho: String, bang: String) {
+        guard let m = yj.jigeum?.mokjeok else { return }
+        let sd = sedae
+        Task {
+            let (gg, _) = await JihacheolEngine.gilChatgi(Jangso(ireum: m.ireum, juso: m.juso, lat: m.lat, lon: m.lon), buteoYeok: y, hoseon: ho.isEmpty ? nil : ho)
+            await MainActor.run {
+                guard sd == self.sedae, self.yj.jigeum?.danggye == .taneunJung else { return }
+                let ap = "지금 \(y)역입니다. \(yk)역을 지나셨습니다. "
+                guard var g2 = gg, let a = g2.gugan.first, !g2.jina.isEmpty else {
+                    SoriEngine.shared.mal(ap + "내리셔서 건너편 열차로 되돌아가십시오."); return
+                }
+                g2.ipguDochak = true; g2.i = -1; g2.kkeutnam = false
+                self.yj.jihaNoki(g2)
+                self.junbi(g2)
+                self.majimak = Date()
+                self.dolligi()
+                let geudaero = a.hoseon == ho && a.bangmyeon == bang
+                if !geudaero {
+                    self.galaTagi = true; self.galaTtae = Date(); self.galaYeojjum = false
+                    self.tabeumGamsi = true; self.tabeumChang = []; self.tabeumJeon = nil
+                    self.jinaGeoreum = WichiEngine.shared.oneulGeoreum
+                }
+                Girok.shared.namgi("jiha_jina_gil", ["yeok": y, "to": g2.to, "su": g2.jina.count])
+                var mal = ap
+                if geudaero { mal += "지금 타신 열차 그대로 가시면 됩니다. " }
+                else if a.hoseon == ho { mal += "여기나 다음 역에서 내리셔서 건너편 \(a.bangmyeon) 방면 열차를 타십시오. " }
+                else { mal += "여기서 내리셔서 \(a.hoseon) \(a.bangmyeon) 방면으로 갈아타십시오. " }
+                SoriEngine.shared.mal(mal + "내리실 역은 \(g2.to)역입니다.")
+            }
         }
     }
 
@@ -723,6 +848,7 @@ final class JihacheolEngine {
     private func silsi() {
         guard dolgo, !silsiMutneunJung, majimak <= Date(), !hoseon.isEmpty else { return }
         silsiMutneunJung = true
+        silsiMureum = Date()
         let ho = hoseon
         Task {
             var rows: [[String: Any]] = []
@@ -730,13 +856,18 @@ final class JihacheolEngine {
                let o = try? JSONSerialization.jsonObject(with: d.data) as? [String: Any], (o["ok"] as? Bool) == true {
                 rows = (o["rows"] as? [[String: Any]]) ?? []
             }
-            await MainActor.run { self.silsiBatda(rows) }
+            await MainActor.run { if ho == self.hoseon { self.silsiBatda(rows) } else { self.silsiMutneunJung = false } }
         }
     }
 
     private func silsiBatda(_ rows: [[String: Any]]) {
         silsiMutneunJung = false
         guard dolgo, let g = gil else { return }
+        for r in rows {
+            bogi.neoki((r["yeolcha"] as? String) ?? "", yeok: JihacheolEngine.ireum((r["yeok"] as? String) ?? ""),
+                       jong: JihacheolEngine.ireum((r["jong"] as? String) ?? ""), now: Date().timeIntervalSince1970)
+        }
+        if galaTagi { return }   // 타시기 전 — 어느 열차가 언제 그 역에 있었는지만 적어 둠
         if rows.isEmpty {
             silsiMot += 1; silsiJal = false
             // 2.516.7 끊긴 것을 말없이 넘기지 않음(12-26 이사장님 「누가 망가뜨린거니」) — 타실 때마다 한 번
@@ -753,11 +884,21 @@ final class JihacheolEngine {
             nae = rows.first { ($0["yeolcha"] as? String) == yeolcha }
             if nae == nil { yeolcha = ""; silsiJal = false }   // 붙잡았던 열차가 사라짐 — 놓고 다시 찾음
         }
+        // 타신 때 그 역에 있던 열차가 으뜸
+        if nae == nil, tanI == g.i, g.i + 1 < g.jina.count,
+           let id = bogi.tan(yeok: JihacheolEngine.ireum(g.i >= 0 ? g.jina[g.i] : from), daeum: JihacheolEngine.ireum(g.jina[g.i + 1]),
+                             bang: JihacheolEngine.ireum(kkeut), ttae: tanTtae.timeIntervalSince1970, now: Date().timeIntervalSince1970),
+           let r = rows.first(where: { ($0["yeolcha"] as? String) == id }) {
+            nae = r
+            yeolcha = id
+            Girok.shared.namgi("jiha_yeolcha", ["yeolcha": id, "yeok": (r["yeok"] as? String) ?? "", "gil": "tan"])
+        }
         if nae == nil {
             // 2.40.0 지금 역(지난 역)과 바로 다음 역에 있는 열차만, 가는 방향이 맞는 것만
             var chatja = [JihacheolEngine.ireum(g.i >= 0 ? g.jina[g.i] : from)]
-            if g.i + 1 < g.jina.count { chatja.append(JihacheolEngine.ireum(g.jina[g.i + 1])) }
-            let hubo = rows.filter { chatja.contains(JihacheolEngine.ireum(($0["yeok"] as? String) ?? "")) }
+            // 막 떠나셨는데 벌써 다음 역에 있는 열차는 앞 열차
+            if g.i + 1 < g.jina.count, Date().timeIntervalSince(majimak) >= 45 { chatja.append(JihacheolEngine.ireum(g.jina[g.i + 1])) }
+            let hubo = chatja.flatMap { c in rows.filter { JihacheolEngine.ireum(($0["yeok"] as? String) ?? "") == c } }
             if !kkeut.isEmpty {
                 nae = hubo.first { JihacheolEngine.ireum(($0["jong"] as? String) ?? "") == JihacheolEngine.ireum(kkeut) }
             }
@@ -784,19 +925,40 @@ final class JihacheolEngine {
         guard let n = nae, !yeolcha.isEmpty else { return }
         let yeok = JihacheolEngine.ireum((n["yeok"] as? String) ?? "")
         guard let ja = g.jina.lastIndex(where: { JihacheolEngine.ireum($0) == yeok }) else {
+            if g.i < 0 && yeok == JihacheolEngine.ireum(from) { return }   // 내 열차가 아직 타신 역에 있음
             // 내 길에 없는 역에 있는 열차 — 엉뚱한 열차
             Girok.shared.namgi("jiha_yeolcha_noh", ["kkadak": "길 밖", "yeok": yeok])
             yeolcha = ""; silsiJal = false
             return
         }
         // 지나간 시간에 비해 너무 많이 앞서 가면 엉뚱한 열차(역 사이 최소 1분 반)
+        //   이미 내 열차로 확인한 열차면 얼마를 앞서 있든 그 역이 지금 역
         let heoyong = 1 + Int(Date().timeIntervalSince(majimak) / 90)
-        if ja - g.i > heoyong {
+        if ja - g.i > heoyong && silsiHwagin == .distantPast {
             Girok.shared.namgi("jiha_yeolcha_noh", ["kkadak": "너무 앞섬", "ap": ja - g.i])
             yeolcha = ""; silsiJal = false
             return
         }
-        if ja >= g.i { silsiHwagin = Date() }   // 내 열차가 지금 역이나 다음 역에 있음을 확인
+        if ja == g.i && !hwaginDoem {
+            // 어림했던 역을 열차 위치로 확인 — 내리실 역이거나, 다음 역이 곧이라고 미리 말한 뒤면 바로잡아 다시 말함
+            silsiHwagin = Date(); dwiSu = 0
+            let id = yeolcha
+            if kkeutJjimjak || gotMalHan == g.i { yeokRo(ja, dwiro: !kkeutJjimjak) }
+            else { hwaginDoem = true; majimak = Date(); mt.hwagin(ja, now: Date().timeIntervalSince1970) }
+            if dolgo && !galaTagi { yeolcha = id; silsiHwagin = Date() }
+            return
+        }
+        if ja >= g.i { silsiHwagin = Date(); dwiSu = 0 }   // 내 열차가 지금 역이나 다음 역에 있음을 확인
+        else if !hwaginDoem || kkeutJjimjak {
+            // 센 역이 짐작인데 내 열차는 아직 뒤 역에 있음 — 두 번 이어지면 열차가 있는 역으로 바로잡음(12-31 명동에 계신데 회현이라 한 채 버리던 일)
+            dwiSu += 1
+            if dwiSu < 2 { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.silsi() }; return }
+            let id = yeolcha
+            Girok.shared.namgi("jiha_silsi_dwiro", ["jeon": g.i, "i": ja])
+            yeokRo(ja, dwiro: true)
+            if dolgo && !galaTagi { yeolcha = id; silsiHwagin = Date() }
+            return
+        }
         var bon = 0
         // 2.12.0 실시간으로 여러 역을 따라잡을 때는 조용히 넘기고 마지막 역(과 갈아타는 역)만 말함
         while (gil?.i ?? ja) < ja && !(gil?.kkeutnam ?? true) && bon < 12 {
@@ -814,7 +976,9 @@ final class JihacheolEngine {
         // 2.61.0 (261009-I15, 이사장님 승인 2026-10-09) 앱을 다시 켜 탄 때를 모르면 위성만으로 마치지 않고 15초 넘게 걸으셔야
         if dolgo, let g = gil, !g.kkeutnam, Date().timeIntervalSince(tamTtae) > 120,
            !TalgeotGamji.shared.jiha, TalgeotGamji.shared.chujeong == .georeum, TalgeotGamji.wiseongJoeum,
-           !ieoGamTamMoreum || TalgeotGamji.shared.georeum15cho {
+           // 열두째 과제 — 한강 다리·지상 구간에서 위성이 잡힌 것만으로 나오신 것으로 보지 않고, 정말 걸으실 때만
+           GasilNoki.jisangNaom(georeum15: TalgeotGamji.shared.georeum15cho, kmh: max(0, WichiEngine.shared.jigeum?.sokdo ?? 0) * 3.6,
+                                ppareunDwi: TalgeotGamji.shared.ppareunTtae.map { Date().timeIntervalSince($0) } ?? 9999) {
             Girok.shared.namgi("jiha_kkeut_jisang", ["i": g.i])
             meomchugi()
             var gg = g
@@ -823,6 +987,26 @@ final class JihacheolEngine {
             AnnaeEngine.shared.naeryeotda(jadong: true, mal: "땅 위로 나오신 것 같습니다. 지하철 안내를 마치고 남은 길을 걸어서 안내합니다.")
             return
         }
+        if dolgo, galaTagi {
+            if !galaYeojjum, Date().timeIntervalSince(galaTtae) > 240 {
+                galaYeojjum = true
+                SoriEngine.shared.mal("\(hoseon) 열차에 타셨으면 지하철 탔어라고 말씀해 주십시오. 그때부터 역을 셉니다.")
+            }
+            return
+        }
+        // 내리거나 갈아타실 역에 닿기 앞서 한 번 — 12-31 약수역 알림이 내리신 뒤에야 나오던 일
+        if dolgo, let g = gil, !g.kkeutnam, gotMalHan != g.i, g.i + 1 < g.jina.count,
+           g.i + 2 == g.jina.count || hwanJa.contains(g.i + 1), mt.gotDoch(g.i + 1, jinan: Date().timeIntervalSince(majimak), gibon: gibonCho(g)) {
+            gotMalHan = g.i
+            Girok.shared.namgi("jiha_got", ["i": g.i + 1])
+            let w = "\(g.i + 2 == g.jina.count ? "내리실" : "갈아타실") \(JihacheolEngine.ireum(g.jina[g.i + 1]))역"
+            SoriEngine.shared.mal(hwaginDoem ? "곧 \(w)입니다. 차 안 방송을 듣고 내려 주십시오."
+                                  : "곧 \(w)일 것 같습니다. 시간으로 어림한 것이니 차 안 방송으로 확인하고 내려 주십시오.")
+            Jindong.naerimJeon()
+        }
+        // 내리거나 갈아타실 역 앞에서는 열차 위치를 더 자주 물음
+        if dolgo, let g = gil, !g.kkeutnam, g.i + 1 < g.jina.count, g.i + 2 == g.jina.count || hwanJa.contains(g.i + 1),
+           Date().timeIntervalSince(silsiMureum) >= 10 { silsi() }
         guard dolgo, let g = gil, !g.kkeutnam, !silsiJal else { return }
         guard g.i + 1 < g.jina.count else { return }
         if mt.siganNeom(g.i + 1, jinan: Date().timeIntervalSince(majimak), gibon: gibonCho(g), now: Date().timeIntervalSince1970) { hanYeok() }
@@ -858,15 +1042,20 @@ final class JihacheolEngine {
             dallim = true
             dallimSijak = now
             dallimGeoreum = WichiEngine.shared.oneulGeoreum
+            dallimAp = seonTtae.map { now.timeIntervalSince($0) } ?? 0
             if dolgo, let s = seonTtae {
                 let t = now.timeIntervalSince(s)
-                if t > 8 && t < 120 && !silsiJal, let g = gil, jjimjakNeom(g) { hanYeok() }
+                if t > 8 && t < 120 && !silsiJal && !galaTagi, let g = gil, jjimjakNeom(g) { hanYeok() }
             }
             seonTtae = nil
         }
+        // 내리실 역에 섰다가(10초 넘게) 걸음 없이 다시 20초 달림 — 못 내리심
+        let anGeoreum = !jinaYeok.isEmpty && WichiEngine.shared.oneulGeoreum - jinaGeoreum <= 5
+        if anGeoreum && dallim && dallimAp >= 10, let ds = dallimSijak, ds > jinaTtae, now.timeIntervalSince(ds) >= 20 { jinachim(); return }
+        if galaTagi && WichiEngine.shared.oneulGeoreum - jinaGeoreum <= 5 { return }   // 걸음이 없으면 아직 앞 열차 안 — 갈아타신 것으로 보지 않음
         // 타는 역에 닿은 뒤 — 흔들리며 움직이는데 걸음이 없으면 열차에 탄 것
         // 2.12.0 긴 에스컬레이터를 열차로 잘못 알지 않게 30초
-        if !dolgo && tabeumGamsi && dallim, let ds = dallimSijak, now.timeIntervalSince(ds) >= 30,
+        if (!dolgo || galaTagi) && tabeumGamsi && dallim, let ds = dallimSijak, now.timeIntervalSince(ds) >= 30,
            WichiEngine.shared.oneulGeoreum - dallimGeoreum <= 3 {
             tabeumGamsi = false
             tabeumChang = []
@@ -876,7 +1065,7 @@ final class JihacheolEngine {
         // 2.502.0 (261207, 이사장님 승인 「1」) 열차가 역 사이에서 잠깐 덜 흔들려도 — 45초 안에 흔들린 때가 모두 30초를 넘고
         //   그동안 걸음이 3걸음 이하이며 기압 높이가 2.5미터 넘게 바뀌지 않았으면(에스컬레이터가 아님) 열차에 탄 것
         //   (12-07 약수→충무로: 흔들림이 30초를 이어서 가지 못해 한 번도 알아채지 못함)
-        if !dolgo && tabeumGamsi {
+        if (!dolgo || galaTagi) && tabeumGamsi {
             let dt = tabeumJeon.map { min(now.timeIntervalSince($0), 0.2) } ?? 0.05
             tabeumJeon = now
             if jigeumDallim { tabeumChang.append((now, dt, WichiEngine.shared.oneulGeoreum)) }

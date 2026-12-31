@@ -11,8 +11,9 @@ struct MetaJikim {
         case dasi(Int)       // 이만큼(초) 쉬고 다시 연결
         case pogi            // 폰 카메라로
         case beoseum         // 안경을 벗으심
+        case ieo             // 잠깐 멈춘 안경에 이어 가기를 부름(끊지 않음)
     }
-    static let gidarimMax = 40, dasiMax = 4, anjeongCho = 20, meomchumMax = 12, kkeunkimCho = 5.0
+    static let gidarimMax = 40, dasiMax = 4, anjeongCho = 20, meomchumMax = 30, kkeunkimCho = 5.0
     private(set) var gidarim = 0, dasiSu = 0, anjeong = 0, meomchumSu = 0, beosSu = 0
 
     /// jang: 이번 연결에서 마지막 장면 뒤 초(아직 한 번도 없으면 nil). apAnim: 길눈이 앞에 있지 않음(아이폰이 묻는 창이 떠 있을 때도). jjak: 짝 맞추는 숫자를 보여 드리는 중
@@ -27,6 +28,8 @@ struct MetaJikim {
         }
         if meomchum {
             meomchumSu += 1
+            // 열일곱째 과제 — 메타 설명서: 멈춘 동안에는 끊고 새로 연결하지 말고 이어 가기를 부름(12-31 두 번 12초 뒤 끊고 다시 연결해 20초 넘게 못 보심)
+            if [3, 9, 18].contains(meomchumSu) { return .ieo }
             return meomchumSu >= MetaJikim.meomchumMax ? silpae() : .eopseum
         }
         meomchumSu = 0

@@ -38,11 +38,13 @@ struct YeokMatchum {
 
     /// 새 자리 — 어느 역인지 확실하면 그 역 번호. i 는 지금 센 역, kkaji 는 갈아타는 역처럼 넘어서면 안 되는 역
     mutating func wichi(_ la: Double, _ lo: Double, ochae: Double, now: Double, i: Int, kkaji: Int) -> Int? {
-        guard ochae >= 0, ochae <= 150, !jari.isEmpty else { return nil }
+        guard ochae >= 0, ochae <= 300, !jari.isEmpty else { return nil }
         jari0 = (la, lo, now)
         var k = -1, m = YeokMatchum.gakkaum
         for q in jari.indices { if let d = meo(q, la, lo), d <= m { m = d; k = q } }
         guard k >= 0, k >= hwagI, k <= kkaji else { return nil }
+        // 열다섯째 과제 역 감지(이사장님 12-31 17시 18분 「지하철역 감지 못하는건 여전하더만」, 두 폰 같음) — 땅속 와이파이 자리는 오차가 150미터를 넘기 일쑤(12-31 잠원 157, 신사 234). 오차를 다 쳐도 그 역이 가장 가까울 때만 300미터까지 받음
+        if ochae > 150, jari.indices.contains(where: { q in q != k && (meo(q, la, lo).map { $0 - ochae <= m + ochae } ?? false) }) { return nil }
         if hwagI >= 0 && k > hwagI {   // 걸릴 수 없는 빠르기로 건너뛴 자리는 받지 않음
             let choso = (hwagI + 1 ... k).reduce(0.0) { $0 + (cho.indices.contains($1) ? cho[$1] : 100) } * 0.45
             if now - hwagTtae < choso { return nil }
@@ -62,6 +64,9 @@ struct YeokMatchum {
         if let j = jari0, now - j.ttae <= 30, let d = meo(n, j.la, j.lo), d > YeokMatchum.meolda, jinan < c * 1.8 { return false }
         return true
     }
+
+    /// 내리거나 갈아타실 다음 역 n 에 곧 닿는가 — 지난 역을 확인한 뒤 역 사이 걸리는 시간의 3분의 2쯤
+    func gotDoch(_ n: Int, jinan: Double, gibon: Double) -> Bool { jinan >= (cho.indices.contains(n) && cho[n] > 0 ? cho[n] : gibon) * 0.65 }
 
     /// 시간만으로 넘길 때 — 흔들림도 자리도 없을 때
     func siganNeom(_ n: Int, jinan: Double, gibon: Double, now: Double) -> Bool {

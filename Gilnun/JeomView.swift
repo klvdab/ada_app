@@ -283,6 +283,7 @@ struct JeomSeoljeongView: View {
     @ObservedObject private var s = Seoljeong.shared
     @AppStorage("gn.tomakDeutgi") private var tomakDeutgi = true   // 2.78.0 말하기 설정의 자봉 목소리 토막 듣기와 같은 칸
     @AppStorage("gn.galSeolmyeong") private var galSeolmyeong = 0   // 2.508.0 갈림길 설명 방법(0 랜드마크·1 길 이름·2 둘 다)
+    @AppStorage("gn.jeomMalGilyi") private var jeomMalGilyi = 1   // 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음)
     @AppStorage("gn.mokSoriBangsik") private var mokSoriBangsik = 0   // 다음 판(261201) 그린 분이 남긴 말 듣는 법(0 둘 다·1 길눈 목소리만·2 그린 분 목소리만)
 
     var body: some View {
@@ -303,6 +304,12 @@ struct JeomSeoljeongView: View {
                     SoriEngine.shared.mal(JeomGarae.BANGSIK_MAL[galSeolmyeong])
                 }
                 .buttonStyle(KeunDanchu()).accessibilityInputLabels(["갈림길 설명 방법"])
+                // 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음)
+                Button("점지도 경고 말 길이 — 지금 \(JeomMalGilyi.IREUM[min(max(jeomMalGilyi, 0), 2)]) (누르면 바뀝니다)") {
+                    jeomMalGilyi = (min(max(jeomMalGilyi, 0), 2) + 1) % 3
+                    SoriEngine.shared.mal(JeomMalGilyi.MAL[jeomMalGilyi])
+                }
+                .buttonStyle(KeunDanchu()).accessibilityInputLabels(["점지도 경고 말 길이"])
                 // 2.78.0 (261015-I32, 이사장님 승인 2026-10-15) 점지도 안내 설정을 한자리에 — 안드로이드와 같게(값은 말하기 설정과 같은 칸)
                 DisclosureGroup("점지도 안내 설정 펼치기") {
                     VStack(alignment: .leading, spacing: 10) {

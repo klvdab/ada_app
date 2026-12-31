@@ -125,7 +125,8 @@ object TalgeotGamji : SensorEventListener {
     private var sokdoApLa = 0.0
     private var sokdoApLo = 0.0
     private var sokdoSu = 0
-    private var ppareunTtae = 0L
+    var ppareunTtae = 0L
+        private set
     fun sokdoBoda(w: Jari) {
         val now = System.currentTimeMillis()
         if (jiha || w.georeumChu || w.jjimjakWon || w.ochae <= 0 || w.ochae > 25 || now - w.ttae > 5000) return

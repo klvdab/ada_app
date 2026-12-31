@@ -201,7 +201,7 @@ object KeunNun : KameraNunBupum {
                     setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
                 }
                 c.outputStream.use { w ->
-                    for ((k, v) in listOf("dev" to Seoljeong.dev, "jong" to jong, "ijeon" to ij, "angyeong" to "0", "os" to "android", "bam" to if (bam) "1" else "0"))
+                    for ((k, v) in listOf("dev" to Seoljeong.dev, "jong" to jong, "ijeon" to ij, "angyeong" to "0", "os" to "android", "bam" to if (bam) "1" else "0", "malgil" to AnnaeSeoljeong.malGili.toString()))   // 2.516.18 할일장 68 말 길이
                         w.write("--$b\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n".toByteArray())
                     w.write("--$b\r\nContent-Disposition: form-data; name=\"sajin\"; filename=\"j.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
                     w.write(jpg); w.write("\r\n--$b--\r\n".toByteArray())

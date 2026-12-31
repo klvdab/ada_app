@@ -107,6 +107,8 @@ object AnnaeSeoljeong {
     var gyoJinaOn: Boolean get() = b("gyoJinaOn", true); set(v) = sb("gyoJinaOn", v)
     /** 2.27.0 차 안 안내 정도 1 간단 · 2 보통 · 3 자세히(웹 길눈 gilnunChaJeongdo 와 같은 처음 값 보통) */
     var chaJeongdo: Int get() = i("chaJeongdo", 2); set(v) = si("chaJeongdo", v)
+    /** 2.516.18 (할일장 대클 68, 이사장님 12-29 18시 4분 「짧게 말하기 승인」, 아이폰과 같음) 말 길이 1 짧게 · 2 보통(처음 값) · 3 자세히 */
+    var malGili: Int get() = i("malGili", 2); set(v) = si("malGili", v)
     /** 차 안 간판 알림 */
     var ganpanOn: Boolean get() = b("ganpanOn", true); set(v) = sb("ganpanOn", v)
     /** 2.36.0 (261011-A1, 이사장님 승인 2026-10-11 「1」) 배 안에서 지금 자리 말하는 간격(분) — 0이면 끔, 처음 10분(아이폰과 같음) */
@@ -325,6 +327,7 @@ object AnnaeEngine {
         yj.danggyeBakkugi(Danggye.TANEUN_JUNG)
         dasiSijak()
         malHagi("버스 안 안내를 시작합니다.")
+        BeoseuTagi.tanHu()
         jigeumBoda()
     }
 
@@ -1233,6 +1236,7 @@ object AnnaeEngine {
             dasiSijak()
             malHagi("버스가 움직이는 것 같습니다. 버스 안 안내를 시작합니다.")
             Girok.namgi("jadong_beoseu")
+            BeoseuTagi.tanHu()
             jigeumBoda()
             return
         }
@@ -1305,6 +1309,7 @@ object AnnaeEngine {
     }
 
     private fun wichiBatda(w: Jari) {
+        dochakNoki()   // 열두째 과제
         val y = yj.jigeum
         if (y == null) { namEunGeori = null; GichaAnnae.kkeut(); ChaGeodeul.kkeut(); JidoAllim.kkeut(); return }
         if (!(y.danggye == Danggye.TANEUN_JUNG && yj.talgeot == Talgeot.GICHA)) GichaAnnae.kkeut()   // 2.61.0
@@ -1577,6 +1582,8 @@ object AnnaeEngine {
     //   열 걸음쯤 앞에서 미리, 닿으면 지금 꺾으라고. 크게 벗어나면 다시 찾고, 못 받으면 예전처럼 곧은 방향으로.
     private class TtAn(val sign: Int, val lat: Double, val lon: Double)
     private var ttPts: List<Pair<Double, Double>> = emptyList()
+    /** 2.516.18 받은 걷는 길의 표시 — 길을 새로 받으면 달라짐(Sori 가 남긴 말을 버릴지 봄, 아이폰과 같음) */
+    val gilPyo: String get() = if (ttPts.isEmpty()) "-" else "${ttPts.size},${ttPts[0].first},${ttPts[0].second}"
     private var ttAn: List<TtAn> = emptyList()
     private var ttI = 1
     private var ttMok: Pair<Double, Double>? = null
@@ -1586,6 +1593,7 @@ object AnnaeEngine {
     private var ttBeoseo = 0
     private var ttYego = -1
     private var ttMalTtae = 0L
+    private val bangGateun = GasilNoki.Gateun()   // 열두째 과제 — 한자리에서 같은 방향 말을 되풀이하지 않게
 
     private fun ttJiugi() { ttPts = emptyList(); ttAn = emptyList(); ttI = 1; ttMok = null; ttBeoseo = 0; ttYego = -1; ttGugan = emptyList(); ttGuganMi.clear(); ttGuganAp.clear() }
 
@@ -1753,7 +1761,7 @@ object AnnaeEngine {
                 if (bangHeundeullimMal(w, s)) return true
                 if (s == 12 || s == 11 || s == 1) {
                     if (AnnaeSeoljeong.hwaksinEum) Eum.naegi(EumJong.HWAKSIN)
-                } else if (s != 0) {
+                } else if (s != 0 && bangGateun.malhalkka(s, Wichi.georeumSu, w.lat, w.lon, w.ochae.toDouble())) {
                     malHagi("길은 ${s}시 방향입니다.")
                     Jindong.banghyang(s)
                 }
@@ -1783,7 +1791,7 @@ object AnnaeEngine {
             if (bangHeundeullimMal(w, s)) return true
             if (s == 12 || s == 11 || s == 1) {
                 if (AnnaeSeoljeong.hwaksinEum) Eum.naegi(EumJong.HWAKSIN)
-            } else if (s != 0) {
+            } else if (s != 0 && bangGateun.malhalkka(s, Wichi.georeumSu, w.lat, w.lon, w.ochae.toDouble())) {
                 malHagi("길은 ${s}시 방향입니다. 다음 꺾는 곳까지 ${gm(d)}.")
                 Jindong.banghyang(s)
             }
@@ -1899,8 +1907,39 @@ object AnnaeEngine {
         val gijun = naonGijun
         if (gijun == null) { naonGijun = georeum; return }
         if (!w.georeumChu && w.ochae <= 30 && georeum - gijun >= 20) {
+            // 열두째 과제 — 가실 곳이 내린 역 그 자체면 그 역으로 되돌리지 않고 마침(먼 길 계획이 있으면 예전대로)
+            val y = yj.jigeum
+            val to = y?.jiha?.to
+            if (y != null && to != null && GasilNoki.yeokGeuJache(y.mokjeok.ireum, to) && GilGyehoek.jigeum == null) {
+                val mok = y.mokjeok.ireum
+                Girok.namgi("yeok_dochak_kkeut", mapOf("mok" to mok.take(20)))
+                JihacheolEngine.meomchugi()
+                yj.kkeut()
+                ChaBureugi.kolPulgi("kkeut")
+                TalgeotGamji.barojapgi(Talgeot.GEOREUM)
+                yj.talgeotChoGihwa()
+                namEunGeori = null
+                dasiSijak()
+                malHagi("${mok}에 도착하셨습니다. 밖으로 나오신 것 같아 안내를 마칩니다.")
+                NunGwanri.gamgi("dochak", georeumDo = true)
+                return
+            }
             naeryeotda(mal = "밖으로 나오신 것 같습니다. 점지도가 있는지 확인해 드리겠습니다.")
         }
+    }
+
+    /** 열두째 과제 — 도착하고 10분이 지났거나 200미터 넘게 떠나셨으면 그 가실 곳을 말없이 놓음. 점지도로 걷는 중이거나 먼 길 계획 중이면 그대로 */
+    fun dochakNoki() {
+        val y = yj.jigeum ?: return
+        if (y.danggye != Danggye.DOCHAK || JeomEngine.georeoJung || JeomEngine.muleum != null || JeomEngine.bulleoneun ||
+            jeomSijakMok?.ireum == y.mokjeok.ireum || GilGyehoek.jigeum != null || MunIkkeulgi.ikkeuneunJung) return
+        val w = Wichi.jigeum
+        val g: Double? = if (w != null && w.ochae > 0 && w.ochae <= 50) Wichi.geori(w.lat, w.lon, y.mokjeok.lat, y.mokjeok.lon) else null
+        if (!GasilNoki.dochakNoki((System.currentTimeMillis() - y.gaengsin) / 1000.0, g)) return
+        Girok.namgi("dochak_noki", mapOf("m" to (g ?: -1.0).toInt()))
+        yj.kkeut()
+        namEunGeori = null
+        dasiSijak()
     }
 
     private fun dochak(w: Jari, d: Double, y: Yeojeong) {

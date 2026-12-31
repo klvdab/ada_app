@@ -148,7 +148,7 @@ final class DulreoGil: ObservableObject {
 func gotEuroGagi(_ j: Jangso) {
     Jeulgyeo.shared.sseum(j)
     var meolda = false
-    if let w = WichiEngine.shared.jigeum { meolda = WichiEngine.geori(w.lat, w.lon, j.lat, j.lon) > 2000 }
+    if let w = WichiEngine.shared.jigeum { meolda = WichiEngine.geori(w.lat, w.lon, j.lat, j.lon) > 3000 }   // 걷기 기준 3킬로미터(이사장님 12-12)
     TabGil.shared.tab = 0
     if meolda {
         GilGil.shared.cheotHwamyeon()

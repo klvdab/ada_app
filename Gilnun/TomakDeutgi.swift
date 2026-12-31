@@ -30,6 +30,21 @@ final class TomakDeutgi: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    /// 2.516.18 여섯째 과제 경고 말 짧게(이사장님 12-31 01시 34분 「1」, 두 폰 같음) 길눈이 짧은 말을 하는 동안 잠깐 멈췄다가 반 초 앞에서부터 이어 들려 드림
+    var naneunJung: Bool { player != nil }
+    func jamsi() { player?.pause() }
+    func ieoseo() {
+        guard let p0 = player else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            SoriEngine.shared.kkeutnamyeon { [weak self] in
+                guard let self = self, let p = self.player, p === p0, !p.isPlaying else { return }
+                if SoriEngine.shared.malAnham { self.player = nil; return }
+                p.currentTime = max(0, p.currentTime - 0.5)
+                p.play()
+            }
+        }
+    }
+
     /// 2.59.0 전화가 오거나 걸면 곧바로 멈춤
     func meomchugi() {
         DispatchQueue.main.async {

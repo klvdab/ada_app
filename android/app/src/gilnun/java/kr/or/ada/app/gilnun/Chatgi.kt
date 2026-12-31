@@ -85,10 +85,12 @@ object Chatgi {
             }
         }
         // 2.514.0 (아이폰과 같음) 「서울 용산구청」「부산 중구청」 — 지역 이름을 떼고 그 지역에서 찾아 정말 그 지역에 있는 곳만
-        jangso1(mal) { l0 ->
+        val wj = Wichi.jigeum
+        val cheot: (String, (List<Jangso>?) -> Unit) -> Unit = { m, k -> if (wj != null) got(m, wj.lat, wj.lon, k) else jangso1(m, null, null, k) }   // 열셋째 과제
+        cheot(mal) { l0 ->
             val t0 = mal.split(" ").filter { it.isNotEmpty() }
             val jd = if (l0.isNullOrEmpty() && t0.size >= 2) ArrayList(Gyeonggye.ireumChatgi(t0[0])) else ArrayList()
-            if (!l0.isNullOrEmpty()) { kkeut(l0); return@jangso1 }
+            if (!l0.isNullOrEmpty()) { kkeut(l0); return@cheot }
             fun dara() {
                 if (jd.isEmpty()) { if (namu.isEmpty()) kkeut(l0) else haebogi(namu.removeAt(0), l0); return }
                 val j = jd.removeAt(0)
@@ -117,6 +119,29 @@ object Chatgi {
         }
         fun dara(i: Int) { if (i >= qs.size) { goreugi(); return }; jangso1(qs[i], la, lo) { a -> a?.let { mok.addAll(it) }; dara(i + 1) } }
         dara(0)
+    }
+    /** 열셋째 과제 — 이름이 아닌 말을 떼고 찾고, 같은 이름은 가까운 곳부터. 가까이에 없으면 지금 계신 시·도를 붙여 한 번 더(아이폰과 같음) */
+    fun got(q0: String, la: Double, lo: Double, kkeut: (List<Jangso>?) -> Unit) {
+        val q = GotGoreugi.dadeum(q0)
+        fun ge(j: Jangso) = Wichi.geori(la, lo, j.lat, j.lon).toDouble()
+        fun gol(l: List<Jangso>, x: String) = GotGoreugi.goreugi(l, x, { it.ireum }, { ge(it) })
+        fun ga(x: String) = jangso1(x, la, lo) { l0 ->
+            if (l0 == null) { kkeut(null); return@jangso1 }
+            val l = gol(l0, x)
+            val sido = KolJiyeok.majimak?.sido ?: ""
+            if (sido.isEmpty() || !GotGoreugi.meonBiseut(l.firstOrNull()?.ireum, l.firstOrNull()?.let { ge(it) } ?: 0.0, x)) { kkeut(l); return@jangso1 }
+            jangso1("$sido $x", la, lo) { b0 ->
+                val b = gol(b0 ?: emptyList(), x)
+                val c = b.firstOrNull()
+                if (c != null && !GotGoreugi.meonBiseut(c.ireum, ge(c), x)) {
+                    Girok.namgi("got_sido_dasi", mapOf("mal" to x.take(20), "got" to c.ireum.take(20)))
+                    kkeut(b + l.filter { j -> b.none { it.ireum == j.ireum && it.juso == j.juso } })
+                } else kkeut(l)
+            }
+        }
+        val jr = GotGoreugi.jongRyu(q)
+        if (jr == null) ga(q)
+        else jangso1(jr, la, lo) { l -> if (l != null && l.any { GotGoreugi.gateun(it.ireum, jr) && ge(it) <= GotGoreugi.MEOLDA }) kkeut(gol(l, jr)) else ga(q) }
     }
     private fun jangso1(mal: String, gLa: Double? = null, gLo: Double? = null, kkeut: (List<Jangso>?) -> Unit) {
         val mal0 = mal.replace(" ", "")

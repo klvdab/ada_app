@@ -42,7 +42,21 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     private struct Mal {
         let t: String
         let geup: MalGeup
+        /// 2.516.18 여덟째 과제 — 어느 갈래의 말인가(말을 시킨 파일 이름), 들어온 때, 만지신 뒤 남긴 말인가, 그때의 안내 표시
+        var gal = ""
+        var ttae = Date()
+        var manjim = false
+        var pyo = ""
+        var gyeonggo: Bool { geup == .gyeonggo }
+        var cho: Double { Date().timeIntervalSince(ttae) }
     }
+    /// 2.516.18 지금 안내의 표시 — 가실 곳·단계·탈것·점지도·받은 길이 하나라도 바뀌면 달라짐(남겨 둔 말을 버릴지 봄)
+    private static var annaePyo: String {
+        let y = YeojeongEngine.shared.jigeum
+        return "\(y?.sijak.timeIntervalSince1970 ?? 0)|\(y?.mokjeok.ireum ?? "")|\(String(describing: y?.danggye))|\(String(describing: y?.talgeot))|\(JeomEngine.shared.gil?.id ?? "")|\(JeomEngine.shared.georeoJung)|\(MalgilEngine.shared.geotneun)|\(DoeEngine.shared.sangtae == .annae)|\(AnnaeEngine.shared.gilPyo)"
+    }
+    private var jigeumGal = ""
+    private static func galIreum(_ eodi: String) -> String { (eodi as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "") }
 
     private let synth = AVSpeechSynthesizer()
     private var jul: [Mal] = []
@@ -185,10 +199,11 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
     }
 
     /// 카메라 눈과 예매처럼 청하신 일의 대답 — 길눈 말소리를 꺼 두셨으면 보이스오버로, 보이스오버도 안 쓰시면 그래도 길눈 목소리로
-    func kkokMal(_ t0: String, _ geup: MalGeup = .annae) {
-        let t = t0.trimmingCharacters(in: .whitespacesAndNewlines)
+    func kkokMal(_ t0: String, _ geup: MalGeup = .annae, _ eodi: String = #fileID) {
+        let gal = SoriEngine.galIreum(eodi)
+        let t = Jjalge.juri(t0.trimmingCharacters(in: .whitespacesAndNewlines), geup)   // 2.516.18 할일장 68 짧게 말하기
         guard !t.isEmpty else { return }
-        if Seoljeong.shared.malKyeojim { mal(t, geup); return }
+        if Seoljeong.shared.malKyeojim { mal(t, geup, gal); return }
         DispatchQueue.main.async {
             if self.malAnham { self.majimak = t; return }
             let now = Date()
@@ -205,7 +220,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 self.voMalT = max(now, self.voMalT).addingTimeInterval(min(45, 0.6 + Double(t.count) * 0.14))
                 UIAccessibility.post(notification: .announcement, argument: NSAttributedString(string: t, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
             } else {
-                self.jul.append(Mal(t: t, geup: .annae))
+                self.jul.append(Mal(t: t, geup: .annae, gal: gal))
                 self.naeboenda()
             }
         }
@@ -259,7 +274,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             let buj = self.bujeoJung && (self.player?.isPlaying ?? false)
             if buj || ((self.malJung || !self.jul.isEmpty) && gakkai > 1.5) {
                 Girok.shared.namgi("teochi_meomchum", ["mal": String(self.hanunMal.prefix(20)), "jul": self.jul.count])
-                self.modu_geodugi()
+                if Seoljeong.jabongApp { self.modu_geodugi() } else { self.manjimNamgigi() }   // 2.516.18 길눈은 기다리던 길 안내와 경고를 남김
             }
             // 2.140.0 (261125, 이사장님 승인 「1」) 말벗 같은 대답을 기다리는 중에 화면을 만지시면 기다리던 대답을 버림(늦게 와도 말하지 않음)
             MalHagi.shared.manjimGeodugi()
@@ -291,7 +306,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         "MunBanghyang", "MunIkkeulgi", "JidoAllim", "JidoGeot", "GanpanAllim", "GeurinBun", "TalgeotGamji", "TalgeotJikimi", "BeoseuTagi", "WichiEngine", "TeokAllim"]
 
     func mal(_ t: String, _ geup: MalGeup = .annae, _ eodi: String = #fileID) {
-        let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = Jjalge.juri(t.trimmingCharacters(in: .whitespacesAndNewlines), geup)   // 2.516.18 할일장 68 짧게 말하기
         guard !t.isEmpty else { return }
         DispatchQueue.main.async {
             self.malDeureonTtae = Date()   // 2.136.0
@@ -323,7 +338,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 let bb = self.bujeoBeon
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
                     guard let self = self, self.bujeoBeon == bb else { return }
-                    self.kkokMal(hal)
+                    self.kkokMal(hal, .annae, NamginMal.GYEONGGO_MAL)
                     self.majimak = t
                 }
                 return
@@ -332,7 +347,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 // 2.513.0 다만 「여기서 내리십시오」처럼 급한 말은 보이스오버로(안드로이드는 톡백으로 이미 들림)
                 if UIAccessibility.isVoiceOverRunning, !Seoljeong.jabongApp, geup == .gyeonggo || UIApplication.shared.applicationState != .background {
                     let f = (eodi as NSString).lastPathComponent.replacingOccurrences(of: ".swift", with: "")
-                    if geup == .gyeonggo || !SoriEngine.geotneunAnnae.contains(f) { self.kkokMal(t); return }
+                    if geup == .gyeonggo || !SoriEngine.geotneunAnnae.contains(f) { self.kkokMal(t, .annae, eodi); return }
                     // 2.514.0 (261220, 이사장님 21시 37분 「그래」) 말소리가 꺼진 채 안내가 시작되면 조용히 있지 않고 켤지 여쭘(30분에 한 번)
                     if ["AnnaeEngine", "JeomEngine", "JihacheolEngine", "GichaAnnae"].contains(f), Date().timeIntervalSince(self.malsoriMutT) > 1800 {
                         self.malsoriMutT = Date()
@@ -350,7 +365,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
             if self.dunmal.count > 60 {
                 self.dunmal = self.dunmal.filter { now.timeIntervalSince($0.value) < 10 }
             }
-            let m = Mal(t: t, geup: geup)
+            let m = Mal(t: t, geup: geup, gal: SoriEngine.galIreum(eodi))
             if geup == .gyeonggo {
                 // 2.12.0 끊김이 끝났다는 알림을 못 받아 멈춰 있으면 — 경고는 소리 자리를 다시 잡아 봄
                 if self.meomchum {
@@ -367,10 +382,18 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
                 self.jigeumMalKkeunki(.word)
                 return
             } else {
+                // 2.516.18 만지신 뒤 남겨 둔 같은 갈래의 길 안내는 새 안내가 오면 버림(열 걸음 앞 → 지금 도십시오)
+                if SoriEngine.geotneunAnnae.contains(m.gal) { self.jul.removeAll { $0.manjim && !$0.gyeonggo && $0.gal == m.gal } }
                 if self.jul.count >= 4, let i = self.jul.firstIndex(where: { $0.geup == .jeongbo }) {
                     self.jul.remove(at: i)
                 }
-                self.jul.append(m)
+                // 2.516.18 아홉째 과제 길 안내는 기다리는 카메라 말보다 앞에 세우고, 카메라 설명을 하던 중이면 끊고 길 안내부터
+                if SoriEngine.geotneunAnnae.contains(m.gal), let i = self.jul.firstIndex(where: { !$0.gyeonggo && NamginMal.NUN.contains($0.gal) }) { self.jul.insert(m, at: i) } else { self.jul.append(m) }
+                if self.malJung, NamginMal.kkeunki(self.jigeumGal, self.jigeumGeup == .gyeonggo, m.gal, SoriEngine.geotneunAnnae) {
+                    Girok.shared.namgi("nun_kkeunki", ["mal": String(self.majimak.prefix(20)), "annae": String(m.t.prefix(20))])
+                    self.jigeumMalKkeunki(.word)
+                    return
+                }
             }
             self.naeboenda()
         }
@@ -397,6 +420,25 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         modu_geodugi()
     }
 
+    /// 2.516.18 여덟째 과제 — 화면을 만지시면 하던 말은 바로 멈추고, 기다리던 길 안내와 경고만 남겨 보이스오버가 다 읽은 뒤 이어서 말함(경고는 곧바로).
+    ///   그만·하던 일 멈추기·부르심은 modu_geodugi 그대로(기다리던 말까지 거둠)
+    private func manjimNamgigi() {
+        DispatchQueue.main.async {
+            // 부저 소리는 멈추되 뒤에 붙을 경고의 짧은 말은 그대로 둠(bujeoBeon 을 올리지 않음)
+            if self.bujeoJung { self.player?.stop(); self.player = nil; self.bujeoJung = false }
+            if Date() < self.voMalT { self.voMalT = .distantPast; UIAccessibility.post(notification: .announcement, argument: " ") }
+            let pyo = SoriEngine.annaePyo
+            // 앞서 만지실 때 남긴 말인데 그사이 안내가 바뀌었으면 뺌
+            let l = self.jul.filter { !$0.manjim || $0.gyeonggo || $0.gal == NamginMal.GYEONGGO_MAL || $0.pyo == pyo }
+            let nam = NamginMal.goreugi(l.map { (gal: $0.gal, gyeonggo: $0.gyeonggo, cho: $0.cho, t: $0.t) }, SoriEngine.geotneunAnnae)
+            self.jul = nam.map { i in var m = l[i]; m.manjim = true; m.pyo = pyo; return m }
+            if !self.jul.isEmpty { Girok.shared.namgi("teochi_namgim", ["n": self.jul.count, "mal": String(self.jul[0].t.prefix(20))]) }
+            let malhadeon = self.malJung
+            self.jigeumMalKkeunki(.immediate)
+            if !malhadeon { self.naeboenda() }   // 말하던 것이 없으면 끊겼다는 알림이 오지 않으니 여기서 이어 감
+        }
+    }
+
     func modu_geodugi() {
         DispatchQueue.main.async {
             self.bujeoBeon += 1
@@ -409,10 +451,17 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     private func naeboenda() {
         guard !meomchum, !malJung, !jul.isEmpty else { return }
+        // 2.516.18 만지신 뒤 남겨 둔 말이 이미 지났거나 안내가 바뀌었으면 버림
+        if jul.contains(where: { $0.manjim }) {
+            let pyo = SoriEngine.annaePyo, n = jul.count
+            jul.removeAll { m in m.manjim && (!NamginMal.yuhyo(m.gal, m.gyeonggo, m.cho, m.t) || (!NamginMal.geuphan(m.gal, m.gyeonggo) && m.pyo != pyo)) }
+            if jul.count < n { Girok.shared.namgi("teochi_beorim", ["n": n - jul.count]) }
+            if jul.isEmpty { daeum(); return }
+        }
         if myeongryeongDeutneunJung && jul.first?.geup != .gyeonggo { return }
         if daehwaJung && jul.first?.geup != .gyeonggo { return }   // 2.30.0 대화 말(네·잠깐만)을 마친 뒤에
         // 2.103.0 (261021-I57, 이사장님 승인 2026-10-21 「그래」) 보이스오버가 읽는 중이면 다 읽을 때까지 기다렸다가(경고는 곧바로)
-        if jul.first?.geup != .gyeonggo, UIAccessibility.isVoiceOverRunning, Date() < voKkaji {
+        if jul.first?.geup != .gyeonggo, jul.first?.gal != NamginMal.GYEONGGO_MAL, UIAccessibility.isVoiceOverRunning, Date() < voKkaji {
             if !voGidarim {
                 voGidarim = true
                 let w = max(0.15, voKkaji.timeIntervalSinceNow + 0.15)
@@ -435,6 +484,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         if bbareunMal.removeValue(forKey: m.t) != nil { u.rate = min(AVSpeechUtteranceMaximumSpeechRate, u.rate * 1.2) }   // 빌드 12 길이동모드 눈 말
         u.preUtteranceDelay = 0.05
         jigeumGeup = m.geup
+        jigeumGal = m.gal
         majimak = m.t
         malSijakTtae = Date(); malGilyi = m.t.count   // 2.96.0
         if !m.t.hasPrefix("앞 안내. ") {   // 다시 들려 드린 앞 안내는 기록에 넣지 않음
@@ -949,7 +999,7 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
         }
         synthDaegi = false
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
-        if !t.isEmpty, !t.hasPrefix("앞 안내. ") { jul.insert(Mal(t: t, geup: g), at: 0) }
+        if !t.isEmpty, !t.hasPrefix("앞 안내. ") { jul.insert(Mal(t: t, geup: g, gal: jigeumGal), at: 0) }
         jigeumGeup = nil
     }
 

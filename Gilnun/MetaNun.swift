@@ -240,6 +240,27 @@ final class MetaNun: ObservableObject, NunBakkat {
         Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0) }.contains { $0.linkState == .connected && $0.donState == .donned }
     }
 
+    /// 열일곱째 과제 — 안경을 카메라로 쓰고 계시는가
+    var sseuneunAngyeong: Bool { kkiwojim || (neul && gusong && sseugoGyesim) }
+    private var yeolDan = ""                      // 안경이 뜨거워진 정도(기록용)
+    private var yeolMalT = Date.distantPast
+    /// 안경이 뜨거워지기 시작하면 꺼지기 전에 미리 한 번(10분에 한 번까지)
+    private func yeolSalpim(_ d: MWDATCore.Device?) {
+        guard let d = d else { return }
+        let l = d.thermalLevel
+        if "\(l)" != yeolDan {
+            yeolDan = "\(l)"
+            Girok.shared.namgi("meta", ["yeol": yeolDan, "jeonji": d.batteryLevel ?? -1])
+        }
+        switch l {
+        case .moderate, .severe:
+            guard Date().timeIntervalSince(yeolMalT) > 600 else { return }
+            yeolMalT = Date()
+            mal("안경이 뜨거워지고 있습니다. 더 뜨거워지면 안경이 저절로 꺼질 수 있으니, 볼 일이 없으실 때는 눈 감아라고 말씀해 주십시오.")
+        default: break
+        }
+    }
+
     /// 앱이 켜질 때 — 안경을 써 보신 분만 미리 준비해 두어, 카메라 눈을 여실 때 안경 목록이 벌써 와 있게
     func miriJunbi() {
         guard neul else { return }
@@ -292,6 +313,7 @@ final class MetaNun: ObservableObject, NunBakkat {
         if heorakJung || dasiDaegi || keunSajinGidarim { return }
         if !boneunJung, UIApplication.shared.applicationState == .inactive { changNaom = true }
         let d = MetaNun.angyeong(angyeongId)
+        if !mouiJung { yeolSalpim(d) }
         let hal = jikim.cho(jang: boneunJung ? MetaNun.sang.jinan : nil,
                             beoseum: !mouiJung && d?.donState == .doffed,
                             meomchum: meomchum,
@@ -301,6 +323,9 @@ final class MetaNun: ObservableObject, NunBakkat {
         case .eopseum: break
         case .sori: SoriEngine.shared.sori(.josaDan(2))
         case .beoseum: beoseusyeosseum()
+        case .ieo:
+            Girok.shared.namgi("meta", ["ieo": true])
+            session?.resume()
         case .dasi, .pogi: halIl(hal, boneunJung ? (meomchum ? "meomchum" : "jang_kkeunkim") : "neujeum")
         }
     }
@@ -699,6 +724,7 @@ final class MetaNun: ObservableObject, NunBakkat {
             guard meomchum else { return }
             meomchum = false
             MetaNun.sang.yeonJung = false
+            MetaNun.sang.jangOm()   // 멈춘 동안의 묵은 시간을 끊김으로 잘못 세지 않게
             mal("안경으로 다시 봅니다.")
         case .stopped: if boneunJung { dasiHagi("stream_stopped") }
         default: break

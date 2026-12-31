@@ -55,6 +55,7 @@ object ChaMat {
     private var hacha500 = false
     private var hacha100 = false
     private var hacha30 = false
+    private val meolJikim = GasilNoki.Meol()   // 열두째 과제 — 거듭 멀어지면 한 번 여쭙고 되풀이하지 않음
     /** 2.48.0 안내 엔진이 같은 말을 되풀이하지 않게 봄 */
     val hacha100Ham: Boolean get() = itda && hacha100
     val hacha30Ham: Boolean get() = itda && hacha30
@@ -110,7 +111,7 @@ object ChaMat {
                 }
             }
         }
-        gil = null; bulTime = 0L; bulMal = 0L; bulSijak = 0L; hacha500 = false; hacha100 = false; hacha30 = false
+        gil = null; bulTime = 0L; bulMal = 0L; bulSijak = 0L; hacha500 = false; hacha100 = false; hacha30 = false; meolJikim.biugi()
         gdMal.clear(); meolSijak = 0L; seoSijak = 0L; batneunJung = false
         deulGil.clear(); gilNam = null; ihalNam = null; dolMal = null
     }
@@ -336,6 +337,7 @@ object ChaMat {
         val lv = jeongdo
         val t = System.currentTimeMillis()
         val dMok = dist(la, lo, mokLat, mokLon)
+        meolJikim.boda(dMok)
         val g = gil
         if (g == null) gilBatgi(la, lo)
         // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 시속 120킬로미터 넘게 달리거나 기차·고속버스로 알고 있으면 길 벗어남·멀어짐을 말하지 않음
@@ -379,12 +381,29 @@ object ChaMat {
                 if (t - bulSijak > 15000 && t - bulMal > 60000) {
                     bulMal = t
                     bulSijak = 0L
-                    mal("길에서 벗어났습니다. ${eun(mokNm())} 지금 ${wichi(head, la, lo, mokLat, mokLon, dMok)}입니다.", true, malHagi)
+                    // 열두째 과제 — 거듭 멀어지시면 가실 곳이 바뀌셨는지 한 번 여쭙고, 그 뒤로는 길만 조용히 다시 받음(도착 전이면 5분마다 한 번 알림)
+                    val jr = wichi(head, la, lo, mokLat, mokLon, dMok)
+                    when (meolJikim.beoseo(dMok, hacha30, t / 1000.0)) {
+                        GasilNoki.Meol.Mal.BOTONG -> mal("길에서 벗어났습니다. ${eun(mokNm())} 지금 ${jr}입니다.", true, malHagi)
+                        GasilNoki.Meol.Mal.YEOJJUM -> {
+                            Girok.namgi("meol_yeojjum", mapOf("m" to dMok.toInt(), "naerim" to hacha30))
+                            gilBatgi(la, lo, true)
+                            mal("${mokNm()}에서 계속 멀어지고 있습니다. 지금 ${jr}입니다. 가실 곳이 바뀌셨으면 새로 가실 곳을 말씀해 주십시오. 그만 가시려면 안내 끝이라고 말씀하십시오.", true, malHagi)
+                            return true
+                        }
+                        GasilNoki.Meol.Mal.DASI -> {
+                            gilBatgi(la, lo, true)
+                            mal("아직 ${mokNm()}에서 멀어지고 있습니다. 지금 ${jr}입니다.", true, malHagi)
+                            return true
+                        }
+                        GasilNoki.Meol.Mal.JOYONG -> { gilBatgi(la, lo, true); return false }
+                    }
                     if (AnnaeSeoljeong.deuraibingDoem) gilNam?.let { ihalNam = it; ihalTime = t }   // 2.98.0 ④
                     gilBatgi(la, lo, true)
                     return true
                 }
             } else bulSijak = 0L
+            if (meolJikim.joyong) return false   // 열두째 과제 — 떠나온 곳으로 되돌아가는 꺾을 곳은 말하지 않음
             // 2.98.0 ③ 드라이빙 모드 — 다음 큰길 미리 알림(길 위에 있을 때만, 기차 빼고)
             if (AnnaeSeoljeong.deuraibingDoem && !gicha && gd0 <= 60 && t - banEum >= 6000) {
                 daeumGil(g, gi, la, lo, sokM)?.let { mal(it, false, malHagi); return true }
@@ -423,7 +442,7 @@ object ChaMat {
         }
 
         // 멀어짐 — 보통 이상. 30초 넘게 거리가 200미터 넘게 늘면
-        if (lv >= 2 && !gosok) {
+        if (lv >= 2 && !gosok && !meolJikim.joyong) {
             if (meolSijak == 0L || dMok < meolGeori) { meolSijak = t; meolGeori = dMok }
             else if (t - meolSijak > 30000 && dMok - meolGeori > 200 && t - meolMal > 90000) {
                 meolMal = t; meolSijak = t; meolGeori = dMok

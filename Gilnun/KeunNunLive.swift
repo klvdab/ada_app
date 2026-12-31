@@ -208,7 +208,7 @@ final class KeunNunLive: NSObject, URLSessionWebSocketDelegate {
         r.httpMethod = "POST"; r.timeoutInterval = 10
         r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         let ang = Nun.shared.bakkatIneun ? "1" : "0"
-        r.httpBody = "a=tonghaeng&kan=1&dev=\(Girok.shared.dev)&angyeong=\(ang)".data(using: .utf8)
+        r.httpBody = "a=tonghaeng&kan=1&dev=\(Girok.shared.dev)&angyeong=\(ang)&malgil=\(Seoljeong.shared.malGili)".data(using: .utf8)   // 2.516.18 할일장 68 말 길이
         URLSession.shared.dataTask(with: r) { d, _, _ in
             let o = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             self.jul.async { self.tonghaengDoem(o, daegi: daegi) }

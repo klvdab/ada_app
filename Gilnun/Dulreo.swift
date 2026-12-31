@@ -148,9 +148,16 @@ enum Dulreo {
         // 2.504.0 (261210-I108, 이사장님 12-11 0시 58분 「공중화장실도 넣고」) 화장실은 행정안전부 공중화장실 공공자료(나스 hwajangsil.php)를 먼저 —
         //   장애인 칸(남녀), 여는 시간, 비상벨을 목록 줄에 함께. 없으면 예전처럼 카카오 낱말 찾기
         if j.natmal == "공중화장실", let h = await rows("hwajangsil.php", ["a": "dulle", "m": "1000"]), !h.isEmpty { return h }
+        // 2.516.18 (이사장님 12-30 23시 12분) 응급실 — 예전 자료는 성형외과·한방병원·자동차 정비소까지 응급실이라 했음. 갈래가 꼭 「응급실」인 곳만, 5킬로미터 안
+        if j.id == "eungeup" {
+            guard let r = await rows("dulle.php", ["a": "chatgi", "q": "응급실", "m": "5000"]) else { return nil }
+            return r.filter { $0.galae.components(separatedBy: ">").last?.trimmingCharacters(in: .whitespaces) == "응급실" }
+        }
         if !j.natmal.isEmpty { return await rows("dulle.php", ["a": "chatgi", "q": j.natmal, "m": "1000"]) }
         return await rows("dulle.php", ["a": j.id, "m": "1000"])
     }
+
+    static let eungeupEopda = "5킬로미터 안에서 응급실을 찾지 못했습니다. 급하시면 119 불러 줘라고 말씀해 주십시오."
 
     static func daepiso(_ natmal: String) async -> [Got]? {
         await rows("dulle.php", ["a": "chatgi", "q": natmal, "m": "3000"])

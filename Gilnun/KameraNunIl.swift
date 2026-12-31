@@ -7,6 +7,18 @@ import Foundation
 ///   길 안내·한 번 답하기(길 안내·역·날씨·일정·시간): 시작하면 카메라 눈은 끄고 틀어 두는 소리는 그대로
 /// 발 앞 계단·턱 알림은 걷는 동안 지키는 안전 경고라 끄지 않음
 enum KameraNunIl {
+    /// 열일곱째 과제(이사장님 12-31 18시 5분 「그렇게해보자」) — 메타 안경을 카메라로 쓰고 계시는가(써 보신 안경을 지금 쓰고 계신 때도)
+    static var angyeongSseum: Bool {
+        #if META_ANGYEONG
+        guard Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated { MetaNun.shared.sseuneunAngyeong }
+        #else
+        return false
+        #endif
+    }
+    /// 안경으로 카메라 눈을 켜 두셨으면 새 안내나 다른 말씀에 끄지 않음 — 12-31 하루에 안경이 26번 닫혔다 열림
+    static var geudaeroDum: Bool { BogiNun.shared.kyeojim && angyeongSseum }
+
     /// 켜져 있는 카메라 눈 이름(없으면 nil)
     static func kyeojinIreum() -> String? {
         if BogiNun.shared.kyeojim { return "카메라 눈" }

@@ -526,7 +526,8 @@ data class JeomMokjeok(val ireum: String, val juso: String, val lat: Double, val
 
 /** 2.7.0 점지도로 걸을지 여쭐 때 — 아이폰 JeomMuleum(안드로이드 b1 Annae.kt 의 한 점지도짜리 JeomMuleum 과 이름이 겹치지 않게 따로) */
 data class JeomYeojjum(val mok: JeomMokjeok, val julMal: String, val gugan: List<JeomGugan>,
-                       val hubo: List<JeomHubo> = emptyList())   // 2.109.0 맞는 점지도가 여럿이면 등급 높은 것부터
+                       val hubo: List<JeomHubo> = emptyList(),   // 2.109.0 맞는 점지도가 여럿이면 등급 높은 것부터
+                       val geotdeon: Boolean = false)   // 2.516.18 셋째 과제 점지도 말 어긋남(이사장님 12-30 23시 45분 「1」, 두 폰 같음) 이미 걷던 중에 찾은 점지도인가
 
 /** 2.109.0 (261126 이사장님 지시 「A등급부터 C등급까지 소개하고 제공」) 걸어가실 곳에 맞는 점지도 후보 하나 — 아이폰 JeomHubo */
 data class JeomHubo(val mal: String, val gugan: List<JeomGugan>, val deunggeup: String, val geori: Double) {

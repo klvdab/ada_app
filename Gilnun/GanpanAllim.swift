@@ -26,7 +26,11 @@ final class GanpanAllim {
         let st = Seoljeong.shared
         let now = Date()
         // ② 서 있거나 천천히 — 창밖 간판 읽기(카메라)
-        if st.ganpanKamera && !w.georeumChu && w.sokdo < 3 {
+        // 열일곱째 과제 — 메타 안경은 간판 읽기가 켜거나 끄지 않음(12-31 차가 설 때마다 켜고 달리면 꺼, 안경이 17번 닫힘). 카메라 눈을 켜 두셨으면 그 눈이 간판도 읽으므로 손대지 않음
+        if kameraKyeon && BogiNun.shared.kyeojim { kameraKyeon = false }
+        if BogiNun.shared.kyeojim || (KameraNunIl.angyeongSseum && !kameraKyeon) {
+            neurinSijak = nil
+        } else if st.ganpanKamera && !w.georeumChu && w.sokdo < 3 {
             if neurinSijak == nil { neurinSijak = now }
             if let t = neurinSijak, now.timeIntervalSince(t) >= 3, !kameraKyeon, !GeulIlgi.shared.kyeojim {
                 kameraKyeon = true

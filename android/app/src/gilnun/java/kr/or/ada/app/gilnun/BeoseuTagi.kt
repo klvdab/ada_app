@@ -27,6 +27,27 @@ object BeoseuTagi {
     private var ppareunSu = 0
     private val allin = HashSet<String>()
     private var jinanTtae = 0L
+    /** 열여섯째 과제(이사장님 12-31 17시 24분·26분, 아이폰과 같음) — 어디서 타셨든 지금 자리에서 다음 정류장을 찾아 말하고, 못 말한 정류장·지나친 정류장도 알아봄 */
+    private var cheotMal = false
+    private var apNo = ""
+    private var apNm = ""
+    private var naerilGakka = 99999.0
+
+    /** 「143번 버스 탔어」 — 정류장에서 기다린 적이 없어도 바로 버스 안 안내 */
+    fun tatda(n: String) {
+        if (n != noseon) { sangtae = Sangtae.EOPSEUM; naeril = null }   // 다른 버스로 바로잡으심
+        noseon = n
+        if (YeojeongEngine.jigeum != null) AnnaeEngine.beoseuTatda() else tanHu()
+    }
+
+    /** 버스에 타신 뒤 — 번호를 알면 정류장마다 알리고, 모르면 번호를 말씀하시는 법을 알려 드림 */
+    fun tanHu() {
+        if (sangtae == Sangtae.TAGO) return
+        if (noseon.isEmpty()) { Sori.mal("143번 버스 탔어처럼 버스 번호를 말씀해 주시면 정류장마다 알려 드립니다."); return }
+        YeojeongEngine.jigeum?.mokjeok?.let { mok = Triple(it.lat, it.lon, it.ireum) }
+        if (naeril == null) naerilChatgi()
+        taneunSijak(true)
+    }
 
     /** 정류장에 닿음 — 타실 버스를 여쭘(이미 정하셨으면 그 버스를 바로 지켜봄) */
     fun jeongryujangDochak(j: Jeongryujang, mokLat: Double, mokLon: Double, mokIreum: String) {
@@ -75,18 +96,24 @@ object BeoseuTagi {
         sangtae = Sangtae.GIDARIM
         gotMalSu = 0; ppareunSu = 0; majimakMal = ""; allin.clear()
         Sori.mal("${noseon}번을 지켜보겠습니다. 오면 바로 알려 드리고, 타시면 정류장마다 알려 드립니다.")
-        mok?.let { m ->
-            Tongsin.json("beoseu.php", mapOf("a" to "naeril", "noseon" to noseon, "lat" to Chatgi.f6(m.first), "lon" to Chatgi.f6(m.second))) { o ->
-                val x = o?.optJSONArray("jeong")?.optJSONObject(0) ?: return@json
-                val la = Jeomjido.su(x, "lat") ?: return@json
-                val lo = Jeomjido.su(x, "lon") ?: return@json
-                main.post {
-                    naeril = Naeril(x.optString("nm"), x.optString("no"), la, lo)
-                    Girok.namgi("beoseu_naeril", mapOf("nm" to x.optString("nm"), "jr" to j.ireum))
-                }
+        naerilChatgi()
+        dolgiSijak(20000)
+    }
+
+    private fun naerilChatgi() {
+        val m = mok ?: return
+        val n = noseon
+        Tongsin.json("beoseu.php", mapOf("a" to "naeril", "noseon" to n, "lat" to Chatgi.f6(m.first), "lon" to Chatgi.f6(m.second))) { o ->
+            val x = o?.optJSONArray("jeong")?.optJSONObject(0) ?: return@json
+            val la = Jeomjido.su(x, "lat") ?: return@json
+            val lo = Jeomjido.su(x, "lon") ?: return@json
+            main.post {
+                if (noseon != n) return@post
+                naeril = Naeril(x.optString("nm"), x.optString("no"), la, lo)
+                Girok.namgi("beoseu_naeril", mapOf("nm" to x.optString("nm"), "jr" to (jr?.ireum ?: "")))
+                if (sangtae == Sangtae.TAGO) Sori.mal("내리실 정류장은 ${x.optString("nm")}입니다.")
             }
         }
-        dolgiSijak(20000)
     }
 
     private fun dolgiSijak(gan: Long) {
@@ -164,12 +191,13 @@ object BeoseuTagi {
         }
     }
 
-    private fun taneunSijak() {
+    private fun taneunSijak(malsseum: Boolean = false) {
         sangtae = Sangtae.TAGO
         allin.clear()
+        cheotMal = true; apNo = ""; apNm = ""; naerilGakka = 99999.0; jinanTtae = 0L
         Girok.namgi("beoseu_tam", mapOf("noseon" to noseon))
         val ne = naeril?.let { " 내리실 정류장은 ${it.nm}입니다." } ?: ""
-        Sori.mal("${noseon}번에 타신 것으로 보입니다. 정류장마다 알려 드리겠습니다.$ne")
+        Sori.mal("${noseon}번에 타신 것으로 ${if (malsseum) "알겠습니다" else "보입니다"}. 정류장마다 알려 드리겠습니다.$ne")
         dolgiSijak(8000)
     }
 
@@ -181,9 +209,16 @@ object BeoseuTagi {
             if (d <= 60 && allin.add("naeril_dochak")) {
                 Sori.mal("${nr.nm} 정류장입니다. 여기서 내리십시오.", MalGeup.GYEONGGO)
                 Jindong.dochak()
-                main.postDelayed({ kkeut() }, 60000)
+                main.postDelayed({
+                    val w2 = Wichi.jigeum
+                    if (sangtae != Sangtae.TAGO) return@postDelayed
+                    // 1분 뒤에도 빠르게 멀어지고 있으면 못 내리신 것 — 안내를 끝내지 않음
+                    if (w2 != null && w2.sokdo > 3 && Wichi.geori(w2.lat, w2.lon, nr.lat, nr.lon) > 200) naerilJinachim(nr.nm) else kkeut()
+                }, 60000)
                 return
             }
+            if (d < naerilGakka) naerilGakka = d
+            if (naerilGakka <= 400 && d > naerilGakka + 300 && !allin.contains("naeril_dochak")) { naerilJinachim(nr.nm); return }
             // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 서울 밖처럼 앞쪽 정류장 자료가 없어
             //   「다음 정류장에서 내리십니다」가 나오지 않을 때를 위해, 내리실 정류장 400미터 안에 들면 알람(아이폰과 같음)
             if (d <= 400 && allin.add("naerim_allam")) {
@@ -193,7 +228,7 @@ object BeoseuTagi {
             }
         }
         val now = System.currentTimeMillis()
-        if (now - jinanTtae < 12000) return
+        if (now - jinanTtae < 7000) return   // 12초(실제로는 16초마다)였을 때 빨리 달리면 정류장을 건너뛰었음
         jinanTtae = now
         val head = if (w.jinhaeng >= 0) w.jinhaeng else w.banghyang
         val n = noseon
@@ -207,7 +242,16 @@ object BeoseuTagi {
                 val m = ap.optDouble("m", 9999.0)
                 val no = ap.optString("no").ifEmpty { nm }
                 val ne = naeril
-                if (m <= 150 && allin.add(no)) {
+                val gakka = Math.max(150.0, Math.min(350.0, w.sokdo * 14))   // 빨리 달릴수록 멀리서 미리
+                // 말씀드리지 못한 채 지나간 정류장(터널에서 위치가 끊긴 때 등) — 지금 자리로 바로 맞춤
+                if (apNo.isNotEmpty() && apNo != no && !allin.contains(apNo) && w.sokdo > 2 && m > gakka) {
+                    allin.add(apNo)
+                    Sori.mal("$apNm 정류장을 지났습니다. 다음 정류장은 ${nm}입니다.")
+                    Girok.namgi("beoseu_nochim", mapOf("nm" to apNm, "daeum" to nm))
+                } else if (cheotMal && m > gakka) Sori.mal("다음 정류장은 ${nm}입니다.")
+                cheotMal = false
+                apNo = no; apNm = nm
+                if (m <= gakka && allin.add(no)) {
                     var mal = "이번 정류장은 ${nm}입니다."
                     if (ne != null && ne.no == no) {
                         mal += " 내리실 정류장입니다. 하차 벨을 누르십시오."
@@ -226,6 +270,15 @@ object BeoseuTagi {
                 }
             }
         }
+    }
+
+    /** 내리실 정류장을 지나치심 — 다음 정류장에서 내리시게 */
+    private fun naerilJinachim(nm: String) {
+        naeril = null
+        Girok.namgi("beoseu_jinachim", mapOf("nm" to nm))
+        Sori.mal("내리실 $nm 정류장을 지나신 것 같습니다. 하차 벨을 누르시고 다음 정류장에서 내려 주십시오.", MalGeup.GYEONGGO)
+        Jindong.dochak()
+        cheotMal = true
     }
 
     /** 버스 안내를 마침(내리셨거나 하던 일 멈춤·여정 끝) */

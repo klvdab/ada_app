@@ -84,6 +84,20 @@ object SinhogiEngine {
     private var yeongyeolDoem = false  // 이번 시도에서 연결까지는 됐는가(기록용)
     private var buchimTtae = 0L        // 이번 시도를 시작한 때(기록용)
     private var hanRun: Runnable? = null
+    // 2.516.18 열째 과제 안드로이드 음향신호기 연결(이사장님 12-31 13시 11분) —
+    //   ① 연결하는 동안에는 길눈의 블루투스 훑기를 모두 멈춤(역 비콘 훑기도, 미뤄 둔 다시 열기·화면 켜짐이 다시 켜는 것도)
+    //   ② 한 번 시도는 4초까지만(대답 없이 걸리면 11초를 다 쓰던 것)  ③ 신호기 정보를 못 받으면 다시 연결해 다시 물음
+    //   ④ 명령이 간 것을 확인하지 못하고 끊기면 다시 연결, 끝내 안 되면 안 됐다고 말함
+    private val SIDO_HAN = 4000L
+    private var buchimJung = false     // 연결하는 중(처음 시도부터 끝날 때까지, 쉬는 사이도)
+    val yeongyeolJung: Boolean get() = buchimJung
+    /** 2.516.18 자봉의 역 비콘 찾기(JbBicon)도 연결하는 동안 쉬게 함(이사장님 12-31 13:16 「1」) — 자봉만 채움 */
+    var dareunSwigi: (() -> Boolean)? = null
+    var dareunDasi: (() -> Unit)? = null
+    private var gat = false            // 신호기가 명령을 받은 것을 확인했는가(쓰기 됨 또는 답)
+    private var sidoRun: Runnable? = null
+    private var myeongKkeut = 0L       // 명령을 보내기 전에 정해 둔 전체 끝 시각(끊겨 다시 연결할 때 그 안에서만)
+    private fun sidoKkeut() { sidoRun?.let { h.removeCallbacks(it) }; sidoRun = null }
     private var jadongOn = false
     private var dwi = false
     private val lastWichi = HashMap<String, Long>()
@@ -236,6 +250,7 @@ object SinhogiEngine {
     private fun dasiSalpim() {
         dasiRun?.let { h.removeCallbacks(it) }
         dasiRun = null
+        if (buchimJung) return   // 2.516.18 연결하는 동안은 열지 않음 — 끝나면 maechim 이 다시 엶
         val a = adapter
         if (!salpim || a == null || !kyeojim || !heorakItda) { hunKkeugi(); return }
         val bbareun = chatneunJung || pending != null || salpigiJung
@@ -272,6 +287,10 @@ object SinhogiEngine {
             Girok.namgi("sinhogi_hun_oryu", mapOf("e" to (e.message ?: "")))
         }
     }
+
+    /** 훑기를 새로 열어도 되는가 — 30초에 다섯 번 막힘은 앱 전체로 세므로 역 비콘 훑기도 함께 셈(2.516.18) */
+    fun hunYeolgiDoem(): Boolean { val n = System.currentTimeMillis(); yeolinTtae.removeAll { n - it > 30000 }; return yeolinTtae.size < 4 }
+    fun hunYeolim() { yeolinTtae.add(System.currentTimeMillis()) }
 
     private fun hunKkeugi() {
         gaengsinRun?.let { h.removeCallbacks(it) }
@@ -526,7 +545,10 @@ object SinhogiEngine {
         bonaem = false
         sseulGot = null
         buchimSido++
-        val hunteon = hunneunJung
+        val bicon = GnBicon.swigi()   // 2.516.18 역 비콘 훑기도 쉼
+        val dareun = dareunSwigi?.invoke() ?: false   // 자봉 역 비콘 찾기도 쉼
+        val hunteon = hunneunJung || bicon || dareun
+        buchimJung = true; gat = false
         hunKkeugi()   // 훑는 중에 붙으면 삼성 등에서 133으로 끊기는 일이 많음 — 붙는 동안은 훑기를 멈춤(maechim에서 다시 훑음)
         // 2.516.16 (261229 대클, 이사장님 지시 「음향신호기 수정해야지」 13시 18분) 훑기를 멈춘 바로 그 순간 붙으면 블루투스가 아직 정리 중이라 — 0.3초 뒤에 붙음
         val p = pending
@@ -543,6 +565,32 @@ object SinhogiEngine {
         } catch (e: Exception) { null }
         if (g == null) { maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오."); return }
         gatt = g
+        // 2.516.18 연결 대답은 4초까지, 연결된 뒤 신호기 정보도 4초까지 기다림 — 넘으면 끊고 남은 때 안에서 다시
+        sidoHan(g, "연결 대답 없음")
+    }
+    private fun sidoHan(g: BluetoothGatt, kkadak: String) {
+        sidoKkeut()
+        val r = Runnable { sidoRun = null; if (gatt === g && !bonaem) dasiBuchigi(g, -1, kkadak) }
+        sidoRun = r
+        h.postDelayed(r, SIDO_HAN)
+    }
+
+    /** 이번 시도를 접고 쉬었다 다시 연결 — 여섯 번까지, 남은 때 안에서. 못 하면 안 됐다고 마침 */
+    private fun dasiBuchigi(g: BluetoothGatt, beonho: Int, kkadak: String) {
+        if (g !== gatt) return
+        sidoKkeut()
+        Girok.namgi("sinhogi_buchim_kkeunkim", mapOf(
+            "beonho" to beonho, "sido" to buchimSido, "yeongyeol" to yeongyeolDoem, "ms" to System.currentTimeMillis() - buchimTtae, "kkadak" to kkadak))   // 「st」 칸은 서버가 시각으로 덮어써 끊긴 까닭 번호가 사라졌음 — beonho 로
+        val p = pending
+        val swi = BUCHIM_SWIM.getOrNull(buchimSido - 1)
+        if (p != null && swi != null && System.currentTimeMillis() + swi + 1500 < hanKkeut) {
+            gatt = null; sseulGot = null; bonaem = false
+            try { g.disconnect(); g.close() } catch (e: Exception) {}
+            val dev = g.device
+            h.postDelayed({ if (pending === p && gatt == null) buchigi(dev) }, swi)
+        } else {
+            maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
+        }
     }
 
     private fun han(ms: Long, f: () -> Unit) {
@@ -556,6 +604,10 @@ object SinhogiEngine {
     private fun maechim(ok: Boolean, mal: String, dapGap: String = "") {
         hanRun?.let { h.removeCallbacks(it) }
         hanRun = null
+        sidoKkeut()
+        buchimJung = false
+        GnBicon.dasi()   // 2.516.18 쉬게 한 역 비콘 훑기를 다시 켬
+        dareunDasi?.invoke()
         val g = gatt
         gatt = null
         sseulGot = null
@@ -581,13 +633,17 @@ object SinhogiEngine {
         val p = pending
         if (wc == null || p == null) { maechim(false, "음향신호기에 명령을 보낼 수 없습니다."); return }
         bonaem = true
+        sidoKkeut()
         val data = byteArrayOf(0x31, 0x00, (p.cmd and 0x0F).toByte())
         val type = if (wc.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         if (!sseugi(g, wc, data, type)) { maechim(false, "음향신호기가 명령을 받지 않았습니다. 다시 해 주십시오."); return }
         // 답이 오지 않는 기기도 있어 3초 기다린 뒤에는 보냈다고만 알림
         val c = p.cmd
-        han(3000) { maechim(true, boneMal(c, false)) }
+        // 2.516.18 명령이 간 것(쓰기 됨)을 확인했을 때만 보냈다고 함. 확인을 못 하면 안 됐다고 말함
+        val kkeut0 = hanKkeut
+        han(3000) { if (gat || type == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) maechim(true, boneMal(c, false)) else maechim(false, "음향신호기에 요청이 갔는지 확인하지 못했습니다. 다시 해 주십시오.") }
+        myeongKkeut = kkeut0
     }
 
     @Suppress("DEPRECATION")
@@ -622,22 +678,18 @@ object SinhogiEngine {
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     yeongyeolDoem = true
+                    sidoHan(g, "정보 대답 없음")
                     val ok = try { g.discoverServices() } catch (e: Exception) { false }
-                    if (!ok) maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED && !bonaem) {
-                    Girok.namgi("sinhogi_buchim_kkeunkim", mapOf(
-                        "beonho" to status, "sido" to buchimSido, "yeongyeol" to yeongyeolDoem, "ms" to System.currentTimeMillis() - buchimTtae))   // 「st」 칸은 서버가 시각으로 덮어써 끊긴 까닭 번호가 사라졌음
-                    val p = pending
-                    val swi = BUCHIM_SWIM.getOrNull(buchimSido - 1)
-                    if (p != null && swi != null && System.currentTimeMillis() + swi + 1500 < hanKkeut) {
-                        // 한 번 끊겨도 바로 실패라 하지 않고 쉬었다 다시 붙음(여섯 번까지, 남은 때 안에서)
-                        gatt = null
-                        try { g.close() } catch (e: Exception) {}
-                        val dev = g.device
-                        h.postDelayed({ if (pending === p && gatt == null) buchigi(dev) }, swi)
-                    } else {
-                        maechim(false, "음향신호기에 붙지 못했습니다. 다시 해 주십시오.")
-                    }
+                    if (!ok) dasiBuchigi(g, -2, "정보 묻기 못 함")
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    if (!bonaem) { dasiBuchigi(g, status, ""); return@post }
+                    if (gat) return@post   // 명령은 갔고 신호기가 먼저 끊음 — 3초 뒤 보냈다고 마침(예전과 같음)
+                    // 2.516.18 명령이 간 것을 확인하기 전에 끊김 — 처음 정한 때 안에서 다시 연결
+                    hanRun?.let { h.removeCallbacks(it) }
+                    val nam = myeongKkeut - System.currentTimeMillis()
+                    if (nam <= 0) { maechim(false, "음향신호기에 요청이 갔는지 확인하지 못했습니다. 다시 해 주십시오."); return@post }
+                    han(nam) { maechim(false, "음향신호기의 답이 없습니다. 가까이 가서 다시 해 주십시오.") }
+                    dasiBuchigi(g, status, "명령 확인 전 끊김")
                 }
             }
         }
@@ -646,6 +698,8 @@ object SinhogiEngine {
             h.post {
                 if (g !== gatt) return@post
                 val s = g.getService(SERVICE)
+                // 2.516.18 정보를 못 받은 것(실패이거나 빈 목록)은 신호기 탓이 아니므로 다시 연결해 다시 물음
+                if (s == null && (status != BluetoothGatt.GATT_SUCCESS || g.services.isNullOrEmpty())) { dasiBuchigi(g, status, "정보 못 받음"); return@post }
                 if (s == null) { maechim(false, "이 음향신호기는 공용 방식을 받지 않습니다."); return@post }
                 val cs = listOfNotNull(s.getCharacteristic(CHAR_A), s.getCharacteristic(CHAR_B))
                 // 쓰기가 되는 특성으로 명령을 보내고, 알림이 되는 특성으로 답을 받음(규격서의 TX·RX 이름은 기기 쪽 기준이라 성질로 가림)
@@ -675,8 +729,9 @@ object SinhogiEngine {
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             h.post {
-                if (g === gatt && status != BluetoothGatt.GATT_SUCCESS)
-                    maechim(false, "음향신호기가 명령을 받지 않았습니다. 다시 해 주십시오.")
+                if (g !== gatt) return@post
+                if (status == BluetoothGatt.GATT_SUCCESS) gat = true
+                else maechim(false, "음향신호기가 명령을 받지 않았습니다. 다시 해 주십시오.")
             }
         }
 
@@ -695,6 +750,7 @@ object SinhogiEngine {
         if (v == null || v.size < 3 || v[0] != 0x32.toByte()) return
         h.post {
             if (g !== gatt) return@post
+            gat = true
             val p = pending ?: return@post
             if ((v[2].toInt() and 0x0F) == 0) maechim(true, boneMal(p.cmd, true))
             // 2.503.0 (261209 대클, 이사장님 승인 「1」 11시 38분) 거절할 때 신호기가 보낸 답 전체를 기록 — 왜 거절했는지 알려고(12-09 부천에서 같은 신호기가 여섯 번 거절)

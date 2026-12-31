@@ -859,7 +859,7 @@ object Iljeong {
                 (IljeongMal.NEOKI + IljeongMal.BAKKUGI + IljeongMal.JIUGI + listOf("해", "줘", "요")).any { z.contains(it) })
 
     /** 묻던 것을 그만두는 말 */
-    private fun geumanMal(z: String): Boolean = z.length <= 8 && listOf("그만", "됐어", "됐다", "안해", "안할래", "필요없어", "취소", "나중에").any { z.contains(it) }
+    private fun geumanMal(z: String): Boolean = (z.length <= 8 && listOf("그만", "됐어", "됐다", "안해", "안할래", "필요없어", "취소", "나중에").any { z.contains(it) }) || MalHagi.geumanMan(z) || MalHagi.kkeutMal(z)
 
     /** 일정 말로 하기 도움 */
     fun doumMal(): String = "일정에서는 이렇게 말씀하실 수 있습니다. 오늘 일정 알려 줘. 내일 오후 2시 병원 넣어 줘. 첫째 일정 제목 복지콜로 바꿔 줘. " +
