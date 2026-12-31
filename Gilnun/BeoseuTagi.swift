@@ -126,6 +126,7 @@ final class BeoseuTagi {
         dahamAllim = false
         SoriEngine.shared.mal("\(noseon)번을 지켜보겠습니다. 오면 바로 알려 드리고, 타시면 정류장마다 알려 드립니다.", .annae)
         if naeril == nil { naerilChatgi() }
+        jeomBatgi()
         sigye?.invalidate()
         sigye = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dolgi() }
@@ -222,6 +223,7 @@ final class BeoseuTagi {
         let ne = naeril.map { " 내리실 정류장은 \($0.nm)입니다." } ?? ""
         SoriEngine.shared.mal("\(noseon)번에 타신 것으로 \(malsseum ? "알겠습니다" : "보입니다"). 정류장마다 알려 드리겠습니다.\(ne)", .annae)
         sigye?.invalidate()
+        jeomBatgi()
         sigye = Timer.scheduledTimer(withTimeInterval: 8, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dolgi() }
         }
@@ -259,42 +261,99 @@ final class BeoseuTagi {
         jinanTtae = Date()
         let head = w.jinhaeng >= 0 ? w.jinhaeng : w.banghyang
         let n = noseon
+        // 2.516.19 (이사장님 2027-01-01 0시 41분) 정류장을 하나하나 점으로 — 지금 자리에서 다음 점이 어느 것인지 그때그때 새로 찾음(세지 않음). 점을 못 받았을 때만 예전처럼 서버에 물음
+        if let b = jeom {
+            if let g = b.chatgi(w.lat, w.lon, head: head, v: w.sokdo) {
+                let l = b.jul[g.l], x = l[g.k]
+                let nam = naeril.flatMap { b.nam(g, $0.no, $0.lat, $0.lon) }
+                jeongryuAllim(x.nm, x.no + "@\(g.k)", g.m, g.k + 1 < l.count ? l[g.k + 1].nm : nil, nam, w.sokdo)
+                return
+            }
+        } else { jeomBatgi() }
         Task { @MainActor [weak self] in
             let o = await Chatgi.json("beoseu.php", ["a": "jinan", "noseon": n, "head": String(format: "%.0f", head),
                                                      "lat": String(format: "%.6f", w.lat), "lon": String(format: "%.6f", w.lon)])
             guard let self = self, self.sangtae == .tago, let l = o?["jeong"] as? [[String: Any]], let ap = l.first,
                   let nm = ap["nm"] as? String, let m = Chatgi.su(ap["m"]) else { return }
             let no = (ap["no"] as? String) ?? nm
-            let ne = self.naeril
-            // 이번 정류장 — 앞 150미터 안에 들면 한 번
-            let gakka = max(150.0, min(350.0, w.sokdo * 14))   // 빨리 달릴수록 멀리서 미리
-            // 말씀드리지 못한 채 지나간 정류장(터널에서 위치가 끊긴 때 등) — 지금 자리로 바로 맞춤
-            if !self.apNo.isEmpty && self.apNo != no && !self.allin.contains(self.apNo) && w.sokdo > 2 && m > gakka {
-                self.allin.insert(self.apNo)
-                SoriEngine.shared.mal("\(self.apNm) 정류장을 지났습니다. 다음 정류장은 \(nm)입니다.", .annae)
-                Girok.shared.namgi("beoseu_nochim", ["nm": self.apNm, "daeum": nm])
-            } else if self.cheotMal && m > gakka {
-                SoriEngine.shared.mal("다음 정류장은 \(nm)입니다.", .annae)
-            }
-            self.cheotMal = false
-            self.apNo = no; self.apNm = nm
-            if m <= gakka && !self.allin.contains(no) {
-                self.allin.insert(no)
-                var mal = "이번 정류장은 \(nm)입니다."
-                if let ne = ne, ne.no == no {
-                    mal += " 내리실 정류장입니다. 하차 벨을 누르십시오."
-                } else if l.count > 1, let dum = l[1]["nm"] as? String {
-                    mal += " 다음은 \(dum)입니다."
-                    if let ne = ne, (l[1]["no"] as? String) == ne.no {
-                        mal += " 다음 정류장에서 내리십니다."
-                        self.dahamAllim = true
-                        if self.allin.insert("naerim_allam").inserted { Jindong.naerimJeon() }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 한 번만
-                    }
-                }
-                SoriEngine.shared.mal(mal, ne?.no == no ? .gyeonggo : .annae)
-                Girok.shared.namgi("beoseu_jinan", ["nm": nm, "m": Int(m)])
-            }
+            let dum: [String: Any]? = l.count > 1 ? l[1] : nil
+            var nam: Int?
+            if let ne = self.naeril { if ne.no == no { nam = 0 } else if (dum?["no"] as? String) == ne.no { nam = 1 } }
+            self.jeongryuAllim(nm, no, m, dum?["nm"] as? String, nam, w.sokdo)
         }
+    }
+
+    /// 다음 정류장 한 점을 알림 — nm 이름, no 그 점의 이름표, m 거기까지, dum 그다음 이름, nam 내리실 곳까지 남은 정거장(0이면 여기서 내리심, 모르면 nil)
+    private func jeongryuAllim(_ nm: String, _ no: String, _ m: Double, _ dum: String?, _ nam: Int?, _ sokdo: Double) {
+        let gakka = max(150.0, min(350.0, sokdo * 14))   // 빨리 달릴수록 멀리서 미리
+        daeumNm = nm; daeumNam = nam
+        // 말씀드리지 못한 채 지나간 정류장(터널에서 위치가 끊긴 때 등) — 지금 자리로 바로 맞춤
+        if !apNo.isEmpty && apNo != no && !allin.contains(apNo) && sokdo > 2 && m > gakka {
+            allin.insert(apNo)
+            SoriEngine.shared.mal("\(apNm) 정류장을 지났습니다. 다음 정류장은 \(nm)입니다.", .annae)
+            Girok.shared.namgi("beoseu_nochim", ["nm": apNm, "daeum": nm])
+        } else if cheotMal && m > gakka {
+            var t = "다음 정류장은 \(nm)입니다."
+            if let nam = nam, nam > 0 { t += " 내리실 곳까지 \(nam + 1)정거장 남았습니다." }
+            SoriEngine.shared.mal(t, .annae)
+        }
+        cheotMal = false
+        apNo = no; apNm = nm
+        if m <= gakka && !allin.contains(no) {
+            allin.insert(no)
+            var mal = "이번 정류장은 \(nm)입니다."
+            if nam == 0 {
+                mal += " 내리실 정류장입니다. 하차 벨을 누르십시오."
+            } else {
+                if let dum = dum, !dum.isEmpty { mal += " 다음은 \(dum)입니다." }
+                if nam == 1 {
+                    mal += " 다음 정류장에서 내리십니다."
+                    dahamAllim = true
+                    if allin.insert("naerim_allam").inserted { Jindong.naerimJeon() }   // 2.504.0 (261217, 이사장님 발안·승인 「이번」) 내리기 한 정거장 전 알람 — 한 번만
+                } else if let nam = nam, nam % 3 == 0 { mal += " 내리실 곳까지 \(nam)정거장 남았습니다." }
+            }
+            SoriEngine.shared.mal(mal, nam == 0 ? .gyeonggo : .annae)
+            Girok.shared.namgi("beoseu_jinan", ["nm": nm, "m": Int(m), "nam": nam ?? -1, "jeom": jeom != nil])
+        }
+    }
+
+    // 정류장 점
+    private var jeom: BeoseuJeom?
+    private var jeomNoseon = ""
+    private var jeomTtae = Date.distantPast
+    private var daeumNm = ""
+    private var daeumNam: Int?
+    private func jeomBatgi() {
+        let n = noseon
+        guard let w = WichiEngine.shared.jigeum, !n.isEmpty else { return }
+        if jeomNoseon == n, jeom != nil || Date().timeIntervalSince(jeomTtae) < 30 { return }
+        jeom = nil; jeomNoseon = n; jeomTtae = Date()
+        Task { @MainActor [weak self] in
+            let o = await Chatgi.json("beoseu_gil.php", ["a": "jeom", "noseon": n, "lat": String(format: "%.6f", w.lat), "lon": String(format: "%.6f", w.lon)])
+            var jul: [[BeoseuJeom.Jeom]] = []
+            for x in (o?["jul"] as? [[[String: Any]]]) ?? [] {
+                let l = x.compactMap { r -> BeoseuJeom.Jeom? in
+                    guard let la = Chatgi.su(r["lat"]), let lo = Chatgi.su(r["lon"]) else { return nil }
+                    return BeoseuJeom.Jeom(nm: (r["nm"] as? String) ?? "", no: (r["no"] as? String) ?? "", lat: la, lon: lo)
+                }
+                if l.count > 1 { jul.append(l) }
+            }
+            guard let self = self, self.noseon == n, !jul.isEmpty else { return }
+            self.jeom = BeoseuJeom(jul)
+            Girok.shared.namgi("beoseu_jeom", ["noseon": n, "su": jul.reduce(0) { $0 + $1.count }])
+        }
+    }
+
+    /// 「몇 정거장 남았어」·「지금 어디쯤이야」 — 버스 안에서만, 지금 찾은 점으로
+    func jigeumMal() -> String? {
+        guard sangtae == .tago, !daeumNm.isEmpty else { return nil }
+        var m = "다음 정류장은 \(daeumNm)입니다."
+        if let ne = naeril {
+            if daeumNam == 0 { m += " 거기서 내리십니다." }
+            else if let nam = daeumNam { m += " 내리실 \(ne.nm)까지 \(nam + 1)정거장 남았습니다." }
+            else { m += " 내리실 곳은 \(ne.nm)입니다." }
+        }
+        return m
     }
 
     /// 내리실 정류장을 지나치심 — 다음 정류장에서 내리시게
@@ -317,6 +376,7 @@ final class BeoseuTagi {
         jr = nil
         naeril = nil
         gilMal = nil
+        jeom = nil; jeomNoseon = ""; daeumNm = ""; daeumNam = nil
         allin = []
     }
 }

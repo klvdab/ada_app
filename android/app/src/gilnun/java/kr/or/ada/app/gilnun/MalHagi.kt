@@ -1776,6 +1776,8 @@ object MalHagi {
         if (z.contains("번") && z.contains("탔") && !z.contains("출구") && !z.contains("호선") && !z.contains("지하철")) BeoseuTagi.beonhoChatgi(z)?.let { n ->
             beoseuMureumTtae = 0L; hwaginBiugi(); dap("", false); BeoseuTagi.tatda(n); return
         }
+        // 2.516.19 버스 안에서 「몇 정거장 남았어」·「지금 어디쯤이야」 — 지금 자리에서 찾은 점으로(아이폰과 같음)
+        if (listOf("몇정거장", "몇정류장", "어디쯤", "얼마나남", "다음정류장", "이번정류장").any { z.contains(it) }) BeoseuTagi.jigeumMal()?.let { dap(it, false); return }
         // 2.516.19 (할일장 대클 114번, 아이폰과 같음) 버스로 가시는 중의 「몇 번 버스 타」·「어디서 내려」
         BeoseuTagi.gilMal?.let { m ->
             if (YeojeongEngine.jigeum?.beoseu != null && listOf("몇번버스", "무슨버스", "버스몇번", "어디서내려", "어디서내리", "어디에서내려", "내릴정류장", "어디서타").any { z.contains(it) }) { dap(m, false); return }
