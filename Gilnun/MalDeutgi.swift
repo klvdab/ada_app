@@ -1046,12 +1046,20 @@ final class MalDeutgi: NSObject {
         // 부름을 기다리는 때만, 길눈이 제 입으로 부름말을 말한 때와 녹음 중은 빼고, 방금 받은 부름은 거듭 받지 않음
         let kkadak = bangsik != .bureum ? "deutneun_jung" : MalDeutgi.nokeumJung ? "nokeum" : SoriEngine.shared.jegaBureumMal ? "jega_mal" : t - majimakBureumT < 2 ? "banggeum" : ""
         Girok.shared.namgi("gwi_gamji", ["mal": mal, "gab": (gab * 1000).rounded() / 1000, "badeum": kkadak.isEmpty, "kkadak": kkadak])
+        if kkadak == "deutneun_jung", gab >= 0.97 { deutneunBureumT = t }   // 2.516.21
         guard kkadak.isEmpty else { return }
         // 2.516.20 (이사장님 2027-01-01 12시 33분 「부르지 않고 아무 소리도 안 나는 상황인데 혼자서도 응답」) 확실한 부름은 지금처럼 바로 대답하고,
         //   라디오·TV가 나오는 중이거나, 값이 낮거나, 방금 말소리가 없었으면 받아쓰기에도 부름 비슷한 말이 적히는지 1초까지 기다려 봄. 받아쓰기가 스스로 부름을 알아들으면 그 길로 대답함
         jamgeum.lock(); let mk = _malKkeutT; jamgeum.unlock()
         if MalDeutgi.gamjiHwaksil(gab, bangsong: BangsongEngine.shared.itda, malJeon: mk > 0 ? t - mk : 99) { gamjiT = t; bureumBadeum("gamji_" + mal); return }
         gamjiHwagin(mal, t, beon)
+    }
+    /// 2.516.21 명령을 듣는 중에 다시 부르셨는가 — 귀가 4초 안에 확실히 들었고, 받아 적은 말이 여섯 자 안이며 부름 비슷하게 시작할 때만
+    private var deutneunBureumT = 0.0
+    func deutneunJungBureum(_ z: String) -> Bool {
+        let d = CACurrentMediaTime() - deutneunBureumT
+        deutneunBureumT = 0
+        return d < 4 && z.count <= 6 && ["하이", "헤이", "아이", "나이", "길눈", "길룬", "기룬", "기눈"].contains { z.hasPrefix($0) }
     }
     /// 바로 대답해도 될 만큼 확실한 부름인가 — 01-01 아침 기록으로 정한 값
     static func gamjiHwaksil(_ gab: Double, bangsong: Bool, malJeon: Double) -> Bool { !bangsong && gab >= 0.97 && malJeon < 0.5 }

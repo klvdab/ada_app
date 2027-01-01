@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "270101-A162"
+    const val bild = "270101-A163"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.21", "270101-A163", "2027-01-01", listOf(
+            "★버스·배 예매에서 떠나는 시각을 번호로 고름(아이폰과 같음) — 1번, 2번, 3번을 붙여 읽고, 「다음」이라고 하시면 다음 번호들을 읽음",
+            "표를 찾은 뒤 「오후 3시 차 예매해 줘」를 일정으로 넣던 것 고침(아이폰과 같음)",
+        )),
         Gochim("2.516.20", "270101-A162", "2027-01-01", listOf(
             "버스·배 예매 창을 여는 말을 한 번만 함(아이폰과 같음)",
             "떠나는 시각을 고르는 중 「1번」이 「일본」으로 들려도 1번으로 받고, 「이어서 하자」라고 하시면 고르던 것을 이어서 여쭘(아이폰과 같음)",

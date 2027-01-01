@@ -795,7 +795,8 @@ final class MalHagi: ObservableObject {
         }
         dasiHanbeon = false
         // 2.12.3 "하이 길눈"만 들렸으면(대답을 못 들어 한 번 더 부르심) 명령으로 치지 않고 "네" 하고 다시 기다림
-        if alts.contains(where: { MalDeutgi.bureumMal($0) && MalSajeon.ttuk($0).count <= 6 }) {
+        // 2.516.21 듣는 중에 다시 부르신 「하이 길눈」을 「나이키런」으로 받아 적어 없는 기능이라고 답하던 일 — 부름말 귀가 방금 확실히 들었고 말이 부름처럼 짧을 때만
+        if alts.contains(where: { MalDeutgi.bureumMal($0) && MalSajeon.ttuk($0).count <= 6 }) || MalDeutgi.shared.deutneunJungBureum(MalSajeon.ttuk(alts.first ?? "")) {
             Girok.shared.namgi("hai_dasi", [:])
             sangtae = .swim
             bureumDeureum()
@@ -1002,7 +1003,9 @@ final class MalHagi: ObservableObject {
                 let siganPanIda = p.jemok == "떠나는 시각"
                 if siganPanIda, t == "일본" || t.hasPrefix("일본예매") || t.hasPrefix("일본으로") { t = "1번" + t.dropFirst(2) }
                 // 2.516.20 「이어서 하자」 — 못 알아들었다고 하지 않고 고르던 것을 이어서 여쭘
-                if siganPanIda, z.count <= 8, z.hasPrefix("이어서") || z.hasPrefix("계속") { dap(YemaeDoumi.panMal(p), true); return true }
+                if siganPanIda, z.count <= 8, z.hasPrefix("이어서") || z.hasPrefix("계속") { siganIlgeun = min(5, p.gari.count); dap(YemaeDoumi.panMal(p), true); return true }
+                // 2.516.21 「다음」·「더 들려줘」 — 다음 번호들
+                if siganPanIda, z.count <= 8, z == "다음" || z.hasPrefix("다음거") || z.hasPrefix("다음번") || z.hasPrefix("더들") || z.hasPrefix("더알려") || z.hasPrefix("더읽") || z.hasPrefix("더말") { siganDaeum(p, dap); return true }
                 var n: Int? = nil
                 if let r = t.range(of: "^[0-9]{1,2}(번|$)", options: .regularExpression) { n = Int(t[r].replacingOccurrences(of: "번", with: "")) }
                 else if let i = p.gari.firstIndex(where: { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t.contains(w) }) { n = i + 1 }
@@ -1189,6 +1192,11 @@ final class MalHagi: ObservableObject {
             }
             let mok = mc.sigan.prefix(12).map { MalHagi.ojeonOhuMal($0) }.joined(separator: ", ")
             Girok.shared.namgi("chajeun_yeojjum", ["jong": mc.jong])
+            // 2.516.21 버스·배는 시각을 외우지 않으시게 번호로 고르는 판을 다시 엶(예매 창이 열려 있지 않을 때만)
+            if mc.jong != "hanggong", YemaeDoumi.shared.chapyeon == nil {
+                siganPan(mc.chul, mc.dochak, mc.sigan, mc.jong)
+                if let p = YemaeDoumi.shared.pan { siganIlgeun = min(5, p.gari.count); dap(YemaeDoumi.panMal(p), true); return true }
+            }
             dap("방금 찾은 \(mc.chul)에서 \(mc.dochak) 가는 \(tal) 가운데 몇 시 \(tal)를 예매할까요? \(mok)\(mc.sigan.count > 12 ? " 등" : "")이 있습니다. 몇 시 \(tal)라고 말씀해 주십시오.", true)
             return true
         }
@@ -1514,6 +1522,29 @@ final class MalHagi: ObservableObject {
         }, dwiro: nil))
     }
 
+    /// 2.516.21 (이사장님 2027-01-01 14시 34분 「시간으로 말하게하지말고 번호로 하는게 좋겠어」) 들려 드린 차례와 번호가 같은 떠나는 시각들, 들려 드린 수
+    private var siganSunseo: [String] = []
+    private var siganIlgeun = 0
+    /// 서버가 읽어 준 편들 앞에 번호를 붙임. 차례는 말씀하신 때부터 차례로, 그 뒤에 더 이른 편을 가까운 것부터. 들려 준 시각과 차례가 어긋나면 번호를 붙이지 않음(nil)
+    static func beonhoMal(_ mal: String, _ sigan: [String], _ si: Int) -> (mal: String, l: [String], k: Int)? {
+        guard let g = try? NSRegularExpression(pattern: "(?:편 있습니다\\. (?:먼저 [세네] 편은 )?|그 앞 [차배]는 )((?:오전|오후) .+?)입니다\\."),
+              let m = g.firstMatch(in: mal, range: NSRange(mal.startIndex..., in: mal)), let r = Range(m.range(at: 1), in: mal) else { return nil }
+        let jul = mal[r].components(separatedBy: ", ")
+        func h(_ s: String) -> Int { Int(s.prefix(2)) ?? 0 }
+        let dwi = sigan.filter { h($0) >= si }
+        let ap = dwi.isEmpty ? Array(sigan.suffix(jul.count)) : dwi
+        let l = ap + (dwi.isEmpty ? Array(sigan.dropLast(jul.count)) : sigan.filter { h($0) < si }).reversed()
+        guard !jul.isEmpty, jul.count <= l.count, zip(jul, l).allSatisfy({ $0 == ojeonOhuMal($1) || $0.hasPrefix(ojeonOhuMal($1) + " ") }) else { return nil }
+        return (mal.replacingCharacters(in: r, with: jul.enumerated().map { "\($0.offset + 1)번 \($0.element)" }.joined(separator: ", ")), l, jul.count)
+    }
+    /// 떠나는 시각을 고르는 중 「다음」 — 번호를 이어서 다섯씩
+    private func siganDaeum(_ p: YemaeDoumi.GoreugiPan, _ dap: @escaping (String, Bool) -> Void) {
+        if siganIlgeun >= p.gari.count { siganIlgeun = 0; dap("다 읽어 드렸습니다. 번호로 골라 주십시오. 처음부터 다시 들으시려면 다음이라고 말씀해 주십시오.", true); return }
+        let a = siganIlgeun, b = min(a + 5, p.gari.count)
+        siganIlgeun = b
+        dap((a..<b).map { "\($0 + 1)번 \(p.gari[$0])" }.joined(separator: ". ") + ". 번호로 골라 주십시오." + (b < p.gari.count ? " 더 들으시려면 다음이라고 말씀해 주십시오." : ""), true)
+    }
+
     /// 2.509.0 (261220, 이사장님 승인 「그래」) 찾은 고속버스·시외버스·배의 떠나는 시각을 고르는 화면
     private func siganPan(_ chul: String, _ dochak: String, _ sigan: [String], _ jong: String) {
         // 2.510.0 (261220 말 시험에서 찾음) 오후 4시라고 하셨는데 오전 5시 30분부터 나오던 것 — 말씀하신 시각에서 가까운 것부터
@@ -1522,8 +1553,9 @@ final class MalHagi: ObservableObject {
             func bun(_ s: String) -> Int { let p = s.split(separator: ":").compactMap { Int($0) }; return p.count == 2 ? p[0] * 60 + p[1] : 0 }
             l = l.enumerated().sorted { let x = abs(bun($0.element) - b), y = abs(bun($1.element) - b); return x != y ? x < y : $0.offset < $1.offset }.map { $0.element }
         }
+        if siganSunseo.count == sigan.count { l = siganSunseo }   // 2.516.21 들려 드린 번호와 같은 차례
         l = Array(l.prefix(40))
-        YemaeDoumi.shared.panYeolgi(YemaeDoumi.GoreugiPan(jemok: "떠나는 시각", mureum: "\(chul)에서 \(dochak) 가는 \(MalHagi.PYO_IREUM[jong] ?? "차")의 시각을 골라 주십시오.",
+        YemaeDoumi.shared.panYeolgi(YemaeDoumi.GoreugiPan(jemok: "떠나는 시각", mureum: "\(chul)에서 \(dochak) 가는 \(MalHagi.PYO_IREUM[jong] ?? "차")의 시각을 번호로 골라 주십시오.",
             gari: l.map { MalHagi.ojeonOhuMal($0) }, mokrok: false, goreum: { i in
                 GilGil.shared.cheotHwamyeon()
                 let p = l[i].split(separator: ":").compactMap { Int($0) }
@@ -2510,7 +2542,10 @@ final class MalHagi: ObservableObject {
             return
         }
         if let jy = YeyakDoumi.jongMal(z) { YeyakDoumi.jongYeyak(jy, dap); return }   // 2.516.17 (할일장 대클 67) 「식당 예약해 줘」를 일정으로 넣던 일
-        if Iljeong.shared.malCheori(alts, z, t, dap) { return }
+        // 2.516.21 표를 찾은 뒤 20분 안의 「오후 3시 차 예매해 줘」는 일정이 아니라 예매가 받음 — 일정으로 넣을지 묻고 캘린더에 넣던 일(이사장님 01-01 14시 21분 시험). 일정의 다른 말은 그대로
+        let yemaeSigan = z.contains("예매") && MalHagi.yemaeSiganMal(z) != nil
+        if yemaeSigan { Iljeong.shared.mureumBiugi() }
+        if !yemaeSigan, Iljeong.shared.malCheori(alts, z, t, dap) { return }
         if DeutgiYeyak.shared.malCheori(z, dap) { return }
         // 0-1. 2.58.0 차 부르기 — 배차 대답, 다음 수단, 복지카드 메일, 성적표, 이용 조건, 정기 호출(이사장님 승인 2026-10-09)
         if ChaBureugi.shared.malCheori(alts, z, dap) { return }
@@ -4054,8 +4089,16 @@ final class MalHagi: ObservableObject {
                     dap(bm + " 국토교통부 운항 정보로 찾았습니다. 이 배들은 길눈 예매 도우미가 채워 드릴 수 없을 수 있어, 예매는 선사나 터미널에 확인하십시오.", false)
                     return
                 }
-                if chaeum, !hubo, jong != "hanggong", let mc = YemaeDoumi.shared.majimakChatgi, !mc.sigan.isEmpty { self.siganPan(mc.chul, mc.dochak, mc.sigan, jong) }
-                dap(mal + (!hubo && !chaeum ? "" : hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il < 1 ? " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." : ((YemaeDoumi.shared.majimakChatgi?.sigan.isEmpty ?? true) ? " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." : " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다.")))))), YemaeDoumi.shared.majimakChatgi != nil && !hubo)   // 2.504.0 (261213-I119) 「몇 시 것을 예매해 줘」를 여쭌 뒤 귀를 닫던 일 — 찾은 것이 있으면 이어 들음
+                var beonhoKkori = ""   // 2.516.21 번호로 고르시게
+                if chaeum, !hubo, jong != "hanggong", let mc = YemaeDoumi.shared.majimakChatgi, !mc.sigan.isEmpty {
+                    let bm = MalHagi.beonhoMal(mal, mc.sigan, Int(si) ?? 0)
+                    self.siganSunseo = bm?.l ?? []; self.siganIlgeun = bm?.k ?? 0
+                    if let b = bm { mal = b.mal }
+                    self.siganPan(mc.chul, mc.dochak, mc.sigan, jong)
+                    beonhoKkori = " 예매하시려면 번호로 말씀해 주십시오." + ((bm?.k ?? 0) < min(40, mc.sigan.count) ? " 더 들으시려면 다음이라고 말씀해 주십시오." : "") + (jong == "bae" ? " 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다." : " 길눈이 예매 화면을 열어 자리까지 채워 드립니다.")
+                    if jong == "bae", il < 1 { beonhoKkori = "" }   // 오늘 배는 인터넷 예매가 되지 않는다는 말 그대로
+                }
+                dap(mal + (!beonhoKkori.isEmpty ? beonhoKkori : !hubo && !chaeum ? "" : hubo ? " 터미널 이름을 넣어 다시 말씀해 주십시오." : (jong == "gosok" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "siwoe" ? " 예매하시려면 몇 시 차 예매해 줘라고 말씀하십시오. 길눈이 예매 화면을 열어 자리까지 채워 드립니다." : (jong == "hanggong" ? " 몇 시 비행기 예매해 줘라고 말씀하시면 길눈이 여행사 노랑풍선 예매 화면을 열어 그 편을 골라 비회원 예약으로 넘어갑니다. 같은 시각에 여러 항공사가 있으면 6시 25분 제주항공 예매해 줘처럼 항공사 이름을 넣으십시오. 항공사마다 남은 자리와 값을 한꺼번에 비교하시려면 자리 있는 거 찾아 줘라고 말씀하십시오." : (il < 1 ? " 여객선 인터넷 예매는 출항 1일 전까지라, 오늘 배는 터미널 창구나 선사 전화로 하십시오. 내일 배부터는 날짜를 넣어 다시 찾으시면 길눈이 예매까지 도와 드립니다." : ((YemaeDoumi.shared.majimakChatgi?.sigan.isEmpty ?? true) ? " 배 운항 정보는 4~5일 뒤까지만 나와서, 그보다 먼 날이거나 운항 정보에 없는 노선일 수 있습니다. 예매 누리집에서 그날 배를 직접 찾아보시려면 배 예매해 줘라고 말씀하십시오." : " 예매하시려면 몇 시 배 예매해 줘라고 말씀하십시오. 길눈이 가보고싶은섬 예매 화면을 열어 배편과 객실까지 채워 드립니다.")))))), YemaeDoumi.shared.majimakChatgi != nil && !hubo)   // 2.504.0 (261213-I119) 「몇 시 것을 예매해 줘」를 여쭌 뒤 귀를 닫던 일 — 찾은 것이 있으면 이어 들음
             }
             return true
         }
