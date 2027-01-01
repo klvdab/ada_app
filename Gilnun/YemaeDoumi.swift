@@ -1004,7 +1004,10 @@ extension YemaeDoumi {
         func dasiMal(_ ap: String = "") { bat("dasi"); let g = gosokJigeum; gosokYeojjum(ap + g); allim = g }
 
         // 그만두기 — 어느 단계에서든
-        if z.count <= 12, ["예매그만", "예매끝", "예매취소", "예매안", "예매닫", "예매하지", "예매창닫", "다그만", "그만둘", "그만두", "그만할", "그만해", "안살래", "표안사"] + (gari.contains("네이버페이로 결제") || dongui || gosokMureum != .eopseum || !gyeoljeJul.isEmpty ? [] : ["안할래", "안할게", "결제안", "안사"]).contains(where: { z.contains($0) }) || z == "그만" || z == "취소" || z == "끝" {
+        let gosokHanjung: Bool = gari.contains("네이버페이로 결제") || dongui || gosokMureum != .eopseum || !gyeoljeJul.isEmpty
+        let gosokKkeun: [String] = ["예매그만", "예매끝", "예매취소", "예매안", "예매닫", "예매하지", "예매창닫", "다그만", "그만둘", "그만두", "그만할", "그만해", "안살래", "표안사"]
+        let gosokKkeunDeo: [String] = gosokHanjung ? [] : ["안할래", "안할게", "결제안", "안사"]
+        if z.count <= 12, (gosokKkeun + gosokKkeunDeo).contains(where: { z.contains($0) }) || z == "그만" || z == "취소" || z == "끝" {
             if gosokMureum == .iljeong { bat("geuman"); gosokGol(2); return true }
             bat("geuman")
             gosokGeuman()
