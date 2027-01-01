@@ -30,7 +30,7 @@ if(t=='silpae'){w.close();return setTimeout(function(){alert('결제가 실패�
 w.close();location.href=t=='cheoeum'?'/mrs/rotinf.do':t=='alsueop'?'/mrs/alsueop.do':'/mrs/pymcmpl.do'};
 var T=setInterval(function(){if(dwem)clearInterval(T);else if(!w||w.closed){clearInterval(T);alert('팝업창을 종료하여 결제가 중단 되었습니다.\\n다시 시도해 주세요.')}},500)}
 </script>'''
-CHANG=AP+'''<p>결제 창 (흉내) 본인 승인</p><script>var n=0;if(!/^(changan)$/.test(K)){var go=(K=='silpae'||K=='cheoeum'||K=='alsueop')?K:'dwem';if(K=='silpae'&&sessionStorage.pan)go='dwem';sessionStorage.pan=1;setTimeout(function(){window.opener.gyeol(go)},9000)}</script>'''
+CHANG=AP+'''<p>결제 창 (흉내) 본인 승인</p><script>var n=0;if(!/^(changan)$/.test(K)){var go=(K=='silpae'||K=='cheoeum'||K=='alsueop')?K:'dwem';if(K=='silpae'&&window.opener.pan)go='dwem';window.opener.pan=1;setTimeout(function(){window.opener.gyeol(go)},K=='neujeum'?45000:9000)}</script>'''
 CMPL=AP+'''<title>예매완료</title><p>예매가 완료되었습니다.</p><p>예매번호 : 1234-5678</p>'''
 H={'/mrs/rotinf.do':ROT,'/mrs/alcnSrch.do':ALC,'/mrs/satschc.do':SAT,'/mblIdx.do':AP+'휴대폰 첫 화면','/mrs/stplcfmpym.do':BI,'/chang.do':CHANG,'/mrs/pymcmpl.do':CMPL,'/mrs/alsueop.do':AP+'<p>잠시만 기다려 주십시오</p>'}
 class S(BaseHTTPRequestHandler):

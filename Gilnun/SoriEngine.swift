@@ -200,6 +200,9 @@ final class SoriEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate,
 
     /// 카메라 눈과 예매처럼 청하신 일의 대답 — 길눈 말소리를 꺼 두셨으면 보이스오버로, 보이스오버도 안 쓰시면 그래도 길눈 목소리로
     func kkokMal(_ t0: String, _ geup: MalGeup = .annae, _ eodi: String = #fileID) {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["SIHUM_KAN"] != nil { NSLog("SIHUM 꼭: \(t0)") }
+        #endif
         let gal = SoriEngine.galIreum(eodi)
         let t = Jjalge.juri(t0.trimmingCharacters(in: .whitespacesAndNewlines), geup)   // 2.516.18 할일장 68 짧게 말하기
         guard !t.isEmpty else { return }

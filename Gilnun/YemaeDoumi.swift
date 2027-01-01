@@ -728,7 +728,7 @@ extension YemaeDoumi {
         let m = gosokMureum
         Girok.shared.namgi("yemae_gosok_gol", ["mureum": "\(m)", "n": n])
         switch m {
-        case .cheoeum: gosokMureum = .eopseum; if n == 1 { gosokCheoeumButeo() } else { geumanDugi("예매를 그만두었습니다. 예매된 표는 없습니다.") }
+        case .cheoeum: gosokMureum = .eopseum; if n == 1 { gosokCheoeumButeo() } else { gosokGeuman() }
         case .iljeong: if n == 1 { gosokMureum = .eopseum; iljeongNeoki() } else { doDal = false; iljeongMureum = false; gosokMureum = .eopseum; dakgi(); gosokAllida("일정에 넣지 않고 예매 창을 닫았습니다.") }
         case .chang: gosokMureum = .eopseum; if n == 1 { gosokAllida("결제 창을 그대로 둡니다. 승인하시면 길눈이 이어서 알려 드립니다.") } else { gosokChangDakgi() }
         case .hwagin: gosokMureum = .eopseum; hwaginDap(n == 1); if n != 1, gosokBiHoewon { gosokGyeoljeMutgi("결제하지 않았습니다. ") }
@@ -739,6 +739,11 @@ extension YemaeDoumi {
         }
     }
 
+    private func gosokGeuman() {
+        let don = gosokGyeoljeTtae != nil, g = gosokGyeolje
+        gyeoljeJul = []
+        geumanDugi(don ? "예매 창을 닫았습니다. 결제 창이 열렸었으니 \(g) 앱에서 결제 내역을 한 번 확인해 주십시오." : "예매를 그만두었습니다. 예매된 표는 없습니다.")
+    }
     /// 처음부터 다시 — 노선과 날짜, 차는 그대로
     private func gosokCheoeumButeo() {
         gosokDasi = true; gosokBeon += 1; injeungTtae = nil; gosokGyeoljeTtae = nil; gyeoljeJul = []; gari = []; dongui = false; jariDangye = false; jikjeop = false; isyongjaCharye = false
@@ -996,15 +1001,13 @@ extension YemaeDoumi {
         guard !z.isEmpty else { return false }
         if ["112", "119"].contains(z) || z.contains("도와줘") || z.contains("살려") { return false }
         func bat(_ e: String) { Girok.shared.namgi("yemae_gosok_mal", ["gol": e, "dan": "\(gosokMureum)", "mal": String(z.prefix(20))]); gosokBoigi(); dap("", false) }
-        func dasiMal(_ ap: String = "") { bat("dasi"); gosokYeojjum(ap + gosokJigeum) }
+        func dasiMal(_ ap: String = "") { bat("dasi"); let g = gosokJigeum; gosokYeojjum(ap + g); allim = g }
 
         // 그만두기 — 어느 단계에서든
-        if z.count <= 12, ["예매그만", "예매끝", "예매취소", "예매안", "예매닫", "예매하지", "예매창닫", "다그만", "그만둘", "그만두", "그만할", "그만해", "안살래", "표안사"].contains(where: { z.contains($0) }) || z == "그만" || z == "취소" || z == "끝" {
+        if z.count <= 12, ["예매그만", "예매끝", "예매취소", "예매안", "예매닫", "예매하지", "예매창닫", "다그만", "그만둘", "그만두", "그만할", "그만해", "안살래", "표안사"] + (gari.contains("네이버페이로 결제") || dongui || gosokMureum != .eopseum || !gyeoljeJul.isEmpty ? [] : ["안할래", "안할게", "결제안", "안사"]).contains(where: { z.contains($0) }) || z == "그만" || z == "취소" || z == "끝" {
             if gosokMureum == .iljeong { bat("geuman"); gosokGol(2); return true }
             bat("geuman")
-            let don = gosokGyeoljeTtae != nil
-            gyeoljeJul = []
-            geumanDugi(don ? "예매 창을 닫았습니다. 결제 창이 열렸었으니 \(gosokGyeolje) 앱에서 결제 내역을 한 번 확인해 주십시오." : "예매를 그만두었습니다. 예매된 표는 없습니다.")
+            gosokGeuman()
             return true
         }
         // 다시 듣기 · 지금 어디까지
@@ -1033,7 +1036,8 @@ extension YemaeDoumi {
         if injeungGidarim {
             if dasiBone { bat("dasi_bonae"); gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokAllida("인증번호를 새로 보냅니다."); injeungDasi(); return true }
             var (b, jari) = MalHagi.injeungBeonho(z)
-            let su = YemaeDoumi.gosokSutja(z)
+            var su = YemaeDoumi.gosokSutja(z)
+            if su.isEmpty { let d = String(z.filter { "0123456789".contains($0) }); if d.count == 6, z.count <= 16 { su = d; if b == nil { b = d } } }   // 「266-844번」 「번호가 266844래」
             if b == nil, let ap = gosokBanjjok, Date().timeIntervalSince(ap.ttae) < 40, !su.isEmpty, ap.su.count + su.count == 6 { b = ap.su + su }
             if let b = b { bat("injeung"); gosokBanjjok = nil; gosokAllida(b.map { String($0) }.joined(separator: " ") + ", 넣고 확인합니다."); injeungNeoki(b); return true }
             if su.count >= 2, su.count <= 5 {
