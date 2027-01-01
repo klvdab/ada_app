@@ -276,7 +276,25 @@ def boda():
         allim("최근 빌드 %s / %s / 처리 %s" % (x["attributes"].get("version"), x["attributes"].get("uploadedDate"), x["attributes"].get("processingState")))
 
 
-if HAL == "chaeugi":
+def memo():
+    """270102 새방클 — tools/simsa_memo/<번들>.txt 글을 심사 메모로 넣고, 콘텐츠 권리를 LVD 방송과 같게(TV해설방송) 맞춤"""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "simsa_memo", BUNDLE + ".txt")
+    geul = open(f, encoding="utf-8").read().strip()
+    rd = mal("GET", "appStoreVersions/%s/appStoreReviewDetail" % VID, gwaen=True).get("data")
+    if rd:
+        mal("PATCH", "appStoreReviewDetails/%s" % rd["id"], mom={"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": {"notes": geul}}})
+    else:
+        mal("POST", "appStoreReviewDetails", mom={"data": {"type": "appStoreReviewDetails", "attributes": dict(YEONRAK, notes=geul, demoAccountRequired=False),
+            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": VID}}}}})
+    if ap["attributes"].get("contentRightsDeclaration") != "USES_THIRD_PARTY_CONTENT":
+        mal("PATCH", "apps/%s" % APID, mom={"data": {"type": "apps", "id": APID, "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
+    allim("심사 메모 %d자 넣음" % len(geul))
+
+
+if HAL == "memo":
+    memo()
+    boda()
+elif HAL == "chaeugi":
     chaeugi()
     boda()
 elif HAL == "sajin":
