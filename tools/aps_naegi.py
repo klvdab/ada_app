@@ -183,8 +183,11 @@ if HAL == "saepan":
     mal("PATCH", "appStoreVersions/%s/relationships/build" % vid, mom={"data": {"type": "builds", "id": b["id"]}})
     sajin_bakkugi(vid)   # 1.2 앱스토어 사진 갈아 끼우기
     for lo in mal("GET", "appStoreVersions/%s/appStoreVersionLocalizations" % vid).get("data", []):
-        mal("PATCH", "appStoreVersionLocalizations/%s" % lo["id"],
-            mom={"data": {"type": "appStoreVersionLocalizations", "id": lo["id"], "attributes": {"whatsNew": SAE}}})
+        try:   # 1.4 (270102 새방클) 첫 판은 애플이 새 기능 글을 받지 않음(409) — 글 없이 그대로 냄
+            mal("PATCH", "appStoreVersionLocalizations/%s" % lo["id"],
+                mom={"data": {"type": "appStoreVersionLocalizations", "id": lo["id"], "attributes": {"whatsNew": SAE}}})
+        except SystemExit:
+            allim("새 기능 글을 애플이 받지 않아(첫 판) 글 없이 냄")
     # 심사 내기 — 열려 있는(아직 안 낸) 묶음이 있으면 그것을 씀
     rs = mal("GET", "reviewSubmissions", {"filter[app]": ap["id"], "filter[state]": "READY_FOR_REVIEW,UNRESOLVED_ISSUES", "limit": "5"}).get("data", [])
     rid = rs[0]["id"] if rs else mal("POST", "reviewSubmissions", mom={"data": {"type": "reviewSubmissions",
