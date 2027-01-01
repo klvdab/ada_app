@@ -10,7 +10,12 @@ enum GyeoljeSudan {
     /// 쓰실 수 있는 페이(이용자가 등록한 것만 결제 화면에서 여쭘)
     static let payMok = ["카카오페이", "네이버페이", "토스페이", "삼성페이", "페이코", "애플페이"]
     static var pay: [String] {
-        get { (Yeolsoe.ilgi("seoryu_pay") ?? "").split(separator: ",").map(String.init).filter { payMok.contains($0) } }
+        get {
+            #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["SIHUM_KOBUS"] != nil { return ["카카오페이", "토스페이", "네이버페이"] }   // 시험에서만 — 결제 수단을 등록하신 폰과 같게
+            #endif
+            return (Yeolsoe.ilgi("seoryu_pay") ?? "").split(separator: ",").map(String.init).filter { payMok.contains($0) }
+        }
         set { Yeolsoe.sseugi("seoryu_pay", newValue.filter { payMok.contains($0) }.joined(separator: ",")) }
     }
     /// 결제 화면에서 고를 카드 — 번호가 있는 것만, 세 장까지

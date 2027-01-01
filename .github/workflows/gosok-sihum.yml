@@ -1,0 +1,67 @@
+# 고속버스 예매 갈림길 시험 — 한 번 짓고 여러 기계가 나누어 모든 경우를 돌림 (270102 대클, 이사장님 01-01 23시 57분)
+name: gosok-sihum
+on:
+  push:
+    paths: ["sihum/gosok/**", ".github/workflows/gosok-sihum.yml"]
+permissions:
+  contents: read
+jobs:
+  jitgi:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26 고르기
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1); sudo xcode-select -s "$X/Contents/Developer"; xcodebuild -version
+      - name: 도구 준비
+        run: |
+          brew install xcodegen
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow && /tmp/py/bin/python tools/make_icon.py
+      - name: 시험 기계용으로 짓기
+        run: |
+          python3 - <<'P'
+          s=open('seolgye_gilnun.yml',encoding='utf-8').read()
+          a='      - target: AdaWatch\n        embed: true\n'; assert a in s
+          s=s.replace(a,'',1)   # 흉내 기계에는 시계 앱을 빼고 지음
+          # 261226 메타 안경 묶음이 흉내 기계용 짓기에서 읽히지 않아 시험이 모두 실패하던 일 — 시험에서만 메타를 뺌(메타 코드는 META_ANGYEONG 표가 없으면 짓지 않음)
+          import re
+          s,n=re.subn(r'      - package: MetaWearablesDAT[^\n]*\n        product: [^\n]*\n','',s); assert n==5,n
+          s,n=re.subn(r'  MetaWearablesDAT:[^\n]*\n    url:[^\n]*\n    exactVersion:[^\n]*\n','',s); assert n==1
+          s,n=re.subn(r'\$\(inherited\) META_ANGYEONG','$(inherited)',s); assert n==1
+          k='          NSAllowsArbitraryLoads: false\n          NSExceptionDomains:'; assert k in s
+          s=s.replace(k,'          NSAllowsLocalNetworking: true\n'+k,1)   # 시험에서만 — 흉내 고속버스 누리집(이 기계 안)을 엶
+          open('seolgye_gilnun.yml','w',encoding='utf-8').write(s)
+          P
+          xcodegen generate --spec seolgye_gilnun.yml
+          set -o pipefail
+          xcodebuild -project AdaApp.xcodeproj -scheme AdaApp -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee b.log | tail -n 15 || { grep -E "error:" b.log | sort -u | head -30; exit 1; }
+      - name: 묶기
+        run: tar -C dd/Build/Products/Debug-iphonesimulator -czf app.tgz $(cd dd/Build/Products/Debug-iphonesimulator; ls -d *.app | head -n 1)
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: app.tgz, retention-days: 1 }
+  dolligi:
+    needs: jitgi
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { mok: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - name: 돌리기
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1); sudo xcode-select -s "$X/Contents/Developer"
+          tar xzf app.tgz; APP=$(ls -d *.app | head -n 1)
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']];c.sort(key=lambda a:a[0]);print(c[-1][1]['udid'])")
+          xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" || sleep 60
+          xcrun simctl install "$U" "$APP"
+          for p in location location-always microphone camera motion contacts calendar; do xcrun simctl privacy "$U" grant $p "$BID" || true; done
+          xcrun simctl location "$U" set 37.5534,127.0107
+          curl -sSL -o /tmp/jquery.js https://code.jquery.com/jquery-1.12.4.min.js; (python3 sihum/kobus_hyungnae.py > /tmp/kobus.log 2>&1 &); sleep 1
+          python3 sihum/gosok/dolligi.py "$U" "$BID" ${{ matrix.mok }} 4
+          echo "===== 누리집 ====="; grep -v "폭과 화면 pok" /tmp/kobus.log

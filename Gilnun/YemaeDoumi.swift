@@ -77,6 +77,18 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private var injeungTtae: Date? = nil          // 인증번호를 문자로 보낸 때
     private var donguiDasi: String? = nil         // 동의가 풀려 다시 여쭙는 중(넣어 둔 값은 이어 갈 결제 방법)
     private var goreugiMajimak: (mal: String, ttae: Date)? = nil
+    // 2.516.25 (이사장님 2027-01-01 23시 57분 「다양한 경우의 수를 모두 통틀어서」) 고속버스 예매의 갈림길 — 고속버스에서만 씀
+    private var gosokWeb: WKWebView?              // 다른 화면에 다녀오셔도 하던 예매가 처음으로 돌아가지 않게 붙들어 둠
+    @Published var gosokMureum: GosokMureum = .eopseum
+    private var gosokGyeolje = ""                 // 고르신 결제(네이버페이·토스페이)
+    private var gosokGyeoljeTtae: Date?           // 결제 창을 연 때(돈이 나갔을 수 있음)
+    private var gosokCheoeum = 0                  // 첫 화면이 열린 횟수
+    private var gosokDasi = false                 // 처음부터 다시 하기를 고르심
+    private var gosokBeon = 0                     // 새 단계가 올 때마다 늘림(멈춤 살피기)
+    private var gosokBanjjok: (su: String, ttae: Date)?   // 인증번호를 나누어 말씀하신 앞쪽
+    private var gosokJeonsongSilpae: Date?
+    private var gosokJariDaeum = 0
+    enum GosokMureum { case eopseum, cheoeum, iljeong, chang, hwagin, imi }
     var injeungGidarim: Bool { chapyeon?.jong == "gosok" && injeungTtae != nil }
     var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)? { didSet { majimakTtae = Date() } }
     /// 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로)
@@ -211,6 +223,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         dongbanMureun = false
         pan = nil; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
         injeungTtae = nil; donguiDasi = nil; goreugiMajimak = nil   // 2.516.24
+        gosokBiugi()
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
@@ -296,6 +309,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     window.gnInjeungDasi = function () {
     if (dwem()) return 'imi'; if (!window.gilnunDongui) return 'eopseum'; var e = K('nonMbrsAuthNo'); if (e) e.value = ''; window.gilnunDongui(); return 'dwem'; };
     window.gnDonguiBom = function () { return A.every(function (i) { return K(i) && K(i).checked; }); };
+    window.gnGyeolje = function (j) {
+    var g = K('payType6'), p = K(j === 'naver' ? 'payNaver' : 'payToss'), b = K('stplCfmBtn'); if (!dwem()) return 'injeung'; if (!window.gnDonguiBom()) return 'dongui';
+    if (!g || !p || !b) return 'kan'; if (!g.checked) g.click(); if (!p.checked) p.click(); if (!g.checked || !p.checked) return 'kan'; setTimeout(function () { b.click(); }, 100); return 'dwem'; };
+    window.gnDon = function () { var m = /총\\s*결제금액\\s*([\\d,]+)\\s*원/.exec((document.body.textContent || '').replace(/\\s+/g, ' ')); return m ? m[1] + '원' : ''; };
+    window.gnDwem = dwem;
     window.gnDonguiPyo = function () { A.forEach(function (i) { var e = K(i); if (e && !e.checked) e.click(); }); return window.gnDonguiBom(); };
     })();
     """
@@ -324,7 +342,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         donguiDasi = ieo
         gidarimKkeut(); isyongjaCharye = true
         gari = []; dongui = true; nurijipBoim = true
-        let m = "약관 동의가 풀려 있어 결제로 넘어가지 못합니다. 서비스 이용약관, 운송약관, 개인정보 수집과 이용, 개인정보를 터미널과 고속버스 회사에 주는 것, 네 가지입니다. 동의하시면 동의라고 말씀하시거나 동의하고 다음을 누르십시오."
+        let m = "약관 동의가 풀려 있어 결제로 넘어가지 못합니다. 서비스 이용약관, 운송약관, 개인정보 수집과 이용, 개인정보를 터미널과 고속버스 회사에 주는 것, 네 가지입니다. 1번 동의, 2번 동의 안 함. 번호로 말씀해 주십시오."
         allim = m
         Girok.shared.namgi("yemae_dongui_dasi", ["ieo": ieo])
         MalHagi.shared.nujeunDap(m, true)
@@ -337,14 +355,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func gilGoreugi(_ t: String) {
         // 2.516.24 고속버스 결제 방법을 고르셨을 때 — 동의가 켜져 있는지 먼저 봄
-        if chapyeon?.jong == "gosok", t.hasSuffix("로 결제"), let w = web {
-            gari = []
-            w.evaluateJavaScript("window.gnDonguiBom ? window.gnDonguiBom() : true") { [weak self] r, _ in
-                guard let self = self else { return }
-                if (r as? Bool) == false { self.donguiDasiMutgi(t) } else { self.gilGoreugiHagi(t) }
-            }
-            return
-        }
+        if chapyeon?.jong == "gosok", t.hasSuffix("로 결제") || t == "결제하지 않기" { gosokGyeoljeHagi(t); return }   // 2.516.25
         gilGoreugiHagi(t)
     }
 
@@ -412,7 +423,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             w.evaluateJavaScript("window.gnDonguiPyo ? window.gnDonguiPyo() : false") { [weak self] r, _ in
                 guard let self = self else { return }
                 guard (r as? Bool) == true else { SoriEngine.shared.kkokMal("동의를 표시하지 못했습니다. 화면에서 직접 골라 주십시오."); return }
-                if ieo.isEmpty { SoriEngine.shared.kkokMal("네 가지에 동의로 표시했습니다. 하시던 것을 이어서 하십시오.") } else { self.gilGoreugiHagi(ieo) }
+                if ieo.isEmpty { self.gosokGyeoljeMutgi("네 가지에 동의로 표시했습니다. ") } else { self.gosokGyeoljeHagi(ieo) }
             }
             return
         }
@@ -421,6 +432,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func dakgi() {
+        if chapyeon?.jong == "gosok", gosokMureum != .iljeong { doDal = false }   // 2.516.25 예매가 끝나지 않았는데 일정에 넣을지 여쭙지 않음
         if doDal && !iljeongMureum && chapyeon != nil {
             iljeongMureum = true
             SoriEngine.shared.kkokMal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
@@ -514,6 +526,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         }
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
+            if self.chapyeon?.jong == "gosok", self.gosokBatgi(dangye, mal, o) { return }   // 2.516.25
             // 2.516.24 고속버스 인증번호 — 보낸 때를 적어 두고, 인증이 되어 결제를 여쭈면 거둠. 번호를 다시 받으신 뒤 같은 물음이 두 번 오면 한 번만
             var injeungMal = ""
             if self.chapyeon?.jong == "gosok" {
@@ -599,6 +612,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     /// 누리집 확인 창 — 길눈이 대신 채우는 동안(출발일 확인 등)은 「예」, 직접 하실 차례에는 화면에 띄워 고르시게
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if w === web, chapyeon?.jong == "gosok", gosokHwagin(message, completionHandler) { return }   // 2.516.25
         if w === web && jadong && !jikjeop { completionHandler(true); return }   // 결제 창의 물음은 늘 이용자가 답하심
         gidarimKkeut(); isyongjaCharye = true
         hwaginKkeut = completionHandler
@@ -609,6 +623,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         Girok.shared.namgi("yemae_allimchang", ["mal": String(message.prefix(60))])   // 2.504.0 (261213-I119) 누리집 알림 창도 기록
         // 2.516.24 고속버스 비회원 화면의 인증 실패와 동의 풀림 — 까닭과 하실 말씀까지
         if w === web, chapyeon?.jong == "gosok" {
+            if gosokAllimchang(message) { completionHandler(); return }   // 2.516.25
             if let t = injeungTtae, message.contains("인증"), message.contains("실패") || message.contains("일치") || message.contains("만료") || message.contains("초과") {
                 let bun = Int(Date().timeIntervalSince(t) / 60)
                 allim = "인증이 되지 않았습니다. " + (bun >= 3 ? "번호를 보낸 지 \(bun)분이 지나 시간이 지난 번호일 수 있습니다. 새 번호를 받으시려면 다시 보내 줘라고 말씀해 주십시오." : "인증번호 여섯 자리를 다시 말씀해 주십시오. 새 번호를 받으시려면 다시 보내 줘라고 말씀해 주십시오.")
@@ -630,12 +645,13 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gidarimKkeut(); isyongjaCharye = true
         gyeoljeJul.append(p)
         Girok.shared.namgi("yemae_gyeolje_chang", ["jong": chapyeon?.jong ?? ""])
+        if chapyeon?.jong == "gosok" { gosokChangYeolrim(); return p }   // 2.516.25
         allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
         SoriEngine.shared.kkokMal(allim)
         return p
     }
-    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); allim = "새 창이 닫혔습니다."; SoriEngine.shared.kkokMal(allim) } }
-    func gyeoljeDakgi() { if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.kkokMal(allim) }
+    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); if chapyeon?.jong == "gosok" { gosokChangDathim(); return }; allim = "새 창이 닫혔습니다."; SoriEngine.shared.kkokMal(allim) } }
+    func gyeoljeDakgi() { if chapyeon?.jong == "gosok" { gosokChangDakgi(); return }; if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.kkokMal(allim) }
 
     /// 토스·네이버·카드사 앱 열기 — 누리집 주소(http)가 아닌 앱 주소는 아이폰에 넘김
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -668,6 +684,447 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 }
 
+// MARK: - 2.516.25 (이사장님 2027-01-01 23시 57분 「생길 수 있는 다양한 경우의 수를 모두 통틀어서」) 고속버스 예매의 갈림길
+//   말(잘못 들린 말·번호·이름·되묻기·딴 말씀)과 누리집(물음 창·알림 창·결제 창 닫힘·처음으로 돌아감·멈춤)을 단계마다 받아 끝까지 이어 감. 고속버스에서만 움직임.
+extension YemaeDoumi {
+    var gosokButdeunWeb: WKWebView? { chapyeon?.jong == "gosok" ? gosokWeb : nil }
+    func gosokButdeum(_ w: WKWebView) { if chapyeon?.jong == "gosok" { gosokWeb = w } }
+    func gosokBiugi() {
+        gosokWeb = nil; gosokMureum = .eopseum; gosokGyeolje = ""; gosokGyeoljeTtae = nil; gosokCheoeum = 0; gosokDasi = false
+        gosokBeon += 1; gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokJariDaeum = 0
+    }
+    private var gosokGil: String { web?.url?.path ?? "" }
+    private var gosokBiHoewon: Bool { gosokGil.contains("stplcfmpym") }
+
+    /// 말하고 듣기 — 화면 글도 같게
+    private func gosokYeojjum(_ m: String) { gidarimKkeut(); isyongjaCharye = true; allim = m; MalHagi.shared.nujeunDap(m, true) }
+
+    /// 지금 고르실 것(단추와 말이 같은 번호)
+    var gosokBogi: [String] {
+        switch gosokMureum {
+        case .cheoeum: return ["처음부터 다시 하기", "예매 그만두기"]
+        case .iljeong: return ["일정에 넣기", "넣지 않기"]
+        case .chang: return ["결제 창 그대로 두기", "결제 창 닫고 다시 고르기"]
+        case .hwagin: return ["예", "아니요"]
+        case .imi: return ["예매 마치기", "결제 다시 고르기"]
+        case .eopseum: return dongui ? ["동의", "동의 안 함"] : []
+        }
+    }
+    private var gosokBogiMal: String { gosokBogi.enumerated().map { "\($0.offset + 1)번 \($0.element)" }.joined(separator: ", ") + ". 번호로 말씀해 주십시오." }
+
+    func gosokGol(_ n: Int) {
+        let m = gosokMureum
+        Girok.shared.namgi("yemae_gosok_gol", ["mureum": "\(m)", "n": n])
+        switch m {
+        case .cheoeum: gosokMureum = .eopseum; if n == 1 { gosokCheoeumButeo() } else { geumanDugi("예매를 그만두었습니다. 예매된 표는 없습니다.") }
+        case .iljeong: if n == 1 { gosokMureum = .eopseum; iljeongNeoki() } else { doDal = false; iljeongMureum = false; gosokMureum = .eopseum; dakgi(); SoriEngine.shared.kkokMal("일정에 넣지 않고 예매 창을 닫았습니다.") }
+        case .chang: gosokMureum = .eopseum; if n == 1 { SoriEngine.shared.kkokMal("결제 창을 그대로 둡니다. 승인하시면 길눈이 이어서 알려 드립니다.") } else { gosokChangDakgi() }
+        case .hwagin: gosokMureum = .eopseum; hwaginDap(n == 1); if n != 1, gosokBiHoewon { gosokGyeoljeMutgi("결제하지 않았습니다. ") }
+        case .imi: gosokMureum = .eopseum; if n == 1 { geumanDugi("예매 창을 닫았습니다. 결제하신 앱에서 결제 내역을 확인해 주십시오.") } else { gosokGyeoljeTtae = nil; gosokGyeoljeMutgi("") }
+        case .eopseum:
+            guard dongui else { return }
+            if n == 1 { donguiHagi() } else { gosokYeojjum("동의하지 않으시면 이 누리집에서는 표를 살 수 없습니다. 그만두시려면 예매 그만두기라고 말씀해 주십시오. 다시 정하시려면 1번 동의, 2번 동의 안 함입니다.") }
+        }
+    }
+
+    /// 처음부터 다시 — 노선과 날짜, 차는 그대로
+    private func gosokCheoeumButeo() {
+        gosokDasi = true; gosokBeon += 1; injeungTtae = nil; gosokGyeoljeTtae = nil; gyeoljeJul = []; gari = []; dongui = false; jariDangye = false; jikjeop = false; isyongjaCharye = false
+        var u = URL(string: chapyeon?.juso ?? "")
+        #if targetEnvironment(simulator)
+        if let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"] { u = URL(string: n) }
+        #endif
+        guard let w = web, let j = u else { gosokYeojjum("예매 화면을 다시 열지 못했습니다. 예매 그만두기라고 하신 뒤 다시 예매해 주십시오."); return }
+        SoriEngine.shared.kkokMal("같은 차로 처음부터 다시 엽니다.")
+        w.load(URLRequest(url: j))
+        gosokJikigi(40)
+    }
+
+    /// 멈춤 살피기 — 새 단계가 오지 않으면 말없이 두지 않음
+    private func gosokJikigi(_ cho: Double) {
+        gosokBeon += 1
+        let my = gosokBeon
+        DispatchQueue.main.asyncAfter(deadline: .now() + cho) { [weak self] in
+            guard let self = self, self.chapyeon?.jong == "gosok", self.gosokBeon == my, self.gyeoljeJul.isEmpty, self.hwagin == nil else { return }
+            Girok.shared.namgi("yemae_gosok_meomchum", ["gil": String(self.gosokGil.suffix(40))])
+            self.gosokMutgiCheoeum("누리집이 다음 화면으로 넘어가지 않습니다. ")
+        }
+    }
+    private func gosokMutgiCheoeum(_ ap: String) {
+        gari = []; dongui = false; jariDangye = false; gosokMureum = .cheoeum
+        gosokYeojjum(ap + "1번 처음부터 다시 하기, 2번 예매 그만두기. 번호로 말씀해 주십시오.")
+    }
+
+    // MARK: 대본이 보낸 단계 — 여기서 다 맡으면 true
+    fileprivate func gosokBatgi(_ dangye: String, _ mal: String, _ o: [String: Any]) -> Bool {
+        gosokBeon += 1
+        let gil = gosokGil
+        if dangye == "jinhaeng" { gosokJikigi(25); return false }
+        gosokMureum = .eopseum
+        func girok() {
+            Girok.shared.namgi("yemae_doumi", ["dangye": dangye, "gil": String(gil.suffix(40)), "kka": dangye == "jikjeop" ? String(mal.prefix(50)) : "", "gosok": true])
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 예매[\(dangye)] \(gil) \(mal.prefix(160)) \((o["gari"] as? [String])?.prefix(6).joined(separator: " / ") ?? "")")
+            #endif
+        }
+        if dangye == "dongui" {
+            var ap = ""
+            if gil.contains("rotinf") || gil.contains("main") {
+                gosokCheoeum += 1
+                if gosokCheoeum > 1, !gosokDasi {
+                    girok()
+                    injeungTtae = nil; gyeoljeJul = []
+                    if gosokGyeoljeTtae != nil { gosokImiMutgi("누리집이 처음 화면으로 돌아갔습니다. ") } else { gosokMutgiCheoeum("누리집이 처음 화면으로 돌아갔습니다. 예매된 표는 없습니다. ") }
+                    return true
+                }
+                if gosokDasi { ap = "처음부터 다시 합니다. " }
+                gosokDasi = false
+            }
+            girok()
+            injeungTtae = nil; donguiDasi = nil; gari = []; jariDangye = false; doDal = true; nurijipBoim = true; dongui = true; seungaekMureum = false
+            let m = mal.replacingOccurrences(of: "(동의하시면 )?동의라고 말씀하시거나 동의하고 다음을 누르십시오\\.", with: "1번 동의, 2번 동의 안 함. 번호로 말씀해 주십시오.", options: .regularExpression)
+            // 고르실 것을 맨 끝에 둠(뒤에 붙은 말은 앞으로)
+            let ko = "1번 동의, 2번 동의 안 함. 번호로 말씀해 주십시오."
+            gosokYeojjum(ap + m.replacingOccurrences(of: ko, with: "").trimmingCharacters(in: .whitespaces) + " " + ko)
+            return true
+        }
+        if dangye == "goreugi", let g = o["gari"] as? [String], g.contains("네이버페이로 결제") {
+            if let m = goreugiMajimak, m.mal == mal, Date().timeIntervalSince(m.ttae) < 8 { return true }   // 번호를 다시 받으신 뒤 두 번 오는 물음
+            goreugiMajimak = (mal, Date()); girok()
+            injeungTtae = nil; gosokBanjjok = nil
+            gosokGyeoljeMutgi("인증되었습니다. ")
+            return true
+        }
+        if dangye == "gyeolje", gosokBiHoewon { girok(); return true }   // 결제 창은 누리집이 염 — 결제 수단을 또 여쭙지 않음
+        if dangye == "jikjeop" || dangye == "gyeolje" {
+            if gil.contains("mblIdx") { girok(); gosokMutgiCheoeum("누리집이 휴대폰 첫 화면으로 넘어갔습니다. "); return true }
+            if !["rotinf", "main", "alcnSrch", "satschc", "stplcfmpym"].contains(where: { gil.contains($0) }) { girok(); gosokKkeutBogi(mal); return true }
+            if mal.contains("인증번호 여섯 자리를 보냈습니다") {
+                if let s = gosokJeonsongSilpae, Date().timeIntervalSince(s) < 6 { girok(); injeungTtae = Date(); return true }   // 보내지 못했다고 이미 알림
+                girok()
+                injeungTtae = Date(); gosokBanjjok = nil; dongui = false; gari = []
+                allim = "휴대폰 문자로 인증번호 여섯 자리를 보냈습니다. 문자를 확인하시고 번호를 말씀해 주십시오. 길눈을 나갔다 오셨으면 하이 길눈이라고 부르신 뒤 말씀하시면 됩니다. 문자가 오지 않으면 다시 보내 줘라고 말씀해 주십시오."
+                gidarimKkeut(); isyongjaCharye = true
+                MalHagi.shared.nujeunDap(allim, true)
+                return true
+            }
+            if mal.contains("회원 로그인 창") { return false }
+            girok()
+            gosokMutgiCheoeum(mal.replacingOccurrences(of: "화면에서 직접 [^.]*\\.", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) + " ")
+            return true
+        }
+        if dangye == "jari" { gosokJariDaeum = 0 }
+        return false
+    }
+
+    /// 아는 화면이 아닐 때 — 예매가 끝났는지 읽어 봄
+    private func gosokKkeutBogi(_ mal: String) {
+        web?.evaluateJavaScript("(function(){var t=(document.title+' '+(document.body?document.body.innerText:'')).replace(/\\s+/g,' ');var b=/예매\\s*번호\\s*:?\\s*([0-9][0-9 -]{4,30}[0-9])/.exec(t);var s=/(결제|예매|발권)[^.]{0,8}(실패|취소되|오류|중단)/.test(t);var k=/(예매|결제|발권)(가|이|를|을)?\\s*(정상적으로\\s*)?(완료|되었습니다|마쳤)/.test(t);return JSON.stringify({k:k&&!s,s:s,b:b?b[1]:''});})()") { [weak self] r, _ in
+            guard let self = self, self.chapyeon?.jong == "gosok" else { return }
+            let j = (r as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            let kk = (j["k"] as? Bool) == true, sp = (j["s"] as? Bool) == true, b = (j["b"] as? String) ?? ""
+            Girok.shared.namgi("yemae_gosok_kkeut", ["kkeut": kk, "silpae": sp, "beonho": !b.isEmpty, "gil": String(self.gosokGil.suffix(40))])
+            self.gyeoljeJul = []; self.injeungTtae = nil
+            if kk {
+                self.gosokGyeoljeTtae = nil; self.doDal = true; self.iljeongMureum = true; self.gosokMureum = .iljeong
+                self.gosokYeojjum("예매가 끝났습니다. " + (b.isEmpty ? "" : "예매 번호는 \(b.filter { $0.isNumber }.map { String($0) }.joined(separator: " "))입니다. ") + "일정에 넣으면 전날 저녁과 출발 두 시간 전에 알려 드립니다. 1번 일정에 넣기, 2번 넣지 않기. 번호로 말씀해 주십시오.")
+            } else if self.gosokGyeoljeTtae != nil { self.gosokImiMutgi(sp ? "누리집이 결제가 되지 않았다고 합니다. " : "예매가 끝났다는 글을 찾지 못했습니다. ") }
+            else { self.gosokMutgiCheoeum("길눈이 모르는 화면이 나왔습니다. ") }
+        }
+    }
+    /// 결제 창을 연 뒤라 돈이 나갔을 수 있을 때 — 두 번 결제하시지 않게 먼저 확인
+    private func gosokImiMutgi(_ ap: String) {
+        gari = []; dongui = false; jariDangye = false; gosokMureum = gosokBiHoewon ? .imi : .cheoeum
+        gosokYeojjum(ap + "두 번 결제하지 않으시도록 \(gosokGyeolje.isEmpty ? "결제하신" : gosokGyeolje) 앱에서 결제 내역을 먼저 확인해 주십시오. " + gosokBogiMal)
+    }
+
+    // MARK: 결제
+    fileprivate func gosokGyeoljeMutgi(_ ap: String) {
+        gosokMureum = .eopseum; dongui = false; jariDangye = false
+        web?.evaluateJavaScript("window.gnDon ? window.gnDon() : ''") { [weak self] r, _ in
+            guard let self = self, self.chapyeon?.jong == "gosok" else { return }
+            let don = (r as? String) ?? ""
+            self.gari = ["네이버페이로 결제", "토스페이로 결제", "결제하지 않기"]; self.jemok = "결제"; self.nurijipBoim = true
+            self.gosokYeojjum(ap + (don.isEmpty ? "" : "\(don)을 ") + "결제할까요? 1번 네이버페이, 2번 토스페이, 3번 결제하지 않기. 번호나 이름으로 말씀해 주십시오. 폰 명의와 카드 명의가 같아야 합니다.")
+        }
+    }
+    fileprivate func gosokGyeoljeHagi(_ t: String) {
+        gari = []
+        Girok.shared.namgi("yemae_goreum", ["gol": t, "jong": "gosok"])
+        if t == "결제하지 않기" { geumanDugi("결제하지 않고 예매를 그만두었습니다. 예매된 표는 없습니다."); return }
+        let naver = t.hasPrefix("네이버")
+        gosokGyeolje = naver ? "네이버페이" : "토스페이"
+        web?.evaluateJavaScript("window.gnGyeolje ? window.gnGyeolje('\(naver ? "naver" : "toss")') : 'kan'") { [weak self] r, _ in
+            guard let self = self else { return }
+            switch (r as? String) ?? "kan" {
+            case "dwem":
+                self.isyongjaCharye = true
+                SoriEngine.shared.kkokMal("\(self.gosokGyeolje) 결제 창을 엽니다.")
+                self.gosokBeon += 1
+                let my = self.gosokBeon
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+                    guard let self = self, self.gosokBeon == my, self.chapyeon != nil, self.gyeoljeJul.isEmpty, self.hwagin == nil, self.gosokBiHoewon else { return }
+                    self.gosokGyeoljeMutgi("결제 창이 열리지 않았습니다. 결제되지 않았습니다. ")
+                }
+            case "dongui": self.donguiDasiMutgi(t)
+            case "injeung": self.injeungTtae = Date(); self.gosokYeojjum("휴대폰 인증이 풀렸습니다. 다시 보내 줘라고 말씀하시면 인증번호를 새로 보냅니다.")
+            default: self.gosokMutgiCheoeum("결제 방법을 고르지 못했습니다. ")
+            }
+        }
+    }
+    fileprivate func gosokChangYeolrim() {
+        gosokBeon += 1; gosokGyeoljeTtae = Date()
+        allim = "\(gosokGyeolje.isEmpty ? "결제" : gosokGyeolje) 결제 창이 열렸습니다. 그 창이나 열리는 앱에서 본인 승인을 하시면 결제됩니다. 다른 방법으로 하시려면 결제 창 닫아라고 말씀해 주십시오."
+        SoriEngine.shared.kkokMal(allim)
+    }
+    /// 결제 창을 닫음 — 누리집이 닫힌 줄 알게 창 스스로 닫게 함
+    fileprivate func gosokChangDakgi() {
+        guard let p = gyeoljeJul.last else { return }
+        p.evaluateJavaScript("window.close()", completionHandler: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self, let i = self.gyeoljeJul.firstIndex(where: { $0 === p }) else { return }
+            self.gyeoljeJul.removeSubrange(i...); self.gosokChangDathim()
+        }
+    }
+    fileprivate func gosokChangDathim() {
+        guard gyeoljeJul.isEmpty else { return }
+        gosokBeon += 1
+        let my = gosokBeon
+        allim = "결제 창이 닫혔습니다. 누리집이 결제를 확인하고 있습니다. 잠시 기다려 주십시오."
+        SoriEngine.shared.kkokMal(allim)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self = self, self.chapyeon?.jong == "gosok", self.gosokBeon == my, self.gyeoljeJul.isEmpty else { return }
+            self.gosokImiMutgi("예매가 끝났다는 화면이 나오지 않았습니다. ")
+        }
+    }
+
+    // MARK: 누리집의 물음 창과 알림 창
+    fileprivate func gosokHwagin(_ m: String, _ kkeut: @escaping (Bool) -> Void) -> Bool {
+        Girok.shared.namgi("yemae_hwaginchang", ["mal": String(m.prefix(60)), "jadong": jadong])
+        // 얼마를 결제할지 길눈이 여쭙고 방금 답하셨으므로 같은 물음을 또 하지 않음(진짜 승인은 결제 창에서 본인이 하심)
+        if m.contains("결제하시겠습니까"), !gosokGyeolje.isEmpty, gosokBiHoewon { kkeut(true); return true }
+        if jadong && !jikjeop { return false }
+        hwaginKkeut?(false)
+        hwaginKkeut = kkeut; hwagin = m; gosokMureum = .hwagin
+        gosokYeojjum("누리집이 묻습니다. \(m.replacingOccurrences(of: "\n", with: " ")) 1번 예, 2번 아니요. 번호로 말씀해 주십시오.")
+        return true
+    }
+    fileprivate func gosokAllimchang(_ m0: String) -> Bool {
+        let m = m0.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        gosokBeon += 1
+        #if targetEnvironment(simulator)
+        NSLog("SIHUM 알림창: \(m)")
+        #endif
+        if m.contains("전송에 실패") || m.contains("유효하지 않은 휴대폰") || m.contains("휴대폰번호를 확인") {
+            gosokJeonsongSilpae = Date(); injeungTtae = Date()
+            let hp = (YemaeDoumi.naJeongbo()["yeonrak"] ?? "").filter { $0.isNumber }
+            gosokYeojjum("누리집이 인증번호를 보내지 못했습니다. " + (hp.count >= 4 ? "내 서류 보관함에 적어 두신 휴대폰 번호의 끝 네 자리는 \(hp.suffix(4).map { String($0) }.joined(separator: " "))입니다. " : "") + "맞으면 다시 보내 줘라고 말씀해 주십시오. 틀리면 예매 그만두기라고 하신 뒤 설정의 내 서류 보관함에서 고쳐 주십시오.")
+            return true
+        }
+        if m.contains("인증번호를 확인해") { gosokYeojjum("인증번호가 비어 있거나 맞지 않습니다. 여섯 자리를 다시 말씀해 주십시오. 새 번호를 받으시려면 다시 보내 줘라고 말씀해 주십시오."); return true }
+        if m.contains("비회원 인증이 필요") { injeungTtae = Date(); gosokYeojjum("휴대폰 인증이 풀렸습니다. 다시 보내 줘라고 말씀하시면 인증번호를 새로 보냅니다."); return true }
+        if m.contains("인증되었습니다") {
+            injeungTtae = nil
+            let my = gosokBeon
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in   // 대본의 기다림이 끝난 뒤에 인증되어도 이어 감
+                guard let self = self, self.gosokBeon == my, self.gari.isEmpty, self.gosokBiHoewon else { return }
+                self.gosokGyeoljeMutgi("인증되었습니다. ")
+            }
+            return true
+        }
+        if m.contains("인증번호가 전송") { return true }   // 곧 길눈이 더 자세히 말함
+        if m.contains("팝업창을 종료") || (m.contains("결제") && m.contains("중단")) { gyeoljeJul = []; gosokGyeoljeTtae = nil; gosokGyeoljeMutgi("결제 창이 닫혀 결제되지 않았습니다. "); return true }
+        if m.contains("결제가 실패") || m.contains("결제에 실패") || m.contains("결제 실패") { gyeoljeJul = []; gosokGyeoljeTtae = nil; gosokGyeoljeMutgi("결제가 되지 않았습니다. "); return true }
+        if gosokBiHoewon, m.contains("약관") || m.contains("인증") { return false }   // 2.516.24 처리로
+        let ij = m.hasSuffix(".") ? m : m + "."
+        if gosokGil.contains("satschc"), !binjari.isEmpty {   // 그 자리를 다른 분이 먼저 잡은 때 등
+            gari = []; dongui = false; jariDangye = true; gosokMureum = .eopseum
+            gosokYeojjum("누리집 알림입니다. \(ij) 다른 자리를 고르시려면 번호를 말씀해 주십시오. 빈자리를 다시 들으시려면 빈자리라고 하십시오.")
+            return true
+        }
+        gosokMutgiCheoeum("누리집 알림입니다. \(ij) ")
+        return true
+    }
+
+    /// 누리집 화면이 꺼졌을 때(문자나 결제 앱에 오래 다녀오셔서 폰이 거둔 때)
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        guard chapyeon?.jong == "gosok", w === web else { return }
+        Girok.shared.namgi("yemae_gosok_kkeojim", ["gil": String(gosokGil.suffix(40))])
+        if gosokGyeoljeTtae != nil { gosokImiMutgi("다른 앱에 다녀오시는 동안 예매 화면이 꺼졌습니다. ") } else { gosokMutgiCheoeum("다른 앱에 다녀오시는 동안 예매 화면이 꺼졌습니다. 예매된 표는 없습니다. ") }
+    }
+
+    // MARK: 하신 말씀
+    /// 말에서 번호 — 「1번」 「이번」 「세 번째」 「십사번」 「14번 자리」. 번호 말이 아니면 nil
+    static func gosokSu(_ z: String) -> Int? {
+        var t = z
+        for k in ["으로할게요", "으로할게", "으로해줘", "으로해주세요", "으로할래", "으로예매해줘", "으로예매", "으로결제해줘", "으로결제", "이요", "으로요", "으로", "할게요", "할게", "할래", "해줘", "해주세요", "선택", "골라줘", "자리로", "자리요", "자리", "좌석", "입니다", "이에요", "이야", "요"] where t.hasSuffix(k) && t.count > k.count { t = String(t.dropLast(k.count)); break }
+        if ["일본", "일벌", "일반", "한번", "하나", "첫번째", "첫째", "첫번", "원"].contains(t) { return 1 }
+        if ["두번째", "둘째", "둘", "두번", "이반", "이본", "이벌", "이벤", "이것"].contains(t) { return t == "이것" ? nil : 2 }
+        if ["세번째", "셋째", "셋", "세번", "삼본", "산번", "쌈번"].contains(t) { return 3 }
+        for k in ["번째", "번", "호"] where t.hasSuffix(k) && t.count > k.count { t = String(t.dropLast(k.count)); break }
+        if let n = Int(t), t.count <= 2 { return n }
+        let il: [Character: Int] = ["일": 1, "이": 2, "삼": 3, "사": 4, "오": 5, "육": 6, "륙": 6, "칠": 7, "팔": 8, "구": 9]
+        let c = Array(t)
+        guard !c.isEmpty, c.count <= 3, z != t || c.count > 1 || c[0] == "십" || il[c[0]] != nil else { return nil }
+        if c.count == 1 { return c[0] == "십" ? 10 : (z == t && c[0] != "일" && c[0] != "이" && c[0] != "삼" ? nil : il[c[0]]) }
+        guard let i = c.firstIndex(of: "십"), i <= 1 else { return nil }
+        let sip = i == 0 ? 1 : (il[c[0]] ?? 0)
+        let na = Array(c.dropFirst(i + 1))
+        guard sip > 0, na.count <= 1 else { return nil }
+        if let k = na.first { guard let v = il[k] else { return nil }; return sip * 10 + v }
+        return sip * 10
+    }
+    private static func gosokYe(_ z: String) -> Bool { z.count <= 8 && MalHagi.hwaginDap1(z) == .ye }
+    private static func gosokAni(_ z: String) -> Bool { MalHagi.hwaginDap1(z) == .ani || ["안해", "안할", "안합", "하지않", "하지마", "안함", "싫", "아니", "취소"].contains(where: { z.contains($0) }) }
+
+    /// 예매가 열려 있는 동안의 말 — 예매와 상관없는 말씀(날씨, 길 찾기, 전화)은 false로 돌려 전처럼 받음
+    func gosokMal(_ z0: String, _ dap: @escaping (String, Bool) -> Void) -> Bool {
+        guard chapyeon?.jong == "gosok", web != nil else { return false }
+        let z = z0.filter { !" .,!?~".contains($0) }
+        guard !z.isEmpty else { return false }
+        if ["112", "119"].contains(z) || z.contains("도와줘") || z.contains("살려") { return false }
+        func bat(_ e: String) { Girok.shared.namgi("yemae_gosok_mal", ["gol": e, "dan": "\(gosokMureum)", "mal": String(z.prefix(20))]); gosokBoigi(); dap("", false) }
+        func dasiMal(_ ap: String = "") { bat("dasi"); gosokYeojjum(ap + gosokJigeum) }
+
+        // 그만두기 — 어느 단계에서든
+        if z.count <= 12, ["예매그만", "예매끝", "예매취소", "예매안", "예매닫", "예매하지", "예매창닫", "다그만", "그만둘", "그만두", "그만할", "그만해", "안살래", "표안사"].contains(where: { z.contains($0) }) || z == "그만" || z == "취소" || z == "끝" {
+            if gosokMureum == .iljeong { bat("geuman"); gosokGol(2); return true }
+            bat("geuman")
+            let don = gosokGyeoljeTtae != nil
+            gyeoljeJul = []
+            geumanDugi(don ? "예매 창을 닫았습니다. 결제 창이 열렸었으니 \(gosokGyeolje) 앱에서 결제 내역을 한 번 확인해 주십시오." : "예매를 그만두었습니다. 예매된 표는 없습니다.")
+            return true
+        }
+        // 다시 듣기 · 지금 어디까지
+        let dasiBone = z.contains("다시보내") || z.contains("다시받") || z.contains("재발송") || z.contains("새번호") || z.contains("새로보내") || z.contains("새로받") || z.contains("안왔") || z.contains("안와") || z.contains("안온")
+        if z.count <= 14, !dasiBone, ["다시말", "다시읽", "다시들", "다시한번", "다시얘기", "뭐라고", "뭐라그", "못들었", "어디까지", "지금뭐", "뭐하고있", "뭐하는거", "어떻게해", "어떻게하", "이어서", "계속하", "계속해", "예매계속", "예매화면"].contains(where: { z.contains($0) }) || z == "다시" || z == "예매하자" || z == "예매해줘" || z == "예매" { dasiMal(); return true }
+
+        let n = YemaeDoumi.gosokSu(z)
+        // 물음이 떠 있을 때(처음부터·일정·결제 창·누리집 물음·결제 확인)
+        if gosokMureum != .eopseum {
+            if let n = n, n >= 1, n <= gosokBogi.count { bat("\(n)"); gosokGol(n); return true }
+            if YemaeDoumi.gosokYe(z) || (gosokMureum == .iljeong && z.contains("넣") && !YemaeDoumi.gosokAni(z)) || (gosokMureum == .cheoeum && z.contains("처음")) { bat("1"); gosokGol(1); return true }
+            if YemaeDoumi.gosokAni(z) || (gosokMureum == .chang && z.contains("닫")) || (gosokMureum == .imi && z.contains("결제")) { bat("2"); gosokGol(2); return true }
+            if gosokMotbatMal(z) { return false }
+            dasiMal("알아듣지 못했습니다. "); return true
+        }
+        // 결제 창이 떠 있을 때
+        if !gyeoljeJul.isEmpty {
+            if z.contains("닫") || z.contains("다른") || z.contains("취소") || z.contains("토스") || z.contains("네이버") || z.contains("안할") { bat("chang_dakgi"); gosokChangDakgi(); return true }
+            if ["승인", "결제", "했어", "끝났", "다했", "됐"].contains(where: { z.contains($0) }) || z.count <= 4 {
+                bat("chang_mutgi"); gosokMureum = .chang
+                gosokYeojjum("누리집에서 아직 결제가 끝났다는 답이 오지 않았습니다. 승인하셨으면 조금 더 기다려 주십시오. " + gosokBogiMal); return true
+            }
+            return false
+        }
+        // 인증번호
+        if injeungGidarim {
+            if dasiBone { bat("dasi_bonae"); gosokBanjjok = nil; gosokJeonsongSilpae = nil; SoriEngine.shared.kkokMal("인증번호를 새로 보냅니다."); injeungDasi(); return true }
+            var (b, jari) = MalHagi.injeungBeonho(z)
+            let su = YemaeDoumi.gosokSutja(z)
+            if b == nil, let ap = gosokBanjjok, Date().timeIntervalSince(ap.ttae) < 40, !su.isEmpty, ap.su.count + su.count == 6 { b = ap.su + su }
+            if let b = b { bat("injeung"); gosokBanjjok = nil; SoriEngine.shared.kkokMal(b.map { String($0) }.joined(separator: " ") + ", 넣고 확인합니다."); injeungNeoki(b); return true }
+            if su.count >= 2, su.count <= 5 {
+                bat("injeung_banjjok"); gosokBanjjok = (su, Date())
+                gosokYeojjum("\(su.map { String($0) }.joined(separator: " ")), 숫자가 \(su.count)자리로 들렸습니다. 나머지 \(6 - su.count)자리를 말씀하시거나 여섯 자리를 처음부터 다시 말씀해 주십시오."); return true
+            }
+            if su.count > 6 { jari = su.count }
+            if jari > 6 { bat("injeung_manha"); gosokBanjjok = nil; gosokYeojjum("숫자가 \(jari)자리로 들렸습니다. 인증번호 여섯 자리만 다시 말씀해 주십시오."); return true }
+            if ["인증", "번호", "문자", "동의", "결제"].contains(where: { z.contains($0) }) || z.count <= 3 { bat("injeung_annae"); gosokYeojjum("지금은 인증번호를 기다리고 있습니다. 문자로 온 여섯 자리를 말씀해 주십시오. 문자가 오지 않으면 다시 보내 줘라고 말씀해 주십시오."); return true }
+            return false
+        }
+        // 동의
+        if dongui {
+            if n == 1 { bat("dongui"); donguiHagi(); return true }
+            if n == 2 { bat("dongui_an"); gosokGol(2); return true }
+            let dong = ["동의", "동이", "동희", "동위", "동에", "돈의", "통의", "도의", "동의함"].contains(where: { z.contains($0) })
+            if YemaeDoumi.gosokAni(z) { bat("dongui_an"); gosokGol(2); return true }
+            if dong || YemaeDoumi.gosokYe(z) { bat("dongui"); donguiHagi(); return true }
+            if gosokMotbatMal(z) { return false }
+            dasiMal("알아듣지 못했습니다. "); return true
+        }
+        // 자리
+        if jariDangye, !binjari.isEmpty {
+            func jap(_ k: Int) {
+                bat("jari"); SoriEngine.shared.kkokMal("\(k)번 자리를 잡습니다."); jariDangye = false
+                web?.evaluateJavaScript("[].forEach.call(document.querySelectorAll('input[name=seatBoxDtl]:checked'), function (x) { if (+x.value !== \(k)) x.click(); })", completionHandler: nil)   // 앞서 고른 자리를 풂
+                jariGoreugi(k)
+            }
+            if z.contains("빈자리") || z.contains("다음") || z.contains("또") || z.contains("더들") || z.contains("더알") || z.contains("더읽") || z.contains("더말") || z.contains("무슨자리") {
+                bat("jari_deo")
+                if !z.contains("빈자리") { gosokJariDaeum += 12 } else { gosokJariDaeum = 0 }
+                if gosokJariDaeum >= binjari.count { gosokJariDaeum = 0 }
+                let l = binjari.dropFirst(gosokJariDaeum).prefix(12)
+                gosokYeojjum("빈자리는 " + l.map { "\($0)번" }.joined(separator: ", ") + (gosokJariDaeum + 12 < binjari.count ? "이고, 더 있습니다. 더 들으시려면 다음이라고 하십시오. " : "입니다. ") + "몇 번 자리에 앉으시겠습니까?"); return true
+            }
+            if let n = n {
+                if binjari.contains(n) { jap(n) }
+                else { bat("jari_eopseum"); let g = binjari.sorted { abs($0 - n) < abs($1 - n) }.prefix(5).sorted(); gosokYeojjum("\(n)번은 빈자리가 아닙니다. 가까운 빈자리는 " + g.map { "\($0)번" }.joined(separator: ", ") + "입니다. 몇 번 자리에 앉으시겠습니까?") }
+                return true
+            }
+            if z.contains("혼자") || z.contains("독석") || z.contains("한자리") { if allim.contains("혼자") || binjari.max() ?? 99 <= 28, let k = binjari.first(where: { $0 % 3 == 0 && $0 <= 27 }) { jap(k); return true } }
+            if z.contains("뒤") { jap(binjari.max()!); return true }
+            if z.contains("앞") || z.contains("아무") || z.contains("알아서") || z.contains("골라") { jap(binjari.min()!); return true }
+            if gosokMotbatMal(z) { return false }
+            bat("jari_mot"); gosokYeojjum("알아듣지 못했습니다. 앉으실 자리를 번호로 말씀해 주십시오. 앞자리, 뒷자리, 아무 자리라고 하셔도 됩니다. 빈자리를 다시 들으시려면 빈자리라고 하십시오."); return true
+        }
+        // 고르기(차편·선택완료·비회원·결제)
+        if !gari.isEmpty {
+            var g: String? = nil
+            if let n = n, n >= 1 { if n <= gari.count { g = gari[n - 1] } }
+            else if gari.contains("네이버페이로 결제") {
+                let ani = YemaeDoumi.gosokAni(z)
+                if ani { g = "결제하지 않기" }
+                else if z.contains("토스") || z.contains("도스") || z.contains("또스") { g = "토스페이로 결제" }
+                else if z.contains("네이버") || z.contains("내이버") || z.contains("네이브") || z.contains("엔페이") { g = "네이버페이로 결제" }
+                else if z.contains("카카오") || z.contains("삼성") || z.contains("카드") || z.contains("페이코") || z.contains("애플") { bat("gyeolje_eopseum"); gosokYeojjum("고속버스 비회원 예매에서 길눈이 도와 드리는 결제는 네이버페이와 토스페이입니다. 1번 네이버페이, 2번 토스페이, 3번 결제하지 않기. 번호나 이름으로 말씀해 주십시오."); return true }
+            } else if gari.contains("비회원으로 예매") {
+                if z.contains("비회") || z.contains("미회") || z.contains("피회") || z.contains("비원") || z.contains("회원아니") || z.contains("회원이아니") || z.contains("회원안") { g = "비회원으로 예매" }
+                else if z.contains("회원") || z.contains("로그인") { g = "회원으로 로그인" }
+            } else if gari == ["선택완료"] {
+                if YemaeDoumi.gosokAni(z) || z.contains("다른자리") || z.contains("자리바꿔") || z.contains("자리바꾸") || z.contains("다른데") {
+                    bat("jari_dasi"); gari = []; jariDangye = true; gosokJariDaeum = 0
+                    gosokYeojjum("다른 자리를 고르십시오. 빈자리는 " + binjari.prefix(12).map { "\($0)번" }.joined(separator: ", ") + (binjari.count > 12 ? " 들입니다. " : "입니다. ") + "몇 번 자리에 앉으시겠습니까?"); return true
+                }
+                if YemaeDoumi.gosokYe(z) || z.contains("선택") || z.contains("완료") || z.contains("이대로") || z.contains("맞") || z.contains("예매해") { g = "선택완료" }
+            } else if let r = z.range(of: "[0-9]{1,2}시([0-9]{1,2}분)?", options: .regularExpression) {
+                let s = String(z[r]); g = gari.first { $0.replacingOccurrences(of: " ", with: "").hasPrefix(s) }
+            }
+            if let g = g { bat("gol"); if !g.hasSuffix("로 결제"), g != "결제하지 않기" { SoriEngine.shared.kkokMal(g == "선택완료" ? "이 자리로 합니다." : (g == "비회원으로 예매" ? "비회원으로 예매합니다." : "\(g)입니다.")) }; gilGoreugi(g); return true }
+            if gosokMotbatMal(z) { return false }
+            dasiMal(n == nil ? "알아듣지 못했습니다. " : "그 번호는 없습니다. "); return true
+        }
+        // 길눈이 넘기는 중이거나 물음이 없을 때 — 예매 말이 장소 찾기로 새지 않게
+        if n != nil || YemaeDoumi.gosokYe(z) || MalHagi.hwaginDap1(z) == .ani || ["동의", "동이", "동희", "결제", "비회원", "선택완료", "인증", "자리", "토스페이", "네이버페이"].contains(where: { z.contains($0) }) && z.count <= 14 {
+            bat("gidarim"); SoriEngine.shared.kkokMal(gidarim ? "지금 누리집이 다음 화면을 여는 중입니다. 잠시만 기다려 주십시오." : gosokJigeum); return true
+        }
+        return false
+    }
+    /// 숫자만 말씀하셨을 때의 숫자
+    static func gosokSutja(_ z: String) -> String {
+        var t = z
+        for w in ["인증번호", "번호", "나머지", "입니다", "이에요", "예요", "이야", "야", "는", "은"] { t = t.replacingOccurrences(of: w, with: "") }
+        let su: [Character: Character] = ["공": "0", "영": "0", "일": "1", "이": "2", "삼": "3", "사": "4", "오": "5", "육": "6", "륙": "6", "칠": "7", "팔": "8", "구": "9"]
+        t = String(t.filter { !"-".contains($0) }.map { su[$0] ?? $0 })
+        return !t.isEmpty && t.allSatisfy({ "0123456789".contains($0) }) ? t : ""
+    }
+    /// 예매와 상관없는 말씀 — 전처럼 받음
+    private func gosokMotbatMal(_ z: String) -> Bool {
+        z.count > 14 || ["날씨", "몇시", "전화", "음악", "라디오", "방송", "소리", "크게", "작게", "빠르", "천천", "찾아", "가자", "어디야", "일정", "기온", "뉴스", "꺼줘", "켜줘", "읽어줘", "시외버스", "고속버스", "비행기", "여객선", "기차", "도움말", "멈추", "멈춰", "배터리"].contains(where: { z.contains($0) })
+    }
+    /// 지금 단계의 물음을 다시
+    private var gosokJigeum: String {
+        if gosokMureum == .eopseum, gari.isEmpty, !dongui, !jariDangye, !injeungGidarim, gyeoljeJul.isEmpty, gidarim { return "지금 누리집이 다음 화면을 여는 중입니다. 잠시만 기다려 주십시오." }
+        return allim.isEmpty ? "고속버스 예매 화면이 열려 있습니다." : allim
+    }
+    /// 다른 화면에 가 계시면 예매 화면을 다시 보임 — 하던 데 그대로
+    private func gosokBoigi() {
+        guard chapyeon != nil else { return }
+        if TabGil.shared.tab != 0 { TabGil.shared.tab = 0 }
+        if GilGil.shared.path.isEmpty { GilGil.shared.path.append(GilHwamyeon.yemae) }
+    }
+}
+
 /// 2.504.0 (이사장님 12-12 14시 42분 「처음 예매할 때 위치 허용을 묻는 질문이 3개쯤 나왔다」) 예매·조사 누리집이 위치를 물어
 ///   아이폰이 「위치를 사용하도록 허용하겠습니까」를 누리집마다 띄우던 일 — 예매에는 위치가 필요 없어, 누리집의 위치 묻기를 길눈이 먼저 조용히 거절함
 enum YemaeWichiMakgi {
@@ -681,6 +1138,7 @@ struct YemaeWeb: UIViewRepresentable {
     static let kobusUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     static let kobusJs = "(function(){try{var d=function(k,v){Object.defineProperty(Navigator.prototype,k,{get:function(){return v},configurable:true})};d('platform','Win32');d('maxTouchPoints',0);}catch(e){}})();"
     func makeUIView(context: Context) -> WKWebView {
+        if let w = YemaeDoumi.shared.gosokButdeunWeb { w.removeFromSuperview(); return w }   // 2.516.25 고속버스 — 하던 화면 그대로
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
@@ -700,6 +1158,7 @@ struct YemaeWeb: UIViewRepresentable {
         w.uiDelegate = YemaeDoumi.shared
         w.isUserInteractionEnabled = !YemaeDoumi.shared.gidarim
         YemaeDoumi.shared.web = w
+        YemaeDoumi.shared.gosokButdeum(w)
         #if targetEnvironment(simulator)
         // 말 시험에서만 — 흉내 기계는 외국이라 고속버스 누리집에 닿지 못해, 같은 차례로 움직이는 흉내 누리집을 엶(폰에는 들어가지 않음)
         if YemaeDoumi.shared.chapyeon?.jong == "gosok", let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
@@ -709,6 +1168,7 @@ struct YemaeWeb: UIViewRepresentable {
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
     static func dismantleUIView(_ w: WKWebView, coordinator: ()) {
+        if w === YemaeDoumi.shared.gosokButdeunWeb { return }   // 2.516.25
         w.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
     }
 }
@@ -766,7 +1226,7 @@ struct YemaeDoumiView: View {
     private var nurijip: some View {
         VStack(spacing: 8) {
             Text(d.allim).font(.title3).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently)
-            if let h = d.hwagin {
+            if let h = d.hwagin, d.gosokMureum != .hwagin {
                 Text("누리집이 묻습니다. \(h)")
                 HStack {
                     Button("예") { d.hwaginDap(true) }.buttonStyle(KeunDanchu())
@@ -786,14 +1246,18 @@ struct YemaeDoumiView: View {
             ForEach(d.gari, id: \.self) { g in
                 Button(g) { d.gilGoreugi(g) }.buttonStyle(KeunDanchu())
             }
-            if d.dongui {
+            if d.chapyeon?.jong == "gosok", d.dongui || d.gosokMureum != .eopseum {   // 2.516.25 말과 같은 번호로
+                ForEach(Array(d.gosokBogi.enumerated()), id: \.offset) { i, g in
+                    Button("\(i + 1)번 \(g)") { d.gosokGol(i + 1) }.buttonStyle(KeunDanchu())
+                }
+            } else if d.dongui {
                 Button("동의하고 다음") { d.donguiHagi() }.buttonStyle(KeunDanchu())
             }
             if d.seungaekMureum {
                 Button("내 정보로 채우기") { d.seungaekChaeugi() }.buttonStyle(KeunDanchu())
                 Button("직접 넣기") { d.seungaekJikjeop() }.buttonStyle(KeunDanchu())
             }
-            if d.iljeongMureum {
+            if d.iljeongMureum, d.gosokMureum != .iljeong {
                 Button("일정에 넣기") { d.iljeongNeoki() }.buttonStyle(KeunDanchu())
                 Button("넣지 않고 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
             }

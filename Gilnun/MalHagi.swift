@@ -1040,6 +1040,7 @@ final class MalHagi: ObservableObject {
                      q: "\(mg.pyeon.hoesa) 예약센터 \(beonMal)로 예매하실 수 있습니다. 연결되면 시각장애인이라고 먼저 말씀하시고, \(nalMal) \(hj0.chul)에서 \(hj0.dochak) 가는 \(HanggongJosa.siganMal(mg.pyeon.sigan)) 편, 어른 1명, 장애인 할인으로 해 달라고 말씀하십시오. 공항에서 도움이 필요하시면 그것도 함께 청하십시오. \(mg.pyeon.hoesa) 예약센터에 전화할까요?")
             return true
         }
+        if yd.chapyeon?.jong == "gosok", yd.pan == nil, yd.gosokMal(z, dap) { return true }   // 2.516.25 고속버스 예매가 열려 있으면 그 단계의 말부터
         if yd.chapyeon != nil, yd.web != nil {
             let kkeunMal = ["예매끝", "예매그만", "예매취소", "예매닫", "창닫", "닫아", "닫기", "그만"].contains(where: { z.contains($0) }) && z.count <= 10
             if kkeunMal {
@@ -1672,9 +1673,18 @@ final class MalHagi: ObservableObject {
         let m = l[i]
         if m == "==" { NSLog("SIHUM ----------"); pyoJul = nil; talMureum = nil; pyoChajeun = nil; mureum = .eopseum; jasehiGot = nil; YemaeDoumi.shared.pan = nil; YemaeDoumi.shared.majimakChatgi = nil; YeojeongEngine.shared.kkeut(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.malSihum(l, i + 1) }; return }
         NSLog("SIHUM 나: \(m)")
-        if m.hasPrefix("고르기"), let n = Int(m.dropFirst(3)) { NSLog("SIHUM 화면: \(YemaeDoumi.shared.pan?.gari ?? [])"); YemaeDoumi.shared.panGol(n - 1) }
+        // 2.516.25 고속버스 갈림길 시험에서만 — 차를 바로 엶, 다른 화면으로 나감, 단추를 누름, 기다림
+        if m == "[예매열기]" {
+            let fm = DateFormatter(); fm.dateFormat = "yyyyMMdd"
+            YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "010", chul: "서울경부", dochakK: "700", dochak: "부산", nal: fm.string(from: Date().addingTimeInterval(86400 * 3)), sigan: "16:05"))
+            GilGil.shared.cheotHwamyeon(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
+        } else if m == "[나가기]" { GilGil.shared.cheotHwamyeon() }
+        else if m == "[창닫기 단추]" { YemaeDoumi.shared.gyeoljeDakgi() }
+        else if m == "[첫째 단추]" { let y = YemaeDoumi.shared; if y.gosokBogi.isEmpty { if let g = y.gari.first { y.gilGoreugi(g) } } else { y.gosokGol(1) } }
+        else if m == "[기다리기]" {}
+        else if m.hasPrefix("고르기"), let n = Int(m.dropFirst(3)) { NSLog("SIHUM 화면: \(YemaeDoumi.shared.pan?.gari ?? [])"); YemaeDoumi.shared.panGol(n - 1) }
         else { cheoriSok([m]) { t, mu in NSLog("SIHUM 길눈: \(t) [듣기 \(mu)]"); self.dapMal = t } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 22) { self.malSihum(l, i + 1) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Double(ProcessInfo.processInfo.environment["SIHUM_KAN"] ?? "") ?? 22)) { self.malSihum(l, i + 1) }
     }
     #endif
     private func dapHagi(_ t: String, _ mutneun0: Bool) {
