@@ -1047,8 +1047,30 @@ final class MalDeutgi: NSObject {
         let kkadak = bangsik != .bureum ? "deutneun_jung" : MalDeutgi.nokeumJung ? "nokeum" : SoriEngine.shared.jegaBureumMal ? "jega_mal" : t - majimakBureumT < 2 ? "banggeum" : ""
         Girok.shared.namgi("gwi_gamji", ["mal": mal, "gab": (gab * 1000).rounded() / 1000, "badeum": kkadak.isEmpty, "kkadak": kkadak])
         guard kkadak.isEmpty else { return }
-        gamjiT = t
-        bureumBadeum("gamji_" + mal)
+        // 2.516.20 (이사장님 2027-01-01 12시 33분 「부르지 않고 아무 소리도 안 나는 상황인데 혼자서도 응답」) 확실한 부름은 지금처럼 바로 대답하고,
+        //   라디오·TV가 나오는 중이거나, 값이 낮거나, 방금 말소리가 없었으면 받아쓰기에도 부름 비슷한 말이 적히는지 1초까지 기다려 봄. 받아쓰기가 스스로 부름을 알아들으면 그 길로 대답함
+        jamgeum.lock(); let mk = _malKkeutT; jamgeum.unlock()
+        if MalDeutgi.gamjiHwaksil(gab, bangsong: BangsongEngine.shared.itda, malJeon: mk > 0 ? t - mk : 99) { gamjiT = t; bureumBadeum("gamji_" + mal); return }
+        gamjiHwagin(mal, t, beon)
+    }
+    /// 바로 대답해도 될 만큼 확실한 부름인가 — 01-01 아침 기록으로 정한 값
+    static func gamjiHwaksil(_ gab: Double, bangsong: Bool, malJeon: Double) -> Bool { !bangsong && gab >= 0.97 && malJeon < 0.5 }
+    /// 받아쓰기 끝자락에 부름 비슷한 말이 있는가
+    static func gamjiBisut(_ m: String) -> Bool {
+        let k = String(m.suffix(10))
+        return ["하이", "헤이", "길눈", "길룬", "길는", "길누", "길루", "기눈", "기룬", "기누", "기루", "귀눈"].contains { k.contains($0) }
+    }
+    private func gamjiHwagin(_ mal: String, _ t0: Double, _ b0: Int) {
+        let t = CACurrentMediaTime()
+        guard bangsik == .bureum, b0 == beon, majimakBureumT < t0, !SoriEngine.shared.jegaBureumMal else { return }
+        if Date().timeIntervalSince(meoriT) < 2.5, MalDeutgi.gamjiBisut(meoriJigeum) {
+            Girok.shared.namgi("gwi_hwagin", ["ok": true, "ms": Int((t - t0) * 1000)])
+            gamjiT = t0
+            bureumBadeum("gamji_" + mal)
+            return
+        }
+        if t - t0 >= 1.0 { Girok.shared.namgi("gwi_hwagin", ["ok": false]); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.gamjiHwagin(mal, t0, b0) }
     }
 
     /// 「길눈」이 들렸는데 부름으로 받지 않은 말 — 말머리가 아니거나 토씨가 붙음(같은 자리는 한 번만 남김)

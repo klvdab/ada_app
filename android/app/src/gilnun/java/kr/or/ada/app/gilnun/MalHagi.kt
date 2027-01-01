@@ -962,9 +962,13 @@ object MalHagi {
             if (p != null && !p.mokrok) {
                 var t = z
                 for ((h, n) in listOf("일번" to "1번", "이번" to "2번", "삼번" to "3번", "사번" to "4번", "오번" to "5번")) if (t.startsWith(h)) { t = n + t.drop(2); break }
+                // 2.516.20 (이사장님 2027-01-01 12시 33분 승인, 아이폰과 같음) 떠나는 시각 판에서 「1번」이 「일본」으로 들린 말, 「이어서 하자」
+                val siganPanIda = p.jemok == "떠나는 시각"
+                if (siganPanIda && (t == "일본" || t.startsWith("일본예매") || t.startsWith("일본으로"))) t = "1번" + t.drop(2)
+                if (siganPanIda && z.length <= 8 && (z.startsWith("이어서") || z.startsWith("계속"))) { dap(yd.panMal(p), true); return true }
                 var n: Int? = Regex("^([0-9]{1,2})(번|$)").find(t)?.groupValues?.get(1)?.toIntOrNull()
                 if (n == null) { val i = p.gari.indexOfFirst { g -> val w = g.substringBefore(",").replace(" ", ""); w.length >= 2 && t.contains(w) }; if (i >= 0) n = i + 1 }
-                if (n != null && n >= 1 && n <= p.gari.size) { dap("${n}번을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if (n != null && n >= 1 && n <= p.gari.size) { dap(if (siganPanIda) "" else "${n}번을 골랐습니다.", false); yd.panGol(n - 1); return true }
                 if (motDeureumMal(z)) { dap("", false); yd.dasiDeutgi(); return true }
                 // 2.516.18 (이사장님 12-29 18시 47분, 아이폰과 같음) 예약할 곳 고르는 중 「다음」·「태백산맥 찾아 줘」 — 목록에 붙잡아 두지 않음
                 if ((p.jemok == "예약할 곳" || p.jemok == "예약 없음") && YeyakDoumi.goreugiMal(z, dap)) return true
@@ -2979,7 +2983,7 @@ object MalHagi {
                 jongG = "hanggong_yb"; hoesaG = if (g == "티웨이항공") "트리니티항공" else g
             }
             if (sg == null) { dap("방금 찾은 ${tal}에 ${yr.value} " + (when (mc[6]) { "bae" -> "배가"; "hanggong" -> "비행기가"; else -> "빈자리 차편이" }) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
-            dap("${mc[1]}에서 ${mc[3]} 가는 $sg $tal 예매 화면을 엽니다.", false)
+            dap(if (jongG.startsWith("hanggong")) "${mc[1]}에서 ${mc[3]} 가는 $sg $tal 예매 화면을 엽니다." else "", false)   // 2.516.20 버스·배는 예매 창이 같은 말을 하므로 겹쳐 말하지 않음
             YemaeDoumi.sijak(YemaeChapyeon(mc[0] as String, mc[1] as String, mc[2] as String, mc[3] as String, mc[4] as String, sg, 1, jongG, hoesaG))
             return true
         }

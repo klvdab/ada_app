@@ -217,7 +217,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         } else if c.jong.hasPrefix("hanggong") {
             gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
         } else {
-            gidarimSijak("\(c.chul)에서 \(c.dochak) 가는 " + (c.sigan.isEmpty ? "" : "\(c.sigan) ") + "\(c.ireum) 예매 창을 열었습니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-I117)
+            gidarimSijak("\(c.chul)에서 \(c.dochak) 가는 " + (c.sigan.isEmpty ? "" : "\(c.sigan) ") + "\(c.ireum) 예매 창을 엽니다. 길눈이 " + (c.jong == "bae" ? "배편과 객실까지" : "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-I117)
         }
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
@@ -494,7 +494,8 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         NSLog("SIHUM 예매[못 엶] \(c) \(w.url?.absoluteString ?? "")")
         #endif
         gidarimKkeut()
-        SoriEngine.shared.kkokMal("예매 누리집이 열리지 않습니다. 통신을 확인하시고 잠시 뒤 다시 예매해 줘라고 말씀해 주십시오.")
+        // 2.516.20 보안 연결이 맞지 않은 것은 통신 탓이 아니므로 그대로 말함
+        SoriEngine.shared.kkokMal(c == NSURLErrorSecureConnectionFailed ? "예매 누리집과 보안 연결이 맞지 않아 열지 못했습니다. 통신이 끊긴 것은 아닙니다." : "예매 누리집이 열리지 않습니다. 통신을 확인하시고 잠시 뒤 다시 예매해 줘라고 말씀해 주십시오.")
     }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { motYeolda(w, e) }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { motYeolda(w, e) }

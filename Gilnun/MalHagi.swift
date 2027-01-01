@@ -998,10 +998,15 @@ final class MalHagi: ObservableObject {
             if let p = yd.pan, !p.mokrok {
                 var t = z
                 for (h, n) in [("일번", "1번"), ("이번", "2번"), ("삼번", "3번"), ("사번", "4번"), ("오번", "5번")] where t.hasPrefix(h) { t = n + t.dropFirst(2); break }
+                // 2.516.20 (이사장님 2027-01-01 12시 33분 승인) 떠나는 시각을 고르는 중 「1번 예매해 줘」가 「일본 예매해 줘」로 들려 처음부터 다시 여쭙던 일 — 이 판에서만
+                let siganPanIda = p.jemok == "떠나는 시각"
+                if siganPanIda, t == "일본" || t.hasPrefix("일본예매") || t.hasPrefix("일본으로") { t = "1번" + t.dropFirst(2) }
+                // 2.516.20 「이어서 하자」 — 못 알아들었다고 하지 않고 고르던 것을 이어서 여쭘
+                if siganPanIda, z.count <= 8, z.hasPrefix("이어서") || z.hasPrefix("계속") { dap(YemaeDoumi.panMal(p), true); return true }
                 var n: Int? = nil
                 if let r = t.range(of: "^[0-9]{1,2}(번|$)", options: .regularExpression) { n = Int(t[r].replacingOccurrences(of: "번", with: "")) }
                 else if let i = p.gari.firstIndex(where: { g in let w = String(g.split(separator: ",").first ?? "").replacingOccurrences(of: " ", with: ""); return w.count >= 2 && t.contains(w) }) { n = i + 1 }
-                if let n = n, n >= 1, n <= p.gari.count { dap("\(n)번을 골랐습니다.", false); yd.panGol(n - 1); return true }
+                if let n = n, n >= 1, n <= p.gari.count { dap(siganPanIda ? "" : "\(n)번을 골랐습니다.", false); yd.panGol(n - 1); return true }   // 2.516.20 시각은 예매 창 말이 고른 시각을 말하므로 겹쳐 말하지 않음
                 if MalHagi.motDeureumMal(z) { dap("", false); yd.dasiDeutgi(); return true }
                 // 2.516.18 (이사장님 12-29 18시 47분) 예약할 곳 고르는 중 「다음」·「태백산맥 찾아 줘」 — 목록에 붙잡아 두지 않음
                 if p.jemok == "예약할 곳" || p.jemok == "예약 없음", YeyakDoumi.goreugiMal(z, dap) { return true }
@@ -3914,7 +3919,8 @@ final class MalHagi: ObservableObject {
                 jongG = "hanggong_yb"; hoesaG = g == "티웨이항공" ? "트리니티항공" : g
             }
             guard let sg = hubo.first else { dap("방금 찾은 \(tal)에 \(t) " + (mc.jong == "bae" ? "배가" : (mc.jong == "hanggong" ? "비행기가" : "빈자리 차편이")) + " 없습니다. 다른 시각을 말씀해 주십시오.", false); return true }
-            dap("\(mc.chul)에서 \(mc.dochak) 가는 \(sg) \(tal) 예매 화면을 엽니다.", false)
+            // 2.516.20 버스·배는 예매 창이 같은 말을 하므로 겹쳐 말하지 않음 — 열리지 않는다고 한 뒤에 「예매 화면을 엽니다」가 나오던 일
+            dap(jongG.hasPrefix("hanggong") ? "\(mc.chul)에서 \(mc.dochak) 가는 \(sg) \(tal) 예매 화면을 엽니다." : "", false)
             YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: mc.chulK, chul: mc.chul, dochakK: mc.dochakK, dochak: mc.dochak, nal: mc.nal, sigan: sg, jong: jongG, hoesa: hoesaG))
             return true
         }

@@ -26,7 +26,7 @@ object Pan {
     /** 2.100.0 (261125, 대클) 판 번호는 설치된 앱의 versionName 을 읽음(panIlgi) — 2.99.0 때 이 글자를 고치지 않아 2.98.0으로 나오던 일 */
     var pan = "2.515.0"
         private set
-    const val bild = "261231-A161"
+    const val bild = "270101-A162"
     fun panIlgi(c: android.content.Context) {
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName?.let { if (it.isNotEmpty()) pan = it } } catch (e: Exception) {}
     }
@@ -34,6 +34,10 @@ object Pan {
     class Gochim(val pan: String, val bild: String, val nal: String, val naeyong: List<String>)
 
     val girok = listOf(
+        Gochim("2.516.20", "270101-A162", "2027-01-01", listOf(
+            "버스·배 예매 창을 여는 말을 한 번만 함(아이폰과 같음)",
+            "떠나는 시각을 고르는 중 「1번」이 「일본」으로 들려도 1번으로 받고, 「이어서 하자」라고 하시면 고르던 것을 이어서 여쭘(아이폰과 같음)",
+        )),
         Gochim("2.516.19", "261231-A161", "2026-12-31", listOf(
             "★빠른 부름(이사장님 12-31 21시 38분 「그래」) — 설정에서 켜시면 새 부름말 감지기로 하이 길눈·길눈아를 바로 알아들음. 처음은 꺼져 있음. 마이크에서 소리가 안 오면 예전처럼 받아쓰기로 들음",
             "부름말 녹음 고침 — 소리가 하나도 안 담기던 폰은 마이크 길을 바꿔 다시 담고, 다른 소리가 섞이거나 소리가 없으면 그 자리에서 다시 여쭘",

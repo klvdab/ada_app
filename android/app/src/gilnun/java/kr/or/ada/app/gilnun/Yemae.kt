@@ -280,7 +280,7 @@ object YemaeDoumi {
         if (c.jong == "yeohaeng") { allim = "여행 상품을 찾습니다."; gidarimSijak((if (c.chul.isEmpty()) "" else "${c.chul} ") + "여행 상품을 찾는 동안 화면을 만지지 마시고 기다려 주세요.") }
         else if (c.jong == "yeyak") { allim = "${c.chul} 예약 화면을 엽니다."; gidarimSijak("${c.chul} 예약 창을 열었습니다. 길눈이 " + (if (YemaeChapyeon.yeonghwagwan(c.chul) != null) "예매 화면을 여는" else "네이버 예약을 찾는") + " 동안 화면을 만지지 마시고 기다려 주세요.") }
         else if (c.jong.startsWith("hanggong")) gidarimSijak("창을 열었습니다. 화면을 만지지 마시고 기다려 주세요.")
-        else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 열었습니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
+        else gidarimSijak("${c.chul}에서 ${c.dochak} 가는 " + (if (c.sigan.isEmpty()) "" else "${c.sigan} ") + "${c.ireum} 예매 창을 엽니다. 길눈이 " + (if (c.jong == "bae") "배편과 객실까지" else "차편과 자리까지") + " 채우는 동안 화면을 만지지 마시고 기다려 주세요.")   // 2.504.0 (261213-A118)
         Tongsin.geul(c.daebon, mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { daebon = s; web?.let { neoki(it) } } } }
         if (chaeumDaebon.isEmpty()) Tongsin.geul("yemae_chaeum.js", mapOf("t" to (System.currentTimeMillis() / 600000).toString())) { s -> main.post { if (!s.isNullOrEmpty()) { chaeumDaebon = s; web?.let { neoki(it) } } } }
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(YemaeHwamyeon())
