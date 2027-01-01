@@ -42,7 +42,7 @@ def mal(bang, gil, q=None, mom=None):
             b = f.read()
             return json.loads(b) if b else {}
     except urllib.error.HTTPError as e:
-        allim("애플이 거절함 %s %s: %s" % (bang, gil, e.read().decode()[:600]))
+        allim("애플이 거절함 %s %s: %s" % (bang, gil, e.read().decode()[:4000]))
         sys.exit(1)
 
 
