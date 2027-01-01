@@ -13,12 +13,17 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
-    static let bild = "270101-I170"
+    static let bild = "270101-I171"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.516.23", bild: "270101-I171", nal: "2027-01-01", naeyong: [
+            "고속버스 예매 누리집이 휴대폰 첫 화면으로 넘어가 멈추던 것 — 까닭은 창 폭이었음. 그 누리집만 넓은 창으로 열어 차편과 자리 고르기까지 가게 함. 시외버스·배·비행기 예매는 그대로",
+            "가실 곳을 말씀하지 않고 「비행기표 예매하자」 하시면 방금 찾은 동네 가게를 목적지로 쓰던 것 — 지금 계신 도시 안의 곳이면 쓰지 않고 어디로 가시는지 여쭘. 다른 도시를 찾아 두셨으면 예전대로",
+            "「예매하자」를 가게 위치를 여쭌 데 대한 「예」로 받던 것 고침",
+        ]),
         Gochim(pan: "2.516.22", bild: "270101-I170", nal: "2027-01-01", naeyong: [
             "고속버스 예매 누리집이 휴대폰 첫 화면으로 넘어가 길눈이 멈추던 것 — 그 누리집만 안드로이드와 같게 컴퓨터 화면으로 엶. 시외버스·배·비행기 예매는 그대로",
         ]),

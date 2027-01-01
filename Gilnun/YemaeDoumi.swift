@@ -589,7 +589,7 @@ struct YemaeWeb: UIViewRepresentable {
         if hanggong { cf.defaultWebpagePreferences.preferredContentMode = .desktop }
         let w = WKWebView(frame: .zero, configuration: cf)
         if hanggong { w.customUserAgent = HanggongJosa.keomUA }
-        // 2.516.22 (이사장님 2027-01-01 16시 46분 「그래」) 고속버스 누리집만 — 맥이라고 알리면 아이폰을 가려내 휴대폰 첫 화면(mblIdx)으로 보내 대본이 멈춤. 안드로이드와 같게 윈도 컴퓨터로 알림
+        // 2.516.22 (이사장님 2027-01-01 16시 46분 「그래」) 고속버스 누리집만 윈도 컴퓨터로 알림(휴대폰 첫 화면으로 가던 진짜 까닭은 창 폭 — 2.516.23 YemaeDoumiView)
         if YemaeDoumi.shared.chapyeon?.jong == "gosok" {
             w.customUserAgent = YemaeWeb.kobusUA
             w.configuration.userContentController.addUserScript(WKUserScript(source: YemaeWeb.kobusJs, injectionTime: .atDocumentStart, forMainFrameOnly: false))
@@ -598,6 +598,10 @@ struct YemaeWeb: UIViewRepresentable {
         w.uiDelegate = YemaeDoumi.shared
         w.isUserInteractionEnabled = !YemaeDoumi.shared.gidarim
         YemaeDoumi.shared.web = w
+        #if targetEnvironment(simulator)
+        // 말 시험에서만 — 흉내 기계는 외국이라 고속버스 누리집에 닿지 못해, 같은 차례로 움직이는 흉내 누리집을 엶(폰에는 들어가지 않음)
+        if YemaeDoumi.shared.chapyeon?.jong == "gosok", let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
+        #endif
         if let u = URL(string: YemaeDoumi.shared.chapyeon?.juso ?? "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
         return w
     }
@@ -692,7 +696,17 @@ struct YemaeDoumiView: View {
                 Button("넣지 않고 닫기") { d.dakgi() }.buttonStyle(KeunDanchu())
             }
             ZStack {
-                YemaeWeb().accessibilityHidden(d.gyeoljeWeb != nil)
+                if d.chapyeon?.jong == "gosok" {
+                    // 2.516.23 고속버스 누리집은 창 폭이 768보다 좁으면 휴대폰 첫 화면(mblIdx)으로 보냄(01-01 18시 20분 컴퓨터 크롬으로 폭을 바꿔 가며 확인) — 창을 1024로 열고 화면에 맞게 줄여 보임. 다른 예매는 그대로
+                    GeometryReader { g in
+                        let pok = max(1024, g.size.width), bae = max(g.size.width, 1) / pok
+                        YemaeWeb().frame(width: pok, height: max(g.size.height, 1) / bae).scaleEffect(bae, anchor: .topLeading)
+                    }
+                    .clipped()
+                    .accessibilityHidden(d.gyeoljeWeb != nil)
+                } else {
+                    YemaeWeb().accessibilityHidden(d.gyeoljeWeb != nil)
+                }
                 if let p = d.gyeoljeWeb { GyeoljeWeb(web: p).id(ObjectIdentifier(p)) }
             }
             if d.gyeoljeWeb != nil { Button("새 창 닫기") { d.gyeoljeDakgi() }.buttonStyle(KeunDanchu()) }

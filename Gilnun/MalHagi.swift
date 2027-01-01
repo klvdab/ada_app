@@ -1270,7 +1270,8 @@ final class MalHagi: ObservableObject {
            let c = pyoChajeun, Date().timeIntervalSince(c.ttae) < 1800, meonGotInga(c.j), !(GilGyehoek.jejuInga(c.j.lat, c.j.lon) && ["gosok", "siwoe"].contains(pj.jong)) {
             talgotBaro(c.j, pj.jong, "\(c.j.ireum) 가는 표입니다. ", dap); return
         }
-        if pj.dochak.isEmpty, let gm = gilMokjeok() {
+        // 2.516.23 (이사장님 2027-01-01 18시 5분) 찾아 둔 곳이 지금 계신 도시면 표의 가실 곳이 될 수 없음 — 「비행기표 예매하자」를 서울에서 서울로 찾던 일. 다른 도시면 예전대로
+        if pj.dochak.isEmpty, let gm = gilMokjeok(), gm.dosi != jigeumDosi() {
             pj.dochak = gm.dosi
             mokMal = "길찾기에서 찾으신 \(gm.ireum) 쪽, \(gm.dosi)의 \(MalHagi.malEuro(pj.jong == "hanggong" ? "공항" : (pj.jong == "bae" ? "항구" : "터미널"))) 찾겠습니다. 다른 곳이면 그 도시 이름을 말씀해 주십시오. "
             Girok.shared.namgi("pyo_gil_mokjeok", ["dosi": gm.dosi])
@@ -2921,6 +2922,7 @@ final class MalHagi: ObservableObject {
                 return
             }
         case .jasehi:
+            if z.hasPrefix("예매") { break }   // 2.516.23 「예매하자」의 「예」를 예라는 대답으로 받던 일
             // 2.504.0 (261210-I107) 「더 자세한 위치를 말씀드릴까요?」 — 예·자세히는 자세한 말, 아니요·됐어는 건너뜀, 다른 곳은 다음 곳
             // 2.516.4 과제 16 「대전 쪽」, 「대전 거」, 「대전」처럼 함께 알려 드린 다른 지역 곳을 고르심
             if z.count <= 12, let jg = jasehiGot, let i = hubo.firstIndex(where: { d in
@@ -2956,6 +2958,7 @@ final class MalHagi: ObservableObject {
                 return
             }
         case .hubo:
+            if z.hasPrefix("예매") { break }   // 2.516.23 「예매하자」를 예로 받아 가게 안내를 시작하던 일
             if huboHwagin && ((ye && !ani && jjalbeun) || MalHagi.yeSijak(z) || (MalHagi.gajaMal(z) && !MalHagi.saeIreumItda(z, hubo[min(huboI, max(hubo.count - 1, 0))].ireum))) && huboI < hubo.count {   // 빌드 12 「예 알려 주세요」「출발」도
                 huboHwagin = false
                 mureum = .eopseum

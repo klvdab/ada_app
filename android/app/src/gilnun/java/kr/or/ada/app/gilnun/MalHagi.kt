@@ -1232,7 +1232,7 @@ object MalHagi {
             if (jeju != beoseu) { talgotBaro(c1.first, jong, "${c1.first.ireum} 가는 표입니다. ", dap); return }
         }
         val gm = gilMokjeok()
-        if (pj.dochak.isEmpty() && gm != null) {
+        if (pj.dochak.isEmpty() && gm != null && gm.second != jigeumDosi()) {   // 2.516.23 찾아 둔 곳이 지금 계신 도시면 가실 곳으로 쓰지 않음(아이폰과 같음)
             pj.dochak = gm.second
             mokMal = "길찾기에서 찾으신 ${gm.first} 쪽, ${gm.second}의 ${malEuro(when (jong) { "hanggong" -> "공항"; "bae" -> "항구"; else -> "터미널" })} 찾겠습니다. 다른 곳이면 그 도시 이름을 말씀해 주십시오. "
             Girok.namgi("pyo_gil_mokjeok", mapOf("dosi" to gm.second))
@@ -2167,7 +2167,7 @@ object MalHagi {
         val jsd = jasehiDaegi
         if (jsd != null) {
             if (now - jsd.ttae >= 120000) jasehiDaegi = null
-            else if (majimak == "jasehi") {
+            else if (majimak == "jasehi" && !z.startsWith("예매")) {   // 2.516.23 「예매하자」의 「예」를 예라는 대답으로 받지 않음(아이폰과 같음)
                 if (z.contains("다른곳") || z.contains("다른데") || z in DAEUM_MAL) { jasehiDaegi = null; YeojeongMal.chajeunJiugi(); if (daeumGot(jsd.j.ireum, dap)) return; dap(if (z in DAEUM_MAL) "더 찾은 곳이 없습니다. 다른 곳 이름을 말씀해 주십시오." else "알겠습니다. 다른 곳을 말씀해 주십시오.", true); return }
                 // 빌드 12 (이사장님 12-24 15시 34분, 부산 신고) 「출발」「가자」「안내해 줘」— 그곳으로 바로 길 안내
                 if (gajaMal(z) && !saeIreumItda(z, jsd.j.ireum)) { jasehiDaegi = null; Girok.namgi("chatgeun_gaja", mapOf("mok" to jsd.j.ireum.take(20))); YeojeongMal.gagi(jsd.j, null, dap, "${jsd.j.ireum}${roTo(jsd.j.ireum)} 안내합니다. "); return }
@@ -2180,7 +2180,7 @@ object MalHagi {
         if (md != null) {
             mokjeokDaegi = null
             if (now - mokjeokDaegiTtae < 120000 && majimak == "mokjeok") {
-                if (ye || yeSijak(z) || gajaMal(z)) { YeojeongMal.gagi(md.first, md.second, dap, "${md.first.ireum}${roTo(md.first.ireum)} 안내합니다. "); return }   // 빌드 12 「예 알려 주세요」「출발」도
+                if ((ye || yeSijak(z) || gajaMal(z)) && !z.startsWith("예매")) { YeojeongMal.gagi(md.first, md.second, dap, "${md.first.ireum}${roTo(md.first.ireum)} 안내합니다. "); return }   // 빌드 12 「예 알려 주세요」「출발」도
                 // 2.32.0 (261009-A20, 이사장님 승인 2026-10-09) 가시는 중에 「목적지를 ○○로 변경하실 건가요?」에 아니라고 하시면 지금 목적지로 계속 안내(아이폰과 같음)
                 val yy = YeojeongEngine.jigeum
                 if (ani && yy != null) {

@@ -30,6 +30,8 @@ jobs:
           s,n=re.subn(r'      - package: MetaWearablesDAT[^\n]*\n        product: [^\n]*\n','',s); assert n==5,n
           s,n=re.subn(r'  MetaWearablesDAT:[^\n]*\n    url:[^\n]*\n    exactVersion:[^\n]*\n','',s); assert n==1
           s,n=re.subn(r'\$\(inherited\) META_ANGYEONG','$(inherited)',s); assert n==1
+          k='          NSAllowsArbitraryLoads: false\n          NSExceptionDomains:'; assert k in s
+          s=s.replace(k,'          NSAllowsLocalNetworking: true\n'+k,1)   # 시험에서만 — 흉내 고속버스 누리집(이 기계 안)을 엶
           open('seolgye_gilnun.yml','w',encoding='utf-8').write(s)
           P
           xcodegen generate --spec seolgye_gilnun.yml
@@ -46,10 +48,14 @@ jobs:
           for p in location location-always microphone camera motion contacts calendar; do xcrun simctl privacy "$U" grant $p "$BID" || true; done
           xcrun simctl location "$U" set 37.5534,127.0107
           export SIMCTL_CHILD_SIHUM_MAL="$(cat sihum/mal.txt)"
+          # 흉내 고속버스 누리집 — 진짜와 같이 창 폭이 768보다 좁으면 휴대폰 첫 화면으로 보냄(270101)
+          curl -sSL -o /tmp/jquery.js https://code.jquery.com/jquery-1.12.4.min.js; (python3 sihum/kobus_hyungnae.py > /tmp/kobus.log 2>&1 &); sleep 1
+          export SIMCTL_CHILD_SIHUM_KOBUS=http://localhost:8123/mrs/rotinf.do
           N=$(tr '|' '\n' < sihum/mal.txt | wc -l); S=$((N * 22 + 90))
           (xcrun simctl launch --console-pty "$U" "$BID" -AppleLanguages "(ko)" -AppleLocale ko_KR > out.log 2>&1 &) ; 
           for i in $(seq 1 $((S / 5))); do sleep 5; grep -q "SIHUM 끝" out.log && break; done
           sleep 6; xcrun simctl io "$U" screenshot sajin.png || true
+          echo "===== 흉내 고속버스 누리집 ====="; cat /tmp/kobus.log
           echo "===== 시험 결과 ====="; grep -aE "SIHUM|GALLAE" out.log | sed "s/^.*\(SIHUM\|GALLAE\)/\1/" || tail -50 out.log
       - uses: actions/upload-artifact@v4
         if: always()
