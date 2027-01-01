@@ -39,7 +39,10 @@ targets:
     info:
       path: Gilnun/Info.plist
       properties:
-        CFBundleDisplayName: 길눈
+        CFBundleDisplayName: 길눈 시각장애인용   # 2.516.24 이사장님 2027-01-01 19시 55분 정하심, 22시 7분 「2」 — 이전 길눈
+        INAlternativeAppNames:   # 시리에게는 전처럼 「길눈」이라고만 부르셔도 되게(짧은 이름을 함께 적음)
+          - INAlternativeAppName: 길눈
+            INAlternativeAppNamePronunciationHint: 길눈
         CFBundleName: AdaApp
         CFBundleDevelopmentRegion: ko
         CFBundleLocalizations: [ko]
