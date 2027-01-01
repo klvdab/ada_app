@@ -94,7 +94,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로)
     var majimakTtae = Date.distantPast
 
-    @Published var chapyeon: YemaeChapyeon?
+    @Published var chapyeon: YemaeChapyeon? { didSet { if chapyeon == nil, gosokWeb != nil { gosokBiugi() } } }   // 2.516.25
     @Published var allim = ""
     @Published var binjari: [Int] = []
     @Published var jariDangye = false
@@ -181,6 +181,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         let yeyak = chapyeon?.jong == "yeyak" || chapyeon?.jong == "yeohaeng"
         pan = nil; doDal = false
         if chapyeon != nil { saeroDakgi() } else { GilGil.shared.cheotHwamyeon() }
+        #if targetEnvironment(simulator)
+        NSLog("SIHUM 알림: \(mal ?? "그만두었습니다")")
+        #endif
         SoriEngine.shared.kkokMal(mal ?? (yeyak ? "예약을 그만두었습니다." : "예매를 그만두었습니다."))
     }
 
@@ -241,6 +244,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         TabGil.shared.tab = 0
         GilGil.shared.cheotHwamyeon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
+        if c.jong == "gosok" { gosokJikigi(40) }   // 2.516.25
         Task {
             if let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) {
                 await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
@@ -690,12 +694,20 @@ extension YemaeDoumi {
     var gosokButdeunWeb: WKWebView? { chapyeon?.jong == "gosok" ? gosokWeb : nil }
     func gosokButdeum(_ w: WKWebView) { if chapyeon?.jong == "gosok" { gosokWeb = w } }
     func gosokBiugi() {
+        gosokWeb?.removeFromSuperview(); gosokWeb?.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
         gosokWeb = nil; gosokMureum = .eopseum; gosokGyeolje = ""; gosokGyeoljeTtae = nil; gosokCheoeum = 0; gosokDasi = false
         gosokBeon += 1; gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokJariDaeum = 0
     }
     private var gosokGil: String { web?.url?.path ?? "" }
     private var gosokBiHoewon: Bool { gosokGil.contains("stplcfmpym") }
 
+    /// 말하기만
+    private func gosokAllida(_ m: String) {
+        #if targetEnvironment(simulator)
+        NSLog("SIHUM 알림: \(m)")
+        #endif
+        SoriEngine.shared.kkokMal(m)
+    }
     /// 말하고 듣기 — 화면 글도 같게
     private func gosokYeojjum(_ m: String) { gidarimKkeut(); isyongjaCharye = true; allim = m; MalHagi.shared.nujeunDap(m, true) }
 
@@ -717,8 +729,8 @@ extension YemaeDoumi {
         Girok.shared.namgi("yemae_gosok_gol", ["mureum": "\(m)", "n": n])
         switch m {
         case .cheoeum: gosokMureum = .eopseum; if n == 1 { gosokCheoeumButeo() } else { geumanDugi("예매를 그만두었습니다. 예매된 표는 없습니다.") }
-        case .iljeong: if n == 1 { gosokMureum = .eopseum; iljeongNeoki() } else { doDal = false; iljeongMureum = false; gosokMureum = .eopseum; dakgi(); SoriEngine.shared.kkokMal("일정에 넣지 않고 예매 창을 닫았습니다.") }
-        case .chang: gosokMureum = .eopseum; if n == 1 { SoriEngine.shared.kkokMal("결제 창을 그대로 둡니다. 승인하시면 길눈이 이어서 알려 드립니다.") } else { gosokChangDakgi() }
+        case .iljeong: if n == 1 { gosokMureum = .eopseum; iljeongNeoki() } else { doDal = false; iljeongMureum = false; gosokMureum = .eopseum; dakgi(); gosokAllida("일정에 넣지 않고 예매 창을 닫았습니다.") }
+        case .chang: gosokMureum = .eopseum; if n == 1 { gosokAllida("결제 창을 그대로 둡니다. 승인하시면 길눈이 이어서 알려 드립니다.") } else { gosokChangDakgi() }
         case .hwagin: gosokMureum = .eopseum; hwaginDap(n == 1); if n != 1, gosokBiHoewon { gosokGyeoljeMutgi("결제하지 않았습니다. ") }
         case .imi: gosokMureum = .eopseum; if n == 1 { geumanDugi("예매 창을 닫았습니다. 결제하신 앱에서 결제 내역을 확인해 주십시오.") } else { gosokGyeoljeTtae = nil; gosokGyeoljeMutgi("") }
         case .eopseum:
@@ -735,7 +747,7 @@ extension YemaeDoumi {
         if let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"] { u = URL(string: n) }
         #endif
         guard let w = web, let j = u else { gosokYeojjum("예매 화면을 다시 열지 못했습니다. 예매 그만두기라고 하신 뒤 다시 예매해 주십시오."); return }
-        SoriEngine.shared.kkokMal("같은 차로 처음부터 다시 엽니다.")
+        gosokAllida("같은 차로 처음부터 다시 엽니다.")
         w.load(URLRequest(url: j))
         gosokJikigi(40)
     }
@@ -859,7 +871,7 @@ extension YemaeDoumi {
             switch (r as? String) ?? "kan" {
             case "dwem":
                 self.isyongjaCharye = true
-                SoriEngine.shared.kkokMal("\(self.gosokGyeolje) 결제 창을 엽니다.")
+                gosokAllida("\(self.gosokGyeolje) 결제 창을 엽니다.")
                 self.gosokBeon += 1
                 let my = self.gosokBeon
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
@@ -875,7 +887,7 @@ extension YemaeDoumi {
     fileprivate func gosokChangYeolrim() {
         gosokBeon += 1; gosokGyeoljeTtae = Date()
         allim = "\(gosokGyeolje.isEmpty ? "결제" : gosokGyeolje) 결제 창이 열렸습니다. 그 창이나 열리는 앱에서 본인 승인을 하시면 결제됩니다. 다른 방법으로 하시려면 결제 창 닫아라고 말씀해 주십시오."
-        SoriEngine.shared.kkokMal(allim)
+        gosokAllida(allim)
     }
     /// 결제 창을 닫음 — 누리집이 닫힌 줄 알게 창 스스로 닫게 함
     fileprivate func gosokChangDakgi() {
@@ -891,7 +903,7 @@ extension YemaeDoumi {
         gosokBeon += 1
         let my = gosokBeon
         allim = "결제 창이 닫혔습니다. 누리집이 결제를 확인하고 있습니다. 잠시 기다려 주십시오."
-        SoriEngine.shared.kkokMal(allim)
+        gosokAllida(allim)
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             guard let self = self, self.chapyeon?.jong == "gosok", self.gosokBeon == my, self.gyeoljeJul.isEmpty else { return }
             self.gosokImiMutgi("예매가 끝났다는 화면이 나오지 않았습니다. ")
@@ -1019,11 +1031,11 @@ extension YemaeDoumi {
         }
         // 인증번호
         if injeungGidarim {
-            if dasiBone { bat("dasi_bonae"); gosokBanjjok = nil; gosokJeonsongSilpae = nil; SoriEngine.shared.kkokMal("인증번호를 새로 보냅니다."); injeungDasi(); return true }
+            if dasiBone { bat("dasi_bonae"); gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokAllida("인증번호를 새로 보냅니다."); injeungDasi(); return true }
             var (b, jari) = MalHagi.injeungBeonho(z)
             let su = YemaeDoumi.gosokSutja(z)
             if b == nil, let ap = gosokBanjjok, Date().timeIntervalSince(ap.ttae) < 40, !su.isEmpty, ap.su.count + su.count == 6 { b = ap.su + su }
-            if let b = b { bat("injeung"); gosokBanjjok = nil; SoriEngine.shared.kkokMal(b.map { String($0) }.joined(separator: " ") + ", 넣고 확인합니다."); injeungNeoki(b); return true }
+            if let b = b { bat("injeung"); gosokBanjjok = nil; gosokAllida(b.map { String($0) }.joined(separator: " ") + ", 넣고 확인합니다."); injeungNeoki(b); return true }
             if su.count >= 2, su.count <= 5 {
                 bat("injeung_banjjok"); gosokBanjjok = (su, Date())
                 gosokYeojjum("\(su.map { String($0) }.joined(separator: " ")), 숫자가 \(su.count)자리로 들렸습니다. 나머지 \(6 - su.count)자리를 말씀하시거나 여섯 자리를 처음부터 다시 말씀해 주십시오."); return true
@@ -1046,7 +1058,7 @@ extension YemaeDoumi {
         // 자리
         if jariDangye, !binjari.isEmpty {
             func jap(_ k: Int) {
-                bat("jari"); SoriEngine.shared.kkokMal("\(k)번 자리를 잡습니다."); jariDangye = false
+                bat("jari"); gosokAllida("\(k)번 자리를 잡습니다."); jariDangye = false
                 web?.evaluateJavaScript("[].forEach.call(document.querySelectorAll('input[name=seatBoxDtl]:checked'), function (x) { if (+x.value !== \(k)) x.click(); })", completionHandler: nil)   // 앞서 고른 자리를 풂
                 jariGoreugi(k)
             }
@@ -1090,13 +1102,13 @@ extension YemaeDoumi {
             } else if let r = z.range(of: "[0-9]{1,2}시([0-9]{1,2}분)?", options: .regularExpression) {
                 let s = String(z[r]); g = gari.first { $0.replacingOccurrences(of: " ", with: "").hasPrefix(s) }
             }
-            if let g = g { bat("gol"); if !g.hasSuffix("로 결제"), g != "결제하지 않기" { SoriEngine.shared.kkokMal(g == "선택완료" ? "이 자리로 합니다." : (g == "비회원으로 예매" ? "비회원으로 예매합니다." : "\(g)입니다.")) }; gilGoreugi(g); return true }
+            if let g = g { bat("gol"); if !g.hasSuffix("로 결제"), g != "결제하지 않기" { gosokAllida(g == "선택완료" ? "이 자리로 합니다." : (g == "비회원으로 예매" ? "비회원으로 예매합니다." : "\(g)입니다.")) }; gilGoreugi(g); return true }
             if gosokMotbatMal(z) { return false }
             dasiMal(n == nil ? "알아듣지 못했습니다. " : "그 번호는 없습니다. "); return true
         }
         // 길눈이 넘기는 중이거나 물음이 없을 때 — 예매 말이 장소 찾기로 새지 않게
         if n != nil || YemaeDoumi.gosokYe(z) || MalHagi.hwaginDap1(z) == .ani || ["동의", "동이", "동희", "결제", "비회원", "선택완료", "인증", "자리", "토스페이", "네이버페이"].contains(where: { z.contains($0) }) && z.count <= 14 {
-            bat("gidarim"); SoriEngine.shared.kkokMal(gidarim ? "지금 누리집이 다음 화면을 여는 중입니다. 잠시만 기다려 주십시오." : gosokJigeum); return true
+            bat("gidarim"); gosokAllida(gidarim ? "지금 누리집이 다음 화면을 여는 중입니다. 잠시만 기다려 주십시오." : gosokJigeum); return true
         }
         return false
     }
@@ -1137,8 +1149,8 @@ enum YemaeWichiMakgi {
 struct YemaeWeb: UIViewRepresentable {
     static let kobusUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     static let kobusJs = "(function(){try{var d=function(k,v){Object.defineProperty(Navigator.prototype,k,{get:function(){return v},configurable:true})};d('platform','Win32');d('maxTouchPoints',0);}catch(e){}})();"
-    func makeUIView(context: Context) -> WKWebView {
-        if let w = YemaeDoumi.shared.gosokButdeunWeb { w.removeFromSuperview(); return w }   // 2.516.25 고속버스 — 하던 화면 그대로
+    func makeUIView(context: Context) -> WKWebView { YemaeWeb.mandeum() }
+    static func mandeum() -> WKWebView {
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
         cf.userContentController.add(YemaeDoumi.shared, name: "gilnun")
@@ -1147,7 +1159,7 @@ struct YemaeWeb: UIViewRepresentable {
         // 2.504.0 (261213-I117, 서버 크롬 진단 12-13 19시 46분) 고속버스·시외버스도 휴대폰이면 휴대폰 전용 화면으로 넘어가 대본이 멈춤 — 컴퓨터 화면으로. 여객선은 휴대폰 화면에서만 되므로 그대로
         let hanggong = YemaeDoumi.shared.chapyeon.map { $0.jong.hasPrefix("hanggong") || $0.jong == "gosok" || $0.jong == "siwoe" } ?? false
         if hanggong { cf.defaultWebpagePreferences.preferredContentMode = .desktop }
-        let w = WKWebView(frame: .zero, configuration: cf)
+        let w = WKWebView(frame: YemaeDoumi.shared.chapyeon?.jong == "gosok" ? GosokWebTeul.cheot : .zero, configuration: cf)   // 2.516.25 고속버스는 열 때부터 넓게
         if hanggong { w.customUserAgent = HanggongJosa.keomUA }
         // 2.516.22 (이사장님 2027-01-01 16시 46분 「그래」) 고속버스 누리집만 윈도 컴퓨터로 알림(휴대폰 첫 화면으로 가던 진짜 까닭은 창 폭 — 2.516.23 YemaeDoumiView)
         if YemaeDoumi.shared.chapyeon?.jong == "gosok" {
@@ -1168,9 +1180,26 @@ struct YemaeWeb: UIViewRepresentable {
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
     static func dismantleUIView(_ w: WKWebView, coordinator: ()) {
-        if w === YemaeDoumi.shared.gosokButdeunWeb { return }   // 2.516.25
         w.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
     }
+}
+
+/// 2.516.25 고속버스 누리집을 담는 틀 — 다른 화면에 다녀오셔도 하던 누리집을 그대로 다시 담고, 폭을 늘 1024 이상으로 지킴(좁아지면 누리집이 휴대폰 첫 화면으로 보냄)
+struct GosokWebTeul: UIViewRepresentable {
+    static let cheot = CGRect(x: 0, y: 0, width: 1024, height: 1400)
+    final class Teul: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            for v in subviews { v.frame = CGRect(x: 0, y: 0, width: max(1024, bounds.width), height: max(600, bounds.height)) }
+        }
+    }
+    func makeUIView(context: Context) -> Teul { let t = Teul(frame: GosokWebTeul.cheot); t.clipsToBounds = true; damgi(t); return t }
+    func updateUIView(_ t: Teul, context: Context) {}
+    private func damgi(_ t: Teul) {
+        let w = YemaeDoumi.shared.gosokButdeunWeb ?? YemaeWeb.mandeum()
+        w.removeFromSuperview(); t.addSubview(w); t.setNeedsLayout()
+    }
+    static func dismantleUIView(_ t: Teul, coordinator: ()) {}
 }
 
 /// 누리집이 띄운 결제 창을 그대로 보여 줌
@@ -1266,7 +1295,7 @@ struct YemaeDoumiView: View {
                     // 2.516.23 고속버스 누리집은 창 폭이 768보다 좁으면 휴대폰 첫 화면(mblIdx)으로 보냄(01-01 18시 20분 컴퓨터 크롬으로 폭을 바꿔 가며 확인) — 창을 1024로 열고 화면에 맞게 줄여 보임. 다른 예매는 그대로
                     GeometryReader { g in
                         let pok = max(1024, g.size.width), bae = max(g.size.width, 1) / pok
-                        YemaeWeb().frame(width: pok, height: max(g.size.height, 1) / bae).scaleEffect(bae, anchor: .topLeading)
+                        GosokWebTeul().frame(width: pok, height: max(g.size.height, 1) / bae).scaleEffect(bae, anchor: .topLeading)
                     }
                     .clipped()
                     .accessibilityHidden(d.gyeoljeWeb != nil)

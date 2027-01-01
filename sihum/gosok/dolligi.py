@@ -33,5 +33,6 @@ for i, (ireum, mo, mal, na, an) in enumerate(K):
     print(f'GYEOLGWA {"됨" if dwem else "안됨"} {ireum}' + ('' if dwem else f' | 안 나온 것: {mot} | 나오면 안 되는 것: {nappeun[:2]}' + (' | 시험이 끝까지 가지 않음' if gg else '')), flush=True)
     if not dwem:
         silpae.append(ireum)
+    print('   폭:', sorted(set(re.findall(r'pok=(\d+)', open('/tmp/kobus.log', encoding='utf-8', errors='replace').read()))), flush=True)
     print('\n'.join('   ' + x[:230] for x in l), flush=True)
 print('GYEOLGWA 몫', mok, '안 된 것', len(silpae), silpae)

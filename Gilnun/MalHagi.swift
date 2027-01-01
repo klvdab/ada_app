@@ -1677,7 +1677,6 @@ final class MalHagi: ObservableObject {
         if m == "[예매열기]" {
             let fm = DateFormatter(); fm.dateFormat = "yyyyMMdd"
             YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "010", chul: "서울경부", dochakK: "700", dochak: "부산", nal: fm.string(from: Date().addingTimeInterval(86400 * 3)), sigan: "16:05"))
-            GilGil.shared.cheotHwamyeon(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
         } else if m == "[나가기]" { GilGil.shared.cheotHwamyeon() }
         else if m == "[창닫기 단추]" { YemaeDoumi.shared.gyeoljeDakgi() }
         else if m == "[첫째 단추]" { let y = YemaeDoumi.shared; if y.gosokBogi.isEmpty { if let g = y.gari.first { y.gilGoreugi(g) } } else { y.gosokGol(1) } }
