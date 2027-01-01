@@ -266,6 +266,9 @@ def boda():
     if rd:
         a = rd["attributes"]
         allim("심사 연락: %s %s / 전화 %s / 메모 %d자" % (a.get("contactLastName"), a.get("contactFirstName"), "있음" if a.get("contactPhone") else "없음", len(a.get("notes") or "")))
+        for jul in (a.get("notes") or "").splitlines():   # 270102 새방클 — 메모 글도 보임
+            print("  메모| " + jul)
+        allim("심사용 계정: %s / 시연 계정 필요 %s" % ("있음" if a.get("demoAccountName") else "없음", a.get("demoAccountRequired")))
     else:
         allim("심사 연락: 없음")
     bs = mal("GET", "builds", {"filter[app]": APID, "sort": "-uploadedDate", "limit": "3"}).get("data", [])

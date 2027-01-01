@@ -190,6 +190,15 @@ if HAL == "saepan":
             allim("새 기능 글을 애플이 받지 않아(첫 판) 글 없이 냄")
     # 심사 내기 — 열려 있는(아직 안 낸) 묶음이 있으면 그것을 씀
     rs = mal("GET", "reviewSubmissions", {"filter[app]": ap["id"], "filter[state]": "READY_FOR_REVIEW,UNRESOLVED_ISSUES", "limit": "5"}).get("data", [])
+    # 1.4 (270102 새방클) 거절로 「해결 안 됨」에 걸린 옛 묶음은 새 판을 받지 못하므로 거두고 새 묶음으로 냄
+    for x in [x for x in rs if x["attributes"].get("state") == "UNRESOLVED_ISSUES"]:
+        try:
+            mal("PATCH", "reviewSubmissions/%s" % x["id"], mom={"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}})
+            allim("해결 안 된 옛 심사 묶음을 거둠 — 새 묶음으로 냄")
+        except SystemExit:
+            allim("옛 묶음 거두기를 애플이 받지 않음")
+        time.sleep(20)
+    rs = [x for x in rs if x["attributes"].get("state") == "READY_FOR_REVIEW"]
     rid = rs[0]["id"] if rs else mal("POST", "reviewSubmissions", mom={"data": {"type": "reviewSubmissions",
         "attributes": {"platform": "IOS"}, "relationships": {"app": {"data": {"type": "apps", "id": ap["id"]}}}}})["data"]["id"]
     try:
