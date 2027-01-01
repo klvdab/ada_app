@@ -13,12 +13,15 @@ enum Pan {
     /// 2.135.0 (261125, 대클) 판 번호는 앱에 새겨진 번호(설계도 MARKETING_VERSION)를 그대로 읽음 —
     ///   2.134.0 때 이 글자를 고치지 않아 설정 화면·기록에 2.133.0으로 나왔던 일(이사장님 11-25 「테스트플라이트에서 받았는데 왜 이전 버전이라 하는지」)
     static var pan: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.514.0" }
-    static let bild = "270101-I169"
+    static let bild = "270101-I170"
     /// 앱스토어에 올라간 짓기 번호(연월일시분)
     static var appBild: String {
         (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? ""
     }
     static let girok: [Gochim] = [
+        Gochim(pan: "2.516.22", bild: "270101-I170", nal: "2027-01-01", naeyong: [
+            "고속버스 예매 누리집이 휴대폰 첫 화면으로 넘어가 길눈이 멈추던 것 — 그 누리집만 안드로이드와 같게 컴퓨터 화면으로 엶. 시외버스·배·비행기 예매는 그대로",
+        ]),
         Gochim(pan: "2.516.21", bild: "270101-I169", nal: "2027-01-01", naeyong: [
             "★버스·배 예매에서 떠나는 시각을 번호로 고름(이사장님 01-01 14시 34분 「시간으로 말하게하지말고 번호로」) — 1번, 2번, 3번을 붙여 읽고, 「다음」이라고 하시면 다음 번호들을 읽음",
             "표를 찾은 뒤 「오후 3시 차 예매해 줘」를 일정으로 넣던 것 고침 — 그 말은 예매가 받음. 일정에 넣는 다른 말은 그대로",

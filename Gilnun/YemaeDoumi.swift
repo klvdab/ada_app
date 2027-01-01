@@ -576,6 +576,8 @@ enum YemaeWichiMakgi {
 }
 
 struct YemaeWeb: UIViewRepresentable {
+    static let kobusUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    static let kobusJs = "(function(){try{var d=function(k,v){Object.defineProperty(Navigator.prototype,k,{get:function(){return v},configurable:true})};d('platform','Win32');d('maxTouchPoints',0);}catch(e){}})();"
     func makeUIView(context: Context) -> WKWebView {
         let cf = WKWebViewConfiguration()
         YemaeWichiMakgi.butigi(cf)
@@ -587,6 +589,11 @@ struct YemaeWeb: UIViewRepresentable {
         if hanggong { cf.defaultWebpagePreferences.preferredContentMode = .desktop }
         let w = WKWebView(frame: .zero, configuration: cf)
         if hanggong { w.customUserAgent = HanggongJosa.keomUA }
+        // 2.516.22 (이사장님 2027-01-01 16시 46분 「그래」) 고속버스 누리집만 — 맥이라고 알리면 아이폰을 가려내 휴대폰 첫 화면(mblIdx)으로 보내 대본이 멈춤. 안드로이드와 같게 윈도 컴퓨터로 알림
+        if YemaeDoumi.shared.chapyeon?.jong == "gosok" {
+            w.customUserAgent = YemaeWeb.kobusUA
+            w.configuration.userContentController.addUserScript(WKUserScript(source: YemaeWeb.kobusJs, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
         w.navigationDelegate = YemaeDoumi.shared
         w.uiDelegate = YemaeDoumi.shared
         w.isUserInteractionEnabled = !YemaeDoumi.shared.gidarim
