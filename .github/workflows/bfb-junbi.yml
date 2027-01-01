@@ -11,6 +11,9 @@ on:
       bild:
         description: "붙일 빌드 번호 (chaeugi 때, 예: 2611092010)"
         default: ""
+      bundle:
+        description: "앱 번들 (kr.or.ada.bfb = LVD 방송, kr.or.ada.byod = LVD 송출 — 270102 새방클, 보기용)"
+        default: "kr.or.ada.bfb"
 permissions:
   contents: read
 jobs:
@@ -39,5 +42,5 @@ jobs:
         env:
           HAL: ${{ github.event.inputs.hal || 'boda' }}
           BILD: ${{ github.event.inputs.bild }}
-          BUNDLE: kr.or.ada.bfb
+          BUNDLE: ${{ github.event.inputs.bundle || 'kr.or.ada.bfb' }}
         run: python3 tools/bfb_junbi.py
