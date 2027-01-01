@@ -968,6 +968,18 @@ final class MalHagi: ObservableObject {
         }
     }
 
+    /// 2.516.24 인증번호 여섯 자리 — 숫자만 남는 말일 때만. (번호, 여섯이 아니면 들린 자릿수)
+    static func injeungBeonho(_ z: String) -> (String?, Int) {
+        var t = z
+        for w in ["인증번호", "번호는", "번호", "넣어줘", "넣어주세요", "입력해줘", "입력", "입니다", "이에요", "예요", "이야", "야"] { t = t.replacingOccurrences(of: w, with: "") }
+        t = t.filter { !" -,.~".contains($0) }
+        if let f = t.first, "는은가".contains(f) { t.removeFirst() }
+        let su: [Character: Character] = ["공": "0", "영": "0", "일": "1", "이": "2", "삼": "3", "사": "4", "오": "5", "육": "6", "륙": "6", "칠": "7", "팔": "8", "구": "9"]
+        t = String(t.map { su[$0] ?? $0 })
+        guard !t.isEmpty, t.allSatisfy({ "0123456789".contains($0) }) else { return (nil, 0) }
+        return t.count == 6 ? (t, 6) : (nil, t.count >= 4 ? t.count : 0)   // 112·119는 그대로 둠
+    }
+
     /// 2.504.0 (261213-I110, 이사장님 2026-12-13 15시 18분 「1」) 찾은 결과에서 고르기
     ///   ①번호만(「1번」, 「1번이요」), 내용만(「대한항공 10시」, 「10시 거」), 둘 다(「1번 대한항공 10시」 — 번호를 따름) — 「1번」이 곳 찾기로 빠지던 일
     ///   ②찾은 뒤 「예매해 줘」만 하시면 새 표 묻기를 시작하지 않고 찾은 결과를 지킨 채 무엇을 고를지 여쭘 — 찾은 결과가 지워지던 일
@@ -1035,6 +1047,14 @@ final class MalHagi: ObservableObject {
                 yd.dakgi()
                 dap(yd.chapyeon == nil ? "예매 창을 닫았습니다." : "", false)   // 고른 뒤면 일정에 넣을지 여쭘(그 말은 예매 도우미가 함)
                 return true
+            }
+            // 2.516.24 (이사장님 2027-01-01 21시 35분 「그래」) 고속버스 인증번호를 기다리는 동안만 — 「266-844」, 「인증번호 266844」, 「다시 보내 줘」
+            if yd.injeungGidarim {
+                if z.contains("다시보내") || z.contains("다시받") || z.contains("재발송") || z.contains("새번호") || z.contains("새로보내") || z.contains("새로받") { dap("인증번호를 새로 보냅니다.", false); yd.injeungDasi(); return true }
+                let (beonho, jari) = MalHagi.injeungBeonho(z)
+                if let b = beonho { dap(b.map { String($0) }.joined(separator: " ") + ", 넣고 확인합니다.", false); yd.injeungNeoki(b); return true }
+                if jari > 0 { dap("숫자가 \(jari)자리로 들렸습니다. 인증번호 여섯 자리를 다시 말씀해 주십시오.", true); return true }
+                if z.contains("인증번호"), z.count <= 14 { dap("인증번호 여섯 자리를 말씀해 주십시오. 새로 받으시려면 다시 보내 줘라고 말씀해 주십시오.", true); return true }
             }
             // 2.504.0 (261213-I119) 탑승객 칸 — 「채워 줘」·「내 정보로」·「직접 할게」를 말로
             if yd.seungaekMureum {

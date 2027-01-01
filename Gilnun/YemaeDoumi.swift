@@ -73,6 +73,11 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     static let shared = YemaeDoumi()
 
     /// 가장 최근에 말로 찾은 고속버스 결과(「17시 차 예매해 줘」에 씀)
+    // 2.516.24 (이사장님 2027-01-01 21시 35분 「그래」) 고속버스 비회원 예매의 인증번호와 동의 — 고속버스 누리집에서만 씀
+    private var injeungTtae: Date? = nil          // 인증번호를 문자로 보낸 때
+    private var donguiDasi: String? = nil         // 동의가 풀려 다시 여쭙는 중(넣어 둔 값은 이어 갈 결제 방법)
+    private var goreugiMajimak: (mal: String, ttae: Date)? = nil
+    var injeungGidarim: Bool { chapyeon?.jong == "gosok" && injeungTtae != nil }
     var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)? { didSet { majimakTtae = Date() } }
     /// 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로)
     var majimakTtae = Date.distantPast
@@ -205,6 +210,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         }
         dongbanMureun = false
         pan = nil; jemok = ""; dwiIt = false; nurijipBoim = c.jong != "hanggong_yb"
+        injeungTtae = nil; donguiDasi = nil; goreugiMajimak = nil   // 2.516.24
         chapyeon = c; allim = "\(c.ireum) 예매 화면을 엽니다."; binjari = []; jariDangye = false; jikjeop = false; dongui = false; gari = []; jadong = true; hwagin = nil; iljeongMureum = false; doDal = false; loginTip = false; seungaekMureum = false; gyeoljeJul = []
         Girok.shared.namgi("yemae_doumi_sijak", ["chul": c.chul, "dochak": c.dochak, "sigan": c.sigan, "jong": c.jong])   // 2.504.0 (261213-I110) 항공사별 단계표를 위해 종류도
         gidarimKkeut()
@@ -273,6 +279,55 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
         // 2.512.0 (261220) 누리집이 아직 열리지 않은 빈 화면에서 대본이 먼저 돌아 「여기부터는 직접 해 주십시오」로 멈추던 것 — 누리집이 열린 뒤에만
         w.evaluateJavaScript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon + "\n}", completionHandler: nil)
+        if c.jong == "gosok" { w.evaluateJavaScript(YemaeDoumi.kobusInjeungJs, completionHandler: nil) }   // 2.516.24
+    }
+
+    /// 2.516.24 고속버스 비회원 화면에서만 — 말씀하신 인증번호 넣기, 번호 다시 받기, 동의가 켜져 있는지 보기·표시하기
+    static let kobusInjeungJs = """
+    (function () {
+    if (!/stplcfmpym/i.test(location.pathname) || window.gnInjeungNeo) return;
+    var K = function (i) { return document.getElementById(i); }, nureun = 0, A = ['agree1', 'agree2', 'agree3', 'agree4'];
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.last_check')) nureun = Date.now(); }, true);
+    var neo = function (e, v) { e.value = v; ['input', 'keyup', 'change', 'blur'].forEach(function (k) { e.dispatchEvent(new Event(k, { bubbles: true })); }); };
+    var dwem = function () { return (K('nonMbrsAuthYn') || {}).value === 'Y'; };
+    window.gnInjeungNeo = function (v) {
+    var e = K('nonMbrsAuthNo'), t = Date.now(); if (dwem()) return 'imi'; if (!e) return 'eopseum'; neo(e, v);
+    setTimeout(function () { var b = document.querySelector('.last_check'); if (nureun < t && !dwem() && b) b.click(); }, 1500); return 'dwem'; };
+    window.gnInjeungDasi = function () {
+    if (dwem()) return 'imi'; if (!window.gilnunDongui) return 'eopseum'; var e = K('nonMbrsAuthNo'); if (e) e.value = ''; window.gilnunDongui(); return 'dwem'; };
+    window.gnDonguiBom = function () { return A.every(function (i) { return K(i) && K(i).checked; }); };
+    window.gnDonguiPyo = function () { A.forEach(function (i) { var e = K(i); if (e && !e.checked) e.click(); }); return window.gnDonguiBom(); };
+    })();
+    """
+
+    /// 2.516.24 말씀하신 인증번호 여섯 자리를 넣음
+    func injeungNeoki(_ beonho: String) {
+        web?.evaluateJavaScript("window.gnInjeungNeo ? window.gnInjeungNeo('\(beonho)') : 'eopseum'") { r, _ in
+            let g = (r as? String) ?? "eopseum"
+            Girok.shared.namgi("yemae_injeung", ["neoki": g])
+            if g == "eopseum" { MalHagi.shared.nujeunDap("인증번호 칸을 찾지 못했습니다. 화면에서 직접 넣어 주십시오.", false) }
+            else if g == "imi" { MalHagi.shared.nujeunDap("인증은 이미 되었습니다.", false) }
+        }
+    }
+
+    /// 2.516.24 「다시 보내 줘」 — 새 인증번호 받기
+    func injeungDasi() {
+        web?.evaluateJavaScript("window.gnInjeungDasi ? window.gnInjeungDasi() : 'eopseum'") { r, _ in
+            let g = (r as? String) ?? "eopseum"
+            Girok.shared.namgi("yemae_injeung", ["dasi": g])
+            if g != "dwem" { MalHagi.shared.nujeunDap(g == "imi" ? "인증은 이미 되었습니다." : "인증번호를 다시 보내지 못했습니다. 화면에서 인증번호 발송을 눌러 주십시오.", false) }
+        }
+    }
+
+    /// 2.516.24 결제 앞에서 약관 동의가 풀려 있을 때 — 멋대로 켜지 않고 다시 여쭘
+    private func donguiDasiMutgi(_ ieo: String) {
+        donguiDasi = ieo
+        gidarimKkeut(); isyongjaCharye = true
+        gari = []; dongui = true; nurijipBoim = true
+        let m = "약관 동의가 풀려 있어 결제로 넘어가지 못합니다. 서비스 이용약관, 운송약관, 개인정보 수집과 이용, 개인정보를 터미널과 고속버스 회사에 주는 것, 네 가지입니다. 동의하시면 동의라고 말씀하시거나 동의하고 다음을 누르십시오."
+        allim = m
+        Girok.shared.namgi("yemae_dongui_dasi", ["ieo": ieo])
+        MalHagi.shared.nujeunDap(m, true)
     }
 
     func jariGoreugi(_ n: Int) {
@@ -281,6 +336,19 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func gilGoreugi(_ t: String) {
+        // 2.516.24 고속버스 결제 방법을 고르셨을 때 — 동의가 켜져 있는지 먼저 봄
+        if chapyeon?.jong == "gosok", t.hasSuffix("로 결제"), let w = web {
+            gari = []
+            w.evaluateJavaScript("window.gnDonguiBom ? window.gnDonguiBom() : true") { [weak self] r, _ in
+                guard let self = self else { return }
+                if (r as? Bool) == false { self.donguiDasiMutgi(t) } else { self.gilGoreugiHagi(t) }
+            }
+            return
+        }
+        gilGoreugiHagi(t)
+    }
+
+    private func gilGoreugiHagi(_ t: String) {
         gari = []
         Girok.shared.namgi("yemae_goreum", ["gol": t, "jong": chapyeon?.jong ?? ""])   // 2.504.0 (261213-I115) 고르신 단추를 기록에
         if chapyeon?.jong == "hanggong_7c" && t.contains("비회원") {
@@ -298,6 +366,9 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     /// 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안 키체인) — 이름·생년월일이 있어야 채움
     static func naJeongbo() -> [String: String] {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["SIHUM_KOBUS"] != nil { return ["ireum": "홍길동", "saengil": "19900101", "yeonrak": "01000000000"] }   // 말 시험에서만(지어낸 값)
+        #endif
         var o: [String: String] = [:]
         for (k, _) in Seoryuham.jeokgi { let v = Seoryuham.jeokeun(k).trimmingCharacters(in: .whitespaces); if !v.isEmpty { o[k] = v } }
         return o
@@ -335,6 +406,16 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
 
     func donguiHagi() {
         dongui = false
+        // 2.516.24 풀린 동의를 다시 표시 — 인증번호를 또 보내지 않고 네 가지만 켠 뒤 하시던 결제로
+        if let ieo = donguiDasi, let w = web {
+            donguiDasi = nil
+            w.evaluateJavaScript("window.gnDonguiPyo ? window.gnDonguiPyo() : false") { [weak self] r, _ in
+                guard let self = self else { return }
+                guard (r as? Bool) == true else { SoriEngine.shared.kkokMal("동의를 표시하지 못했습니다. 화면에서 직접 골라 주십시오."); return }
+                if ieo.isEmpty { SoriEngine.shared.kkokMal("네 가지에 동의로 표시했습니다. 하시던 것을 이어서 하십시오.") } else { self.gilGoreugiHagi(ieo) }
+            }
+            return
+        }
         gidarimSijak()
         web?.evaluateJavaScript("window.gilnunDongui && window.gilnunDongui()", completionHandler: nil)
     }
@@ -433,6 +514,17 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         }
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
+            // 2.516.24 고속버스 인증번호 — 보낸 때를 적어 두고, 인증이 되어 결제를 여쭈면 거둠. 번호를 다시 받으신 뒤 같은 물음이 두 번 오면 한 번만
+            var injeungMal = ""
+            if self.chapyeon?.jong == "gosok" {
+                if dangye == "goreugi" {
+                    if let g = self.goreugiMajimak, g.mal == mal, Date().timeIntervalSince(g.ttae) < 3 { return }
+                    self.goreugiMajimak = (mal, Date())
+                }
+                if dangye == "jikjeop", mal.contains("인증번호 여섯 자리를 보냈습니다") { self.injeungTtae = Date(); injeungMal = " 하이 길눈이라고 부르시고 인증번호를 말씀하셔도 넣어 드립니다. 번호를 새로 받으시려면 다시 보내 줘라고 말씀해 주십시오." }
+                else if dangye != "jinhaeng" { self.injeungTtae = nil }
+                self.donguiDasi = nil
+            }
             self.allim = mal
             if YemaeDoumi.isyongjaDangye.contains(dangye) { self.isyongjaCharye = true; if self.gidarim { self.gidarimKkeut() } }   // 2.504.0 (261213-I110) 이용자 차례 — 음 멈춤, 화면 받음
             else if !self.gidarim && !self.isyongjaCharye && dangye == "jinhaeng" { self.gidarimSijak() }   // 2.504.0 (261213-I112) 다음 화면에서 길눈이 다시 일을 시작함 — 다시 기다림
@@ -467,6 +559,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             #endif
             var m = deo.isEmpty ? mal : (mal.isEmpty ? deo : mal + " " + deo)
             if !deo.isEmpty { self.allim = m }
+            if !injeungMal.isEmpty { m += injeungMal; self.allim = m }   // 2.516.24
             if dangye == "jikjeop", !self.loginTip, mal.contains("로그인") {
                 self.loginTip = true
                 m += " " + YemaeDoumi.LOGIN_TIP
@@ -514,6 +607,15 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         Girok.shared.namgi("yemae_allimchang", ["mal": String(message.prefix(60))])   // 2.504.0 (261213-I119) 누리집 알림 창도 기록
+        // 2.516.24 고속버스 비회원 화면의 인증 실패와 동의 풀림 — 까닭과 하실 말씀까지
+        if w === web, chapyeon?.jong == "gosok" {
+            if let t = injeungTtae, message.contains("인증"), message.contains("실패") || message.contains("일치") || message.contains("만료") || message.contains("초과") {
+                let bun = Int(Date().timeIntervalSince(t) / 60)
+                allim = "인증이 되지 않았습니다. " + (bun >= 3 ? "번호를 보낸 지 \(bun)분이 지나 시간이 지난 번호일 수 있습니다. 새 번호를 받으시려면 다시 보내 줘라고 말씀해 주십시오." : "인증번호 여섯 자리를 다시 말씀해 주십시오. 새 번호를 받으시려면 다시 보내 줘라고 말씀해 주십시오.")
+                MalHagi.shared.nujeunDap(allim, true); completionHandler(); return
+            }
+            if message.contains("약관"), message.contains("동의") { donguiDasiMutgi(""); completionHandler(); return }
+        }
         SoriEngine.shared.kkokMal("누리집 알림. \(message)")
         allim = message
         completionHandler()
