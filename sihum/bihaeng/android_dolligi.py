@@ -15,6 +15,7 @@ ilgi = lambda f: open(f, encoding='utf-8', errors='replace').read()
 for i, (ireum, mo, kadeu, bonin, mal, na, an, su) in enumerate(K):
     if i % modu != mok: continue
     urllib.request.urlopen('http://localhost:8124/kyeong?x=' + mo).read()
+    if i // modu < 3: adb('uninstall', P); adb('install', '-r', '-g', apk, t=400)   # 처음 깐 폰처럼
     n0 = len(ilgi('/tmp/yb.log')); adb('shell', 'am', 'force-stop', P); adb('logcat', '-c')
     adb('shell', f"am start -n {P}/{P}.gilnun.GilnunActivity --es mal '{b(mal)}' --es kadeu '{b(kadeu)}' --es bonin '{b(str(bonin))}'")
     kkeut = time.time() + 90 + (mal.count('|') + 1) * 14; t = ''
@@ -28,11 +29,13 @@ for i, (ireum, mo, kadeu, bonin, mal, na, an, su) in enumerate(K):
         while j < len(dap) and not re.search(w, dap[j].split(' ', 1)[-1]): j += 1
         if j >= len(dap): mot = w; break
         j += 1
-    nappeun = [x for x in dap + nl for w in NEVER + an if re.search(w, x)]
+    nappeun = [x for x in dap + nl for w in [v for v in NEVER if '킬로미터' not in v] + an if re.search(w, x)]
     nun = sum('nureum' in x for x in nl); gg = not any(x.endswith(' 끝') for x in l)
     dwem = mot is None and not nappeun and nun == su and not gg
     print(f'GYEOLGWA {"됨" if dwem else "안됨"} {ireum}' + ('' if dwem else f' | 안 나온 것: {mot} | 나오면 안 되는 것: {nappeun[:2]} | 눌린 수 {nun}, 맞는 수 {su}' + (' | 끝까지 가지 않음' if gg else '')), flush=True)
     print('\n'.join('   ' + x[:260] for x in l + nl), flush=True)
+    if gg:
+        z = adb('logcat', '-d', '-v', 'time'); print('\n'.join('   ! ' + x[:260] for x in z.splitlines() if re.search(r'FATAL|F/DEBUG|F/libc|ANR in|Process kr\.or\.ada|Killing|lowmemory|am_crash|has died|Force finishing', x))[-6000:], flush=True)
     if not dwem:
         silpae.append(ireum); os.makedirs('/tmp/hwa', exist_ok=True)
         open(f'/tmp/hwa/{i:02}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)

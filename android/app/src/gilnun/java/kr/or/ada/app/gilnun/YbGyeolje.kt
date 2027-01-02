@@ -20,6 +20,7 @@ internal object YbGyeolje {
     private var mok: List<Pair<String, GyeoljeKadeu?>> = emptyList()
     private var gorn = 0
     private var won = 0
+    private var ilneunJung = false
     private var nulleotta = false          // 결제 단추를 누름 — 다시 누르지 않음
     private var beon = 0
     private val main = Handler(Looper.getMainLooper())
@@ -46,11 +47,12 @@ internal object YbGyeolje {
     fun sijak(w: WebView?): Boolean {
         if (yd.chapyeon?.jong != "hanggong_yb" || w == null || !ibeonHwamyeon(w)) return false
         val a = MalHagi.hwalseong?.get() ?: return false
-        if (dan != Dan.EOPSEUM && web === w) return true
+        if ((dan != Dan.EOPSEUM || ilneunJung) && web === w) return true   // 화면이 같은 말을 두 번 보내도 한 번만 여쭘
         biugi()
-        web = w; jikin = w
+        web = w; jikin = w; ilneunJung = true
         w.evaluateJavascript(ILGI) { r ->
             if (web !== w) return@evaluateJavascript
+            ilneunJung = false
             val j = puli(r)
             won = j.optInt("won", 0)
             if (won <= 0) { biugi(); yd.ybJikjeop("결제 화면의 금액을 읽지 못해 결제하지 않았습니다. 돈은 나가지 않았습니다. 화면에서 직접 확인해 주십시오."); return@evaluateJavascript }
@@ -93,7 +95,7 @@ internal object YbGyeolje {
     }
     private fun pulgi() { nulleotta = false; web?.evaluateJavascript("window.__gnGyeolje=0", null) }
     private fun anham() { girok("anham"); biugi(); yd.geumanDugi("결제하지 않았습니다. 돈은 나가지 않았고, 예약은 시간이 지나면 저절로 풀립니다.") }
-    fun biugi() { dan = Dan.EOPSEUM; web = null; mok = emptyList(); gorn = 0; nulleotta = false; won = 0; beon++ }
+    fun biugi() { dan = Dan.EOPSEUM; ilneunJung = false; web = null; mok = emptyList(); gorn = 0; nulleotta = false; won = 0; beon++ }
 
     private val ANI = listOf("안해", "안할", "안합", "안하", "하지않", "하지마", "하지말", "않", "싫", "아니", "취소", "그만", "끝", "닫", "말아", "나중")
     fun aniMal(z: String) = ANI.any { z.contains(it) } || MalHagi.hwaginDap1(z) == HwaginDap.ANI

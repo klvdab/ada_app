@@ -15,7 +15,7 @@ def gyeolje():
       + f'''<script>var K="{k}",N=0;function jeok(s){{new Image().src='/jeok?il='+encodeURIComponent(s)+'&t='+Date.now()}}
 function bo(o){{try{{webkit.messageHandlers.gilnun.postMessage(JSON.stringify(o))}}catch(e){{try{{GilnunAndroid.bonae(JSON.stringify(o))}}catch(x){{}}}}}}
 setTimeout(function(){{bo({{dangye:'gyeolje',mal:'표의 결제 화면입니다.',jadong:false}})}},1500);
-if(K=='bakkwim')setTimeout(function(){{var o=document.getElementById('krID');o.addEventListener('focus',function(){{document.getElementById('won').textContent='41,900'}})}},500);
+if(K=='bakkwim')setTimeout(function(){{var o=document.getElementById('krID');o.addEventListener('input',function(){{document.getElementById('won').textContent='41,900'}})}},500);
 if(K=='sigan')setTimeout(function(){{location.href='/findAirSearch.lts'}},25000);
 function nu(){{N++;jeok('nureum '+N+' '+document.getElementById('cardCode').selectedOptions[0].text+' '+document.getElementById('cardNo4').value+' '+document.getElementById('cardOwnerName').value);
 if((K=='silpae'||K=='silpaeneut')&&N==1){{setTimeout(function(){{alert('카드 비밀번호 오류입니다')}},K=='silpae'?1500:20000);return}}

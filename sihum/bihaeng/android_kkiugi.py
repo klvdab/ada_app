@@ -20,7 +20,7 @@ internal object SihumYb {
     fun sijak(i: Intent?) {
         fun g(k: String) = String(Base64.decode(i?.getStringExtra(k) ?: "", Base64.DEFAULT))
         val l = g("mal").split("|"); if (l.size < 2) return
-        kadeu = g("kadeu").split(",").filter { it.isNotEmpty() }; bonin = g("bonin") == "1"
+        kadeu = g("kadeu").split(",").map { it.trim() }.filter { it.isNotEmpty() }; bonin = g("bonin") == "1"
         main.postDelayed({ log("시작"); dolgi(l, 0) }, 15000)
     }
     private fun dolgi(l: List<String>, i: Int) {

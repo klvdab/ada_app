@@ -12,6 +12,7 @@ final class YbGyeolje {
     private var mok: [(ireum: String, kadeu: GyeoljeKadeu?)] = []
     private var gorn = 0
     private var won = 0
+    private var ilneunJung = false
     private var nulleotta: Date?           // 결제 단추를 누른 때 — 있으면 다시 누르지 않음
     private var beon = 0
     private var yd: YemaeDoumi { YemaeDoumi.shared }
@@ -69,12 +70,13 @@ final class YbGyeolje {
     /// 결제 화면이 떴을 때 — 맡으면 true
     func sijak(_ w: WKWebView?) -> Bool {
         guard yd.chapyeon?.jong == "hanggong_yb", YbGyeolje.ibeonHwamyeon(w), let w = w else { return false }
-        guard dan == .eopseum || web !== w else { return true }
+        guard (dan == .eopseum && !ilneunJung) || web !== w else { return true }   // 화면이 같은 말을 두 번 보내도 한 번만 여쭘
         let ap = nulleotta == nil ? "" : "앞서 요청하신 결제가 되었는지 아직 모릅니다. 카드 내역을 먼저 확인해 주십시오. "   // 누른 뒤 창을 닫고 새로 예매하신 때
         biugi()
-        web = w; jikin = w; gorn = 0; beon += 1
+        web = w; jikin = w; ilneunJung = true; gorn = 0; beon += 1
         w.evaluateJavaScript(YbGyeolje.ilgiJS) { [weak self] r, _ in
             guard let self = self, self.web === w else { return }
+            self.ilneunJung = false
             let j = YbGyeolje.puli(r)
             self.won = (j["won"] as? NSNumber)?.intValue ?? 0
             guard self.won > 0 else { self.dan = .eopseum; self.yd.ybJikjeop("결제 화면의 금액을 읽지 못해 결제하지 않았습니다. 돈은 나가지 않았습니다. 화면에서 직접 확인해 주십시오."); return }
@@ -123,7 +125,7 @@ final class YbGyeolje {
         biugi()
         yd.geumanDugi("결제하지 않았습니다. 돈은 나가지 않았고, 예약은 시간이 지나면 저절로 풀립니다.")
     }
-    func biugi() { dan = .eopseum; web = nil; mok = []; nulleotta = nil; won = 0; beon += 1 }
+    func biugi() { dan = .eopseum; ilneunJung = false; web = nil; mok = []; nulleotta = nil; won = 0; beon += 1 }
 
     static func aniMal(_ z: String) -> Bool { ["안해", "안할", "안합", "안하", "하지않", "하지마", "하지말", "않", "싫", "아니", "취소", "그만", "끝", "닫", "말아", "나중"].contains { z.contains($0) } || MalHagi.hwaginDap1(z) == .ani }
     /// 「결제해도 돼?」「결제해야 하나」 같은 물음은 승낙으로 받지 않게 말 전체가 맞을 때만
