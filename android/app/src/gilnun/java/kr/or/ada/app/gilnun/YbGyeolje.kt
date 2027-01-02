@@ -142,7 +142,7 @@ internal object YbGyeolje {
         bat("mot"); MalHagi.nujeunDap("알아듣지 못했습니다. 결제하지 않고 기다립니다. " + bogi(yd.gari), true); return true
     }
     private val TTAN = listOf("날씨", "기온", "몇시", "전화", "음악", "라디오", "방송", "노래", "소리", "크게", "작게", "빠르", "천천", "찾아", "가자", "가는길", "길안내", "안내", "어디야", "여기어디", "일정", "뉴스", "꺼줘", "켜줘", "읽어", "알람", "깨워", "알려", "시외버스", "고속버스", "버스", "지하철", "택시", "비행기", "여객선", "기차", "도움말", "멈추", "멈춰", "배터리", "점지도", "번역", "통역")
-    private fun ttanMal(z: String) = z.length > 14 || TTAN.any { z.contains(it) }
+    fun ttanMal(z: String) = z.length > 14 || TTAN.any { z.contains(it) }
     /** 이 결제의 창이 열려 있는지(끝난 뒤 일정에 넣으실 때까지) */
     val hanjung: Boolean get() = if (dan != Dan.EOPSEUM) naChang else (jikin != null && yd.web === jikin && !boim)
     private var jikin: WebView? = null
