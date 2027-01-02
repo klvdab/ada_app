@@ -11,9 +11,11 @@ b = lambda s: base64.b64encode(s.encode()).decode() or 'IA=='
 nuri = open('/tmp/yb.log', 'w'); srv = subprocess.Popen([sys.executable, 'sihum/bihaeng/nuri.py'], stdout=nuri, stderr=subprocess.STDOUT)
 print(adb('install', '-r', '-g', apk, t=400)[-200:]); adb('reverse', 'tcp:8124', 'tcp:8124'); adb('logcat', '-G', '8M')
 adb('shell', 'settings', 'put', 'secure', 'location_mode', '3'); adb('emu', 'geo', 'fix', '127.0107', '37.5534')
+time.sleep(150)   # 갓 켠 흉내 기계는 구글 바탕 프로그램이 스스로 새로 깔리며 앱을 함께 끔(270102 19시 29분 기록으로 확인) — 끝나기를 기다림
+MAN = re.findall(r'\[만 ([\d,]+)\]', os.environ.get('GEUL', ''))
 ilgi = lambda f: open(f, encoding='utf-8', errors='replace').read()
 for i, (ireum, mo, kadeu, bonin, mal, na, an, su) in enumerate(K):
-    if i % modu != mok: continue
+    if i % modu != mok or (MAN and ireum[:2] not in MAN[0].split(',')): continue
     urllib.request.urlopen('http://localhost:8124/kyeong?x=' + mo).read()
     if i // modu < 3: adb('uninstall', P); adb('install', '-r', '-g', apk, t=400)   # 처음 깐 폰처럼
     n0 = len(ilgi('/tmp/yb.log')); adb('shell', 'am', 'force-stop', P); adb('logcat', '-c')
