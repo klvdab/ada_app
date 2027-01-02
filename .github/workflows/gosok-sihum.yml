@@ -2,7 +2,7 @@
 name: gosok-sihum
 on:
   push:
-    paths: ["sihum/gosok/**", ".github/workflows/gosok-sihum.yml"]
+    paths: ["sihum/gosok/**", "sihum/bihaeng/**", ".github/workflows/gosok-sihum.yml"]
 permissions:
   contents: read
 jobs:
@@ -65,3 +65,26 @@ jobs:
           curl -sSL -o /tmp/jquery.js https://code.jquery.com/jquery-1.12.4.min.js; (python3 sihum/kobus_hyungnae.py > /tmp/kobus.log 2>&1 &); sleep 1
           python3 sihum/gosok/dolligi.py "$U" "$BID" ${{ matrix.mok }} 5
           echo "===== 누리집 ====="; grep -v "폭과 화면 pok" /tmp/kobus.log
+  bihaeng:   # 270102 비행기 결제
+    needs: jitgi
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { mok: [0, 1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - name: 돌리기
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1); sudo xcode-select -s "$X/Contents/Developer"
+          tar xzf app.tgz; APP=$(ls -d *.app | head -n 1)
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']];c.sort(key=lambda a:a[0]);print(c[-1][1]['udid'])")
+          xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" || sleep 60
+          xcrun simctl install "$U" "$APP"
+          for p in location location-always microphone camera motion contacts calendar; do xcrun simctl privacy "$U" grant $p "$BID" || true; done
+          xcrun simctl location "$U" set 37.5534,127.0107
+          (python3 sihum/bihaeng/nuri.py > /tmp/yb.log 2>&1 &); sleep 1
+          python3 sihum/bihaeng/dolligi.py "$U" "$BID" ${{ matrix.mok }} 5
