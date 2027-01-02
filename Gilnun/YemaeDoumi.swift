@@ -715,14 +715,14 @@ extension YemaeDoumi {
         #endif
         SoriEngine.shared.kkokMal(m)
     }
-    func ybKkeut(_ m: String) {
+    func ybKkeut(_ m: String, boim: Bool) {
         gidarimKkeut(); isyongjaCharye = true; gari = []; doDal = true; iljeongMureum = true
         let t = m + "일정에 넣으시려면 일정에 넣기를, 아니면 넣지 않고 닫기를 누르십시오."
         allim = t
         #if targetEnvironment(simulator)
         NSLog("SIHUM 알림: \(t)")
         #endif
-        SoriEngine.shared.kkokMal(t)
+        SoriEngine.shared.kkokMal(boim ? t : "비행기 결제 알림입니다. " + m + "일정에 넣으시려면 예매 계속하자라고 말씀해 주십시오.")   // 다른 화면에 가 계시면 단추가 없으므로
     }
 }
 

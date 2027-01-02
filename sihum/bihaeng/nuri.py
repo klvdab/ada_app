@@ -18,14 +18,14 @@ setTimeout(function(){{bo({{dangye:'gyeolje',mal:'표의 결제 화면입니다.
 if(K=='bakkwim')setTimeout(function(){{var o=document.getElementById('krID');o.addEventListener('focus',function(){{document.getElementById('won').textContent='41,900'}})}},500);
 if(K=='sigan')setTimeout(function(){{location.href='/findAirSearch.lts'}},25000);
 function nu(){{N++;jeok('nureum '+N+' '+document.getElementById('cardCode').selectedOptions[0].text+' '+document.getElementById('cardNo4').value+' '+document.getElementById('cardOwnerName').value);
-if(K=='silpae'&&N==1){{setTimeout(function(){{alert('카드 비밀번호 오류입니다')}},1500);return}}
+if((K=='silpae'||K=='silpaeneut')&&N==1){{setTimeout(function(){{alert('카드 비밀번호 오류입니다')}},K=='silpae'?1500:20000);return}}
 if(K=='tongsin'){{setTimeout(function(){{alert('통신 오류로 확인되지 않았습니다')}},1500);return}}
 if(K=='hwagin'&&!confirm('37,900원을 결제하시겠습니까?')){{jeok('aniyo');return}}
 if(K=='hwagindareum'&&!confirm('47,900원을 결제하시겠습니까?')){{jeok('aniyo');return}}
 if(K=='moreum')return;
 if(K=='doragam'){{setTimeout(function(){{location.href='/findAirSearch.lts'}},3000);return}}
 if(K=='allim')alert('결제가 완료되었습니다');
-setTimeout(function(){{location.href='/domair/domairResult.lts'}},K=='neujeum'?15000:3000)}}</script>'''
+setTimeout(function(){{location.href='/domair/domairResult.lts'}},K=='neujeum'?15000:(K=='najung'?32000:3000))}}</script>'''
 class S(BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def do_GET(s):

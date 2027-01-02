@@ -43,6 +43,7 @@ jobs:
         with: { name: app, path: app.tgz, retention-days: 1 }
   dolligi:
     needs: jitgi
+    if: ${{ !contains(github.event.head_commit.message, '[비행기만]') }}
     runs-on: macos-15
     timeout-minutes: 60
     strategy:

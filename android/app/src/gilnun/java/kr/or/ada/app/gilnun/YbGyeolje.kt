@@ -144,6 +144,7 @@ internal object YbGyeolje {
     /** 이 결제의 창이 열려 있는지(끝난 뒤 일정에 넣으실 때까지) */
     val hanjung: Boolean get() = if (dan != Dan.EOPSEUM) naChang else (jikin != null && yd.web === jikin && !boim)
     private var jikin: WebView? = null
+    private var jinamTtae = 0L
     private val boim: Boolean get() = MalHagi.hwalseong?.get()?.wiHwamyeon is YemaeHwamyeon
 
     // MARK: 채우고 누르기
@@ -210,7 +211,7 @@ internal object YbGyeolje {
     private fun kkeut(b: String) {
         girok("kkeut", mapOf("beonho" to b.isNotEmpty()))
         biugi()
-        yd.ybKkeut("결제와 예매가 끝났습니다. " + (if (b.isEmpty()) "" else "예약 번호는 ${b.toList().joinToString(" ")}입니다. ") + "공항에서는 신분증과 복지카드를 보여 주십시오. ")
+        yd.ybKkeut("결제와 예매가 끝났습니다. " + (if (b.isEmpty()) "" else "예약 번호는 ${b.toList().joinToString(" ")}입니다. ") + "공항에서는 신분증과 복지카드를 보여 주십시오. ", boim)
     }
     private fun moreum(ap: String) {
         girok("moreum")
@@ -239,8 +240,9 @@ internal object YbGyeolje {
     fun batgi(): Boolean = nulleotta && naChang
     /** 결제를 여쭙는 동안 시간이 지나 다른 화면으로 나간 때 — 맡으면 true */
     fun nagam(): Boolean {
+        if (jikin != null && yd.web === jikin && System.currentTimeMillis() - jinamTtae < 6000 && !ibeonHwamyeon(jikin)) return true   // 같은 일을 두 번 알리지 않게
         if (dan == Dan.EOPSEUM || nulleotta || !naChang || ibeonHwamyeon(web)) return false
-        girok("sigan_jinam"); biugi()
+        girok("sigan_jinam"); biugi(); jinamTtae = System.currentTimeMillis()
         yd.ybJikjeop("결제할 수 있는 시간이 지나 예약이 풀렸습니다. 돈은 나가지 않았습니다. 다시 하시려면 비행기 예매하자라고 말씀해 주십시오.")
         return true
     }

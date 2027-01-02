@@ -169,6 +169,7 @@ final class YbGyeolje {
     /// 결제 화면을 나가셨다 돌아오셔도 처음부터 다시 열지 않고 그대로 보임
     private(set) var jikin: WKWebView?
     private var dolaTtae = Date.distantPast
+    private var jinamTtae = Date.distantPast
     private var boim: Bool { Date().timeIntervalSince(dolaTtae) < 3 || (TabGil.shared.tab == 0 && yd.web?.window != nil) }
     private func boigi() {
         dolaTtae = Date()
@@ -236,9 +237,9 @@ final class YbGyeolje {
     private func kkeut(_ b: String) {
         girok("kkeut", ["beonho": !b.isEmpty])
         let m = "결제와 예매가 끝났습니다. " + (b.isEmpty ? "" : "예약 번호는 \(b.map { String($0) }.joined(separator: " "))입니다. ") + "공항에서는 신분증과 복지카드를 보여 주십시오. "
-        let na = naChang
+        let na = naChang, bo = boim
         biugi()
-        if na { yd.ybKkeut(m) } else { SoriEngine.shared.kkokMal(m) }
+        if na { yd.ybKkeut(m, boim: bo) } else { SoriEngine.shared.kkokMal(m) }
     }
     private func moreum(_ ap: String) {
         girok("moreum")
@@ -274,8 +275,9 @@ final class YbGyeolje {
     func batgi(_ w: WKWebView?) -> Bool { nulleotta != nil && w === web }
     /// 결제를 여쭙는 동안 시간이 지나 다른 화면으로 나간 때 — 맡으면 true
     func nagam(_ w: WKWebView?) -> Bool {
+        if w != nil, w === jikin, Date().timeIntervalSince(jinamTtae) < 6, !YbGyeolje.ibeonHwamyeon(w) { return true }   // 같은 일을 두 번 알리지 않게
         guard dan != .eopseum, nulleotta == nil, w === web, !YbGyeolje.ibeonHwamyeon(w) else { return false }
-        girok("sigan_jinam"); biugi()
+        girok("sigan_jinam"); biugi(); jinamTtae = Date()
         yd.ybJikjeop("결제할 수 있는 시간이 지나 예약이 풀렸습니다. 돈은 나가지 않았습니다. 다시 하시려면 비행기 예매하자라고 말씀해 주십시오.")
         return true
     }
