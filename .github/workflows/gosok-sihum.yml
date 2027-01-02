@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { mok: [0, 1, 2, 3] }
+      matrix: { mok: [0, 1, 2, 3, 4] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -63,5 +63,5 @@ jobs:
           for p in location location-always microphone camera motion contacts calendar; do xcrun simctl privacy "$U" grant $p "$BID" || true; done
           xcrun simctl location "$U" set 37.5534,127.0107
           curl -sSL -o /tmp/jquery.js https://code.jquery.com/jquery-1.12.4.min.js; (python3 sihum/kobus_hyungnae.py > /tmp/kobus.log 2>&1 &); sleep 1
-          python3 sihum/gosok/dolligi.py "$U" "$BID" ${{ matrix.mok }} 4
+          python3 sihum/gosok/dolligi.py "$U" "$BID" ${{ matrix.mok }} 5
           echo "===== 누리집 ====="; grep -v "폭과 화면 pok" /tmp/kobus.log

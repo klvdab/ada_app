@@ -88,6 +88,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private var gosokBanjjok: (su: String, ttae: Date)?   // 인증번호를 나누어 말씀하신 앞쪽
     private var gosokJeonsongSilpae: Date?
     private var gosokJariDaeum = 0
+    private var gosokDolaTtae = Date.distantPast   // 예매 화면으로 돌아오신 때(화면이 다시 붙기까지)
     enum GosokMureum { case eopseum, cheoeum, iljeong, chang, hwagin, imi }
     var injeungGidarim: Bool { chapyeon?.jong == "gosok" && injeungTtae != nil }
     var majimakChatgi: (chulK: String, chul: String, dochakK: String, dochak: String, nal: String, sigan: [String], jong: String)? { didSet { majimakTtae = Date() } }
@@ -117,6 +118,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 (이사장님 12-12 「1」) 누리집 공통 탑승객 칸 채우기(yemae_chaeum.js) — 대본 앞에 붙여 넣음
     private var chaeumDaebon = ""
     weak var web: WKWebView?
+    private var gosokKkeojimBatgi = false   // 2.516.25 화면 꺼짐을 길눈이 맡는 것은 고속버스 본 화면뿐
+    override func responds(to s: Selector!) -> Bool {
+        if let s = s, s == Selector(("webViewWebContentProcessDidTerminate:")) { return gosokKkeojimBatgi }
+        return super.responds(to: s)
+    }
+    func butigi(_ w: WKWebView) { gosokKkeojimBatgi = chapyeon?.jong == "gosok"; w.navigationDelegate = self; gosokKkeojimBatgi = false }
     /// 2.504.0 (261217-I121, 이사장님 12-17 14시 19분 「예매를 해주는거지」) 누리집이 결제용으로 띄우는 새 창(네이버페이·토스페이) — 전에는 열리지 않아 결제까지 갈 수 없었음. 이 창에는 대본을 넣지 않음
     @Published var gyeoljeJul: [WKWebView] = []   // 새 창이 또 새 창(카드사 확인)을 띄우면 차례로 쌓음
     var gyeoljeWeb: WKWebView? { gyeoljeJul.last }
@@ -709,7 +716,23 @@ extension YemaeDoumi {
         SoriEngine.shared.kkokMal(m)
     }
     /// 말하고 듣기 — 화면 글도 같게
-    private func gosokYeojjum(_ m: String) { gidarimKkeut(); isyongjaCharye = true; allim = m; MalHagi.shared.nujeunDap(m, true) }
+    private func gosokYeojjum(_ m: String) {
+        gidarimKkeut(); isyongjaCharye = true; allim = m
+        guard gosokBoim else {   // 예매 화면을 나가 계시면 말을 걸지 않고 적어만 둠 — 「예매 계속하자」 하시면 들려 드림. 돈이 걸린 결과만 알림
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 적어 둠: \(m.prefix(60))")
+            #endif
+            if gosokMureum == .iljeong || gosokMureum == .imi || (gosokMureum == .cheoeum && gosokGyeoljeTtae != nil) {
+                gosokAllida("고속버스 예매 알림입니다. " + m.replacingOccurrences(of: " 일정에 넣으면.*$| 1번 .*$", with: "", options: .regularExpression) + " 이어서 하시려면 예매 계속하자라고 말씀해 주십시오.")
+            }
+            return
+        }
+        MalHagi.shared.nujeunDap(m, true)
+    }
+    /// 고속버스 예매 화면이 지금 눈앞에 있는지 — 나가 계시면 「1번」 「네」 「그만」은 다른 기능의 것(이사장님 2027-01-02 11시 6분 「그래」)
+    var gosokBoim: Bool { Date().timeIntervalSince(gosokDolaTtae) < 3 || (TabGil.shared.tab == 0 && gosokWeb?.window != nil) }
+    /// 나가 계신 동안 예매로 돌아오시는 말
+    static func gosokDolaMal(_ z: String) -> Bool { z.count <= 14 && ["예매계속", "예매이어", "하던예매", "예매화면", "예매로돌아", "고속버스계속", "고속버스예매계속", "이어서예매"].contains(where: { z.contains($0) }) }
 
     /// 지금 고르실 것(단추와 말이 같은 번호)
     var gosokBogi: [String] {
@@ -964,8 +987,9 @@ extension YemaeDoumi {
     }
 
     /// 누리집 화면이 꺼졌을 때(문자나 결제 앱에 오래 다녀오셔서 폰이 거둔 때)
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
-        guard chapyeon?.jong == "gosok", w === web else { return }
+    ///   이 처리가 있으면 아이폰이 저절로 다시 여는 일을 그만두므로, 고속버스 본 화면이 아닌 것(비행기·시외버스·여객선·결제 창)에는 없는 것처럼 함 — 아래 responds
+    @objc(webViewWebContentProcessDidTerminate:) func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        guard chapyeon?.jong == "gosok", w === web else { w.reload(); return }
         Girok.shared.namgi("yemae_gosok_kkeojim", ["gil": String(gosokGil.suffix(40))])
         if gosokGyeoljeTtae != nil { gosokImiMutgi("다른 앱에 다녀오시는 동안 예매 화면이 꺼졌습니다. ") } else { gosokMutgiCheoeum("다른 앱에 다녀오시는 동안 예매 화면이 꺼졌습니다. 예매된 표는 없습니다. ") }
     }
@@ -1000,6 +1024,7 @@ extension YemaeDoumi {
         let z = z0.filter { !" .,!?~".contains($0) }
         guard !z.isEmpty else { return false }
         if ["112", "119"].contains(z) || z.contains("도와줘") || z.contains("살려") { return false }
+        if !gosokBoim, !YemaeDoumi.gosokDolaMal(z) { return false }
         func bat(_ e: String) { Girok.shared.namgi("yemae_gosok_mal", ["gol": e, "dan": "\(gosokMureum)", "mal": String(z.prefix(20))]); gosokBoigi(); dap("", false) }
         func dasiMal(_ ap: String = "") { bat("dasi"); let g = gosokJigeum; gosokYeojjum(ap + g); allim = g }
 
@@ -1015,7 +1040,7 @@ extension YemaeDoumi {
         }
         // 다시 듣기 · 지금 어디까지
         let dasiBone = z.contains("다시보내") || z.contains("다시받") || z.contains("재발송") || z.contains("새번호") || z.contains("새로보내") || z.contains("새로받") || z.contains("안왔") || z.contains("안와") || z.contains("안온")
-        if z.count <= 14, !dasiBone, ["다시말", "다시읽", "다시들", "다시한번", "다시얘기", "뭐라고", "뭐라그", "못들었", "어디까지", "지금뭐", "뭐하고있", "뭐하는거", "어떻게해", "어떻게하", "이어서", "계속하", "계속해", "예매계속", "예매화면"].contains(where: { z.contains($0) }) || z == "다시" || z == "예매하자" || z == "예매해줘" || z == "예매" { dasiMal(); return true }
+        if z.count <= 14, !dasiBone, ["다시말", "다시읽", "다시들", "다시한번", "다시얘기", "뭐라고", "뭐라그", "못들었", "어디까지", "지금뭐", "뭐하고있", "뭐하는거", "어떻게해", "어떻게하", "이어서", "계속하", "계속해", "예매계속", "예매이어", "하던예매", "예매화면", "예매로돌아"].contains(where: { z.contains($0) }) || z == "다시" || z == "예매하자" || z == "예매해줘" || z == "예매" { dasiMal(); return true }
 
         let n = YemaeDoumi.gosokSu(z)
         // 물음이 떠 있을 때(처음부터·일정·결제 창·누리집 물음·결제 확인)
@@ -1139,8 +1164,11 @@ extension YemaeDoumi {
     /// 다른 화면에 가 계시면 예매 화면을 다시 보임 — 하던 데 그대로
     private func gosokBoigi() {
         guard chapyeon != nil else { return }
+        if TabGil.shared.tab == 0, gosokWeb?.window != nil { return }
+        gosokDolaTtae = Date()
         if TabGil.shared.tab != 0 { TabGil.shared.tab = 0 }
-        if GilGil.shared.path.isEmpty { GilGil.shared.path.append(GilHwamyeon.yemae) }
+        GilGil.shared.cheotHwamyeon()   // 다른 화면이 위에 열려 있으면 거두고
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { GilGil.shared.path.append(GilHwamyeon.yemae) }
     }
 }
 
@@ -1173,7 +1201,7 @@ struct YemaeWeb: UIViewRepresentable {
             w.customUserAgent = YemaeWeb.kobusUA
             w.configuration.userContentController.addUserScript(WKUserScript(source: YemaeWeb.kobusJs, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
-        w.navigationDelegate = YemaeDoumi.shared
+        YemaeDoumi.shared.butigi(w)
         w.uiDelegate = YemaeDoumi.shared
         w.isUserInteractionEnabled = !YemaeDoumi.shared.gidarim
         YemaeDoumi.shared.web = w
@@ -1181,6 +1209,7 @@ struct YemaeWeb: UIViewRepresentable {
         #if targetEnvironment(simulator)
         // 말 시험에서만 — 흉내 기계는 외국이라 고속버스 누리집에 닿지 못해, 같은 차례로 움직이는 흉내 누리집을 엶(폰에는 들어가지 않음)
         if YemaeDoumi.shared.chapyeon?.jong == "gosok", let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
+        if let n = ProcessInfo.processInfo.environment["SIHUM_DAREUN"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
         #endif
         if let u = URL(string: YemaeDoumi.shared.chapyeon?.juso ?? "https://www.kobus.co.kr/mrs/rotinf.do") { w.load(URLRequest(url: u)) }
         return w

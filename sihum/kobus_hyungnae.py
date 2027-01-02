@@ -32,7 +32,7 @@ var T=setInterval(function(){if(dwem)clearInterval(T);else if(!w||w.closed){clea
 </script>'''
 CHANG=AP+'''<p>결제 창 (흉내) 본인 승인</p><script>var n=0;if(!/^(changan)$/.test(K)){var go=(K=='silpae'||K=='cheoeum'||K=='alsueop')?K:'dwem';if(K=='silpae'&&window.opener.pan)go='dwem';window.opener.pan=1;setTimeout(function(){window.opener.gyeol(go)},K=='neujeum'?45000:9000)}</script>'''
 CMPL=AP+'''<title>예매완료</title><p>예매가 완료되었습니다.</p><p>예매번호 : 1234-5678</p>'''
-H={'/mrs/rotinf.do':ROT,'/mrs/alcnSrch.do':ALC,'/mrs/satschc.do':SAT,'/mblIdx.do':AP+'휴대폰 첫 화면','/mrs/stplcfmpym.do':BI,'/chang.do':CHANG,'/mrs/pymcmpl.do':CMPL,'/mrs/alsueop.do':AP+'<p>잠시만 기다려 주십시오</p>'}
+H={'/mrs/rotinf.do':ROT,'/mrs/alcnSrch.do':ALC,'/mrs/satschc.do':SAT,'/mblIdx.do':AP+'휴대폰 첫 화면','/mrs/stplcfmpym.do':BI,'/dareun.do':AP+"<p>다른 예매 화면</p><script>new Image().src='/jeok?il=dareun-yeolrim&t='+Date.now()</script>",'/chang.do':CHANG,'/mrs/pymcmpl.do':CMPL,'/mrs/alsueop.do':AP+'<p>잠시만 기다려 주십시오</p>'}
 class S(BaseHTTPRequestHandler):
     def log_message(s,*a): pass
     def do_GET(s):

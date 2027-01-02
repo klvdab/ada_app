@@ -11,17 +11,24 @@ for i, (ireum, mo, mal, na, an) in enumerate(K):
     if i % modu != mok: continue
     urllib.request.urlopen('http://localhost:8123/kyeong?x=' + mo).read()
     mal = mal.replace('[모레]', nal)
-    e = dict(os.environ, SIMCTL_CHILD_SIHUM_MAL=mal, SIMCTL_CHILD_SIHUM_KAN=str(KAN), SIMCTL_CHILD_SIHUM_KOBUS='http://localhost:8123/mrs/rotinf.do')
+    e = dict(os.environ, SIMCTL_CHILD_SIHUM_MAL=mal, SIMCTL_CHILD_SIHUM_KAN=str(KAN), SIMCTL_CHILD_SIHUM_KOBUS='http://localhost:8123/mrs/rotinf.do', SIMCTL_CHILD_SIHUM_DAREUN='http://localhost:8123/dareun.do')
+    nuri0 = len(open('/tmp/kobus.log', encoding='utf-8', errors='replace').read())
+    kkeom = False
     subprocess.run(['xcrun', 'simctl', 'terminate', U, BID], capture_output=True)
     out = open(f'/tmp/o{i}.log', 'wb')
     p = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console-pty', U, BID, '-AppleLanguages', '(ko)', '-AppleLocale', 'ko_KR'], stdout=out, stderr=subprocess.STDOUT, env=e)
     kkeut = time.time() + 240 + (mal.count('|') + 1) * KAN
     while time.time() < kkeut:
         time.sleep(3)
-        if 'SIHUM 끝' in open(f'/tmp/o{i}.log', encoding='utf-8', errors='replace').read(): break
+        t = open(f'/tmp/o{i}.log', encoding='utf-8', errors='replace').read()
+        if '나: [화면꺼짐]' in t and not kkeom:   # 폰에 여유가 없어 누리집 화면만 꺼지는 때처럼 그 일꾼만 끔
+            kkeom = True; r = subprocess.run(['pkill', '-9', '-f', 'com.apple.WebKit.WebContent'], capture_output=True); print('   화면 끔', r.returncode, flush=True)
+        if 'SIHUM 끝' in t: break
     time.sleep(2); p.terminate()
     l = [re.sub(r'^.*?(\d\d:\d\d:\d\d)\.\d+ .*?SIHUM ', r'\1 ', x.strip()) for x in open(f'/tmp/o{i}.log', encoding='utf-8', errors='replace') if 'SIHUM' in x]
     dap = [x for x in l if ' 나: ' not in x and '예매[' not in x and '보이스오버로' not in x]
+    nuri = open('/tmp/kobus.log', encoding='utf-8', errors='replace').read()[nuri0:]
+    dap += ['누리집: dareun-yeolrim' for _ in range(nuri.count('dareun-yeolrim'))]
     j, mot = 0, None
     for w in na:
         while j < len(dap) and not re.search(w, dap[j]): j += 1

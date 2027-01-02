@@ -1041,7 +1041,7 @@ final class MalHagi: ObservableObject {
             return true
         }
         if yd.chapyeon?.jong == "gosok", yd.pan == nil, yd.gosokMal(z, dap) { return true }   // 2.516.25 고속버스 예매가 열려 있으면 그 단계의 말부터
-        if yd.chapyeon != nil, yd.web != nil {
+        if yd.chapyeon != nil, yd.web != nil, yd.chapyeon?.jong != "gosok" || yd.gosokBoim {   // 2.516.25 고속버스 화면을 나가 계시면 전처럼 다른 기능이 받음
             let kkeunMal = ["예매끝", "예매그만", "예매취소", "예매닫", "창닫", "닫아", "닫기", "그만"].contains(where: { z.contains($0) }) && z.count <= 10
             if kkeunMal {
                 Girok.shared.namgi("yemae_mal_dakgi", [:])
@@ -1680,7 +1680,8 @@ final class MalHagi: ObservableObject {
         } else if m == "[나가기]" { GilGil.shared.cheotHwamyeon() }
         else if m == "[창닫기 단추]" { YemaeDoumi.shared.gyeoljeDakgi() }
         else if m == "[첫째 단추]" { let y = YemaeDoumi.shared; if y.gosokBogi.isEmpty { if let g = y.gari.first { y.gilGoreugi(g) } } else { y.gosokGol(1) } }
-        else if m == "[기다리기]" {}
+        else if m == "[기다리기]" || m == "[화면꺼짐]" {}
+        else if m == "[시외버스열기]" || m == "[여객선열기]" || m == "[비행기열기]" { YemaeDoumi.shared.sijak(YemaeChapyeon(chulK: "", chul: "동서울", dochakK: "", dochak: "속초", nal: "20270110", sigan: "14:00", jong: m == "[시외버스열기]" ? "siwoe" : (m == "[여객선열기]" ? "bae" : "hanggong_yb"))) }
         else if m.hasPrefix("고르기"), let n = Int(m.dropFirst(3)) { NSLog("SIHUM 화면: \(YemaeDoumi.shared.pan?.gari ?? [])"); YemaeDoumi.shared.panGol(n - 1) }
         else { cheoriSok([m]) { t, mu in NSLog("SIHUM 길눈: \(t) [듣기 \(mu)]"); self.dapMal = t } }
         DispatchQueue.main.asyncAfter(deadline: .now() + (Double(ProcessInfo.processInfo.environment["SIHUM_KAN"] ?? "") ?? 22)) { self.malSihum(l, i + 1) }
