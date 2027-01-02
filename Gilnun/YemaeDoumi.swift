@@ -96,7 +96,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0(261213) 마지막으로 차편을 찾은 때(20분 안이면 시각만 말씀하셔도 예매로)
     var majimakTtae = Date.distantPast
 
-    @Published var chapyeon: YemaeChapyeon? { didSet { if chapyeon == nil, gosokWeb != nil { gosokBiugi() }; if chapyeon == nil || oldValue != nil { YbGyeolje.shared.dakhim() } } }   // 2.516.25
+    @Published var chapyeon: YemaeChapyeon? { didSet { if chapyeon == nil, gosokWeb != nil { gosokBiugi() }; if chapyeon == nil || oldValue != nil { YbGyeolje.shared.dakhim(); TxGyeolje.shared.dakhim() } } }   // 2.516.25
     @Published var allim = ""
     @Published var binjari: [Int] = []
     @Published var jariDangye = false
@@ -185,7 +185,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         web?.evaluateJavaScript("window.gilnunDwiro && window.gilnunDwiro()", completionHandler: nil)
     }
     func geumanDugi(_ mal: String? = nil) {
-        if YbGyeolje.shared.gidarimJung { SoriEngine.shared.kkokMal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25 결제 도중에 닫으면 결과를 모르게 됨
+        if YbGyeolje.shared.gidarimJung || TxGyeolje.shared.gidarimJung { SoriEngine.shared.kkokMal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25 결제 도중에 닫으면 결과를 모르게 됨
         Girok.shared.namgi("yemae_geuman", ["jemok": pan?.jemok ?? jemok])
         let yeyak = chapyeon?.jong == "yeyak" || chapyeon?.jong == "yeohaeng"
         pan = nil; doDal = false
@@ -215,6 +215,16 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private var dongbanMureun = false
     func sijak(_ c: YemaeChapyeon) {
         guard GineungPan.shared.doena("yemae") else { return }   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
+        if c.jong == "siwoe", !dongbanMureun {   // 2.516.25 할일장 304 시외버스도 동행인 표까지 — 이름 없이 두 장만 삼
+            let mal = "혼자 가십니까? 안내자나 활동지원사가 함께 가시면 두 분 표를 함께 예매합니다. 1번 혼자 갑니다. 2번 동행인과 함께 갑니다."
+            panYeolgi(GoreugiPan(jemok: "동행인", mureum: mal, gari: ["혼자 갑니다", "동행인과 함께 갑니다"], mokrok: false, goreum: { [weak self] i in
+                var c2 = c; c2.maesu = i == 1 ? 2 : 1
+                Girok.shared.namgi("yemae_dongban", ["maesu": c2.maesu])
+                self?.dongbanMureun = true
+                self?.sijak(c2)
+            }, dwiro: nil), mal: mal)
+            return
+        }
         if c.jong == "hanggong_yb", !dongbanMureun {
             let dn = Seoryuham.jeokeun("dongban_ireum").trimmingCharacters(in: .whitespaces)
             let mal = "혼자 가십니까? 안내자나 활동지원사가 함께 가시면 그분 표도 함께 예매합니다." + (dn.isEmpty ? "" : " 적어 두신 동행인은 \(dn)님입니다.") + " 1번 혼자 갑니다. 2번 동행인과 함께 갑니다."
@@ -255,6 +265,12 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { GilGil.shared.path.append(GilHwamyeon.yemae) }
         if c.jong == "gosok" { gosokJikigi(40) }   // 2.516.25
         Task {
+            #if targetEnvironment(simulator)
+            if c.jong == "siwoe", let n = ProcessInfo.processInfo.environment["SIHUM_TX_DAEBON"], let u = URL(string: n), let (d, _) = try? await URLSession.shared.data(from: u), let s = String(data: d, encoding: .utf8) {
+                await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
+                return
+            }
+            #endif
             if let d = try? await Tongsin.shared.getSae(c.daebon, [:]), let s = String(data: d, encoding: .utf8) {
                 await MainActor.run { self.daebon = s; if let w = self.web { self.neoki(w) } }
             }
@@ -301,7 +317,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private func neoki(_ w: WKWebView) {
         guard let c = chapyeon, !daebon.isEmpty else { return }
         let p: [String: Any] = ["chul_k": c.chulK, "chul": c.chul, "dochak_k": c.dochakK, "dochak": c.dochak, "nal": c.nal, "sigan": c.sigan, "maesu": String(c.maesu),
-                                "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae"), "goreugi": Seoryuham.hanaSsikGoreugi ? 1 : 0, "gwanggo": Seoryuham.gwanggoBatgi ? "1" : "0"]   // 2.516.14 할일장 51 처음 값은 일사천리(결제 화면에서만 멈춤)   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
+                                "hoesa": c.hoesa, "pm": c.pm, "unim": c.unim, "won": c.won, "jangae": Seoryuham.jeokeun("jangae"), "goreugi": Seoryuham.hanaSsikGoreugi ? 1 : 0, "gwanggo": Seoryuham.gwanggoBatgi ? "1" : "0", "txg": c.jong == "siwoe" ? "1" : ""]   // 2.516.14 할일장 51 처음 값은 일사천리(결제 화면에서만 멈춤)   // 2.504.0 (261213-I116) 노랑풍선 — 고르신 편·장애 정도
         guard let pd = try? JSONSerialization.data(withJSONObject: p), let ps = String(data: pd, encoding: .utf8) else { return }
         // 2.512.0 (261220) 누리집이 아직 열리지 않은 빈 화면에서 대본이 먼저 돌아 「여기부터는 직접 해 주십시오」로 멈추던 것 — 누리집이 열린 뒤에만
         w.evaluateJavaScript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = \(ps);\n" + chaeumDaebon + "\n" + daebon + "\n}", completionHandler: nil)
@@ -370,6 +386,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         // 2.516.24 고속버스 결제 방법을 고르셨을 때 — 동의가 켜져 있는지 먼저 봄
         if chapyeon?.jong == "gosok", t.hasSuffix("로 결제") || t == "결제하지 않기" { gosokGyeoljeHagi(t); return }   // 2.516.25
         if chapyeon?.jong == "hanggong_yb", YbGyeolje.shared.golIreum(t) { return }   // 2.516.25
+        if chapyeon?.jong == "siwoe", TxGyeolje.shared.golIreum(t) { return }   // 2.516.25
         gilGoreugiHagi(t)
     }
 
@@ -392,6 +409,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     /// 2.504.0 내 서류 보관함 「적어 두기」에 적어 둔 것(이 폰 안 키체인) — 이름·생년월일이 있어야 채움
     static func naJeongbo() -> [String: String] {
         #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["SIHUM_TX"] != nil { return ["ireum": "홍길동", "saengil": "19700101", "yeonrak": "010-1234-5678"] }
         if ProcessInfo.processInfo.environment["SIHUM_KOBUS"] != nil { return ["ireum": "홍길동", "saengil": "19900101", "yeonrak": "01000000000"] }   // 말 시험에서만(지어낸 값)
         #endif
         var o: [String: String] = [:]
@@ -446,7 +464,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     func dakgi() {
-        if YbGyeolje.shared.gidarimJung { SoriEngine.shared.kkokMal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25 결제 도중에 닫으면 결과를 모르게 됨
+        if YbGyeolje.shared.gidarimJung || TxGyeolje.shared.gidarimJung { SoriEngine.shared.kkokMal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25 결제 도중에 닫으면 결과를 모르게 됨
         if chapyeon?.jong == "gosok", gosokMureum != .iljeong { doDal = false }   // 2.516.25 예매가 끝나지 않았는데 일정에 넣을지 여쭙지 않음
         if doDal && !iljeongMureum && chapyeon != nil {
             iljeongMureum = true
@@ -542,6 +560,10 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         jadong = (o["jadong"] as? Bool) ?? false
         DispatchQueue.main.async {
             if self.chapyeon?.jong == "gosok", self.gosokBatgi(dangye, mal, o) { return }   // 2.516.25
+            if self.chapyeon?.jong == "siwoe" {   // 2.516.25 시외버스 결제
+                if TxGyeolje.shared.batgi(m.webView) || TxGyeolje.shared.nagam(m.webView) { return }
+                if dangye == "gyeolje", TxGyeolje.shared.sijak(m.webView) { self.doDal = false; return }
+            }
             if self.chapyeon?.jong == "hanggong_yb" {   // 2.516.25 비행기 결제
                 if YbGyeolje.shared.batgi(m.webView) || YbGyeolje.shared.nagam(m.webView) { return }
                 if dangye == "gyeolje", YbGyeolje.shared.sijak(m.webView) { self.doDal = true; return }
@@ -633,6 +655,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         if w === web, chapyeon?.jong == "gosok", gosokHwagin(message, completionHandler) { return }   // 2.516.25
         if YbGyeolje.shared.hwaginchang(w, message, completionHandler) { return }   // 2.516.25
+        if TxGyeolje.shared.hwaginchang(w, message, completionHandler) { return }   // 2.516.25
         if w === web && jadong && !jikjeop { completionHandler(true); return }   // 결제 창의 물음은 늘 이용자가 답하심
         gidarimKkeut(); isyongjaCharye = true
         hwaginKkeut = completionHandler
@@ -652,6 +675,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
             if message.contains("약관"), message.contains("동의") { donguiDasiMutgi(""); completionHandler(); return }
         }
         if YbGyeolje.shared.allimchang(w, message) { completionHandler(); return }   // 2.516.25
+        if TxGyeolje.shared.allimchang(w, message) { completionHandler(); return }   // 2.516.25
         SoriEngine.shared.kkokMal("누리집 알림. \(message)")
         allim = message
         completionHandler()
@@ -667,12 +691,13 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
         gyeoljeJul.append(p)
         Girok.shared.namgi("yemae_gyeolje_chang", ["jong": chapyeon?.jong ?? ""])
         if chapyeon?.jong == "gosok" { gosokChangYeolrim(); return p }   // 2.516.25
+        if chapyeon?.jong == "siwoe", TxGyeolje.shared.changYeolrim() { return p }   // 2.516.25 본인 인증 창
         allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
         SoriEngine.shared.kkokMal(allim)
         return p
     }
-    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); if chapyeon?.jong == "gosok" { gosokChangDathim(); return }; allim = "새 창이 닫혔습니다."; SoriEngine.shared.kkokMal(allim) } }
-    func gyeoljeDakgi() { if chapyeon?.jong == "gosok" { gosokChangDakgi(); return }; if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; allim = "새 창을 닫았습니다."; SoriEngine.shared.kkokMal(allim) }
+    func webViewDidClose(_ w: WKWebView) { if let i = gyeoljeJul.firstIndex(where: { $0 === w }) { gyeoljeJul.removeSubrange(i...); if chapyeon?.jong == "gosok" { gosokChangDathim(); return }; if chapyeon?.jong == "siwoe", TxGyeolje.shared.changDathim() { return }; allim = "새 창이 닫혔습니다."; SoriEngine.shared.kkokMal(allim) } }
+    func gyeoljeDakgi() { if chapyeon?.jong == "gosok" { gosokChangDakgi(); return }; if !gyeoljeJul.isEmpty { gyeoljeJul.removeLast() }; if chapyeon?.jong == "siwoe", TxGyeolje.shared.changDathim() { return }; allim = "새 창을 닫았습니다."; SoriEngine.shared.kkokMal(allim) }
 
     /// 토스·네이버·카드사 앱 열기 — 누리집 주소(http)가 아닌 앱 주소는 아이폰에 넘김
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -1225,6 +1250,7 @@ struct YemaeWeb: UIViewRepresentable {
     static let kobusJs = "(function(){try{var d=function(k,v){Object.defineProperty(Navigator.prototype,k,{get:function(){return v},configurable:true})};d('platform','Win32');d('maxTouchPoints',0);}catch(e){}})();"
     func makeUIView(context: Context) -> WKWebView {
         if YemaeDoumi.shared.chapyeon?.jong == "hanggong_yb", let w = YbGyeolje.shared.jikin, YemaeDoumi.shared.web === w { w.removeFromSuperview(); return w }   // 2.516.25 비행기 결제 화면을 나갔다 돌아오셔도 그대로
+        if YemaeDoumi.shared.chapyeon?.jong == "siwoe", let w = TxGyeolje.shared.jikin, YemaeDoumi.shared.web === w { w.removeFromSuperview(); return w }   // 2.516.25
         return YemaeWeb.mandeum()
     }
     static func mandeum() -> WKWebView {
@@ -1250,6 +1276,7 @@ struct YemaeWeb: UIViewRepresentable {
         YemaeDoumi.shared.gosokButdeum(w)
         #if targetEnvironment(simulator)
         // 말 시험에서만 — 흉내 기계는 외국이라 고속버스 누리집에 닿지 못해, 같은 차례로 움직이는 흉내 누리집을 엶(폰에는 들어가지 않음)
+        if YemaeDoumi.shared.chapyeon?.jong == "siwoe", let n = ProcessInfo.processInfo.environment["SIHUM_TX_NURI"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
         if YemaeDoumi.shared.chapyeon?.jong == "hanggong_yb", let n = ProcessInfo.processInfo.environment["SIHUM_YB_NURI"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
         if YemaeDoumi.shared.chapyeon?.jong == "gosok", let n = ProcessInfo.processInfo.environment["SIHUM_KOBUS"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }
         if let n = ProcessInfo.processInfo.environment["SIHUM_DAREUN"], let u = URL(string: n) { w.load(URLRequest(url: u)); return w }

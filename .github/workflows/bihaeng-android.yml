@@ -2,7 +2,7 @@
 name: bihaeng-android
 on:
   push:
-    paths: ["sihum/bihaeng/**", ".github/workflows/bihaeng-android.yml", "android/app/src/gilnun/java/kr/or/ada/app/gilnun/YbGyeolje.kt", "android/app/src/gilnun/java/kr/or/ada/app/gilnun/Yemae.kt"]
+    paths: ["sihum/bihaeng/**", "sihum/siwoe/**", ".github/workflows/bihaeng-android.yml", "android/app/src/gilnun/java/kr/or/ada/app/gilnun/YbGyeolje.kt", "android/app/src/gilnun/java/kr/or/ada/app/gilnun/Yemae.kt"]
 permissions:
   contents: read
 jobs:
@@ -33,6 +33,7 @@ jobs:
         with: { name: apk, path: android/app/build/outputs/apk/gilnun/debug/*.apk, retention-days: 1 }
   dolligi:
     needs: jitgi
+    if: ${{ !contains(github.event.head_commit.message, '[시외만]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -61,3 +62,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "hwa-${{ matrix.mok }}", path: /tmp/hwa, retention-days: 1 }
+  siwoe:
+    needs: jitgi
+    if: ${{ !contains(github.event.head_commit.message, '[비행기만]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { mok: [0, 1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - name: 흉내 기계 가속 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { GEUL: "${{ github.event.head_commit.message }}" }
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 sihum/siwoe/android_dolligi.py "$(ls apk/*.apk | head -n 1)" ${{ matrix.mok }} 5
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: "hwatx-${{ matrix.mok }}", path: /tmp/hwa, retention-days: 1 }

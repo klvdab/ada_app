@@ -936,6 +936,7 @@ object MalHagi {
         // 2.504.0 (261213-A114, 이사장님 16시 9분 「1」, 아이폰과 같음) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만
         val yd = YemaeDoumi
         // 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 하나씩 고르는 화면의 말(아이폰과 같음) — 번호, 이름, 다시, 앞으로, 그만
+        if (yd.pan == null && TxGyeolje.hanjung) return TxGyeolje.mal(z, dap)   // 2.516.25 시외버스 결제
         if (yd.pan == null && YbGyeolje.hanjung) return YbGyeolje.mal(z, dap)   // 2.516.25 비행기 결제를 여쭙는 동안 — 상관없는 말씀은 전처럼 그 기능으로
         if (yd.gandan && (yd.pan != null || yd.gari.isNotEmpty())) {
             val p = yd.pan
@@ -1008,7 +1009,7 @@ object MalHagi {
             }
             // 2.504.0 (261214-A120, 아이폰 I119와 같음) 버스 자리를 말로 — 「5번」이 「지금은 예매 창이 열려 있습니다」로 막히던 일
             if (yd.jariDangye && yd.binjari.isNotEmpty()) {
-                val n: Int? = Regex("^[0-9]{1,2}").find(z)?.value?.toIntOrNull() ?: if (z.contains("앞") || z.contains("아무")) yd.binjari.first() else null
+                val n: Int? = Regex("^[0-9]{1,2}").find(z)?.value?.toIntOrNull() ?: if (z.contains("앞") || z.contains("아무") || (yd.chapyeon?.jong == "siwoe" && z.contains("옆"))) yd.binjari.first() else null
                 if (n != null) {
                     if (n in yd.binjari) {
                         Girok.namgi("yemae_mal_jari", mapOf("n" to n))

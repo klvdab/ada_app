@@ -93,6 +93,7 @@ object YemaeDoumi {
         val i = if (w == null) gyeoljeJul.size - 1 else gyeoljeJul.indexOf(w)
         if (i < 0) return
         while (gyeoljeJul.size > i) { val p = gyeoljeJul.removeAt(gyeoljeJul.size - 1); (p.parent as? ViewGroup)?.removeView(p); main.post { p.destroy() } }
+        if (chapyeon?.jong == "siwoe" && TxGyeolje.changDathim()) { MalHagi.hwalseong?.get()?.dasiGeurigi(); return }   // 2.516.25
         allim = "새 창이 닫혔습니다."; Sori.mal(allim); MalHagi.hwalseong?.get()?.dasiGeurigi()
     }
 
@@ -140,6 +141,7 @@ object YemaeDoumi {
         gyeoljeJul.add(p)
         gidarimKkeut(); isyongjaCharye = true
         Girok.namgi("yemae_gyeolje_chang", mapOf("jong" to (chapyeon?.jong ?: "")))
+        if (chapyeon?.jong == "siwoe" && TxGyeolje.changYeolrim()) { main.post { MalHagi.hwalseong?.get()?.dasiGeurigi() }; return true }   // 2.516.25 본인 인증 창
         allim = "새 창이 열렸습니다. 그만두시려면 새 창 닫기를 누르십시오."
         Sori.mal(allim)
         main.post { MalHagi.hwalseong?.get()?.dasiGeurigi() }
@@ -239,7 +241,7 @@ object YemaeDoumi {
         MalHagi.hwalseong?.get()?.dasiGeurigi()
     }
     fun geumanDugi(mal: String? = null) {
-        if (YbGyeolje.gidarimJung) { Sori.mal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25
+        if (YbGyeolje.gidarimJung || TxGyeolje.gidarimJung) { Sori.mal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25
         Girok.namgi("yemae_geuman", mapOf("jemok" to (pan?.jemok ?: jemok)))
         val yeyak = chapyeon?.jong == "yeyak" || chapyeon?.jong == "yeohaeng"
         pan = null; doDal = false
@@ -263,6 +265,16 @@ object YemaeDoumi {
     private var dongbanMureun = false
     fun sijak(c: YemaeChapyeon) {
         if (!GineungPan.doena("yemae")) return   // 2.515.0 빌드 8 길눈 관리에서 쉬게 했으면 열지 않음
+        if (c.jong == "siwoe" && !dongbanMureun) {   // 2.516.25 할일장 304 시외버스도 동행인 표까지(아이폰과 같음)
+            val mal = "혼자 가십니까? 안내자나 활동지원사가 함께 가시면 두 분 표를 함께 예매합니다. 1번 혼자 갑니다. 2번 동행인과 함께 갑니다."
+            panYeolgi(GoreugiPan("동행인", mal, listOf("혼자 갑니다", "동행인과 함께 갑니다"), false, { i ->
+                val su = if (i == 1) 2 else 1
+                Girok.namgi("yemae_dongban", mapOf("maesu" to su))
+                dongbanMureun = true
+                sijak(c.copy(maesu = su))
+            }, null), mal)
+            return
+        }
         if (c.jong == "hanggong_yb" && !dongbanMureun) {
             val a = MalHagi.hwalseong?.get()
             val dn = a?.let { NnSeoryuham.jeokeun(it, "dongban_ireum").trim() } ?: ""
@@ -298,7 +310,7 @@ object YemaeDoumi {
         val p = JSONObject().put("chul_k", c.chulK).put("chul", c.chul).put("dochak_k", c.dochakK).put("dochak", c.dochak).put("nal", c.nal).put("sigan", c.sigan).put("maesu", c.maesu.toString())
             .put("hoesa", c.hoesa).put("pm", c.pm).put("unim", c.unim).put("won", c.won).put("jangae", MalHagi.hwalseong?.get()?.let { NnSeoryuham.jeokeun(it, "jangae") } ?: "")
             .put("goreugi", if (MalHagi.hwalseong?.get()?.let { NnSeoryuham.hanaSsik(it) } == true) 1 else 0)   // 2.516.14 할일장 51 처음 값은 일사천리(결제 화면에서만 멈춤)
-            .put("gwanggo", if (MalHagi.hwalseong?.get()?.let { NnSeoryuham.gwanggoBatgi(it) } == true) "1" else "0")   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
+            .put("gwanggo", if (MalHagi.hwalseong?.get()?.let { NnSeoryuham.gwanggoBatgi(it) } == true) "1" else "0").put("txg", if (c.jong == "siwoe") "1" else "")   // 2.504.0 (261213-A117) 노랑풍선 — 고르신 편·장애 정도
         // 2.512.0 (아이폰과 같음) 누리집이 열린 뒤에만
         w.evaluateJavascript("if (/^http/.test(location.protocol)) {\nwindow.GILNUN_P = $p;\n$chaeumDaebon\n$daebon\n}", null)
     }
@@ -308,7 +320,7 @@ object YemaeDoumi {
     fun hwaginDap(ye: Boolean) { hwaginKkeut?.let { if (ye) it.confirm() else it.cancel() }; hwaginKkeut = null; hwagin = null; MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun gilGoreugi(t: String) {
-        if (YbGyeolje.golIreum(t)) return   // 2.516.25
+        if (YbGyeolje.golIreum(t) || TxGyeolje.golIreum(t)) return   // 2.516.25
         gari = emptyList()
         Girok.namgi("yemae_goreum", mapOf("gol" to t, "jong" to (chapyeon?.jong ?: "")))   // 2.504.0 (261213-A116) 고르신 단추를 기록에
         // 2.504.0 (261213-A116, 이사장님 16시 51분 「1」, 아이폰과 같음) 제주항공 비회원은 그림 보안문자 — 기다리게 하지 않고 알림
@@ -350,7 +362,7 @@ object YemaeDoumi {
     fun donguiHagi() { dongui = false; gidarimSijak(); web?.evaluateJavascript("window.gilnunDongui && window.gilnunDongui()", null); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun dakgi() {
-        if (YbGyeolje.gidarimJung) { Sori.mal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25
+        if (YbGyeolje.gidarimJung || TxGyeolje.gidarimJung) { Sori.mal("결제 결과를 기다리고 있습니다. 창을 닫지 마시고 잠시만 기다려 주십시오."); return }   // 2.516.25
         if (doDal && !iljeongMureum && chapyeon != null) {
             iljeongMureum = true
             Sori.mal("예매를 마치셨으면 일정에 넣기를 누르십시오. 전날 저녁과 출발 두 시간 전에 알려 드리고, 떠나실 시각에 탈 곳까지 길 안내를 여쭙니다. 넣지 않으시려면 넣지 않고 닫기를 누르십시오.")
@@ -359,7 +371,7 @@ object YemaeDoumi {
         }
         gidarimKkeut()
         try { CookieManager.getInstance().flush() } catch (_: Exception) {}   // 로그인이 폰 안에 남게
-        YbGyeolje.dakhim()   // 2.516.25
+        YbGyeolje.dakhim(); TxGyeolje.dakhim()   // 2.516.25
         chapyeon = null; gyeoljeBiugi(); web?.destroy(); web = null; iljeongMureum = false; doDal = false
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
     }
@@ -368,7 +380,7 @@ object YemaeDoumi {
     fun saeroDakgi() {
         if (chapyeon == null) return
         Girok.namgi("yemae_saero_dakgi", emptyMap())
-        YbGyeolje.dakhim()   // 2.516.25
+        YbGyeolje.dakhim(); TxGyeolje.dakhim()   // 2.516.25
         gidarimKkeut()
         chapyeon = null; gyeoljeBiugi(); web?.destroy(); web = null; iljeongMureum = false; doDal = false; gari = emptyList(); dongui = false; jariDangye = false; seungaekMureum = false
         MalHagi.hwalseong?.get()?.cheotHwamyeonEuro(null)
@@ -445,6 +457,8 @@ object YemaeDoumi {
                 return
             }
             Handler(Looper.getMainLooper()).post {
+                // 2.516.25 시외버스 결제(아이폰과 같음)
+                if (chapyeon?.jong == "siwoe" && (TxGyeolje.batgi() || TxGyeolje.nagam() || (dangye == "gyeolje" && TxGyeolje.sijak(web)))) { if (dangye == "gyeolje") doDal = false; return@post }
                 // 2.516.25 비행기 결제(아이폰과 같음)
                 if (chapyeon?.jong == "hanggong_yb" && (YbGyeolje.batgi() || YbGyeolje.nagam() || (dangye == "gyeolje" && YbGyeolje.sijak(web)))) { if (dangye == "gyeolje") doDal = true; return@post }
                 jadong = o.optBoolean("jadong", false)
@@ -582,7 +596,7 @@ class YemaeHwamyeon : Hwamyeon(if (YemaeDoumi.pan?.jemok == "탈것") "무엇으
             w.webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(v: WebView, dialog: Boolean, gesture: Boolean, m: android.os.Message): Boolean = d.saeChang(v, m)
                 override fun onJsConfirm(v: WebView, url: String, message: String, result: JsResult): Boolean {
-                    if (YbGyeolje.hwaginchang(v, message, result)) return true   // 2.516.25
+                    if (YbGyeolje.hwaginchang(v, message, result) || TxGyeolje.hwaginchang(v, message, result)) return true   // 2.516.25
                     if (d.jadong && !d.jikjeop) { result.confirm(); return true }
                     d.gidarimKkeut(); d.isyongjaCharye = true
                     d.hwaginKkeut = result; d.hwagin = message
@@ -592,7 +606,7 @@ class YemaeHwamyeon : Hwamyeon(if (YemaeDoumi.pan?.jemok == "탈것") "무엇으
                 }
                 override fun onJsAlert(v: WebView, url: String, message: String, result: JsResult): Boolean {
                     Girok.namgi("yemae_allimchang", mapOf("mal" to message.take(60)))   // 2.504.0 (261213-A120)
-                    if (YbGyeolje.allimchang(v, message)) { result.confirm(); return true }   // 2.516.25
+                    if (YbGyeolje.allimchang(v, message) || TxGyeolje.allimchang(v, message)) { result.confirm(); return true }   // 2.516.25
                     Sori.mal("누리집 알림. $message"); d.allim = message; result.confirm(); return true
                 }
             }

@@ -29,6 +29,7 @@ internal object SihumYb {
         val a = MalHagi.hwalseong?.get()
         when (m) {
             "[비행기열기]" -> YemaeDoumi.sijak(YemaeChapyeon("", "동서울", "", "속초", "20270110", "14:00", jong = "hanggong_yb"))
+            "[시외버스열기]" -> YemaeDoumi.sijak(YemaeChapyeon("0511601", "동서울", "2482701", "속초", "20270110", "14:00", jong = "siwoe"))
             "[나가기]" -> a?.cheotHwamyeonEuro(null)
             "[첫째 단추]" -> YemaeDoumi.gari.firstOrNull()?.let { YemaeDoumi.gilGoreugi(it) }
             "[기다리기]" -> {}
@@ -48,7 +49,15 @@ ed(K + 'YbGyeolje.kt', [
     ('NnJungyo.hwagin(a, "결제하려고 본인인지 확인합니다.") { ok ->', '(fun(f: (Boolean) -> Unit) { main.postDelayed({ f(SihumYb.bonin) }, 1000) }) hwagin@{ ok ->'),
     ('val s = yd.naJeongbo()', 'val s = mapOf("ireum" to "홍길동", "saengil" to "19700101", "imeil" to "a@gmail.com")'),
     ('if (n >= 60)', 'if (n >= 12)')])
-ed(K + 'Yemae.kt', [('w.loadUrl(d.chapyeon?.juso ?: "https://www.kobus.co.kr/mrs/rotinf.do")', 'w.loadUrl("http://localhost:8124/domair/domairCreate.lts")')])
+ed(K + 'Yemae.kt', [('w.loadUrl(d.chapyeon?.juso ?: "https://www.kobus.co.kr/mrs/rotinf.do")', 'w.loadUrl(if (d.chapyeon?.jong == "siwoe") "http://localhost:8125/main.do" else "http://localhost:8124/domair/domairCreate.lts")'),
+    ('        Tongsin.geul(c.daebon, mapOf(', '        if (c.jong == "siwoe") Thread { val s = java.net.URL("http://localhost:8125/daebon.js").readText(); main.post { daebon = s; web?.let { neoki(it) } } }.start() else Tongsin.geul(c.daebon, mapOf('),
+    ('    fun naJeongbo(): Map<String, String> {\n', '    fun naJeongbo(): Map<String, String> {\n        if (chapyeon?.jong == "siwoe") return mapOf("ireum" to "홍길동", "saengil" to "19700101", "yeonrak" to "010-1234-5678")\n')])
+ed(K + 'TxGyeolje.kt', [
+    ('        return u.scheme == "https" && u.host == "txbus.t-money.co.kr" &&', '        return u.host == "localhost" &&'),
+    ('GyeoljeSudan.kadeu(a).map {', 'SihumYb.kadeuMok().map {'),
+    ('if (km == null || !km.isDeviceSecure)', 'if (km == null)'),
+    ('NnJungyo.hwagin(a, "결제하려고 본인인지 확인합니다.") { ok ->', '(fun(f: (Boolean) -> Unit) { main.postDelayed({ f(SihumYb.bonin) }, 1000) }) hwagin@{ ok ->'),
+    ('if (n >= 60)', 'if (n >= 12)')])
 p = K + 'MalHagi.kt'; s = open(p, encoding='utf-8').read()
 i = s.index('fun yeolgi('); j = s.index('{', i); j = s.index('\n', i) if s.index('\n', i) < j else j
 s = s[:j + 1] + '\n        if (SihumYb.hashCode() != 0) return   // 시험에서는 마이크를 열지 않음\n' + s[j + 1:]

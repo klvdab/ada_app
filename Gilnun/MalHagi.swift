@@ -987,6 +987,7 @@ final class MalHagi: ObservableObject {
         // 2.504.0 (261213-I113, 이사장님 16시 9분 「1」) 예매 창이 열려 있으면 — 끝내는 말은 창 닫기, 번호·회원·비회원은 창 안의 고르기로만(앞서 찾은 목록의 다른 편을 다시 열던 일)
         let yd = YemaeDoumi.shared
         // 2.509.0 (261219, 이사장님 23시 14분 「하나하나 챙기면서 선택하게 … 화면을 간단하게 만들어 주는거. 그게 복지야」) 하나씩 고르는 화면의 말 — 번호, 이름, 다시, 앞으로, 그만
+        if yd.pan == nil, TxGyeolje.shared.hanjung { return TxGyeolje.shared.mal(z, dap) }   // 2.516.25 시외버스 결제
         if yd.pan == nil, YbGyeolje.shared.hanjung { return YbGyeolje.shared.mal(z, dap) }   // 2.516.25 비행기 결제를 여쭙는 동안 — 결제 말은 여기서만 받고, 상관없는 말씀은 전처럼 그 기능으로
         if yd.gandan, yd.pan != nil || !yd.gari.isEmpty {
             if z.contains("다시") && !z.contains("전체") { dap("", false); yd.dasiDeutgi(); return true }
@@ -1067,7 +1068,7 @@ final class MalHagi: ObservableObject {
             if yd.jariDangye && !yd.binjari.isEmpty {
                 var n: Int? = nil
                 if let r = z.range(of: "^[0-9]{1,2}", options: .regularExpression) { n = Int(z[r]) }
-                else if z.contains("앞") || z.contains("아무") || z.contains("맨앞") { n = yd.binjari.first }
+                else if z.contains("앞") || z.contains("아무") || z.contains("맨앞") || (yd.chapyeon?.jong == "siwoe" && z.contains("옆")) { n = yd.binjari.first }
                 if let n = n {
                     if yd.binjari.contains(n) {
                         Girok.shared.namgi("yemae_mal_jari", ["n": n])
