@@ -197,7 +197,7 @@ object YemaeDoumi {
     // 2.516.25 비행기 결제(YbGyeolje)가 쓰는 화면
     fun ybPan(g: List<String>, m: String) { gidarimKkeut(); isyongjaCharye = true; jemok = if (g.isEmpty()) "" else "결제"; dwiIt = false; dongui = false; gari = g; allim = m; nurijipBoim = false; MalHagi.hwalseong?.get()?.dasiGeurigi() }
     fun ybJikjeop(m: String) { gidarimKkeut(); isyongjaCharye = true; gari = emptyList(); jemok = ""; allim = m; nurijipBoim = true; Sori.mal(m); MalHagi.hwalseong?.get()?.dasiGeurigi() }
-    fun ybKkeut(m: String, boim: Boolean) { gidarimKkeut(); isyongjaCharye = true; gari = emptyList(); doDal = true; iljeongMureum = true; allim = m + "일정에 넣으시려면 일정에 넣기를, 아니면 넣지 않고 닫기를 누르십시오."; Sori.mal(if (boim) allim else "비행기 결제 알림입니다. $m일정에 넣으시려면 예매 계속하자라고 말씀해 주십시오."); MalHagi.hwalseong?.get()?.dasiGeurigi() }
+    fun ybKkeut(m: String, boim: Boolean) { gidarimKkeut(); isyongjaCharye = true; gari = emptyList(); doDal = true; iljeongMureum = true; allim = m + "일정에 넣으시려면 일정에 넣기를, 아니면 넣지 않고 닫기를 누르십시오."; Sori.mal(if (boim) allim else "비행기 결제 알림입니다. ${m}일정에 넣으시려면 예매 계속하자라고 말씀해 주십시오."); MalHagi.hwalseong?.get()?.dasiGeurigi() }
 
     fun gidarimKkeut() { if (gidarim) { gidarim = false; gidarimBun++ } }
 
