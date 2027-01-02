@@ -2,7 +2,7 @@
 name: gosok-sihum
 on:
   push:
-    paths: ["sihum/gosok/**", "sihum/bihaeng/**", ".github/workflows/gosok-sihum.yml"]
+    paths: ["sihum/gosok/**", "sihum/bihaeng/kyeong.py", "sihum/bihaeng/dolligi.py", ".github/workflows/gosok-sihum.yml"]
 permissions:
   contents: read
 jobs:
