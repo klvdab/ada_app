@@ -1,4 +1,4 @@
-# 비행기 결제 경우를 차례로 돌려 앱이 한 말과 결제 단추가 눌린 수를 맞대어 봄 — 쓰는 법: dolligi.py 기계 앱이름 몫 모두
+# 비행기 결제 경우를 차례로 돌려 앱이 한 말과 결제 단추가 눌린 수를 맞대어 봄 — 쓰는 법: dolligi.py 기계 앱이름 몫 모두 (270102 저녁: 물음 한 번만 고친 뒤 모두 다시)
 import os, re, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 from kyeong import K, NEVER
