@@ -87,6 +87,7 @@ final class YemaeDoumi: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     private var gosokBeon = 0                     // 새 단계가 올 때마다 늘림(멈춤 살피기)
     private var gosokBanjjok: (su: String, ttae: Date)?   // 인증번호를 나누어 말씀하신 앞쪽
     private var gosokJeonsongSilpae: Date?
+    private var gosokJariAllimTtae: Date?   // 고르신 자리가 먼저 나가 누리집이 알린 때
     private var gosokJariDaeum = 0
     private var gosokDolaTtae = Date.distantPast   // 예매 화면으로 돌아오신 때(화면이 다시 붙기까지)
     enum GosokMureum { case eopseum, cheoeum, iljeong, chang, hwagin, imi }
@@ -703,7 +704,7 @@ extension YemaeDoumi {
     func gosokBiugi() {
         gosokWeb?.removeFromSuperview(); gosokWeb?.configuration.userContentController.removeScriptMessageHandler(forName: "gilnun")
         gosokWeb = nil; gosokMureum = .eopseum; gosokGyeolje = ""; gosokGyeoljeTtae = nil; gosokCheoeum = 0; gosokDasi = false
-        gosokBeon += 1; gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokJariDaeum = 0
+        gosokBeon += 1; gosokBanjjok = nil; gosokJeonsongSilpae = nil; gosokJariDaeum = 0; gosokJariAllimTtae = nil
     }
     private var gosokGil: String { web?.url?.path ?? "" }
     private var gosokBiHoewon: Bool { gosokGil.contains("stplcfmpym") }
@@ -797,6 +798,14 @@ extension YemaeDoumi {
 
     // MARK: 대본이 보낸 단계 — 여기서 다 맡으면 true
     fileprivate func gosokBatgi(_ dangye: String, _ mal: String, _ o: [String: Any]) -> Bool {
+        // 2.516.25 (이사장님 2027-01-02 12시 6분 「그래라」) 자리가 먼저 나간 뒤, 누리집 대본이 오지 않을 로그인 창을 15초 기다리다 보내는 말은 버림 — 자리를 고르시는 물음이 지워지지 않게
+        if dangye == "jikjeop", mal.contains("로그인 창을 읽지 못"), gosokGil.contains("satschc"), let t = gosokJariAllimTtae, jariDangye || Date().timeIntervalSince(t) < 20 {
+            Girok.shared.namgi("yemae_gosok_jari_neujeun", ["jariDangye": jariDangye])
+            #if targetEnvironment(simulator)
+            NSLog("SIHUM 늦은 말 버림")
+            #endif
+            return true
+        }
         gosokBeon += 1
         let gil = gosokGil
         if dangye == "jinhaeng" { gosokJikigi(25); return false }
@@ -978,7 +987,7 @@ extension YemaeDoumi {
         if gosokBiHoewon, m.contains("약관") || m.contains("인증") { return false }   // 2.516.24 처리로
         let ij = m.hasSuffix(".") ? m : m + "."
         if gosokGil.contains("satschc"), !binjari.isEmpty {   // 그 자리를 다른 분이 먼저 잡은 때 등
-            gari = []; dongui = false; jariDangye = true; gosokMureum = .eopseum
+            gari = []; dongui = false; jariDangye = true; gosokMureum = .eopseum; gosokJariAllimTtae = Date()
             gosokYeojjum("누리집 알림입니다. \(ij) 다른 자리를 고르시려면 번호를 말씀해 주십시오. 빈자리를 다시 들으시려면 빈자리라고 하십시오.")
             return true
         }
